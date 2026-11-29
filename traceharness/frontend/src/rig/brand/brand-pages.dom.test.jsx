@@ -33,16 +33,15 @@ function decorative(node) {
 }
 
 describe('model and harness names in tables and headers', () => {
-  it('Overview, Model performance: each model with its dot, then its logo where it has one; the link still reads the name', () => {
-    const { container } = renderRig('#/rig/ds:mini:qwen9-1b:baseline', { data: branded() })
-    const table = el(container, 'model-performance-table')
+  it('Model × harness: each model with its dot, then its logo where it has one', () => {
+    const { container } = renderRig('#/rig/an:mini:family:qwen9-1b:baseline', { data: branded() })
+    const table = el(container, 'family-matrix').querySelector('table')
     const rows = [...table.querySelectorAll('tbody tr')]
     const qwen = rows.find((r) => r.textContent.includes('qwen9-1b'))
     const beta = rows.find((r) => r.textContent.includes('beta-2'))
     expect(brands(qwen)).toEqual(['qwen'])
     expect(qwen.querySelector('.rg-ent.m')).not.toBeNull()
     expect(brands(beta)).toEqual([])
-    expect(qwen.querySelector('td.rg-ds-mname .rg-tlink').textContent).toBe('qwen9-1b')
     decorative(table)
   })
 
@@ -162,13 +161,13 @@ describe('Add data', () => {
     decorative(container)
   })
 
-  it('Public sample: the Hugging Face heading has its logo once; a catalogue row has the agent or source its id names', () => {
+  it('Public sample: the Hugging Face tab has its logo once; a catalogue row has the agent or source its id names', () => {
     const { container } = renderRig('#/rig/sources:sample', { data: add() })
-    const sec = el(container, 'hugging-face')
-    expect(brands(sec.querySelector('h2'))).toEqual(['huggingface'])
-    const rows = [...el(container, 'hf-catalog').querySelectorAll('tbody tr')]
-    expect(rows.map((r) => brands(r.querySelector('td'))).flat()).toEqual(['sweagent', 'swebench'])
-    expect(rows[0].querySelector('td b').textContent).toBe('acme/SWE-agent-trajectories')
+    const tab = within(el(container, 'new-import-tabs')).getAllByRole('tab').find((t) => t.textContent === 'Hugging Face')
+    expect(brands(tab)).toEqual(['huggingface'])
+    const rows = [...el(container, 'hf-suggested').querySelectorAll('[data-el~="hf-suggested-pick"]')]
+    expect(rows.map((r) => brands(r.querySelector('.rg-new-pick-id'))).flat()).toEqual(['sweagent', 'swebench'])
+    expect(rows[0].querySelector('.rg-new-pick-id').textContent).toBe('acme/SWE-agent-trajectories')
     expect(brands(el(container, 'swe-agent-import').querySelector('h2'))).toEqual(['sweagent'])
     decorative(container)
   })

@@ -182,7 +182,7 @@
    "credit": "TraceHarness bundled data (AURA lab, William & Mary)."
   },
   "open": [
-   "Click the dataset name at the top of the left list and choose study_v04.",
+   "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
    "Click Tasks, type t18_backoff_tests in Search tasks and open it (gemini-2.5-flash-lite under baseline).",
    "Click Change and pick the harness permissive, then compare the runs."
   ],
@@ -201,7 +201,7 @@
  },
  "try_it": {
   "clicks": [
-   "Click the dataset name at the top of the left list and choose study_v04.",
+   "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
    "Click Analysis, then Judge & integrity.",
    "Read the Integrity flags, then the probe column of the per-task table."
   ],

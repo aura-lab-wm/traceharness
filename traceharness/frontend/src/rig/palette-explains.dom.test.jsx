@@ -41,7 +41,7 @@ describe('⌘K results say what they are', () => {
     palette('fx mini')
     const row = options().find((o) => o.querySelector('.k').textContent === 'Dataset')
     expect(row.querySelector('.t').textContent).toBe(`Fx mini study · ${MINI}`)
-    expect(row.querySelector('.d').textContent).toContain('Recorded agents · Two fx models under two fx harnesses.')
+    expect(row.querySelector('.d').textContent).toContain('Recorded · Two fx models under two fx harnesses.')
   })
   it('a harness of the dataset in focus reads its recorded notes and limits, and choosing it scopes the pages', () => {
     renderRig(`#/rig/ds:${MINI}`, { data: described() })

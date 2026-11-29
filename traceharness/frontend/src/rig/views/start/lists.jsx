@@ -26,7 +26,7 @@ const figure = (id) => ARTICLES.flatMap((a) => a.figures || []).find((f) => f.id
 export function StartCards({ dir }) {
   const cards = [
     dir && { el: 'start-runs', spec: makeSpec('tasks', dir), title: 'Look at runs', where: 'Tasks › all runs, step by step', body: 'Pick a task and see every run of it side by side, step by step.', icon: 'tasks', fig: 'a6-paths' },
-    dir && { el: 'start-compare', spec: makeSpec('an', dir, 'delta'), title: 'Compare harnesses', where: 'Analysis › Comparison', body: 'Each harness against the baseline on the same tasks, with its 95% interval.', icon: 'chart', fig: 'a7-forest' },
+    dir && { el: 'start-compare', spec: makeSpec('an', dir, 'delta'), title: 'Compare harnesses', where: 'Results › Model × harness', body: 'Each harness against the baseline on the same tasks, with its 95% interval.', icon: 'chart', fig: 'a7-forest' },
     { el: 'start-make', spec: 'harnesses', title: 'Make a harness', where: 'Harnesses › One run', body: 'Choose a harness, a model and a task, and run it once; the mock model is free.', icon: 'sliders', fig: 'a10-wizard' },
   ].filter(Boolean)
   return (

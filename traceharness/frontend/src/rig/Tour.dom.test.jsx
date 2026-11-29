@@ -24,7 +24,7 @@ describe('first-visit tour', () => {
     expect(step()).toBe('Step 1 of 7')
     expect(offer()).toBeNull()
     expect(card().getAttribute('aria-modal')).toBe('true')
-    expect(within(card()).getByRole('heading', { name: 'Datasets' })).toBeTruthy()
+    expect(within(card()).getByRole('heading', { name: 'My Workspaces' })).toBeTruthy()
     expect(localStorage.getItem('rig.tour.v1')).toBeNull()        // not done until it is closed
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Skip tour' })) })
     expect(step()).toBeUndefined()
@@ -52,7 +52,7 @@ describe('first-visit tour', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Next' }))
     next()
     expect(step()).toBe('Step 2 of 7')
-    expect(within(card()).getByRole('heading', { name: 'The page list' })).toBeTruthy()
+    expect(within(card()).getByRole('heading', { name: 'The top bar' })).toBeTruthy()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Next' }))
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Back' })) })
     expect(step()).toBe('Step 1 of 7')
@@ -81,20 +81,20 @@ describe('first-visit tour', () => {
   it('opens the pages it talks about, then gives the reader their own layout back', () => {
     renderRig('#/rig/home+!ds:mini?dock=case', { tour: true })
     takeTour()
-    expect(location.hash).toBe('#/rig/home')                  // step 1: the library, alone
+    expect(location.hash).toBe('#/rig/workspaces')            // step 1: My Workspaces, alone
     for (let n = 1; n < 4; n++) next()
     expect(step()).toBe('Step 4 of 7')
     next()                                                    // step 5: a run of the dataset in focus (a failed one)
     expect(location.hash).toMatch(/^#\/rig\/run:20260101-000000-a0000[0-9a-f]$/)
     expect(location.hash).toBe(`#/rig/run:${tourRun('mini')}`)
-    next()                                                    // step 6: Analysis
+    next()                                                    // step 6: Results and Analysis
     expect(location.hash).toMatch(/^#\/rig\/an:mini:family/)
-    next()                                                    // step 7: Add data
-    expect(location.hash).toMatch(/^#\/rig\/sources/)
+    next()                                                    // step 7: New workspace
+    expect(location.hash).toMatch(/^#\/rig\/new/)
     expect(screen.getByRole('button', { name: 'Finish' })).toBeTruthy()
     next()
     expect(step()).toBeUndefined()
-    expect(location.hash).toBe('#/rig/home+!ds:mini?dock=case')
+    expect(location.hash).toBe('#/rig/new:load+!ds:mini?dock=case')
     expect(localStorage.getItem('rig.tour.v1')).toBe('done')
   })
   it('replays from Help › Take the tour, even after it was done', () => {
@@ -107,17 +107,17 @@ describe('first-visit tour', () => {
     expect(location.hash).toBe('#/rig/ds:mini')
   })
   it('every step points at an element the shell really draws', () => {
-    renderRig('#/rig/home', { tour: true, storage: { 'rig.nav': 'open' } })
+    renderRig('#/rig/home', { tour: true })
     const ctx = { dir: 'mini', run: tourRun('mini') }
     for (const s of TOUR_STEPS) {
       const spots = typeof s.spots === 'function' ? s.spots(ctx) : s.spots
       for (const alts of spots) {
-        if (alts.some((sel) => sel.includes('page-header') || sel.includes('rig-doc-main') || sel.includes('analysis-nav') || sel.includes('rg-cx-stepcol'))) continue   // drawn by the page the step opens
+        if (alts.some((sel) => sel.includes('page-header') || sel.includes('rig-doc-main') || sel.includes('workspace-sections') || sel.includes('nav-tasks') || sel.includes('data-kids') || sel.includes('rg-cx-stepcol'))) continue   // drawn by the page the step opens
         expect(alts.some((sel) => document.querySelector(sel)), `${s.id}: ${alts.join(' | ')}`).toBe(true)
       }
     }
-    // the dataset is named once, at the top of the page list; model, harness and oracle are the Asking line's on a dataset page
-    expect(document.querySelectorAll('[data-tour="status-context"]')).toHaveLength(1)
+    // one top bar; model, harness and oracle are the Asking line's on a dataset page
+    expect(document.querySelectorAll('[data-tour="topbar"]')).toHaveLength(1)
   })
 })
 
@@ -199,12 +199,12 @@ describe('tour helpers', () => {
 /* "Guide me through this page": a short tour of the page you are on. It never leaves the page. */
 describe('page tours', () => {
   it('knows which pages have a page tour', () => {
-    expect(pageTourKey('home')).toBe('home')
+    expect(pageTourKey('home')).toBe('newLoad')                    // Datasets is the load door
     expect(pageTourKey('ds:mini:alpha-1:baseline')).toBe('ds')
     expect(pageTourKey('task:mini:alpha-1:baseline:t1')).toBe('task')
     expect(pageTourKey('run:20260101-000000-a00000:s3')).toBe('run')
     expect(pageTourKey('an:mini:tokens:alpha-1:baseline')).toBe('tokens')
-    expect(pageTourKey('an:mini:setup')).toBe('setup')
+    expect(pageTourKey('an:mini:setup')).toBe('hExperiments')   // Run setup is part of Experiments
     expect(pageTourKey('harnesses')).toBe('harnesses')
     expect(pageTourKey('an:mini:judge')).toBe('judge')            // every page type has its own
     expect(pageTourKey('nowhere:at:all')).toBe(null)
@@ -219,7 +219,7 @@ describe('page tours', () => {
     act(() => { fireEvent.click(screen.getByRole('menuitem', { name: /Guide me through this page/ })) })
   }
   const pageStep = () => screen.queryByText(/^Step \d of \d$/)?.textContent
-  for (const [hash, key] of [['#/rig/home', 'home'], ['#/rig/ds:mini', 'ds'], ['#/rig/an:mini:tokens', 'tokens'], ['#/rig/an:mini:setup', 'setup'], ['#/rig/harnesses', 'harnesses']]) {
+  for (const [hash, key] of [['#/rig/home', 'newLoad'], ['#/rig/ds:mini', 'ds'], ['#/rig/an:mini:tokens', 'tokens'], ['#/rig/an:mini:setup', 'hExperiments'], ['#/rig/harnesses', 'harnesses']]) {
     it(`walks the ${key} page in at most six steps without leaving it`, () => {
       renderRig(hash)
       const start = location.hash
@@ -236,7 +236,7 @@ describe('page tours', () => {
   }
   // Tokens and Run setup need their own fixtures (token counts, model prices): tours.dom.test.jsx walks them, first choice first
   it('each page-tour step points at something the page draws', () => {
-    for (const [hash, key] of [['#/rig/home', 'home'], ['#/rig/ds:mini', 'ds']]) {
+    for (const [hash, key] of [['#/rig/home', 'newLoad'], ['#/rig/ds:mini', 'ds']]) {
       resetRig(); renderRig(hash)
       for (const st of PAGE_TOURS[key]) for (const alts of st.spots) expect(alts.some((sel) => document.querySelector(sel)), `${key}/${st.id}: ${alts.join(' | ')}`).toBe(true)
     }
@@ -252,9 +252,9 @@ describe('page tours', () => {
     renderRig('#/rig/home')
     guide()
     press('ArrowRight')
-    expect(pageStep()).toBe(`Step 2 of ${PAGE_TOURS.home.length}`)
+    expect(pageStep()).toBe(`Step 2 of ${PAGE_TOURS.newLoad.length}`)
     press('ArrowLeft')
-    expect(pageStep()).toBe(`Step 1 of ${PAGE_TOURS.home.length}`)
+    expect(pageStep()).toBe(`Step 1 of ${PAGE_TOURS.newLoad.length}`)
     press('Escape')
     expect(pageStep()).toBeUndefined()
     resetRig(); renderRig('#/rig/nowhere:at:all')                // only an address no page answers gets the general tour

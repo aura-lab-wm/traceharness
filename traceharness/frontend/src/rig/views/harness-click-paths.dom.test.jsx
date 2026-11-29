@@ -38,7 +38,7 @@ const fetchImpl = async (url, opts = {}) => {
 }
 beforeAll(() => applyRuntime({ capabilities: { 'run.container': { reason: 'ok' }, 'run.native': { reason: 'ok' }, 'run.experiments': { reason: 'ok' } } }))
 afterEach(() => { resetRig(); calls.length = 0 })
-const nav = () => within(screen.getByRole('navigation', { name: 'Activity' }))
+const nav = () => within(screen.getByRole('navigation', { name: 'Harnesses pages' }))
 const composer = () => document.querySelector('[data-el="harness-composer"]')
 const ready = () => waitFor(() => expect(composer().textContent).toContain('Engine ready'))
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 30)) })
@@ -51,9 +51,9 @@ const leaveAndReturn = async () => {
 }
 const tabs = () => decodeURIComponent(location.hash.replace(/^#\/rig\//, '').split('?')[0]).split('+').map((t) => t.replace(/^!/, ''))
 
-describe('left-list rows on a Harnesses page', () => {
+describe('the Harnesses strip on a Harnesses page', () => {
   it('the row of the view in view is inert, and another view row keeps the page mounted with its experiment draft', async () => {
-    renderRig('#/rig/harnesses:json:view:experiments', { storage: { 'rig.nav': 'open' }, fetchImpl })
+    renderRig('#/rig/harnesses:json:view:experiments', { fetchImpl })
     await ready(); await flush()
     const name = () => document.querySelector('.rg-matrix-name')
     fireEvent.change(name(), { target: { value: 'My sweep' } })

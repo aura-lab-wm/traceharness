@@ -43,10 +43,11 @@ export function EntityDot({ kind, name }) {
 export function EntityName({ kind, id, name }) {
   const text = String(name ?? id ?? '')
   const [head, ...tail] = text.split(/(?<=[-_/+])(?=.)/)
+  // a model reads in the word face, a harness in the id face (entity.css)
   return (
-    <>
+    <span className={`rg-ent-w ${kind === 'harness' ? 'h' : 'm'}`}>
       <span className="rg-ent-n"><EntityDot kind={kind} name={id ?? name} />{head}</span>
       {tail.map((t, i) => <Fragment key={i}><wbr />{t}</Fragment>)}
-    </>
+    </span>
   )
 }

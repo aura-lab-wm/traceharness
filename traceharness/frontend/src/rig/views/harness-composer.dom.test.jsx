@@ -123,7 +123,7 @@ const native = (name, connected = true) => name + ' — your installed app' + (c
 const views = () => within(screen.getByRole('tablist', { name: 'Harnesses views' }))
 function showView(name) { fireEvent.click(views().getByRole('tab', { name: new RegExp('^' + name) })) }
 function ensureSetup() { if (views().getByRole('tab', { selected: true }).firstChild.textContent !== 'One run') showView('One run') }
-async function currentJob() { showView('Recent runs'); return screen.findByRole('region', { name: 'Current job' }) }
+async function currentJob() { showView('Runner jobs'); return screen.findByRole('region', { name: 'Current job' }) }
 function captureDownload() {
   let blob
   vi.stubGlobal('URL', class extends URL { static createObjectURL(value) { blob = value; return 'blob:fixture' } static revokeObjectURL() {} })
@@ -365,7 +365,7 @@ describe('the unified member Harnesses composer', () => {
     await catalogReady()
     fireEvent.click(screen.getByRole('button', { name: 'Refresh runner' }))
     await waitFor(() => expect(document.querySelector('[data-el="runner-refresh-note"]').textContent).toBe('Refreshed · runner connected · nothing changed · just now'))
-    showView('Recent runs')
+    showView('Runner jobs')
     fireEvent.click(await screen.findByRole('button', { name: 'Refresh runs' }))
     await waitFor(() => expect(document.querySelector('[data-el="runs-refresh-note"]').textContent).toBe('Refreshed · 0 runs · nothing changed · just now'))
     handler = (call) => (call.url === '/api/runner/jobs' && call.method === 'GET' ? json({ jobs: [{ id: 'fixture-job-1', status: 'succeeded', created_at: 1 }] }) : undefined)
@@ -541,7 +541,7 @@ describe('the unified member Harnesses composer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Run', exact: true }))
     // the run's status shows beside the Run button, with the way to its details
     // (named in words: harness · model · task; its job ID one click away in its details)
-    await waitFor(() => expect(document.querySelector('[data-el="run-started"] p').textContent).toBe('Run Custom TraceHarness harness · Model A · Registered task fixture: needs attention. Follow it in Recent runs'))
+    await waitFor(() => expect(document.querySelector('[data-el="run-started"] p').textContent).toBe('Run Custom TraceHarness harness · Model A · Registered task fixture: needs attention. Follow it in Runner jobs'))
     expect(document.querySelector('[data-el="run-started"] details').textContent).toContain('fixture-job')
     await currentJob()
     const submitted = calls.filter((c) => c.url === '/api/runner/jobs' && c.method === 'POST')
@@ -1097,7 +1097,7 @@ describe('member execution history and evidence', () => {
     handler = (call) => call.url === '/api/runner/jobs' && call.method === 'GET' ? json({ jobs: [job] })
       : call.url === '/api/runner/jobs/' + historicalId ? json({ job }) : undefined
     render(<Composer />)
-    showView('Recent runs')
+    showView('Runner jobs')
     fireEvent.click(await screen.findByRole('button', { name: 'Open run ' + historicalId }))
     const current = await screen.findByRole('region', { name: 'Current job' })
     if (cost === undefined) {
@@ -1118,16 +1118,16 @@ describe('member execution history and evidence', () => {
     await currentJob()
     expect(within(screen.getByRole('region', { name: 'Current job' })).getByRole('heading', { level: 2 }).textContent).toContain(activeId)
     const before = prompt().value
-    showView('Recent runs')
+    showView('Runner jobs')
     fireEvent.click(screen.getByRole('button', { name: 'Open run ' + historicalId }))
     await waitFor(() => expect(within(screen.getByRole('region', { name: 'Current job' })).getByRole('heading', { level: 2 }).textContent).toContain(historicalId))
     expect(prompt().value).toBe(before)
-    showView('Recent runs')
+    showView('Runner jobs')
     expect(within(screen.getByRole('region', { name: 'Current job' })).getByText('fixture/model-a')).toBeTruthy()
     expect(calls.some((call) => call.url === '/api/runner/jobs' && call.method === 'POST')).toBe(false)
     expect(calls.some((call) => call.url === '/api/runner/credentials')).toBe(false)
     first.unmount(); render(<Composer />)
-    showView('Recent runs')
+    showView('Runner jobs')
     await waitFor(() => expect(within(screen.getByRole('region', { name: 'Current job' })).getByRole('heading', { level: 2 }).textContent).toContain(activeId))
   })
 
@@ -1135,7 +1135,7 @@ describe('member execution history and evidence', () => {
     handler = (call) => call.url === '/api/runner/jobs' && call.method === 'GET' ? json({ jobs: [historicalJob()] })
       : call.url === '/api/runner/jobs/' + historicalId ? json({ job: historicalJob({ id: activeId }) }) : undefined
     render(<Composer />)
-    showView('Recent runs')
+    showView('Runner jobs')
     fireEvent.click(await screen.findByRole('button', { name: 'Open run ' + historicalId }))
     await screen.findByText('The runner returned a different run. Refresh the run list.')
     expect(screen.queryByRole('region', { name: 'Current job' })).toBeNull()
@@ -1177,7 +1177,7 @@ describe('member execution history and evidence', () => {
     await waitFor(() => expect(within(screen.getByRole('region', { name: 'Current job' })).getByRole('heading', { level: 2 }).textContent).toContain(historicalId))
     showView('One run')
     fireEvent.click(screen.getByRole('button', { name: 'Run again', exact: true }))
-    showView('Recent runs')
+    showView('Runner jobs')
     await waitFor(() => expect(within(screen.getByRole('region', { name: 'Current job' })).getByRole('heading', { level: 2 }).textContent).toContain('3'.repeat(48)))
     view.unmount()
     expect(calls.some((call) => call.url === '/api/runner/credentials/fixture-credential' && call.method === 'DELETE')).toBe(false)
@@ -1193,7 +1193,7 @@ describe('member execution history and evidence', () => {
     expect(screen.getByText('Disconnecting blocks future model calls for runs started with this connection. Use Cancel run to stop execution.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect OpenRouter' }))
     await waitFor(() => expect(calls.some((call) => call.url === '/api/runner/credentials/fixture-credential' && call.method === 'DELETE')).toBe(true))
-    showView('Recent runs')
+    showView('Runner jobs')
     expect(screen.getByRole('button', { name: 'Cancel run' })).toBeTruthy()
   })
 
@@ -1209,7 +1209,7 @@ describe('member execution history and evidence', () => {
     const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { expect(this.download).toBe('traceharness-' + historicalId + '-trace.jsonl') })
     vi.stubGlobal('URL', class extends URL { static createObjectURL(value) { downloaded = value; return 'blob:fixture-artifact' } static revokeObjectURL() {} })
     render(<Composer />)
-    showView('Recent runs')
+    showView('Runner jobs')
     fireEvent.click(await screen.findByRole('button', { name: 'Open run ' + historicalId }))
     fireEvent.click(await screen.findByRole('button', { name: 'Download trace.jsonl' }))
     if (tampered) {
@@ -1286,7 +1286,7 @@ it('shows the entire historical run manifest without substituting the editor dra
  handler=call=>call.url==='/api/runner/jobs'&&call.method==='GET'?json({jobs:[{id,status:'succeeded',grade:'passed'}]}):call.url==='/api/runner/jobs/'+id?json({job:{id,status:'succeeded',grade:'passed',manifest}}):undefined
  render(<Composer />);await catalogReady()
  fireEvent.change(screen.getByRole('textbox',{name:'Prompt',exact:true}),{target:{value:'Independent current draft'}})
- showView('Recent runs')
+ showView('Runner jobs')
  fireEvent.click(await screen.findByRole('button',{name:'Open run '+id}))
  const job=await screen.findByRole('region',{name:'Current job'})
  const panel=within(job).getByRole('region',{name:'Full harness JSON'})
@@ -1487,8 +1487,8 @@ describe('the Harnesses view on the local console and in a read-only export', ()
     expect(Object.keys(post.body).sort()).toEqual(['configuration', 'idempotency_key', 'manifest_sha256'])
     expect(post.body.manifest_sha256).toBe('b'.repeat(64))
     expect(post.headers).not.toHaveProperty('x-traceharness-member-scope')
-    showView('Recent runs')
-    expect(screen.getByRole('button', { name: 'Open harness_runs in Datasets' }).getAttribute('data-spec')).toBe('ds:harness_runs')
+    showView('Runner jobs')
+    expect(screen.getByRole('button', { name: 'Open the dataset harness_runs' }).getAttribute('data-spec')).toBe('ds:harness_runs')
     expect(screen.getByRole('button', { name: 'Open run 20261116-000000-abcdef' }).getAttribute('data-spec')).toBe('run:20261116-000000-abcdef')
     // The finished run changed what is on disk, so the links must not land on answers cached before it:
     // the overview and this dataset's answers are dropped (the views refetch); other datasets are kept.
@@ -1549,7 +1549,7 @@ describe('one job per view', () => {
   it('starts on One run and shows one job at a time; each view is its own link', async () => {
     const replaceTab = vi.fn()
     render(<RigContext.Provider value={rig(replaceTab)}><Composer /></RigContext.Provider>); await catalogReady()
-    expect(views().getAllByRole('tab').map((tab) => tab.firstChild.textContent)).toEqual(['One run', 'Experiments', 'Saved versions', 'Configuration file', 'Recent runs'])
+    expect(views().getAllByRole('tab').map((tab) => tab.firstChild.textContent)).toEqual(['One run', 'Experiments', 'Saved versions', 'Configuration file', 'Runner jobs'])
     expect(views().getByRole('tab', { selected: true }).firstChild.textContent).toBe('One run')
     // One run: harness, model, task, prompt, Guide me / Advanced and the run configuration; nothing else
     for (const name of ['Harness', 'Model', 'Task']) expect(accessible('combobox', name)).toBeTruthy()
@@ -1559,7 +1559,7 @@ describe('one job per view', () => {
     expect(accessible('region', 'Experiment dispatch')).toBeNull()
     expect(accessible('textbox', 'Checkpoint name')).toBeNull()
     expect(accessible('region', 'Configuration JSON editor')).toBeNull()
-    expect(accessible('region', 'Recent runs')).toBeNull()
+    expect(accessible('region', 'Runner jobs')).toBeNull()
     // the header keeps one action; Checkpoints, Import and Export are in Saved versions
     expect(accessible('button', 'Configuration checkpoints')).toBeNull()
     expect(accessible('button', 'Import configuration')).toBeNull()
@@ -1585,9 +1585,9 @@ describe('one job per view', () => {
     expect(accessible('region', 'Configuration JSON editor')).toBeTruthy()
     expect(accessible('region', 'Full harness JSON')).toBeTruthy()
 
-    showView('Recent runs')
+    showView('Runner jobs')
     expect(replaceTab).toHaveBeenLastCalledWith('harnesses:view:runs')
-    expect(accessible('region', 'Recent runs')).toBeTruthy()
+    expect(accessible('region', 'Runner jobs')).toBeTruthy()
 
     showView('One run')
     expect(replaceTab).toHaveBeenLastCalledWith('harnesses')
@@ -1654,15 +1654,15 @@ describe('one job per view', () => {
     expect(screen.getAllByText(/Applied the prompt template/)).toHaveLength(1)
   })
 
-  it('says a started run beside Run, and opens its details in Recent runs', async () => {
+  it('says a started run beside Run, and opens its details in Runner jobs', async () => {
     render(<Composer />); await ready(); await connect()
     fireEvent.click(screen.getByRole('button', { name: 'Review run' })); await screen.findByText('Configuration verified')
     fireEvent.click(screen.getByRole('button', { name: 'Run', exact: true }))
     const started = await waitFor(() => { const line = document.querySelector('[data-el="run-started"]'); expect(line).toBeTruthy(); return line })
     expect(started.closest('aside').getAttribute('aria-label')).toBe('Run configuration')
     expect(why(screen.getByRole('button', { name: 'Run again' }))).toBe('')
-    fireEvent.click(within(started).getByRole('button', { name: 'Follow it in Recent runs' }))
-    expect(views().getByRole('tab', { selected: true }).firstChild.textContent).toBe('Recent runs')
+    fireEvent.click(within(started).getByRole('button', { name: 'Follow it in Runner jobs' }))
+    expect(views().getByRole('tab', { selected: true }).firstChild.textContent).toBe('Runner jobs')
     expect(screen.getByRole('region', { name: 'Current job' })).toBeTruthy()
     function why(button) { return document.getElementById(button.getAttribute('aria-describedby'))?.textContent || '' }
   })

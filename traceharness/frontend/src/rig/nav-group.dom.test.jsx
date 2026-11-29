@@ -1,46 +1,33 @@
 // @vitest-environment jsdom
-// Overview, Tasks, Runs and Analysis are the dataset's own pages: the left list draws them inside one group
-// under the dataset in focus; Home and Datasets come before it, Harnesses and Add data after it.
+// Overview, Tasks, Runs and Analysis are a workspace's own pages: they sit in one strip under the workspace's tab;
+// the top bar holds the shared places.
 // Also: the Datasets table's Kind pills fit inside their borders.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it, expect, afterEach } from 'vitest'
+import { screen } from '@testing-library/react'
 import { renderRig, resetRig } from '../../test/rig-testing'
+import { workspaceServer, workspaceFetch } from '../../test/workspace-server'
+import { resetWorkspaces } from './workspaces'
 
-afterEach(() => resetRig())
+afterEach(() => { resetWorkspaces(); resetRig() })
 const sectionsIn = (el) => [...el.querySelectorAll('[data-section]')].map((s) => s.getAttribute('data-section'))
 
-describe('the left list groups the dataset\'s own pages', () => {
-  it('draws Overview, Tasks, Runs and Analysis inside one group named after the dataset', () => {
+describe('a workspace\'s own pages sit in one strip, under its tab', () => {
+  it('draws Data, Results and Analysis in one strip inside the workspace\'s sheet, after its tab', async () => {
+    const srv = workspaceServer({ mini: { runs: 16 } })
+    const w = srv.add('mini', 'Mini study')
+    renderRig(`#/rig/ds:mini?w=${w.id}`, { fetchImpl: workspaceFetch(srv) })
+    const g = await screen.findByRole('navigation', { name: 'Workspace sections' })
+    expect(sectionsIn(g)).toEqual(['data', 'results', 'analysis'])
+    const work = document.querySelector('.rg-work')
+    expect([...work.children].map((c) => c.getAttribute('data-el') || c.className)).toEqual(['workspace-tabs', 'workspace-sections', 'rg-panes'])
+    expect(sectionsIn(document.querySelector('[data-el="topbar"]'))).toEqual([])
+  })
+  it('no workspace: the bar draws the shared places only; the strip under it holds the dataset\'s pages', () => {
     renderRig('#/rig/ds:mini')
-    const g = document.querySelector('[data-el="nav-dataset-group"]')
-    expect(g).toBeTruthy()
-    expect(sectionsIn(g)).toEqual(['overview', 'tasks', 'runs', 'analysis'])
-    expect(g.getAttribute('aria-label')).toMatch(/mini/)
-    const all = sectionsIn(document.querySelector('.rg-rail'))
-    expect(all.slice(0, 2)).toEqual(['start', 'datasets'])
-    expect(all.slice(-2)).toEqual(['harnesses', 'adddata'])
-  })
-  it('puts no divider between Runs and Analysis: they belong to the same dataset', () => {
-    renderRig('#/rig/ds:mini')
-    expect(document.querySelector('[data-section="analysis"]').classList.contains('rule')).toBe(false)
-  })
-  it('names the dataset at the top of the group in the narrow (collapsed) list too', () => {
-    renderRig('#/rig/ds:mini')   // jsdom is 1024 px wide: the list starts collapsed
-    expect(document.querySelector('.rig').getAttribute('data-rig-nav')).toBe('closed')
-    const cap = document.querySelector('[data-el="nav-dataset-group"] [data-el="nav-dataset-caption"]')
-    expect(cap && cap.textContent).toMatch(/mini/)
-  })
-  it('wraps a long folder name in the narrow list instead of cutting it ("study_v…")', () => {
-    const rule = (readFileSync(join(__dirname, 'rig.css'), 'utf8').match(/\.rig \.rg-nav-ds-cap\{([^}]*)\}/) || [])[1] || ''
-    expect(rule).not.toMatch(/text-overflow:ellipsis/)
-    expect(rule).toMatch(/overflow-wrap:anywhere/)
-  })
-  it('lets the folder name break after its underscores, so "study_v04" reads as "study_" over "v04"', () => {
-    renderRig('#/rig/ds:mock_ctl')
-    const cap = document.querySelector('[data-el="nav-dataset-caption"]')
-    expect(cap.textContent).toBe('mock_ctl')
-    expect(cap.querySelectorAll('wbr').length).toBe(1)
+    expect(sectionsIn(document.querySelector('[data-el="workspace-sections"]'))).toEqual(['data', 'results', 'analysis'])
+    expect([...document.querySelectorAll('[data-el="topbar"] .rg-nav-it')].map((b) => b.getAttribute('data-el'))).toEqual(['nav-workspaces', 'nav-new', 'nav-harnesses', 'nav-learn', 'nav-settings'])
   })
 })
 

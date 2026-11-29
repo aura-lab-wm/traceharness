@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+/* A dataset page opened with no workspace (the load door's dataset link, ⌘K, About, the Map, a Learn link, an old
+   bookmark) still has the Data · Results · Analysis strip, for the dataset in focus, beside the quiet "Not in a
+   workspace · Save as a workspace" line; so every page of the dataset is one click away. The first-visit tour lights
+   that strip, never the quiet line, with and without a workspace. */
+import { afterEach, describe, expect, it } from 'vitest'
+import { act, fireEvent, waitFor } from '@testing-library/react'
+import { renderRig, resetRig, rigFixture, MINI } from '../../test/rig-testing'
+import { workspaceServer } from '../../test/workspace-server'
+import { parseHash } from './route'
+import { resetWorkspaces } from './workspaces'
+import { TOUR_STEPS, isShown } from './Tour'
+
+afterEach(() => { resetWorkspaces(); resetRig() })
+const strip = () => document.querySelector('[data-el="workspace-sections"]')
+const shown = () => { const r = parseHash(location.hash); const p = r.panes[r.focus] || r.panes[0]; return p.tabs[p.active] }
+const groups = () => [...strip().querySelectorAll('[data-section]')].map((g) => [g.getAttribute('data-section'), [...g.querySelectorAll('.rg-nav-it')].map((b) => b.getAttribute('aria-label'))])
+
+describe('no workspace open: the strip of the dataset in focus', () => {
+  it('an old address of a dataset page draws Data, Results and Analysis with every page, and keeps Save as a workspace', () => {
+    renderRig(`#/rig/ds:${MINI}`)
+    expect(strip()).toBeTruthy()
+    expect(groups()).toEqual([
+      ['data', ['Data', 'Overview', 'Tasks', 'Runs']],
+      ['results', ['Results', 'Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity']],
+      ['analysis', ['Analysis', 'Questions', 'Trajectory features', 'Sentinel', 'Report']],
+    ])
+    expect(strip().querySelector('[data-el~="outline-overview"]').getAttribute('aria-current')).toBe('page')
+    const line = document.querySelector('[data-el="not-in-workspace"]')
+    expect(line.textContent).toMatch(/^Not in a workspace/)
+    expect(line.querySelector('[data-el="nav-save-workspace"]').textContent).toBe('Save as a workspace')
+  })
+  it('each page of the strip opens in one click, for the same dataset, still with no workspace', () => {
+    renderRig(`#/rig/tasks:${MINI}`)
+    for (const [el, want] of [['outline-features', `an:${MINI}:features`], ['nav-sentinel', 'sentinel'], ['outline-report', `an:${MINI}:report`], ['nav-runs', `field:${MINI}`]]) {
+      act(() => { fireEvent.click(strip().querySelector(`[data-el~="${el}"]`)) })
+      expect(shown().startsWith(want), `${el}: ${shown()}`).toBe(true)
+      expect(parseHash(location.hash).w).toBeFalsy()
+    }
+  })
+  it('the load door\'s dataset link opens the dataset with its strip', () => {
+    renderRig('#/rig/new:load')
+    act(() => { fireEvent.click(document.querySelector('[data-row="mini"] [data-el~="dataset-open"]')) })
+    expect(shown()).toBe(`ds:${MINI}`)
+    expect(strip()).toBeTruthy()
+    expect(strip().querySelector('[data-el~="nav-tasks"]')).toBeTruthy()
+  })
+  it('a page about no dataset, or a shared page, draws no strip', () => {
+    for (const spec of ['workspaces', 'new:load', 'harnesses', 'settings', 'guide:learn', 'start']) {
+      renderRig(`#/rig/${spec}`)
+      expect(strip(), spec).toBeNull()
+      resetRig()
+    }
+  })
+})
+
+/** What the tour lights for a step: the first alternative of each spot that matches a shown element (Tour.firstMatch). */
+const lit = (step, ctx) => (typeof step.spots === 'function' ? step.spots(ctx) : step.spots).map((alts) => alts.find((sel) => [...document.querySelectorAll(sel)].some(isShown)) || null)
+const STEP = (id) => TOUR_STEPS.find((s) => s.id === id)
+const CTX = { dir: MINI, model: 'acme/alpha-1', harness: 'baseline' }
+
+describe('the first-visit tour lights the strip', () => {
+  it('with no workspace: step 4 lights Tasks and Runs, step 6 the matrix and the Results pages, never "Not in a workspace"', () => {
+    renderRig(`#/rig/ds:${MINI}`)
+    expect(lit(STEP('tasks-runs'), CTX)).toEqual(['[data-tour="nav-tasks"],[data-tour="nav-runs"]'])
+    resetRig()
+    renderRig(`#/rig/an:${MINI}:family:alpha-1:baseline`)
+    const six = lit(STEP('analysis'), CTX)
+    expect(six[1]).toBe('[data-kids="results"]')
+    for (const step of TOUR_STEPS) {
+      const spots = typeof step.spots === 'function' ? step.spots(CTX) : step.spots
+      for (const alts of spots) expect(alts.join(' '), step.id).not.toContain('not-in-workspace')
+    }
+  })
+  it('with a workspace open: the same parts', async () => {
+    const srv = workspaceServer({ [MINI]: { runs: 16 } })
+    const w = srv.add(MINI, 'Mini study')
+    renderRig(`#/rig/ds:${MINI}?w=${w.id}`, { data: rigFixture(), fetchImpl: srv.fetch })
+    await waitFor(() => expect(document.querySelector('[data-el="workspace-tab"]')).toBeTruthy())
+    expect(lit(STEP('tasks-runs'), CTX)).toEqual(['[data-tour="nav-tasks"],[data-tour="nav-runs"]'])
+  })
+})

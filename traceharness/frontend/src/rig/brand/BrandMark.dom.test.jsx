@@ -65,7 +65,7 @@ describe('EntityDot and EntityName carry the logo beside the dot', () => {
     const { container } = render(<b><EntityName kind="model" id="qwen/qwen9-1b" name="qwen9-1b" /></b>)
     const dot = container.querySelector('.rg-ent')
     const logo = container.querySelector('.rg-logo')
-    expect(dot.dataset.tone).toMatch(/^em-\d$/)
+    expect(dot.dataset.tone).toMatch(/^em-\d+$/)
     expect(dot.nextElementSibling).toBe(logo)
     expect(logo.dataset.brand).toBe('qwen')
     expect(exposed(logo)).toEqual(DECORATIVE)

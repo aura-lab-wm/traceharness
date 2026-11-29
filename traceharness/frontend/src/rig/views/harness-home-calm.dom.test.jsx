@@ -23,6 +23,8 @@ function local() {
   return { fetchImpl }
 }
 const box = () => document.querySelector('[data-el~="prompt-editor"]')
+// what a closed <details> folds away in a browser (jsdom still draws it)
+const folded = (el) => !!el.closest('details:not([open])')
 
 describe('Harnesses home: one toolbar for the end actions', () => {
   it('on One run, Review run, Run and Save harness are one toolbar; the header holds no second Save', async () => {
@@ -41,7 +43,7 @@ describe('Harnesses home: one toolbar for the end actions', () => {
 })
 
 describe('Harnesses home: the prompt behind "Edit prompt"', () => {
-  it('closed at first, its summary shows the first line; the tools and the editor are inside', async () => {
+  it('closed at first, its summary shows the first line; the editor is inside, the tools above it', async () => {
     renderRig('#/rig/harnesses', local())
     await waitFor(() => expect(box()).toBeTruthy())
     expect(box().tagName).toBe('DETAILS')
@@ -49,12 +51,44 @@ describe('Harnesses home: the prompt behind "Edit prompt"', () => {
     const summary = box().querySelector('summary')
     const first = blocksFromAnswers().find((x) => x.type === 'prompt').text.split('\n')[0]
     expect(summary.querySelector('[data-el~="prompt-preview"]').textContent).toBe(first)
+    // the line is cut to one row: its whole text is the hint
+    expect(summary.querySelector('[data-el~="prompt-preview"]').getAttribute('data-hint')).toBe(first)
     expect(summary.textContent).toContain('Edit prompt')
-    expect(within(box()).getByRole('toolbar', { name: 'Prompt tools' })).toBeTruthy()
+    expect(folded(screen.getByRole('toolbar', { name: 'Prompt tools' }))).toBe(false)
     expect(within(box()).getByRole('textbox', { name: 'Prompt' })).toBeTruthy()
     act(() => { box().open = true; fireEvent(box(), new Event('toggle')) })
     expect(box().open).toBe(true)
     expect(box().querySelector('summary').textContent).toContain('Close the editor')
+  })
+  // these were plain buttons before; a closed editor must not hide them
+  it('with the editor closed, Guide me and Advanced settings show, and Guide me opens its six questions', async () => {
+    renderRig('#/rig/harnesses', local())
+    await waitFor(() => expect(box()).toBeTruthy())
+    expect(box().open).toBe(false)
+    expect(folded(screen.getByRole('textbox', { name: 'Prompt' }))).toBe(true)
+    for (const name of ['Guide me', 'Advanced settings']) expect(folded(screen.getByRole('button', { name })), name).toBe(false)
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Guide me' })) })
+    expect(within(screen.getByRole('region', { name: 'Guided harness setup' })).getAllByRole('group')).toHaveLength(6)
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Advanced settings' })) })
+    expect(screen.getByRole('region', { name: 'Advanced harness settings' })).toBeTruthy()
+  })
+  it('Expand editor, on screen with the editor closed, opens it expanded, even after the reader closed it', async () => {
+    renderRig('#/rig/harnesses', local())
+    await waitFor(() => expect(box()).toBeTruthy())
+    act(() => { box().open = true; fireEvent(box(), new Event('toggle')) })
+    act(() => { box().open = false; fireEvent(box(), new Event('toggle')) })
+    expect(box().open).toBe(false)
+    const expand = screen.getByRole('button', { name: 'Expand editor' })
+    expect(folded(expand)).toBe(false)
+    act(() => { fireEvent.click(expand) })
+    expect(box().open).toBe(true)
+    expect(screen.getByRole('button', { name: 'Reduce editor' }).getAttribute('aria-expanded')).toBe('true')
+  })
+  it('on a fixed preset, Customize tools and limits shows with the editor closed', async () => {
+    renderRig('#/rig/harnesses:fixed:codex', local())
+    const customize = await screen.findByRole('button', { name: 'Customize tools and limits' })
+    expect(box().open).toBe(false)
+    expect(folded(customize)).toBe(false)
   })
   it('opens by itself in Advanced settings', async () => {
     renderRig('#/rig/blocks:customize', local())

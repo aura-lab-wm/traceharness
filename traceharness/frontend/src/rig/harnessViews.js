@@ -10,7 +10,7 @@ export const HARNESS_VIEWS = [
   { id: 'experiments', label: 'Experiments' },
   { id: 'versions', label: 'Saved versions' },
   { id: 'file', label: 'Configuration file' },
-  { id: 'runs', label: 'Recent runs' },
+  { id: 'runs', label: 'Runner jobs' },
 ]
 const IDS = new Set(HARNESS_VIEWS.map((v) => v.id))
 
@@ -47,9 +47,9 @@ export function docKey(spec) {
 }
 
 /** The one-shot directives a Harnesses link may carry before its view and origin: json, customize,
- *  guided, custom, fixed[:<card>], saved:<id>, fork:<id>. The page applies one when it opens; it is not
- *  part of which page is open. */
-const DIRECTIVE_ARITY = { json: 0, customize: 0, guided: 0, custom: 0, fixed: 1, saved: 1, fork: 1 }
+ *  guided, custom, plan (Run setup brought into view), fixed[:<card>], saved:<id>, fork:<id>. The page applies one
+ *  when it opens; it is not part of which page is open. */
+const DIRECTIVE_ARITY = { json: 0, customize: 0, guided: 0, custom: 0, plan: 0, fixed: 1, saved: 1, fork: 1 }
 /** The Harnesses args without their one-shot directive (args[0], and its value), keeping view and origin. */
 export function withoutDirective(args = []) {
   const n = DIRECTIVE_ARITY[args[0]]
@@ -59,6 +59,7 @@ export function withoutDirective(args = []) {
 const originArgs = (args = []) => { const at = args.lastIndexOf('from'); return at >= 0 && args[at + 1] ? ['from', args[at + 1]] : [] }
 const chainOf = (s) => (s.indexOf('~') < 0 ? '' : s.slice(s.indexOf('~')))
 const shortModel = (m) => (String(m ?? '').includes('/') ? String(m).split('/').slice(1).join('/') : String(m ?? ''))
+const GRID_TABS = new Set(['family', 'delta', 'fit'])
 /** Where a page that names a condition keeps its model: the argument index. */
 const MODEL_AT = Object.freeze({ ds: 1, an: 2, tasks: 1, task: 1, lanes: 1, field: 1 })
 const withShortModel = (kind, args) => {
@@ -86,6 +87,8 @@ export function mountKey(spec) {
   // a condition's Tasks page across its "better / worse than" filter and its spread order
   if (kind === 'field') return makeSpec('field', args[0]) + chain
   if (kind === 'tasks') return makeSpec('tasks', ...args.slice(0, 3)) + chain
+  // the grid, the baseline comparison and the fit are the three tabs of one Model × harness page
+  if (kind === 'an' && GRID_TABS.has(args[1] || 'family')) return docKey(makeSpec('an', args[0], 'family', ...args.slice(2)) + chain)
   if (MODEL_AT[kind] != null) return docKey(makeSpec(kind, ...args) + chain)
   return docKey(s)
 }

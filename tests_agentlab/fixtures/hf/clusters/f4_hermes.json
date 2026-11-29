@@ -1,0 +1,46 @@
+{
+ "source": "NousResearch/hermes-function-calling-v1, first two rows (system and user text cut)",
+ "license": "apache-2.0",
+ "rows": [
+  {
+   "id": "85f6c398-69c7-4df2-aed1-29d614a93a26",
+   "conversations": [
+    {
+     "from": "system",
+     "value": "You are a function calling AI model. You are provided with function signatures within <tools> </tools> XML tags. You may call one or more functions to assist with the user query. Don't make assumption…"
+    },
+    {
+     "from": "human",
+     "value": "I've recently installed a new security system at my home, and I want to ensure everything is functioning as it should. Specifically, I'd like to start by checking the live feed from the camera located…"
+    },
+    {
+     "from": "gpt",
+     "value": "<tool_call>\n{\"name\": \"get_camera_live_feed\", \"arguments\": {\"camera_id\": \"front_door\", \"stream_quality\": \"1080p\"}}\n</tool_call>\n<tool_call>\n{\"name\": \"record_camera_feed\", \"arguments\": {\"camera_id\": \"front_door\", \"duration\": 30}}\n</tool_call>\n<tool_call>\n{\"name\": \"get_recorded_feed\", \"arguments\": {\"camera_id\": \"front_garden\", \"start_time\": \"2023-04-22T15:00:00Z\", \"end_time\": \"2023-04-22T17:00:00Z\"}}\n</tool_call>\n"
+    }
+   ],
+   "category": "IoT and Home Automation",
+   "subcategory": "Security Camera Management",
+   "task": "View and Manage Security Camera Feeds"
+  },
+  {
+   "id": "89ef3c87-66bd-46ee-9297-15398fd9a235",
+   "conversations": [
+    {
+     "from": "system",
+     "value": "You are a function calling AI model. You are provided with function signatures within <tools> </tools> XML tags. You may call one or more functions to assist with the user query. Don't make assumption…"
+    },
+    {
+     "from": "human",
+     "value": "I've recently equipped my home with various smart devices to enhance my living experience. The products I've chosen include Philips Hue smart bulbs, a Nest Thermostat, and an Arlo Pro 3 security camer…"
+    },
+    {
+     "from": "gpt",
+     "value": "<tool_call>\n{\"name\": \"initialize_smart_home_system\", \"arguments\": {\"device_list\": [\"Philips Hue smart bulbs\", \"Nest Thermostat\", \"Arlo Pro 3 security camera\"]}}\n</tool_call>\n<tool_call>\n{\"name\": \"create_device_group\", \"arguments\": {\"group_name\": \"Main Control Group\", \"devices\": [\"Philips Hue smart bulbs\", \"Nest Thermostat\", \"Arlo Pro 3 security camera\"]}}\n</tool_call>\n"
+    }
+   ],
+   "category": "IoT and Home Automation",
+   "subcategory": "Smart Home Setup",
+   "task": "Set Up a Smart Home System"
+  }
+ ]
+}

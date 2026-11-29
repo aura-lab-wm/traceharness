@@ -19,6 +19,8 @@
              lab=1|0                         one-shot Student Lab override (applied, then persisted by RigApp)
              sel=<kind>[:<arg>...]           what is selected in the focused tab (a matrix cell, a column):
                                              the inspector shows it; args escaped like spec args
+             w=w-<12 hex>                    the saved workspace in focus (workspaces.js); a hash without it
+                                             is the console as it always was
 
    Spec      <kind>[:<arg>...][~<chain>]
              args are colon-separated and escaped with encArg() (only % : | + ? & # ~ = ! and
@@ -50,10 +52,13 @@ export const DEFAULT_STATE = Object.freeze({
   lab: null,
   max: false,
   sel: null,
+  w: null,
 })
 
 const ESC = /[%:|+?&#~=!\s]/g
 const SEL = /^[a-z]+(?::[^&#?|+\s]*)*$/
+/** A workspace id as the server makes it (backend/workspaces_api.py ID_RE). */
+export const WS_ID = /^w-[0-9a-f]{12}$/
 /** Escape one spec argument. Only the characters the grammar uses are escaped. */
 export const encArg = (s) => String(s ?? '').replace(ESC, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'))
 /** Undo encArg (and any other %XX a pasted link carries). Never throws. */
@@ -146,6 +151,7 @@ export function parseHash(hash) {
     lab: q.lab === '1' ? true : q.lab === '0' ? false : null,
     max: q.max === '1',
     sel: q.sel && SEL.test(q.sel) ? q.sel : null,
+    w: q.w && WS_ID.test(q.w) ? q.w : null,
   }
 }
 
@@ -166,6 +172,7 @@ export function toHash(state) {
   if (s.lab === false) q.push('lab=0')
   if (s.max) q.push('max=1')
   if (s.sel) q.push('sel=' + s.sel)
+  if (s.w && WS_ID.test(s.w)) q.push('w=' + s.w)
   return '#/rig/' + path + (q.length ? '?' + q.join('&') : '')
 }
 

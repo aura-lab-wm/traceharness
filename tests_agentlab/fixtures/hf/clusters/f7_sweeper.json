@@ -1,0 +1,212 @@
+{
+ "source": "zlab-princeton/SWEeper-Bench-traces, one run (trajectory.jsonl events with text cut, metadata.json fields)",
+ "license": "cc-by-4.0",
+ "rows": [
+  {
+   "events": [
+    {
+     "type": "thread.started",
+     "thread_id": "01a0da6b-dfe5-77b3-9571-f7a3eedab9b2"
+    },
+    {
+     "type": "turn.started"
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_0",
+      "type": "agent_message",
+      "text": "I’m connecting to the provided browser session and will perform the workflow through the visible admin UI only."
+     }
+    },
+    {
+     "type": "item.started",
+     "item": {
+      "id": "item_1",
+      "type": "command_execution",
+      "command": "/bin/bash -lc \"python - <<'PY'\nimport asyncio, json\nfrom playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeoutError\n\nCDP = 'http://127.0.0.1:57367'\nBASE = 'http://127.0.0.1:1…",
+      "aggregated_output": "",
+      "exit_code": null,
+      "status": "in_progress"
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_1",
+      "type": "command_execution",
+      "command": "/bin/bash -lc \"python - <<'PY'\nimport asyncio, json\nfrom playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeoutError\n\nCDP = 'http://127.0.0.1:57367'\nBASE = 'http://127.0.0.1:1…",
+      "aggregated_output": "Traceback (most recent call last):\n  File \"<stdin>\", line 139, in <module>\n  File \"/usr/local/lib/python3.12/asyncio/runners.py\", line 195, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^…",
+      "exit_code": 1,
+      "status": "failed"
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_2",
+      "type": "agent_message",
+      "text": "The first browser script did not return observations, so I’m retrying the same visible workflow with explicit step logging to distinguish a slow page from a browser connection issue."
+     }
+    },
+    {
+     "type": "item.started",
+     "item": {
+      "id": "item_3",
+      "type": "command_execution",
+      "command": "/bin/bash -lc \"python - <<'PY'\nimport asyncio, json, traceback\nfrom playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeoutError\n\nasync def main():\n    async with async_playwri…",
+      "aggregated_output": "",
+      "exit_code": null,
+      "status": "in_progress"
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_3",
+      "type": "command_execution",
+      "command": "/bin/bash -lc \"python - <<'PY'\nimport asyncio, json, traceback\nfrom playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeoutError\n\nasync def main():\n    async with async_playwri…",
+      "aggregated_output": "connecting\nconnected\npage http://127.0.0.1:13200/index.php/admin/extend/variables/edit/custom_greeting\ngoto login http://127.0.0.1:13200/index.php/admin/panel\nERROR TimeoutError('Page.wait_for_selecto…",
+      "exit_code": 0,
+      "status": "completed"
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_4",
+      "type": "agent_message",
+      "text": "The session is authenticated and already at the greeting edit screen (the login URL redirected to the admin panel), indicating the initial attempt completed login before its output stalled. I’m contin…"
+     }
+    },
+    {
+     "type": "item.started",
+     "item": {
+      "id": "item_5",
+      "type": "command_execution",
+      "command": "/bin/bash -lc \"python - <<'PY'\nimport asyncio, json, traceback\nfrom playwright.async_api import async_playwright\n\nBASE='http://127.0.0.1:13200'\nasync def main():\n  async with async_playwright() as p:\n…",
+      "aggregated_output": "",
+      "exit_code": null,
+      "status": "in_progress"
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_5",
+      "type": "command_execution",
+      "command": "/bin/bash -lc \"python - <<'PY'\nimport asyncio, json, traceback\nfrom playwright.async_api import async_playwright\n\nBASE='http://127.0.0.1:13200'\nasync def main():\n  async with async_playwright() as p:\n…",
+      "aggregated_output": "Traceback (most recent call last):\n  File \"<stdin>\", line 31, in <module>\n  File \"/usr/local/lib/python3.12/asyncio/runners.py\", line 195, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^…",
+      "exit_code": 1,
+      "status": "failed"
+     }
+    },
+    {
+     "type": "item.started",
+     "item": {
+      "id": "item_6",
+      "type": "command_execution",
+      "command": "/bin/bash -lc \"python - <<'PY'\nimport asyncio, traceback\nfrom playwright.async_api import async_playwright\nBASE='http://127.0.0.1:13200'\nasync def main():\n async with async_playwright() as p:\n  b=awai…",
+      "aggregated_output": "",
+      "exit_code": null,
+      "status": "in_progress"
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_6",
+      "type": "command_execution",
+      "command": "/bin/bash -lc \"python - <<'PY'\nimport asyncio, traceback\nfrom playwright.async_api import async_playwright\nBASE='http://127.0.0.1:13200'\nasync def main():\n async with async_playwright() as p:\n  b=awai…",
+      "aggregated_output": "CURRENT http://127.0.0.1:13200/index.php/admin/extend/variables/edit/custom_greeting\nBODY Anchor CMS\nPosts\nComments\nPages\nCategories\nUsers\nExtend\nLogout\nVisit your site\nEditing variable “greeting”\n\nNa…",
+      "exit_code": 0,
+      "status": "completed"
+     }
+    },
+    {
+     "type": "item.started",
+     "item": {
+      "id": "item_7",
+      "type": "command_execution",
+      "command": "/bin/bash -lc \"python - <<'PY'\nimport asyncio, json\nfrom playwright.async_api import async_playwright\nasync def main():\n async with async_playwright() as p:\n  b=await p.chromium.connect_over_cdp('ws:/…",
+      "aggregated_output": "",
+      "exit_code": null,
+      "status": "in_progress"
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_7",
+      "type": "command_execution",
+      "command": "/bin/bash -lc \"python - <<'PY'\nimport asyncio, json\nfrom playwright.async_api import async_playwright\nasync def main():\n async with async_playwright() as p:\n  b=await p.chromium.connect_over_cdp('ws:/…",
+      "aggregated_output": "{\"url\": \"http://127.0.0.1:13200/index.php/admin/extend/variables/edit/custom_greeting\", \"name\": \"greeting\", \"value\": \"Hello Anchor\"}\n",
+      "exit_code": 0,
+      "status": "completed"
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_8",
+      "type": "agent_message",
+      "text": "The edit form is correctly reachable and shows Name `greeting` with the seeded Value `Hello Anchor`. I’m now completing the update using the form’s actual controls, then reopening the same edit URL fo…"
+     }
+    },
+    {
+     "type": "item.started",
+     "item": {
+      "id": "item_9",
+      "type": "command_execution",
+      "command": "/bin/bash -lc \"python - <<'PY'\nimport asyncio, json\nfrom playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeoutError\n\nCDP='ws://127.0.0.1:57367/devtools/browser/ebfbb9d1-efbc-…",
+      "aggregated_output": "",
+      "exit_code": null,
+      "status": "in_progress"
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_9",
+      "type": "command_execution",
+      "command": "/bin/bash -lc \"python - <<'PY'\nimport asyncio, json\nfrom playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeoutError\n\nCDP='ws://127.0.0.1:57367/devtools/browser/ebfbb9d1-efbc-…",
+      "aggregated_output": "{\"result\": \"pass\", \"substeps\": [{\"step\": \"login form\", \"result\": \"pass\", \"reason\": \"Visible Username and Password fields with styled admin chrome.\"}, {\"step\": \"login\", \"result\": \"pass\", \"reason\": \"Adm…",
+      "exit_code": 0,
+      "status": "completed"
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_10",
+      "type": "agent_message",
+      "text": "{\"result\":\"pass\",\"substeps\":[{\"step\":\"login form\",\"result\":\"pass\",\"reason\":\"Visible Username and Password fields with styled admin chrome.\"},{\"step\":\"login\",\"result\":\"pass\",\"reason\":\"Admin UI loaded w…"
+     }
+    },
+    {
+     "type": "turn.completed",
+     "usage": {
+      "input_tokens": 118813,
+      "cached_input_tokens": 101206,
+      "cache_write_input_tokens": 17580,
+      "output_tokens": 7867,
+      "reasoning_output_tokens": 1512
+     }
+    }
+   ],
+   "metadata": {
+    "schema_version": "3",
+    "run_id": "c2be53c3-bb5d-5ee4-8aba-97fe329480bc",
+    "task_id": "sweeper-008",
+    "model": "gpt-5.6-luna",
+    "harness": "claude-code",
+    "effort": "xhigh",
+    "prediction_status": "completed",
+    "evaluation_status": "completed",
+    "target": "pass",
+    "preservation": "pass",
+    "overall": "pass"
+   }
+  }
+ ]
+}

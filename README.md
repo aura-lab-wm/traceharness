@@ -18,8 +18,10 @@
 
 ## The console
 
-The left list holds Home, Datasets, the pages of the dataset in focus (Overview, Tasks, Runs, Analysis), Harnesses and
-Add data. **Tour**, at the top right of every page, walks through that page. **Learn** has 14 short articles on reading
+You work in workspaces: one dataset each, with the pages you had open, the results you pinned and your notes, kept on
+this computer. The top bar holds My Workspaces, New workspace, Harnesses and Learn. New workspace loads data already on
+this computer, imports a dataset (a file or Hugging Face), or records a new session. Inside a workspace the pages sit
+under Data (Overview, Tasks, Runs), Results and Analysis. **Tour**, at the top right of every page, walks through that page. **Learn** has 14 short articles on reading
 runs and comparing harnesses, with figures drawn from the included runs, their sources and a short quiz.
 
 | | |
@@ -174,15 +176,17 @@ under `data/runner/quarantine/<job id>/`.
 
 ## Capture your coding-agent sessions
 
-Capture runs on your machine only: no account, no upload. It supports **Claude Code**, **Codex**, **agy** (Antigravity CLI), **Qwen Code**, and **Cursor**, reads only the folders you allow, and writes ledgers into the local console (**Add data › Session capture**).
+Capture runs on your machine only: no account, no upload. It reads **Claude Code**, **Codex**, **agy** (Antigravity CLI) and **Qwen Code** sessions in full (tool calls and results, tokens, cost, model, timestamps) and **Cursor** in part (messages and tool requests only: no tokens, cost, model or timestamps). It reads only the folders on your allow-list (`~/.traceharness/capture.json`), starts only after you type `yes` at a terminal (or pass `--yes`), and writes ledgers into the local console (**Add data › Session capture**). A live session is listed as an open run within a minute; a resumed session and a Claude Code subagent are linked to the run they belong to and counted once.
 
 ```bash
-traceharness capture --watch --path /path/to/session-directory      # follow sessions as they are written
+traceharness capture --allow-defaults --backfill                    # first time: every agent's usual folder, once
+traceharness capture --watch                                        # follow the allow-list as sessions are written
+traceharness capture --watch --path /path/to/session-directory      # or one folder
 traceharness capture export --out sessions.zip [--source codex] [--since 2026-11-01]
 traceharness capture import sessions.zip                            # on another machine (also: traceharness import sessions.zip)
 ```
 
-An export is one zip of the captured sessions, redacted (known key and token shapes, `Bearer` tokens, URL passwords, private keys, secret-looking values), with a `manifest.json` that records a SHA-256 for every file. Import checks every hash and refuses archives with unsafe names, links, oversize members or an unknown version; it writes nothing unless the whole archive verifies, and runs nothing from it. Redaction is pattern-based and cannot know every secret format, so read an export before you share it. See [`docs/CAPTURE.md`](docs/CAPTURE.md).
+An export is one zip of the captured sessions, redacted (known key and token shapes, `Bearer` tokens, URL passwords, private keys, secret-looking values), with a `manifest.json` that records a SHA-256 for every file. Import checks every hash and refuses archives with unsafe names, links, oversize members, an unknown version, or summaries, ledgers and index rows that do not agree; it writes nothing unless the whole archive verifies, runs nothing from it, and replaces a session you already have only with a copy that extends it (or with `--refresh`). Redaction is pattern-based and cannot know every secret format, so read an export before you share it. See [`docs/CAPTURE.md`](docs/CAPTURE.md).
 
 ## Let an agent drive the console (MCP)
 

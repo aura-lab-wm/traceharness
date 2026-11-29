@@ -5,10 +5,10 @@ import { makeSpec } from './route'
 import { short } from './data'
 
 export const OUTLINE = [
-  { id: 'overview', label: 'Overview', q: 'What stands out in this dataset?', kinds: ['ds', 'q'] },
+  { id: 'overview', label: 'Overview', q: 'What stands out in this dataset, and where did its runs come from?', kinds: ['ds', 'q'] },
   { id: 'tasks', label: 'Tasks', q: 'Which tasks are hard?', kinds: ['tasks', 'task'], el: 'nav-tasks' },
   { id: 'runs', label: 'Runs', q: 'What did each run do?', kinds: ['field', 'run', 'span', 'cmp', 'fork', 'paused'], el: 'nav-runs' },
-  { id: 'family', label: 'Family matrix', q: 'Which model and harness pass most often?', el: 'nav-analysis', rule: true },
+  { id: 'family', label: 'Model × harness', q: 'Which setup passes most, and what does the harness change?', el: 'nav-analysis', rule: true },
   { id: 'outcomes', label: 'Outcomes', q: 'How reliable is a pass?' },
   { id: 'tokens', label: 'Tokens', q: 'Where do the tokens go?' },
   { id: 'delta', label: 'Comparison', q: 'What did the harness change?' },

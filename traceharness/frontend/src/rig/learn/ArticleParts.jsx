@@ -47,7 +47,7 @@ export function Body({ items }) {
 function Missing({ names }) {
   if (!names.length) return null
   return (
-    <Note tone="amb" el="learn-missing"><div>{names.map((n, i) => <Fragment key={n}>{i ? ', ' : ''}<code className="rg-learn-code">{n}</code></Fragment>)} {names.length === 1 ? 'is' : 'are'} not on this computer, so the steps on it are not links. Add it in <Go link spec={SAMPLE} className="rg-tlink">Add data › Public sample</Go>.</div></Note>
+    <Note tone="amb" el="learn-missing"><div>{names.map((n, i) => <Fragment key={n}>{i ? ', ' : ''}<code className="rg-learn-code">{n}</code></Fragment>)} {names.length === 1 ? 'is' : 'are'} not on this computer, so the steps on it are not links. Add it in <Go link spec={SAMPLE} className="rg-tlink">New workspace › Import a dataset</Go>.</div></Note>
   )
 }
 

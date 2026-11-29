@@ -4,6 +4,7 @@
    pages' own tests use (analysis, workspace, recommend and harness-home tests).
    ==================================================================================== */
 import { rigFixture, MINI } from './rig-testing'
+import { workspaceServer } from './workspace-server'
 import { blocksFromAnswers } from '../src/rig/views/shallow-data'
 
 const M1 = 'acme/alpha-1'
@@ -86,4 +87,25 @@ export function recommendData() {
     size_advice: { detect_points: 10, alpha: 0.05, power: 0.8, tasks: 120, repeats: 1, baseline_pass_rate: 0.5, baseline_basis: 'assumed', repeats_reason: 'one run per task', arithmetic: 'n = 385 runs per condition' },
     considered: [{ id: 'a/alpha', title: 'Alpha', kind: 'benchmark', score: 7, excluded: false, rules: [] }, { id: 'c/gamma', title: 'Gamma', kind: 'benchmark', score: -150, excluded: true, rules: [] }],
   } }
+}
+
+const RUN0 = '20260101-000000-a00000'
+const WS_PINS = [
+  { id: `run:${RUN0}`, kind: 'run', label: 'run a00000 · t1', spec: `run:${RUN0}`, value: 'alpha-1 · baseline · passed', dir: MINI, run: RUN0, model: M1, harness: 'baseline' },
+  { id: `figure:${MINI}:fit`, kind: 'figure', label: 'Two-factor fit · mini', value: 'model 20% · harness 5%', spec: `an:${MINI}:fit`, dir: MINI },
+]
+/** mini with two saved workspaces for My Workspaces (the list as /api/workspaces gives it). */
+export function workspacesData() {
+  const f = rigFixture()
+  const row = (id, name, pins, notes, opened) => ({ id, name, dir: MINI, source: { kind: 'recorded', via: 'runner' }, created_at: '2026-01-01T09:00:00Z', opened_at: opened,
+    revision: 2, counts: { pins, notes, cards: 0 }, map: { cards: [], links: [], more: 0 }, dataset: { runs: 16, tasks: 2, models: 2, harnesses: 2 }, missing: false })
+  f['/workspaces'] = { workspaces: [row('w-0000000000a1', 'Study A', 2, 1, '2026-01-03T10:00:00Z'), row('w-0000000000a2', 'Study B', 0, 0, null)] }
+  return f
+}
+/** mini and a workspace on it with two pins and a note, served by the workspace store's stand-in: the canvas
+ *  opens with it in focus. */
+export function canvasData() {
+  const server = workspaceServer({ [MINI]: { runs: 16, tasks: 2, models: 2, harnesses: 2, source: { kind: 'recorded', via: 'runner' } } })
+  server.add(MINI, 'Study board', { pins: WS_PINS, notes: [{ id: 'n-1', text: 'baseline flips on t2', at: '2026-01-02T10:00:00Z', ref: null }] })
+  return { data: rigFixture(), fetchImpl: server.fetch }
 }

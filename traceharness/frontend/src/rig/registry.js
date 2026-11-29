@@ -41,6 +41,7 @@ import * as m_console from './views/console.jsx'
 import * as m_dataset from './views/dataset.jsx'
 import * as m_home from './views/home.jsx'
 import * as m_harness_composer from './views/harness-composer.jsx'
+import * as m_new from './views/new.jsx'
 import * as m_questions from './views/questions.jsx'
 import * as m_recommend from './views/recommend.jsx'
 import * as m_shallow_apply from './views/shallow-apply.jsx'
@@ -49,6 +50,7 @@ import * as m_shallow_wizard from './views/shallow-wizard.jsx'
 import * as m_start from './views/start.jsx'
 import * as m_trajectory from './views/trajectory.jsx'
 import * as m_workspace from './views/workspace.jsx'
+import * as m_workspaces from './views/workspaces.jsx'
 export const modules = {
   './views/_pending.jsx': m_pending,
   './views/agent.jsx': m_agent,
@@ -60,6 +62,7 @@ export const modules = {
   './views/dataset.jsx': m_dataset,
   './views/home.jsx': m_home,
   './views/harness-composer.jsx': m_harness_composer,
+  './views/new.jsx': m_new,
   './views/questions.jsx': m_questions,
   './views/recommend.jsx': m_recommend,
   './views/shallow-apply.jsx': m_shallow_apply,
@@ -68,6 +71,7 @@ export const modules = {
   './views/start.jsx': m_start,
   './views/trajectory.jsx': m_trajectory,
   './views/workspace.jsx': m_workspace,
+  './views/workspaces.jsx': m_workspaces,
 }
 
 export function buildRegistry(mods) {

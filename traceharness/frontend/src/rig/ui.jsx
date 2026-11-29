@@ -8,6 +8,7 @@ import { useRig, usePane } from './context'
 import { below } from './displayClasses'
 import { makeSpec, withChain, parseSpec } from './route'
 import { useCaseFile, togglePin } from './caseFile'
+import { useActiveWorkspace } from './workspaces'
 import { useDatasets, useDataset, useOutcomes, verdict, short, fmt, isFailureMode, resolveCondition } from './data'
 import { QUESTION_META } from './answers'
 
@@ -204,12 +205,13 @@ export function Seg({ options, value, onChange, label, el }) {
     </div>
   )
 }
-/** <SearchBox value onChange placeholder el id?/> — `/` focuses the first one in the focused doc. */
-export function SearchBox({ value, onChange, placeholder, el, id }) {
+/** <SearchBox value onChange placeholder el id? onEnter?/> — `/` focuses the first one in the focused doc; Enter calls onEnter. */
+export function SearchBox({ value, onChange, placeholder, el, id, onEnter }) {
+  const onKeyDown = onEnter ? (e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); onEnter() } } : undefined
   return (
     <label className="rg-search" data-el={el}>
       <span className="sr-only">{placeholder}</span><Icon name="search" size={14} />
-      <input className="rg-inp" id={id} type="search" value={value} placeholder={placeholder} autoComplete="off" onChange={(e) => onChange(e.target.value)} />
+      <input className="rg-inp" id={id} type="search" value={value} placeholder={placeholder} autoComplete="off" onChange={(e) => onChange(e.target.value)} onKeyDown={onKeyDown} />
       <Kbd>/</Kbd>
     </label>
   )
@@ -560,17 +562,35 @@ export function FailureSummary({ runs }) {
   return s ? <span className="rg-small rg-red-t" data-el="failure-summary">{s}</span> : null
 }
 
-/* ---------------------------------------------------------------- pin to case file */
-/** <PinButton item={{id, kind, label, spec, …}} compact?/> — toggles the item in the case file. */
-export function PinButton({ item, compact }) {
+/* ---------------------------------------------------------------- pin */
+/** Where a pin goes, in words: the canvas of the workspace in focus, else this browser's case file (no w=). */
+export function usePinWords() {
+  const ws = useActiveWorkspace()
+  const { setDock, openTab } = useRig()
+  const id = ws.id && ws.doc ? ws.id : null
+  return id
+    ? { place: 'this workspace’s canvas', hint: 'this workspace’s canvas', open: { label: 'Open the canvas', onClick: () => openTab(makeSpec('ws', id)) } }
+    : { place: 'the case file', hint: 'case file', open: { label: 'Open case file', onClick: () => setDock('case') } }
+}
+/** The toast after a pin or an unpin: a pin offers to open where it went. */
+export function usePinToast() {
+  const { toast } = useRig()
+  const w = usePinWords()
+  return (item, wasOn) => toast(wasOn ? `Unpinned ${item.label}` : `Pinned ${item.label} to ${w.place}`, wasOn ? null : w.open)
+}
+/** <PinButton item={{id, kind, label, spec, …}} compact?/> — pins the item to the workspace in focus (its canvas), or to
+ *  the case file when no workspace is in focus. */
+/** `text` names what the button pins beside the word ("Pin fit"), where two pins share one header. */
+export function PinButton({ item, compact, text }) {
   const items = useCaseFile()
   const on = items.some((x) => x.id === item.id)
-  const { toast, setDock } = useRig()
+  const words = usePinWords()
+  const said = usePinToast()
   return (
-    <button type="button" className={cx('rg-pin', on && 'on', compact && 'cmp')} aria-pressed={on} data-hint={on ? 'Unpin from case file' : 'Pin to case file'}
+    <button type="button" className={cx('rg-pin', on && 'on', compact && 'cmp')} aria-pressed={on} data-hint={on ? `Unpin from ${words.hint}` : `Pin to ${words.hint}`}
       aria-label={`${on ? 'Unpin' : 'Pin'} ${item.label}`}
-      onClick={(e) => { e.stopPropagation(); togglePin(item); toast(on ? `Unpinned ${item.label}` : `Pinned ${item.label} to the case file`, on ? null : { label: 'Open case file', onClick: () => setDock('case') }) }}>
-      <Icon name="pin" size={13} />{!compact && <span>{on ? 'Pinned' : 'Pin'}</span>}
+      onClick={(e) => { e.stopPropagation(); togglePin(item); said(item, on) }}>
+      <Icon name="pin" size={13} />{!compact && <span>{on ? 'Pinned' : 'Pin'}{text ? ` ${text}` : ''}</span>}
     </button>
   )
 }
@@ -598,10 +618,10 @@ export function AskingSentence({ dir, model, harness, plain, pooled }) {
 
 /* ---------------------------------------------------------------- demo data and empty states */
 /** <NoDataYet title? actions?>why</NoDataYet> — the empty state of a page that needs runs: says
- *  what to do next and links to Add data first, then any extra `actions` (NextSteps shape). */
+ *  what to do next and links to New workspace first, then any extra `actions` (NextSteps shape). */
 export function NoDataYet({ title = 'No runs here yet.', actions = [], el = 'empty-state', children }) {
   return (
-    <Empty title={title} el={el} actions={[{ label: 'Add data', spec: 'sources', primary: true }, ...actions]}>
+    <Empty title={title} el={el} actions={[{ label: 'New workspace', spec: 'new', primary: true }, ...actions]}>
       {children || 'Import a results folder, download a public sample or capture your own sessions, then come back here.'}
     </Empty>
   )

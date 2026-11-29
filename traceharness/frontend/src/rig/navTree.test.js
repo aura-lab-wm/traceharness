@@ -6,40 +6,45 @@ import { parseSpec } from './route'
 const ids = (m) => m.sections.map((s) => s.id)
 const kids = (m, id) => m.sections.find((s) => s.id === id).children.map((c) => c.id)
 const cond = { dir: 'mini', model: 'acme/beta-2', harness: 'terse' }
+const ws = { id: 'w-0123456789ab', name: 'Mini study', dir: 'mini' }
 
-describe('the left list: Home and the seven places', () => {
-  it('lists Home, then the seven places in order', () => {
-    expect(NAV.map((s) => s.label)).toEqual(['Home', 'Datasets', 'Overview', 'Tasks', 'Runs', 'Analysis', 'Harnesses', 'Add data'])
+describe('the left list: shared places, then the workspace in focus', () => {
+  it('lists My Workspaces and New workspace, the three groups of the workspace, then Harnesses, Learn and Settings', () => {
+    expect(NAV.map((s) => s.label)).toEqual(['My Workspaces', 'New workspace', 'Data', 'Results', 'Analysis', 'Harnesses', 'Learn', 'Settings'])
+    expect(NAV.filter((s) => s.dataset).map((s) => s.id)).toEqual(['data', 'results', 'analysis'])
   })
-  it('Analysis holds its question groups, Harnesses its Run and Make a harness groups', () => {
-    const an = NAV.find((s) => s.id === 'analysis')
-    expect(an.children.map((c) => [c.group || '', c.label])).toEqual([
-      ['', 'Questions'],
-      ['Which setup wins', 'Family matrix'], ['Which setup wins', 'Comparison'], ['Which setup wins', 'Experiment'],
-      ['Can I trust it', 'Outcomes'], ['Can I trust it', 'Judge & integrity'],
-      ['How runs behave', 'Tokens'], ['How runs behave', 'Trajectory features'], ['How runs behave', 'Sentinel'],
-      ['Write it up', 'Report'], ['Write it up', 'Run setup'],
-    ])
+  it('Data, Results and Analysis hold one job each', () => {
+    const rows = (id) => NAV.find((s) => s.id === id).children.map((c) => c.label)
+    expect(rows('data')).toEqual(['Overview', 'Tasks', 'Runs'])
+    expect(rows('results')).toEqual(['Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity'])
+    expect(rows('analysis')).toEqual(['Canvas', 'Questions', 'Trajectory features', 'Sentinel', 'Report'])
+  })
+  it('Harnesses holds Run (One run, Experiments, Runner jobs) and Make a harness; Run setup is no row of its own', () => {
     const h = NAV.find((s) => s.id === 'harnesses')
     expect(h.children.map((c) => [c.group, c.label])).toEqual([
-      ['Run', 'One run'], ['Run', 'Run setup'], ['Run', 'Experiments'], ['Run', 'Recent runs'],
+      ['Run', 'One run'], ['Run', 'Experiments'], ['Run', 'Runner jobs'],
       ['Make a harness', 'Minimal harness'], ['Make a harness', 'Fixed harnesses'], ['Make a harness', 'Build a harness'],
       ['Make a harness', 'One prompt, six shells'], ['Make a harness', 'Configuration file'], ['Make a harness', 'Saved versions'],
     ])
   })
-  it('keeps the old data-el ids so tours, tests and the handout still find the rows', () => {
+  it('no row is left for Add data, Results on disk, Datasets, the Map or the old Home', () => {
+    const labels = NAV.flatMap((s) => [s.label, ...s.children.map((c) => c.label)])
+    for (const gone of ['Add data', 'Import files', 'Public sample', 'Results on disk', 'Which benchmark?', 'Datasets', 'Map', 'Home', 'Run setup', 'Recent runs', 'Family matrix', 'Comparison', 'Experiment'])
+      expect(labels, gone).not.toContain(gone)
+  })
+  it('keeps the old data-el ids where the row still exists', () => {
     const m = navModel({ kind: 'an', args: ['mini', 'outcomes'], dir: 'mini', condition: cond })
-    const el = (id) => m.sections.find((s) => s.id === id).el
-    expect(el('overview')).toBe('outline-overview')
-    expect(el('tasks')).toBe('outline-tasks nav-tasks')
-    expect(el('runs')).toBe('outline-runs nav-runs')
-    expect(el('analysis')).toBe('nav-analysis')
-    expect(el('harnesses')).toBe('nav-harnesses')
-    expect(el('adddata')).toBe('nav-sources')
-    const an = m.sections.find((s) => s.id === 'analysis').children
-    expect(an.find((c) => c.id === 'family').el).toBe('outline-family')
-    expect(an.find((c) => c.id === 'sentinel').el).toBe('nav-sentinel')
-    expect(an.find((c) => c.id === 'setup').el).toBe('outline-setup')
+    const sec = (id) => m.sections.find((s) => s.id === id)
+    const kid = (s, id) => sec(s).children.find((c) => c.id === id).el
+    expect(kid('data', 'overview')).toBe('outline-overview')
+    expect(kid('data', 'tasks')).toBe('outline-tasks nav-tasks')
+    expect(kid('data', 'runs')).toBe('outline-runs nav-runs')
+    expect(sec('analysis').el).toBe('nav-analysis')
+    expect(sec('harnesses').el).toBe('nav-harnesses')
+    expect(kid('results', 'family')).toBe('outline-family')
+    expect(kid('analysis', 'sentinel')).toBe('nav-sentinel')
+    expect(kid('harnesses', 'runs')).toContain('nav-recent-runs')
+    expect(kid('harnesses', 'experiments')).toContain('nav-run-setup')
   })
 })
 
@@ -55,42 +60,58 @@ describe('every page has one home', () => {
   it('a kind with no home is caught (the check is not vacuous)', () => {
     expect(homeOf('no-such-kind', [])).toBeNull()
   })
-  it('each section owns the kinds that belong to it', () => {
+  it('each section owns the kinds and analysis views that belong to it', () => {
     const table = [
-      ['home', [], 'datasets'], ['canvas', [], 'datasets'],
-      ['ds', ['mini'], 'overview'],
-      ['tasks', ['mini'], 'tasks'], ['task', ['mini', 'm', 'h', 't1'], 'tasks'], ['lanes', ['mini', 'm', 'h', 't1'], 'tasks'],
-      ['field', ['mini'], 'runs'], ['run', ['a'], 'runs'], ['span', ['a', '1'], 'runs'], ['cmp', ['a', 'b'], 'runs'], ['fork', ['a'], 'runs'], ['paused', [], 'runs'],
-      ['q', ['mini'], 'analysis'], ['q', ['mini', 'grader'], 'analysis'], ['an', ['mini', 'family'], 'analysis'], ['an', ['mini', 'setup'], 'analysis'], ['sentinel', [], 'analysis'],
+      ['workspaces', [], 'workspaces'],
+      ['new', [], 'new'], ['new', ['import'], 'new'], ['home', [], 'new'], ['canvas', [], 'new'],
+      ['sources', [], 'new'], ['sources', ['sample'], 'new'], ['capture', [], 'new'], ['recommend', [], 'new'],
+      ['ds', ['mini'], 'data'], ['tasks', ['mini'], 'data'], ['task', ['mini', 'm', 'h', 't1'], 'data'], ['lanes', ['mini', 'm', 'h', 't1'], 'data'],
+      ['field', ['mini'], 'data'], ['run', ['a'], 'data'], ['span', ['a', '1'], 'data'], ['cmp', ['a', 'b'], 'data'], ['fork', ['a'], 'data'],
+      ['an', ['mini'], 'results'], ['an', ['mini', 'family'], 'results'], ['an', ['mini', 'delta'], 'results'], ['an', ['mini', 'fit'], 'results'],
+      ['an', ['mini', 'outcomes'], 'results'], ['an', ['mini', 'tokens'], 'results'], ['an', ['mini', 'judge'], 'results'],
+      ['ws', ['w-0123456789ab'], 'analysis'], ['q', ['mini'], 'analysis'], ['q', ['mini', 'grader'], 'analysis'], ['sentinel', [], 'analysis'],
+      ['an', ['mini', 'features'], 'analysis'], ['an', ['mini', 'report'], 'analysis'],
+      ['an', ['mini', 'setup'], 'harnesses'], ['paused', [], 'harnesses'],
       ['harnesses', [], 'harnesses'], ['shallowCards', [], 'harnesses'], ['shallowWizard', [], 'harnesses'], ['shallowApply', [], 'harnesses'], ['blocks', [], 'harnesses'], ['blocks', ['customize'], 'harnesses'],
-      ['sources', [], 'adddata'], ['sources', ['sample'], 'adddata'], ['capture', [], 'adddata'], ['recommend', [], 'adddata'],
+      ['guide', ['learn'], 'learn'], ['package', [], 'learn'], ['settings', [], 'settings'],
     ]
     for (const [kind, args, want] of table) expect(sectionOf(kind, args), `${kind}:${args.join(':')}`).toBe(want)
-    for (const kind of ['settings', 'guide', 'package']) expect(sectionOf(kind, []), kind).toBeNull()
+    expect(sectionOf('start', [])).toBeNull()
+    expect(homeOf('start', [])).toEqual({ frame: 'Help › About TraceHarness' })
+  })
+  it('the three views of Model × harness are one row', () => {
+    for (const v of ['family', 'delta', 'fit']) expect(homeOf('an', ['mini', v]), v).toEqual({ section: 'results', child: 'family' })
+    expect(homeOf('an', ['mini', 'setup'])).toEqual({ section: 'harnesses', child: 'experiments' })
+    expect(homeOf('ws', ['w-0123456789ab'])).toEqual({ section: 'analysis', child: 'canvas' })
+    expect(homeOf('paused', [])).toEqual({ section: 'harnesses', child: 'runs' })
   })
 })
 
 describe('the model the list draws', () => {
-  it('opens only the section of the page in view, and marks its child row', () => {
+  it('the three groups of the workspace are open; another section only while it holds the page', () => {
     const m = navModel({ kind: 'an', args: ['mini', 'outcomes', 'beta-2', 'terse'], dir: 'mini', condition: cond })
-    expect(ids(m)).toEqual(['start', 'datasets', 'overview', 'tasks', 'runs', 'analysis', 'harnesses', 'adddata'])
-    expect(m.sections.filter((s) => s.open).map((s) => s.id)).toEqual(['analysis'])
-    const an = m.sections.find((s) => s.id === 'analysis')
-    expect(an.has).toBe(true)
-    expect(an.on).toBe(false)       // the child row is the page; the section only contains it
-    expect(an.children.filter((c) => c.on).map((c) => c.id)).toEqual(['outcomes'])
+    expect(ids(m)).toEqual(['workspaces', 'new', 'data', 'results', 'analysis', 'harnesses', 'learn', 'settings'])
+    expect(m.sections.filter((s) => s.open).map((s) => s.id)).toEqual(['data', 'results', 'analysis'])
+    const r = m.sections.find((s) => s.id === 'results')
+    expect(r.has).toBe(true)
+    expect(r.on).toBe(false)       // the child row is the page; the section only contains it
+    expect(r.children.filter((c) => c.on).map((c) => c.id)).toEqual(['outcomes'])
+    const h = navModel({ kind: 'harnesses', args: ['view', 'runs'], dir: 'mini', condition: cond })
+    expect(h.sections.filter((s) => s.open).map((s) => s.id)).toEqual(['data', 'results', 'analysis', 'harnesses'])
   })
-  it('a section page without a child row is marked itself', () => {
-    const m = navModel({ kind: 'task', args: ['mini', 'm', 'h', 't1'], dir: 'mini', condition: cond })
-    expect(m.sections.filter((s) => s.on).map((s) => s.id)).toEqual(['tasks'])
-    expect(m.sections.filter((s) => s.open).map((s) => s.id)).toEqual([])
+  it('Comparison and Experiment mark the Model × harness row', () => {
+    for (const v of ['family', 'delta', 'fit']) {
+      const m = navModel({ kind: 'an', args: ['mini', v], dir: 'mini', condition: cond })
+      expect(m.sections.find((s) => s.id === 'results').children.filter((c) => c.on).map((c) => c.id), v).toEqual(['family'])
+    }
   })
-  it('a group the reader opened stays open on other pages', () => {
-    const m = navModel({ kind: 'ds', args: ['mini'], dir: 'mini', condition: cond, expanded: { harnesses: true } })
-    expect(m.sections.filter((s) => s.open).map((s) => s.id)).toEqual(['harnesses'])
-    expect(kids(m, 'harnesses')).toEqual(['one', 'setup', 'experiments', 'runs', 'minimal', 'fixed', 'build', 'six', 'file', 'versions'])
+  it('a group the reader closed stays closed, and still shows the row of the page in view', () => {
+    const m = navModel({ kind: 'an', args: ['mini', 'judge'], dir: 'mini', condition: cond, expanded: { results: false } })
+    const a = m.sections.find((s) => s.id === 'results')
+    expect(a.open).toBe(false)
+    expect(a.children.filter((c) => c.on).map((c) => c.id)).toEqual(['judge'])
   })
-  it('the Harnesses views each mark their own row; Customize marks One run', () => {
+  it('the Harnesses views each mark their own row; Customize marks One run; Run setup marks Experiments', () => {
     const on = (kind, args) => navModel({ kind, args, dir: 'mini', condition: cond }).sections.find((s) => s.id === 'harnesses').children.filter((c) => c.on).map((c) => c.id)
     expect(on('harnesses', [])).toEqual(['one'])
     expect(on('harnesses', ['view', 'experiments'])).toEqual(['experiments'])
@@ -102,47 +123,49 @@ describe('the model the list draws', () => {
     expect(on('blocks', [])).toEqual(['build'])
     expect(on('blocks', ['customize'])).toEqual(['one'])
     expect(on('shallowApply', [])).toEqual(['six'])
-  })
-  it('Run setup lives under Analysis (the handout path); the Harnesses row is a link to it', () => {
-    const m = navModel({ kind: 'an', args: ['mini', 'setup'], dir: 'mini', condition: cond })
-    const setupA = m.sections.find((s) => s.id === 'analysis').children.find((c) => c.id === 'setup')
-    expect(setupA.on).toBe(true)
-    const m2 = navModel({ kind: 'harnesses', args: [], dir: 'mini', condition: cond })
-    const setupH = m2.sections.find((s) => s.id === 'harnesses').children.find((c) => c.id === 'setup')
-    expect(setupH.link).toBe(true)
-    expect(setupH.spec).toBe(setupA.spec)
-    expect(setupH.spec).toBe('an:mini:setup:beta-2:terse')
+    expect(on('an', ['mini', 'setup'])).toEqual(['experiments'])
   })
   it('rows carry the dataset and condition in focus', () => {
-    const m = navModel({ kind: 'home', args: [], dir: 'mini', condition: cond, expanded: { analysis: true } })
+    const m = navModel({ kind: 'workspaces', args: [], dir: 'mini', condition: cond })
     const spec = (id) => m.sections.find((s) => s.id === id).spec
-    expect(spec('datasets')).toBe('home')
-    expect(spec('overview')).toBe('ds:mini:beta-2:terse')
-    expect(spec('tasks')).toBe('tasks:mini:beta-2:terse')
-    expect(spec('runs')).toBe('field:mini:acme/beta-2:terse')
+    expect(spec('workspaces')).toBe('workspaces')
+    expect(spec('new')).toBe('new')
+    expect(spec('data')).toBe('ds:mini:beta-2:terse')
+    expect(spec('results')).toBe('an:mini:family:beta-2:terse')
     expect(spec('analysis')).toBe('q:mini')
     expect(spec('harnesses')).toBe('harnesses')
-    expect(spec('adddata')).toBe('sources')
-    const an = Object.fromEntries(m.sections.find((s) => s.id === 'analysis').children.map((c) => [c.id, c.spec]))
-    expect(an.questions).toBe('q:mini')
-    expect(an.family).toBe('an:mini:family:beta-2:terse')
-    expect(an.sentinel).toBe('sentinel')
+    expect(spec('learn')).toBe('guide:learn')
+    expect(spec('settings')).toBe('settings')
+    const row = (s, id) => m.sections.find((x) => x.id === s).children.find((c) => c.id === id).spec
+    expect(row('data', 'overview')).toBe('ds:mini:beta-2:terse')
+    expect(row('data', 'tasks')).toBe('tasks:mini:beta-2:terse')
+    expect(row('data', 'runs')).toBe('field:mini:acme/beta-2:terse')
+    expect(row('results', 'family')).toBe('an:mini:family:beta-2:terse')
+    expect(row('results', 'judge')).toBe('an:mini:judge:beta-2:terse')
+    expect(row('analysis', 'questions')).toBe('q:mini')
+    expect(row('analysis', 'report')).toBe('an:mini:report:beta-2:terse')
+    expect(row('analysis', 'sentinel')).toBe('sentinel')
+    expect(row('harnesses', 'experiments')).toBe('harnesses:view:experiments')
+    expect(row('harnesses', 'runs')).toBe('harnesses:view:runs')
   })
-  it('with no dataset, dataset pages lead to Datasets and the Analysis pages that need one are not listed', () => {
-    const m = navModel({ kind: 'home', args: [], dir: null, condition: null, expanded: { analysis: true } })
-    expect(m.sections.find((s) => s.id === 'tasks').spec).toBe('home')
+  it('with a workspace in focus, Analysis opens its canvas and lists it first', () => {
+    const m = navModel({ kind: 'ds', args: ['mini'], dir: 'mini', condition: cond, workspace: ws })
+    const a = m.sections.find((s) => s.id === 'analysis')
+    expect(a.spec).toBe('ws:w-0123456789ab')
+    expect(kids(m, 'analysis')).toEqual(['canvas', 'questions', 'features', 'sentinel', 'report'])
+    expect(a.children[0].spec).toBe('ws:w-0123456789ab')
+    // without one there is no canvas to open
+    expect(kids(navModel({ kind: 'ds', args: ['mini'], dir: 'mini', condition: cond }), 'analysis')).toEqual(['questions', 'features', 'sentinel', 'report'])
+  })
+  it('with no dataset, the pages that need one are not listed and the groups lead to My Workspaces', () => {
+    const m = navModel({ kind: 'workspaces', args: [], dir: null, condition: null })
+    expect(m.sections.find((s) => s.id === 'data').spec).toBe('workspaces')
+    expect(kids(m, 'results')).toEqual([])
     expect(kids(m, 'analysis')).toEqual(['sentinel'])
-  })
-  it('the Datasets row opens Map; Add data lists its four ways and Which benchmark?', () => {
-    const m = navModel({ kind: 'home', args: [], dir: 'mini', condition: cond, expanded: { adddata: true } })
-    expect(m.sections.find((s) => s.id === 'datasets').children.map((c) => [c.id, c.label, c.spec])).toEqual([['map', 'Map', 'canvas']])
-    expect(m.sections.find((s) => s.id === 'adddata').children.map((c) => [c.label, c.spec])).toEqual([
-      ['Import files', 'sources'], ['Public sample', 'sources:sample'], ['Session capture', 'capture'], ['Results on disk', 'sources:disk'], ['Which benchmark?', 'recommend'],
-    ])
   })
   it('every row leads to a registered kind', () => {
     const kinds = new Set(listViews().map((v) => v.kind))
-    const m = navModel({ kind: 'home', args: [], dir: 'mini', condition: cond, expanded: { datasets: true, analysis: true, harnesses: true, adddata: true } })
+    const m = navModel({ kind: 'workspaces', args: [], dir: 'mini', condition: cond, workspace: ws, expanded: { harnesses: true } })
     for (const s of m.sections) {
       expect(kinds.has(parseSpec(s.spec).kind), s.id).toBe(true)
       for (const c of s.children) expect(kinds.has(parseSpec(c.spec).kind), `${s.id}/${c.id}`).toBe(true)
@@ -151,26 +174,19 @@ describe('the model the list draws', () => {
 })
 
 describe('old names stay findable', () => {
-  it('each renamed page keeps its old name as an alias that leads to the same page', () => {
+  it('each renamed or folded page keeps its old name as an alias that leads to the same page', () => {
     const olds = NAV_ALIASES.map((a) => a.old)
-    for (const old of ['Condition matrix', 'Matrix', 'Change vs baseline', 'Patterns', 'Model vs harness', 'Many runs', 'Set up a run', 'App copies', 'Build from blocks', 'Customize minimal harness', 'Trajectories', 'Trajectory explorer', 'Canvas', 'Answer 6 questions', 'App menu'])
+    for (const old of ['Condition matrix', 'Matrix', 'Family matrix', 'Comparison', 'Experiment', 'Change vs baseline', 'Patterns', 'Model vs harness', 'Many runs', 'Run setup', 'Recent runs', 'Set up a run', 'App copies', 'Build from blocks', 'Customize minimal harness', 'Trajectories', 'Trajectory explorer', 'Canvas', 'Answer 6 questions', 'App menu', 'Home', 'Datasets', 'Add data', 'Import files', 'Public sample', 'Results on disk', 'Which benchmark?'])
       expect(olds, old).toContain(old)
     for (const a of NAV_ALIASES) expect(a.now, a.old).toBeTruthy()
   })
   it('an alias names the page it leads to, by the name the page now uses', () => {
     const now = Object.fromEntries(NAV_ALIASES.map((a) => [a.old, a.now]))
-    expect(now['Condition matrix']).toBe('Family matrix')
+    expect(now['Condition matrix']).toBe('Model × harness')
     expect(now['Set up a run']).toBe('One run')
     expect(now['Customize minimal harness']).toBe('Advanced settings')
     expect(now.Canvas).toBe('Map')
-  })
-})
-
-describe('the reader\'s own choice', () => {
-  it('a section the reader closed stays closed, and still shows the row of the page in view', () => {
-    const m = navModel({ kind: 'an', args: ['mini', 'judge'], dir: 'mini', condition: cond, expanded: { analysis: false } })
-    const a = m.sections.find((s) => s.id === 'analysis')
-    expect(a.open).toBe(false)
-    expect(a.children.filter((c) => c.on).map((c) => c.id)).toEqual(['judge'])
+    expect(now['Results on disk']).toBe('New workspace › Load existing data')
+    expect(now['Recent runs']).toBe('Runner jobs')
   })
 })

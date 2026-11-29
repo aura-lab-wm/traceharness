@@ -212,7 +212,7 @@ describe('Buddy: "Open a dataset" on Datasets is where you are', () => {
     const b = screen.getByRole('button', { name: 'Open a dataset' })
     expect(b.getAttribute('aria-disabled')).toBeNull()
     act(() => { fireEvent.click(b) })
-    expect(tabsOf().flat()).toContain('home')
+    expect(tabsOf().flat()).toContain('new:load')
   })
 })
 
@@ -382,6 +382,6 @@ describe('Datasets: the open dataset\'s tag is a status, and the row\'s mouse ta
     link.addEventListener('click', spy)
     act(() => { fireEvent.click(tr.querySelector('[data-el="dataset-stats"]')) })
     expect(spy).toHaveBeenCalledTimes(1)
-    expect(location.hash).toBe('#/rig/home+!ds:mock_ctl')
+    expect(location.hash).toBe('#/rig/new:load+!ds:mock_ctl')
   })
 })

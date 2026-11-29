@@ -62,7 +62,7 @@ class Budget(unittest.TestCase):
     def test_one_cumulative_budget_counts_every_byte_read_from_the_network(self):
         hub = FakeHub(rows=[swe_row(i) for i in range(400)])
         t = Transport(hub)
-        run(hub, t)                                              # unconstrained: remember what an import costs
+        run(hub, t, n=40)                                        # unconstrained: remember what an import costs
         full = t.served
         self.assertGreater(len(t.sizes), 4)
         t2 = Transport(hub)
@@ -71,7 +71,7 @@ class Budget(unittest.TestCase):
         self.assertLess(max(t2.sizes or [0]), limit)
         with mock.patch.object(F, "MAX_BYTES", limit), mock.patch.object(F, "CHUNK", 512, create=True):
             with self.assertRaisesRegex(F.HFError, "200 MB"):
-                run(hub, t2)
+                run(hub, t2, n=40)
         self.assertLessEqual(t2.served, limit + 512)             # stopped while reading, not after
 
     def test_the_per_response_cap_still_holds(self):

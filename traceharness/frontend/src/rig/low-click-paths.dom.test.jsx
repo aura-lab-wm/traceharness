@@ -6,19 +6,17 @@ import { renderRig, resetRig, rigFixture } from '../../test/rig-testing'
 import { tok3Data, rid, TOK } from '../../test/token-fixture.js'
 
 afterEach(() => { resetRig(); vi.restoreAllMocks() })
-const nav = () => within(screen.getByRole('navigation', { name: 'Activity' }))
+const nav = () => within(screen.getByRole('navigation', { name: 'Main' }))
 const tick = (ms = 40) => act(() => new Promise((r) => setTimeout(r, ms)))
 
-describe('Add data › Session capture has one address', () => {
-  it('on sources:capture the left list marks Session capture, and its row is inert', () => {
-    renderRig('#/rig/sources:capture', { storage: { 'rig.nav': 'open' } })
-    const row = nav().getByRole('button', { name: 'Session capture' })
-    expect(row.getAttribute('aria-current')).toBe('page')
-    expect(row.getAttribute('aria-disabled')).toBe('true')
-    expect(nav().getByRole('button', { name: 'Import files' }).getAttribute('aria-current')).toBeNull()
-    const h0 = location.hash
+describe('Session capture has one address', () => {
+  it('on sources:capture the top bar marks New workspace, the place that holds it, and it opens New workspace', () => {
+    renderRig('#/rig/sources:capture')
+    const row = nav().getByRole('button', { name: 'New workspace' })
+    expect(row.getAttribute('aria-current')).toBe('location')
+    expect(row.getAttribute('aria-disabled')).toBeNull()
     act(() => { fireEvent.click(row) })
-    expect(location.hash).toBe(h0)
+    expect(document.querySelector('.rg-doc').dataset.spec).toBe('new')
   })
 })
 

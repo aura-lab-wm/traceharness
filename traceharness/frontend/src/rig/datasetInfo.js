@@ -18,6 +18,22 @@ export const KINDS = Object.freeze({
 })
 export const KIND_ORDER = Object.freeze(['recorded', 'imported', 'captured', 'public', 'demo', 'mock'])
 
+/** How the data got here: the one word every badge says, from the server's source_kind (dataset_meta.source_of). */
+export const HOW = Object.freeze({
+  recorded: { label: 'Recorded', what: 'Runs TraceHarness made with its own runner, mock agents included.' },
+  imported: { label: 'Imported', what: 'Runs brought in from a file or a public dataset; the source is named.' },
+  captured: { label: 'Captured', what: 'Your own coding-agent sessions, recorded on this computer.' },
+})
+export const HOW_ORDER = Object.freeze(['recorded', 'imported', 'captured'])
+/** 'recorded' | 'imported' | 'captured' for a dataset row; a row the server said nothing of falls back on its kind. */
+export function howOf(row) {
+  if (!row) return 'recorded'
+  if (own(HOW, row.sourceKind || '')) return row.sourceKind
+  return row.origin === 'captured' ? 'captured' : row.origin === 'imported' || row.origin === 'public' ? 'imported' : 'recorded'
+}
+/** What the dataset's kind adds beside that word, said after it ('Public', 'Demo', 'Mock'), or null. */
+export const kindNote = (row) => (row && ['public', 'demo', 'mock'].includes(row.origin) ? KINDS[row.origin].short : null)
+
 /** One sentence for "What is a dataset?" (also the glossary row `dataset`). */
 export const WHAT_IS_A_DATASET = 'A dataset is one folder of runs under data/runs: some models under some harnesses on some tasks, every run kept with its steps and grades.'
 
@@ -42,12 +58,12 @@ export function datasetFacts(r) {
 }
 
 const byDate = (a, b) => String(b.updated || '').localeCompare(String(a.updated || '')) || String(a.name).localeCompare(String(b.name))
-/** Datasets grouped by kind (KIND_ORDER), newest first inside a group: [{ kind, label, count, rows }]. */
+/** Datasets grouped by how the data got here (HOW_ORDER), newest first inside a group: [{ kind, label, count, rows }]. */
 export function groupDatasets(rows) {
   const out = []
-  for (const kind of KIND_ORDER) {
-    const list = (rows || []).filter((r) => (r.origin || 'recorded') === kind).sort(byDate)
-    if (list.length) out.push({ kind, label: KINDS[kind].label, count: list.length, rows: list })
+  for (const kind of HOW_ORDER) {
+    const list = (rows || []).filter((r) => howOf(r) === kind).sort(byDate)
+    if (list.length) out.push({ kind, label: HOW[kind].label, count: list.length, rows: list })
   }
   return out
 }
@@ -57,6 +73,20 @@ export function kindCounts(rows) {
   for (const r of rows || []) { const k = r.origin || 'recorded'; out[k] = (out[k] || 0) + 1 }
   return out
 }
+/** The kind chips of a dataset list, one definition for every list (Datasets, the load door): how the data got
+ *  here, as its badge says (Recorded always, Imported and Captured while some dataset is one), then what a kind adds
+ *  (Mock always, Public and Demo while there is one). [{ value, label, dot, test }] */
+export function kindFilters(rows) {
+  const all = rows || []
+  return [
+    ...HOW_ORDER.filter((k) => k === 'recorded' || all.some((r) => howOf(r) === k))
+      .map((k) => ({ value: k, label: HOW[k].label, dot: KINDS[k].dot, test: (r) => howOf(r) === k })),
+    ...['public', 'demo', 'mock'].filter((k) => k === 'mock' || all.some((r) => r.origin === k))
+      .map((k) => ({ value: k, label: KINDS[k].short, dot: KINDS[k].dot, test: (r) => (r.origin || r.kind) === k })),
+  ]
+}
+/** The badges present in a dataset list, in HOW_ORDER (all three before the list is known). */
+export const kindsHere = (rows) => (rows ? HOW_ORDER.filter((k) => rows.some((r) => howOf(r) === k)) : [...HOW_ORDER])
 /** Everything Find matches a dataset on, lower-cased. */
 export function datasetText(r) {
   const src = r.source || {}

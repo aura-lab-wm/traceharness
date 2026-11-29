@@ -28,12 +28,12 @@ describe('Outcomes', () => {
 })
 
 describe('Tasks', () => {
-  it('the key sits inside the task table; the eligibility line under it', () => {
+  it('the key sits inside the task table; the line to Results above it', () => {
     const { container } = renderRig('#/rig/tasks:mini:alpha-1:baseline', { data: rigFixture() })
     const table = el(container, 'task-outcome-table')
     expect(table.contains(el(container, 'task-legend'))).toBe(true)
-    const cov = el(container, 'repeat-coverage')
-    expect(table.compareDocumentPosition(cov) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const res = el(container, 'tasks-results')
+    expect(table.compareDocumentPosition(res) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
     expect(el(container, 'tasks-answer').textContent).not.toContain('graded by the hidden oracle')
   })
 })
@@ -64,12 +64,15 @@ describe('Overview', () => {
     act(() => { fireEvent.click(item) })
     expect(document.querySelector('.rg-doc').dataset.spec).toBe('q:mini')
   })
-  it('the unanswered questions, when there are any, come after the next tasks', () => {
+  it('the unanswered questions, when there are any, are a counted line in the findings after All findings', () => {
     const { container } = renderRig('#/rig/ds:mini:alpha-1:baseline', { data: rigFixture() })
-    const open = el(container, 'unanswered')
-    if (open) expect(el(container, 'where-to-look-next').compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const findings = el(container, 'findings')
-    expect(findings.querySelector('[data-el~="unanswered"]')).toBeNull()
+    const open = el(container, 'unanswered')
+    if (open) {
+      expect(findings.contains(open)).toBe(true)
+      expect(el(findings, 'collapsed-line').compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+    expect(findings.compareDocumentPosition(el(container, 'where-to-look-next')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
 

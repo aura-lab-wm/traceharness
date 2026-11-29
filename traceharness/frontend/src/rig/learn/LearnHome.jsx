@@ -96,7 +96,7 @@ export function LearnHome() {
           <section data-el="learn-datasets" className="rg-learn-small" aria-label="The example datasets">
             <h2 className="rg-learn-h">The example datasets</h2>
             <ul>{EXAMPLE_DATASETS.map((n) => <li key={n}><code className="rg-learn-code">{n}</code> — {here.has(n) ? 'on this computer' : 'not on this computer'}</li>)}</ul>
-            {EXAMPLE_DATASETS.some((n) => !here.has(n)) && <p>Steps on a dataset that is not here are shown without a link. Add one in <Go link spec={SAMPLE} className="rg-tlink">Add data › Public sample</Go>.</p>}
+            {EXAMPLE_DATASETS.some((n) => !here.has(n)) && <p>Steps on a dataset that is not here are shown without a link. Add one in <Go link spec={SAMPLE} className="rg-tlink">New workspace › Import a dataset</Go>.</p>}
           </section>
         )}
       </div>

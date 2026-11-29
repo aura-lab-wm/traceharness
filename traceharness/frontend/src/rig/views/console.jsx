@@ -895,7 +895,7 @@ export function StepDetail({ run, st, N, rows, conv, hasConv, raw, setRaw, price
             </p>
           )}
           <div className="rg-cx-h"><span className="t">Sent to the model ({st.n === 1 ? 'the task' : `output of step ${st.n - 1}`})</span>
-            <span className="mt">{slice && slice.sent.length ? `${plural(slice.sent.length, 'new message')} · ` : ''}{st.tokensIn != null ? `${int(st.tokensIn)} tokens in` : 'input tokens not recorded'} · <span data-el="step-cached">cached {cachedText(stepFacts(st.chat).cached, st.tokensIn)}</span></span></div>
+            <span className="mt">{slice && slice.sent.length ? `${plural(slice.sent.length, 'new message')} · ` : ''}{st.tokensIn != null ? `${int(st.tokensIn)} tokens in` : 'input tokens not recorded'} · <span data-el="step-cached">cached {cachedText(stepFacts(st.chat).cached, (st.chat && st.chat.prompt_tokens) ?? st.tokensIn)}</span></span></div>
           {!hasConv
             ? <p className="rg-cx-none" data-el="no-conversation"><b>No conversation captured.</b> This recording has no messages.json, so the prompt and replies were not saved as a conversation. The ledger still records every reply and tool call in order.</p>
             : !slice ? <p className="rg-cx-none">messages.json holds nothing for step {st.n}: it records {plural(replies, 'reply', 'replies')} for {plural(N, 'step')}.</p>

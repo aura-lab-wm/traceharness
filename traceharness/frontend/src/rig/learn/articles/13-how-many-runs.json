@@ -150,7 +150,7 @@
    "credit": "TraceHarness bundled data (AURA lab, William & Mary)."
   },
   "open": [
-   "Click the dataset name at the top of the left list and choose study_v04.",
+   "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
    "Click Analysis, then Run setup, and read the plan's estimate.",
    "Click Analysis, then Comparison, and read the gemini-2.5-flash-lite row."
   ],
@@ -170,7 +170,7 @@
  },
  "try_it": {
   "clicks": [
-   "Click the dataset name at the top of the left list and choose study_v04.",
+   "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
    "Click Analysis, then Run setup.",
    "Read the detectable value of the first plan. Then click Change the plan, raise Runs per task from 3 to 5, and read it again."
   ],

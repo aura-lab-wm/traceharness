@@ -51,14 +51,11 @@ describe('entity colours across pages', () => {
     expect(seen.model.length).toBeGreaterThanOrEqual(5)
     expect(seen.harness.length).toBeGreaterThanOrEqual(5)
   })
-  it('the Experiment grid marks its model rows and harness columns; the Map its model nodes', () => {
-    const f = rigFixture()
-    const X = f['/results/mini/experiment']
-    f['/results/mini/experiment'] = { ...X, a_key: 'model', b_key: 'harness_id', a_levels: [M1, 'acme/beta-2'], b_levels: ['baseline', 'terse'],
-      cells: [M1, 'acme/beta-2'].flatMap((a) => ['baseline', 'terse'].map((b) => ({ a, b, n: 4, pass1: 0.5, ci95: [0.2, 0.8] }))) }
-    const fit = renderRig('#/rig/an:mini:fit:alpha-1:baseline', { data: f }).container.querySelector('[data-el="cell-grid-ci"]')
-    expect(fit.querySelectorAll('thead .rg-ent.h')).toHaveLength(2)
-    expect(fit.querySelectorAll('tbody .rg-ent.m')).toHaveLength(2)
+  it('the Model × harness grid marks its model rows and harness columns; the Map its model nodes', () => {
+    // the fit's own condition grid is drawn only under a hold: unheld, the pass@1 grid is the one grid
+    const grid = renderRig('#/rig/an:mini:family:alpha-1:baseline').container.querySelector('[data-el="family-matrix"] table')
+    expect(grid.querySelectorAll('thead .rg-ent.h')).toHaveLength(2)
+    expect(grid.querySelectorAll('tbody .rg-ent.m')).toHaveLength(2)
     resetRig()
     const map = renderRig('#/rig/canvas').container.querySelector('[data-el="canvas"]')
     expect(map.querySelectorAll('.rg-ws-node .rg-ent.m').length).toBeGreaterThanOrEqual(1)
@@ -110,7 +107,7 @@ describe('entity colours across pages', () => {
     const [dm, dh] = ask.querySelectorAll('.rg-ent')
     expect(dm.classList.contains('m')).toBe(true)
     expect(dh.classList.contains('h')).toBe(true)
-    for (const d of [dm, dh]) { expect(d.getAttribute('aria-hidden')).toBe('true'); expect(d.textContent).toBe(''); expect(d.style.getPropertyValue('--rig-ent')).toMatch(/^var\(--rig-e[mh]-\d\)$/) }
+    for (const d of [dm, dh]) { expect(d.getAttribute('aria-hidden')).toBe('true'); expect(d.textContent).toBe(''); expect(d.style.getPropertyValue('--rig-ent')).toMatch(/^var\(--rig-e[mh]-\d+\)$/) }
     // the sentence reads as it did
     expect(ask.textContent).toMatch(/^Asking mini about alpha-1 under baseline, graded by the hidden oracle\./)
   })

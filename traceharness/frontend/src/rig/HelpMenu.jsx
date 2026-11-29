@@ -1,5 +1,6 @@
-/* Rig · HelpMenu.jsx — the "?" in the pane head: Guide me through this page, the tour, Learn (which
-   holds the reading guide and reference materials), Ask Buddy, the shortcut sheet and the voice tour.
+/* Rig · HelpMenu.jsx — the "?" in the top bar: Guide me through this page, the tour, Learn (which
+   holds the reading guide and reference materials), About TraceHarness (the old Home), Ask Buddy, the shortcut
+   sheet and the voice tour.
    The list is fixed to the window under its button, so nothing clips it. */
 import { useEffect, useId, useRef, useState } from 'react'
 import { Icon } from './ui'
@@ -7,11 +8,12 @@ import { Icon } from './ui'
 const cx = (...a) => a.filter(Boolean).join(' ')
 
 /** The Help items, shared by the sidebar menu and the phone's More menu. */
-export function helpItems({ onTour, onLearn, learnDesc, onKeys, onVoice, onPageGuide, onBuddy }) {
+export function helpItems({ onTour, onLearn, learnDesc, onKeys, onVoice, onPageGuide, onBuddy, onAbout }) {
   return [
     onPageGuide && { id: 'page', label: 'Guide me through this page', desc: 'A few steps over the parts of this page; you stay on it.', el: 'guide-me', run: onPageGuide },
     { id: 'tour', label: 'Take the tour', desc: 'Seven steps around the whole console, page by page.', run: onTour },
     onLearn && { id: 'learn', label: 'Learn', desc: learnDesc, run: onLearn },
+    onAbout && { id: 'about', label: 'About TraceHarness', desc: 'What it is for, a run phase by phase, and where to start.', el: 'help-about', run: onAbout },
     onBuddy && { id: 'buddy', label: 'Ask Buddy', desc: 'Ask a question about the data in front of you.', hint: 'J', el: 'buddy-launcher', run: onBuddy },
     { id: 'keys', label: 'Keyboard shortcuts', desc: 'Every key the console answers to.', hint: '?', run: onKeys },
     { id: 'voice', label: 'Voice tour', desc: 'Five narrated chapters, played over the real pages.', run: onVoice },
@@ -53,7 +55,7 @@ export default function HelpMenu({ items, on }) {
     <div className="rg-help" ref={root} onKeyDown={onKeyDown}>
       {/* on a Learn page (it lives in Help) a quiet mark, not the pressed fill, which reads as a control left on */}
       <button type="button" ref={button} className={cx('rg-tbtn', on && 'here')} data-el="nav-help" data-tour="help" aria-label="Help" aria-haspopup="menu"
-        aria-expanded={!!open} aria-controls={open ? id : undefined} aria-current={on ? 'page' : undefined} data-hint={`Help: guide me, tour, Learn, Buddy, shortcuts${on ? ' · Learn is open (it lives in Help)' : ''}`} onClick={toggle}>
+        aria-expanded={!!open} aria-controls={open ? id : undefined} aria-current={on ? 'page' : undefined} data-hint={`Help: guide me, tour, Learn, About, Buddy, shortcuts${on ? ' · About TraceHarness is open (it lives in Help)' : ''}`} onClick={toggle}>
         <Icon name="q" size={16} />
       </button>
       {open && (

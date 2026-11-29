@@ -4,7 +4,7 @@
    Layout answers to the CONTAINER the component sits in (a pane, a panel, a dialog), never to
    the viewport. Every class is `rg-*`; every value is a --rig-* token.
    ==================================================================================== */
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useRig, usePane } from './context'
 import './primitives.css'
 import { StatusIcon } from './StatusIcon'
@@ -12,6 +12,7 @@ import { makeSpec } from './route'
 import { findRunCached } from './data'
 import { pageArticles } from './learn/page-links'
 import { canSee } from './learn/gate'
+import { WorkspaceBadge } from './WorkspaceBadge'
 
 const cx = (...a) => a.filter(Boolean).join(' ')
 
@@ -62,7 +63,7 @@ export function Split({ side, children, sideWidth, collapse = 'md', end, even, f
  *  A level-1 header carries data-tour="page-header": the first-visit tour points at it. Under its title it
  *  says the page's 0.6.0 name when the page has one (the pane's `also`, navTree.alsoCalled), and the page's help
  *  line (PageHelp): the Learn articles that explain it. */
-export function PageHeader({ eyebrow, title, subtitle, context, meta, lede, primary, secondary, more, moreLabel = 'More', actions, level = 1, el, children }) {
+export function PageHeader({ eyebrow, title, subtitle, context, meta, lede, primary, secondary, more, moreLabel = 'More', actions, level = 1, el, badge = true, children }) {
   const { also } = usePane()
   const H = level === 2 ? 'h2' : 'h1'
   const outline = (secondary || []).filter(Boolean)
@@ -71,6 +72,7 @@ export function PageHeader({ eyebrow, title, subtitle, context, meta, lede, prim
   return (
     <header className={cx('rg-ph', level === 2 && 'rg-ph-sec')} data-el={el} data-tour={level === 2 ? undefined : 'page-header'}>
       <div className="rg-ph-main">
+        {level !== 2 && badge && <WorkspaceBadge numbers={badge === true ? undefined : badge} />}
         {eyebrow && <div className="rg-eyebrow">{eyebrow}</div>}
         <H className="rg-ph-title">{title}</H>
         {subtitle && <p className="rg-ph-sub">{subtitle}</p>}
@@ -244,11 +246,28 @@ function Action({ a, menu, className, onDone }) {
  *  skipped; with no item it renders nothing.
  *  Optional: `buttonLabel` (the trigger's accessible name, for an icon-only `label`), `buttonClassName`
  *  (default "rg-btn"; the shell passes its own ghost button classes), `caret={false}` (no ▾). */
+/** How far an open list must move sideways to sit inside the window, `margin` from each edge (0 when it does). */
+export function menuShift(rect, vw, margin = MENU_MARGIN) {
+  if (!rect || !vw) return 0
+  if (rect.left < margin) return Math.min(margin - rect.left, Math.max(0, vw - margin - rect.right))
+  if (rect.right > vw - margin) return Math.max(vw - margin - rect.right, margin - rect.left)
+  return 0
+}
+const MENU_MARGIN = 8
+
 export function Menu({ label = 'More', items, align = 'end', className, el, buttonLabel, buttonClassName = 'rg-btn', caret = true }) {
   const [open, setOpen] = useState(false)
+  const [shift, setShift] = useState(0)
   const root = useRef(null)
+  const listRef = useRef(null)
   const id = useId()
   const list = (items || []).filter(Boolean)
+  // a list anchored to a button near the edge (a header's actions wrapped under the title on a phone) moves in
+  useLayoutEffect(() => {
+    if (!open) { setShift(0); return }
+    const l = listRef.current
+    if (l && l.getBoundingClientRect) setShift(menuShift(l.getBoundingClientRect(), window.innerWidth))
+  }, [open])
   useEffect(() => {
     if (!open) return
     const first = root.current && root.current.querySelector('[role="menuitem"]:not(:disabled)')
@@ -271,7 +290,7 @@ export function Menu({ label = 'More', items, align = 'end', className, el, butt
   return (
     <span className={cx('rg-menu', align === 'start' && 'rg-menu-start', className)} ref={root} onKeyDown={onKeyDown} data-el={el}>
       <button type="button" className={buttonClassName} aria-label={buttonLabel} data-hint={buttonLabel} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>{label}{caret && <span className="rg-menu-caret" aria-hidden="true">▾</span>}</button>
-      {open && <div className="rg-menu-list" role="menu" id={id} aria-label={buttonLabel || (typeof label === 'string' ? label : undefined)}>{list.map((a, i) => <Action key={i} a={a} menu onDone={(left) => { setOpen(false); if (!left) { const b = root.current && root.current.querySelector('button'); if (b) b.focus() } }} />)}</div>}
+      {open && <div className="rg-menu-list" role="menu" id={id} ref={listRef} style={shift ? { transform: `translateX(${Math.round(shift)}px)` } : undefined} aria-label={buttonLabel || (typeof label === 'string' ? label : undefined)}>{list.map((a, i) => <Action key={i} a={a} menu onDone={(left) => { setOpen(false); if (!left) { const b = root.current && root.current.querySelector('button'); if (b) b.focus() } }} />)}</div>}
     </span>
   )
 }

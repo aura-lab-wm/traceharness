@@ -95,6 +95,13 @@ describe('Learn links under the title', SLOW, () => {
     renderRig('#/rig/sources')
     if (exists) expect(titles()).toEqual([title('where-runs-come-from')])
     else expect(learnLine()).toBeNull()
+    // the doors of New workspace, where Add data went, link it; naming the workspace does not
+    for (const h of ['#/rig/new', '#/rig/new:load', '#/rig/new:record']) {
+      resetRig(); renderRig(h)
+      if (exists) expect(titles(), h).toEqual([title('where-runs-come-from')])
+    }
+    resetRig(); renderRig('#/rig/new:name:mini:load')
+    expect(learnLine()).toBeNull()
   })
 })
 

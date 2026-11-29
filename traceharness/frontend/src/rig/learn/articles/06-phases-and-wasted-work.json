@@ -191,7 +191,7 @@
    "credit": "TraceHarness bundled data (AURA lab, William & Mary)."
   },
   "open": [
-   "Click the dataset name at the top of the left list and choose study_v04.",
+   "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
    "Click Tasks, type t14_spiral_matrix in Search tasks and open it.",
    "Click Change and pick the model openai/gpt-5.6-luna (harness baseline).",
    "Click Run 2 of 5 and read Recorded path in its Findings; then do the same for Run 5 of 5."
@@ -211,7 +211,7 @@
  },
  "try_it": {
   "clicks": [
-   "Click the dataset name at the top of the left list and choose study_v04.",
+   "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
    "Click Tokens. Click Change and pick the model openai/gpt-5.6-luna (harness baseline).",
    "Read the explore row of Tokens by phase.",
    "Click Change again, pick the harness short_history, and read the explore row again."

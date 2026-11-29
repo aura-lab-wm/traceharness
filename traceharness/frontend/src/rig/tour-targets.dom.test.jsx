@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/* The tours point at real things in the left list: every spot of every site-tour step and page tour
+/* The tours point at real things in the top bar and on the page: every spot of every site-tour step and page tour
    has at least one selector that finds an element on the page that step shows. (Where the card goes, so
    it never covers its target, is placeCard's test in Tour.dom.test.jsx.) */
 import { afterEach, describe, expect, it } from 'vitest'
@@ -8,7 +8,7 @@ import { TOUR_STEPS, PAGE_TOURS, GENERAL_PAGE_TOUR } from './Tour'
 
 afterEach(resetRig)
 const CTX = { dir: 'mini', model: 'acme/alpha-1', harness: 'baseline', run: 'a00003' }
-const PAGE_OF = { home: 'home', ds: 'ds:mini', harnesses: 'harnesses', questions: 'q:mini', outcomes: 'an:mini:outcomes', tasks: 'tasks:mini', field: 'field:mini' }
+const PAGE_OF = { newLoad: 'new:load', ds: 'ds:mini', harnesses: 'harnesses', questions: 'q:mini', outcomes: 'an:mini:outcomes', tasks: 'tasks:mini', field: 'field:mini' }
 /** The run page the site tour opens, with its steps recorded (the step column is drawn from the ledger). */
 const RUN_ID = '20260101-000000-a00003'
 function withLedger() {
@@ -23,14 +23,15 @@ const found = (alts) => alts.some((sel) => document.querySelector(sel))
 
 describe('the site tour', () => {
   it.each(TOUR_STEPS.map((s) => [s.id, s]))('step %s points at something on its page', (id, step) => {
-    const spec = (step.go && step.go(CTX)) || 'home'
-    renderRig('#/rig/' + spec, { storage: { 'rig.nav': 'open' }, data: withLedger() })
+    // a step that opens no page shows the one the step before it opened; Data and Results live in a workspace
+    const spec = (step.go && step.go(CTX)) || (['tasks-runs'].includes(id) ? 'ds:mini' : 'workspaces')
+    renderRig('#/rig/' + spec, { data: withLedger() })
     const spots = typeof step.spots === 'function' ? step.spots(CTX) : step.spots
     for (const alts of spots) expect(found(alts), `${id}: ${alts.join(' | ')}`).toBe(true)
   })
-  it('names the seven places of the left list', () => {
+  it('names the places of the top bar and of a workspace', () => {
     const body = TOUR_STEPS.find((s) => s.id === 'sidebar').body()
-    for (const place of ['Datasets', 'Overview', 'Tasks', 'Runs', 'Analysis', 'Harnesses', 'Add data']) expect(body, place).toContain(place)
+    for (const place of ['My Workspaces', 'New workspace', 'Data', 'Overview', 'Tasks', 'Runs', 'Results', 'Model × harness', 'Analysis', 'Harnesses', 'Learn', 'Settings']) expect(body, place).toContain(place)
     expect(body).not.toMatch(/More holds/)
   })
 })
@@ -40,11 +41,11 @@ describe('the site tour', () => {
    fixtures, first choice first. */
 describe('the page tours', () => {
   it.each(Object.keys(PAGE_OF))('%s: every step points at something on the page', (key) => {
-    renderRig('#/rig/' + PAGE_OF[key], { storage: { 'rig.nav': 'open' } })
+    renderRig('#/rig/' + PAGE_OF[key])
     for (const step of PAGE_TOURS[key]) for (const alts of step.spots) expect(found(alts), `${key}/${step.id}: ${alts.join(' | ')}`).toBe(true)
   })
   it('the general page tour finds the list and Help on any page', () => {
-    renderRig('#/rig/sources', { storage: { 'rig.nav': 'open' } })
+    renderRig('#/rig/sources')
     for (const step of GENERAL_PAGE_TOUR) for (const alts of step.spots) expect(found(alts), step.id).toBe(true)
   })
 })

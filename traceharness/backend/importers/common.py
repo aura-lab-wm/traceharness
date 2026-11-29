@@ -20,6 +20,9 @@ import re
 from dataclasses import dataclass, field, asdict
 from typing import Any, Callable, Iterable, Optional
 
+from traceharness.capture.redact import redact_text
+from traceharness.core.tokens import run_total_tokens
+
 # ------------------------------------------------------------------ lab tool surface
 LAB_TOOLS = ["list_files", "read_file", "write_file", "edit_file", "run_tests", "bash", "submit"]
 
@@ -139,6 +142,8 @@ class Session:
     repeat_index: int = 0                      # which attempt of its task this run is, when the source says
     run_extra: dict = field(default_factory=dict)   # small per-run facts kept on the start span (import_extra)
     wall_seconds: Optional[float] = None       # the run's wall time when the source measured it
+    usage_totals: Optional[dict] = None        # run totals {input_tokens, output_tokens, cache_*} when no per-call usage exists
+    cost_usd: Optional[float] = None           # the run's cost when the source recorded one
 
 
 # ------------------------------------------------------------------ facts a source may not record
@@ -154,6 +159,8 @@ UNMEASURED_FIELDS = {
     # a clockless run's start and end are unknown; RunSummary already spells that "" (never None,
     # which every string consumer of started_at would have to learn)
     "timestamps": ("started_at", "finished_at"),
+    # tokens recorded but never priced: cost is unknown, not free
+    "cost": ("cost_usd",),
 }
 
 
@@ -264,7 +271,8 @@ def derive_task_id(sess: "Session") -> str:
     base = os.path.basename(os.path.normpath(sess.cwd)) if sess.cwd else ""
     key = f"{sess.cwd}|{first_user.strip()[:600]}"
     h = hashlib.sha256(key.encode("utf-8")).hexdigest()[:8]
-    parts = [p for p in (slugify(base, 20), slugify(first_user, 28)) if p]
+    # redacted before the cut: 28 characters of a key are too few for the export's patterns to spot
+    parts = [p for p in (slugify(base, 20), slugify(redact_text(first_user), 28)) if p]
     return ("-".join(parts) or "task") + "-" + h
 
 
@@ -548,6 +556,13 @@ def run_id_for(sess: Session, task_id: str) -> str:
     return f"imp-{slugify(sess.source, 12)}-{hashlib.sha256(key.encode()).hexdigest()[:12]}"
 
 
+def _count(v) -> Optional[int]:
+    """A recorded whole count, else None (unknown)."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
+        return None
+    return int(v)
+
+
 def _exit_reason(sess: Session, submitted: bool, n_steps: int, stopped_calling_tools: bool = False) -> str:
     """Map a native stopping reason onto the lab's vocabulary.
 
@@ -658,6 +673,11 @@ def convert(sess: Session, out_root: str, task_id: str, harness: dict, model_ove
     """
     tools_known = "tool_spans" not in missing
     usage_known = "usage" not in missing
+    # a source that records only run totals: each call's count stays unknown, the summary gets the totals
+    totals = sess.usage_totals if usage_known and isinstance(sess.usage_totals, dict) else None
+    span_usage = usage_known and totals is None
+    cost_known = usage_known and "cost" not in missing
+    span_cost = 0.0 if (cost_known and span_usage) else None
     from traceharness.core.ledger import RunSummary   # local import: keeps this module importable without the lab on sys.path
     from traceharness.core.phases import package_of, tool_phase
     from traceharness.core.trajectory_fields import CUT_MARKER
@@ -700,7 +720,7 @@ def convert(sess: Session, out_root: str, task_id: str, harness: dict, model_ove
         last = e.ts or last
     # thinking whose text the source kept (Claude Code logs only a signature): otherwise its size is unknown
     has_reasoning = any(e.kind == "reasoning" and e.text for e in sess.events)
-    has_cache = usage_known and any(isinstance(e.usage, dict) and "cache_read_input_tokens" in e.usage
+    has_cache = span_usage and any(isinstance(e.usage, dict) and "cache_read_input_tokens" in e.usage
                                     for e in sess.events)
     scripts: dict = {}                 # phases: the run's heredoc-written scripts, in call order
     package = package_of(task_id)
@@ -724,6 +744,7 @@ def convert(sess: Session, out_root: str, task_id: str, harness: dict, model_ove
     # all 429 multi-block requests of 12 real sessions), so a request id already counted adds 0.
     counted: set = set()
     call_index, last_rid = 0, None
+    pending_ts = ""                    # the newest timestamp of the pending text
     cache_read = cache_write = 0
     last_edit, last_test = -1, -1
     submitted = False
@@ -750,11 +771,47 @@ def convert(sess: Session, out_root: str, task_id: str, harness: dict, model_ove
             m["reasoning"] = pending_reasoning[:2000]
         return m
 
+    def flush_text(ts: str) -> None:
+        """Write the pending reasoning and text as one step of its own: a reply that called no tool."""
+        nonlocal step, call_index, pending_parts, pending_all, pending_text, pending_reasoning
+        nonlocal reasoning_chars, text_chars, reply_start, last_rid
+        if not pending_all.strip():
+            return
+        step += 1
+        rid = next((r for r, _ in pending_parts if r), "")
+        new_call = not (rid and rid == last_rid)
+        call_index += new_call
+        fin_u = _span_usage(pending_parts, None, counted)
+        final_measured = span_usage and _measured(fin_u)
+        fin_in = int(fin_u.get("input_tokens") or 0) if final_measured else 0
+        fin_out = (int(fin_u.get("output_tokens") or 0) if final_measured
+                   else max(1, len(pending_all) // 4))
+        rec("chat", ts=ts, **{"gen_ai.operation.name": "chat",
+                              "gen_ai.usage.input_tokens": fin_in if span_usage else None,
+                              "gen_ai.usage.output_tokens": fin_out if span_usage else None,
+                              "usage_estimated": span_usage and not final_measured,
+                              "gen_ai.response.finish_reasons": ["stop"],
+                              "cost_usd": span_cost,
+                              "step": step, "text": pending_text[:2000], "phase": None,
+                              **chat_fields(fin_u, final_measured, new_call, reply_start, ts),
+                              "args_chars": 0, "tool_calls": []})
+        messages.append(assistant_message())
+        summary.steps += 1
+        if span_usage:
+            summary.input_tokens += fin_in
+            summary.output_tokens += fin_out
+        last_rid = rid or last_rid
+        pending_parts = []
+        pending_all = pending_text = pending_reasoning = ""
+        reasoning_chars = text_chars = 0
+        reply_start = None
+
     for e in sess.events:
         if e.kind == "user":
             messages.append({"role": "user", "content": e.text[:4000]})
         elif e.kind in ("reasoning", "assistant"):
             reply_start = reply_start or e
+            pending_ts = e.ts or pending_ts
             pending_all = (pending_all + "\n" + e.text).strip()
             if e.kind == "reasoning":
                 pending_reasoning = (pending_reasoning + "\n" + e.text).strip()
@@ -763,6 +820,9 @@ def convert(sess: Session, out_root: str, task_id: str, harness: dict, model_ove
                 pending_text = (pending_text + "\n" + e.text).strip()
                 text_chars += len(e.text)
             _note_usage(pending_parts, e)
+        elif e.kind == "turn_end":
+            # an adapter marks a reply that ended without a tool call before the conversation went on
+            flush_text(pending_ts)
         elif e.kind == "tool_call":
             step += 1
             res_ev = results.get(e.call_id) if e.call_id else None
@@ -783,16 +843,16 @@ def convert(sess: Session, out_root: str, task_id: str, harness: dict, model_ove
                 tool, {"command": first_str(e.args or {}, _CMD_KEYS) or args.get("command", "")} if tool == "bash" else args,
                 scripts, package)
             u = _span_usage(pending_parts, e, counted)
-            if usage_known and _measured(u):
+            if span_usage and _measured(u):
                 # recorded counts, a recorded 0 included (the second of two parallel calls the source
                 # billed once): never replaced by an estimate
                 in_tok = int(u.get("input_tokens") or 0)
                 out_tok = int(u.get("output_tokens") or 0)
-            elif usage_known:
+            elif span_usage:
                 in_tok, out_tok = 0, max(1, len(pending_all) // 4)
             else:
                 in_tok = out_tok = None
-            measured_call = usage_known and _measured(u)
+            measured_call = span_usage and _measured(u)
             new_call = not (e.request_id and e.request_id == last_rid)
             call_index += new_call
             last_rid = e.request_id
@@ -800,9 +860,9 @@ def convert(sess: Session, out_root: str, task_id: str, harness: dict, model_ove
             rec("chat", ts=e.ts, **{
                 "gen_ai.operation.name": "chat",
                 "gen_ai.usage.input_tokens": in_tok,
-                "gen_ai.usage.output_tokens": out_tok, "usage_estimated": usage_known and not measured_call,
+                "gen_ai.usage.output_tokens": out_tok, "usage_estimated": span_usage and not measured_call,
                 "gen_ai.response.finish_reasons": ["tool_calls"],
-                "cost_usd": 0.0 if usage_known else None, "step": step,
+                "cost_usd": span_cost, "step": step,
                 "text": pending_text[:2000], "phase": phase,
                 **chat_fields(u, measured_call, new_call, reply_start or e, e.ts),
                 # the call's arguments are generated text too (the raw string when the adapter kept its length)
@@ -813,8 +873,9 @@ def convert(sess: Session, out_root: str, task_id: str, harness: dict, model_ove
             pending_all = pending_text = pending_reasoning = ""
             reasoning_chars = text_chars = 0
             reply_start = None
+            pending_ts = ""
             summary.steps += 1
-            if usage_known:
+            if span_usage:
                 summary.input_tokens += in_tok if measured_call else (in_tok or len(obs) // 4)
                 summary.output_tokens += out_tok
             if not tools_known:
@@ -854,31 +915,15 @@ def convert(sess: Session, out_root: str, task_id: str, harness: dict, model_ove
                 submitted = True
 
     stopped_calling_tools = bool(pending_all.strip())
-    if pending_all.strip():
-        step += 1
-        rid = next((r for r, _ in pending_parts if r), "")
-        new_call = not (rid and rid == last_rid)
-        call_index += new_call
-        fin_u = _span_usage(pending_parts, None, counted)
-        final_measured = usage_known and _measured(fin_u)
-        fin_in = int(fin_u.get("input_tokens") or 0) if final_measured else 0
-        fin_out = (int(fin_u.get("output_tokens") or 0) if final_measured
-                   else max(1, len(pending_all) // 4))
-        last_model_ts = next((e.ts for e in reversed(sess.events) if e.kind in ("reasoning", "assistant") and e.ts), "")
-        rec("chat", ts=last_model_ts, **{"gen_ai.operation.name": "chat",
-                                         "gen_ai.usage.input_tokens": fin_in if usage_known else None,
-                                         "gen_ai.usage.output_tokens": fin_out if usage_known else None,
-                                         "usage_estimated": usage_known and not final_measured,
-                                         "gen_ai.response.finish_reasons": ["stop"],
-                                         "cost_usd": 0.0 if usage_known else None,
-                                         "step": step, "text": pending_text[:2000], "phase": None,
-                                         **chat_fields(fin_u, final_measured, new_call, reply_start, last_model_ts),
-                                         "args_chars": 0, "tool_calls": []})
-        messages.append(assistant_message())
-        summary.steps += 1
-        if usage_known:
-            summary.input_tokens += fin_in
-            summary.output_tokens += fin_out
+    flush_text(next((e.ts for e in reversed(sess.events) if e.kind in ("reasoning", "assistant") and e.ts), ""))
+    if totals is not None:
+        summary.input_tokens = _count(totals.get("input_tokens"))
+        summary.output_tokens = _count(totals.get("output_tokens"))
+        if "cache_read_input_tokens" in totals or "cache_creation_input_tokens" in totals:
+            summary.cache_read_tokens = _count(totals.get("cache_read_input_tokens"))
+            summary.cache_write_tokens = _count(totals.get("cache_creation_input_tokens"))
+    if cost_known and isinstance(sess.cost_usd, (int, float)) and not isinstance(sess.cost_usd, bool):
+        summary.cost_usd = float(sess.cost_usd)
     if has_cache:
         summary.cache_read_tokens, summary.cache_write_tokens = cache_read, cache_write
 
@@ -930,8 +975,10 @@ def convert(sess: Session, out_root: str, task_id: str, harness: dict, model_ove
         rec("grade", visible=summary.visible_pass, hidden=summary.hidden_pass, strong=None,
             tests_modified=summary.tests_modified, source=sess.outcome_source or f"{sess.source} trace")
     rec("invoke_agent", ts=summary.finished_at, status="end", exit_reason=summary.exit_reason,
-        hidden_pass=summary.hidden_pass, cost_usd=0.0 if usage_known else None,
-        total_tokens=(summary.input_tokens + summary.output_tokens) if usage_known else None,
+        hidden_pass=summary.hidden_pass, cost_usd=summary.cost_usd if cost_known else None,
+        total_tokens=run_total_tokens({"import_source": sess.source, "input_tokens": summary.input_tokens,
+                                       "output_tokens": summary.output_tokens, "cache_read_tokens": summary.cache_read_tokens,
+                                       "cache_write_tokens": summary.cache_write_tokens}) if usage_known else None,
         cache_read_input_tokens=summary.cache_read_tokens, cache_creation_input_tokens=summary.cache_write_tokens,
         native_exit_status=sess.exit_status, outcome_known=summary.hidden_pass is not None,
         unmeasured=unmeasured_fields(missing))

@@ -71,13 +71,11 @@ describe('one token set', () => {
     expect(rig).toContain('--rig-sel-edge:color-mix(in srgb,var(--rig-sel-mark) 45%,transparent)')
     expect(rig).toMatch(/--rig-row-bar:\d+px/)
   })
-  it('table rows, step rows, the sidebar and the Home row in focus take the tokens', () => {
+  it('table rows, step rows and the Home row in focus take the tokens', () => {
     expect(bodyOf('.rg-tbl tr.sel td')).toContain('background:var(--rig-sel-bg)')
     expect(bodyOf('.rg-tbl tr.sel td:first-child')).toContain('box-shadow:inset var(--rig-row-bar) 0 0 var(--rig-sel-mark)')
     expect(bodyOf('.rig .rg-cx-st.cur .rg-cx-rowb')).toBe('background:var(--rig-row-sel)')
     expect(bodyOf('.rig .rg-cx-st.cur::before')).toMatch(/width:var\(--rig-row-bar\);.*background:var\(--rig-sel-mark\)/)
-    expect(bodyOf('.rig .rg-rail .rg-nav-it.on')).toContain('box-shadow:inset var(--rig-row-bar) 0 0 var(--rig-sel-mark)')
-    expect(bodyOf('.rig .rg-rail .rg-nav-it.on')).toContain('background:var(--rig-sel-bg)')
     expect(bodyOf('.rg-home-tbl tbody tr.rg-home-cur td')).toContain('background:var(--rig-sel-bg)')
     expect(bodyOf('.rg-chip.on')).toContain('background:var(--rig-sel-bg)')
     expect(bodyOf('.rig .rg-filt[aria-pressed="true"]')).toContain('border-color:var(--rig-sel-edge)')

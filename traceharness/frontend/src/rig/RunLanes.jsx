@@ -20,7 +20,7 @@
    cards that swipe sideways inside their own box; the panel still docks beside them down to 1024 (runlanes.css). */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { makeSpec, parseSpec } from './route'
-import { useDataset, useRuns, useTaskTokens, useCacheVersion, peek, load, paths, isCapturedDir, resolveCondition, verdict, fmt, short } from './data'
+import { useDataset, useRuns, useTaskTokens, useCacheVersion, peek, load, paths, resolveCondition, verdict, fmt, short } from './data'
 import { useRig, useTabState, usePane } from './context'
 import { Go, Icon, Loading, ErrorState, PageHeader, Kbd, Note, EntityName } from './ui'
 import { IS_STATIC, taskNotInExportText } from '../api'
@@ -50,15 +50,14 @@ const LANE_LAYERS = new Set(['p'])
 /** The ledgers of several runs at once, from the same cache as useRunDetail. */
 function useRunDetails(dir, ids) {
   useCacheVersion()
-  const opts = isCapturedDir(dir) ? { private: true } : undefined
   const [failed, setFailed] = useState({})
   const key = ids.join('|')
   useEffect(() => {
     let live = true
-    for (const id of ids) load(paths.runDetail(dir, id), opts).then((d) => { if (live && d === undefined) setFailed((f) => ({ ...f, [id]: true })) })
+    for (const id of ids) load(paths.runDetail(dir, id)).then((d) => { if (live && d === undefined) setFailed((f) => ({ ...f, [id]: true })) })
     return () => { live = false }
   }, [dir, key])   // eslint-disable-line react-hooks/exhaustive-deps
-  return ids.map((id) => ({ data: peek(paths.runDetail(dir, id), opts), error: !!failed[id] }))
+  return ids.map((id) => ({ data: peek(paths.runDetail(dir, id)), error: !!failed[id] }))
 }
 
 /** One lane's steps and marks, from its run and ledger. */

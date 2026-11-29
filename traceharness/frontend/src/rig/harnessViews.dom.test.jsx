@@ -24,7 +24,7 @@ describe('Harnesses views in the shell', () => {
 
   it('a link to a view opens it, and Back returns to the previous view on the same page', async () => {
     const { container } = renderRig('#/rig/harnesses:view:runs', { data: rigFixture() })
-    await waitFor(() => expect(selected()).toBe('Recent runs'))
+    await waitFor(() => expect(selected()).toBe('Runner jobs'))
     const page = container.querySelector('[data-el="harness-composer"]')
     act(() => { location.hash = '#/rig/harnesses:view:versions'; window.dispatchEvent(new HashChangeEvent('hashchange')) })
     await waitFor(() => expect(selected()).toBe('Saved versions'))

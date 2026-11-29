@@ -22,8 +22,9 @@ function Interval({ ci, oracle }) {
   )
 }
 
-/** One cell. `list` is its runs; `comp` the paired change of this model under `h` against `base`. */
-export function cellInspector({ dir, m, h, list, oracle, ci, base, comp, shift, configuration }) {
+/** One cell. `list` is its runs; `comp` the paired change of this model under `h` against `base`. `onFocus` makes it
+ *  the cell in focus (the workspace keeps it); `inFocus` when it already is. */
+export function cellInspector({ dir, m, h, list, oracle, ci, base, comp, shift, configuration, onFocus, inFocus }) {
   const o = tally(list, oracle)
   const tasks = new Set(list.map((r) => r.task)).size
   const per = {}
@@ -57,10 +58,17 @@ export function cellInspector({ dir, m, h, list, oracle, ci, base, comp, shift, 
           )}
         </InspectorGroup>
       )}
+      {onFocus && (
+        <div className="rg-insp-acts">
+          <button type="button" className="rg-btn" data-el="inspector-focus-cell" aria-disabled={inFocus || undefined} onClick={inFocus ? undefined : onFocus}
+            data-hint={inFocus ? `${short(m)} under ${h} is the cell every page of this workspace asks about` : `Every page of this workspace then asks about ${short(m)} under ${h}`}>
+            {inFocus ? 'The cell in focus' : 'Make it the cell in focus'}</button>
+        </div>
+      )}
       <div className="rg-insp-acts">
         <Go spec={makeSpec('field', dir, m, h)} className="rg-btn pri" el="inspector-open-runs">Open the {plural(list.length, 'run')} ↗</Go>
         <Go spec={makeSpec('tasks', dir, short(m), h)} className="rg-btn" el="inspector-open-tasks" tip={`Open the tasks of ${short(m)} under ${h}`}>Its tasks</Go>
-        <PinButton item={{ id: `cell:${dir}:${m}:${h}`, kind: 'cell', label, value: `${pct(o.rate)} · ${fmt.frac(o.p, o.known)} known (${oracle})`, spec: makeSpec('ds', dir, short(m), h), dir, model: m, harness: h }} />
+        <PinButton item={{ id: `cell:${dir}:${m}:${h}`, kind: 'cell', label, value: `${pct(o.rate)} · ${fmt.frac(o.p, o.known)} known (${oracle})`, spec: makeSpec('an', dir, 'family', short(m), h), dir, model: m, harness: h }} />
       </div>
       {configuration && <details className="rg-about rg-insp-cfg"><summary>Configuration of {h}</summary>{configuration}</details>}
     </>),
@@ -74,7 +82,7 @@ export function columnInspector({ dir, h, models, runsOf, oracle, onPick, config
     title: h,
     sub: `${dir} · ${plural(models.length, 'model')} · ${oracle} oracle`,
     body: (<>
-      <InspectorGroup title={`Models under ${h}`} el="model-performance-table">
+      <InspectorGroup title={`Models under ${h}`} el="inspector-models">
         <ul className="rg-insp-list">{rows.map((x) => (
           <li key={x.m}>
             <button type="button" className="rg-insp-pick" onClick={() => onPick(x.m)} data-hint={`Select ${short(x.m)} under ${h}`}>

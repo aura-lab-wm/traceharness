@@ -1,10 +1,10 @@
-/* Rig · tours/places.js — the page tours of Home, Datasets, the Map, a dataset's Overview and Settings. PURE.
+/* Rig · tours/places.js — the page tours of About TraceHarness, Datasets, the Map, a dataset's Overview and Settings. PURE.
    Each tour walks its page top to bottom (pageTours.js says how a step is written). */
-import { HEAD, unrecorded, when } from './words'
+import { HEAD, when, aboveTitle } from './words'
 
 export const PLACE_TOURS = {
   start: [
-    { id: 'head', title: 'Home', spots: [['[data-el="start-head"]']],
+    { id: 'head', title: 'About TraceHarness', spots: [['[data-el="start-head"]']],
       body: ({ q }) => `What TraceHarness is for. Each count opens the datasets sorted by it; search (⌘K) finds any dataset, task, run or page.${when(q, '[data-el="start-questions"]', ' The questions open their answers.')}` },
     { id: 'facts', title: 'In focus', spots: [['[data-el="start-facts"]']], body: 'The dataset every page reads now. Each underlined name opens its page.' },
     { id: 'run', title: 'A run, phase by phase', spots: [['[data-el="start-run"]']],
@@ -14,12 +14,6 @@ export const PLACE_TOURS = {
     { id: 'cards', title: 'Three ways to start', spots: [['[data-el="start-cards"]']], body: 'See runs step by step, compare harnesses, or make one and run it.' },
     { id: 'datasets', title: 'Datasets', spots: [['[data-el="start-datasets"]']], body: 'The newest datasets; each opens its Overview.' },
   ],
-  home: [
-    { id: 'head', title: 'Datasets', spots: [['[data-el="home-head"]']], body: 'Every dataset on this computer. Add data, at the right, brings in your own runs: files, a public sample or sessions recorded here.' },
-    { id: 'find', title: 'Find a dataset', spots: [['[data-el="dataset-search"], [data-el="dataset-filter"]']], body: 'The filter box and the chips narrow the list by name, model, harness or kind; the counts follow.' },
-    { id: 'open', title: 'One row per dataset', spots: [['[data-el="dataset-list"] tbody tr:first-child']], body: 'Its kind, runs, tasks, models, harnesses, pass rate and last update. A name opens its Overview; ⌘ or Ctrl-click opens it beside this page.' },
-    { id: 'more', title: 'Two folded notes', spots: [['[data-el~="harness-workflow"], [data-el="dataset-kind-about"]']], body: 'Three ways to design a harness from the evidence, and what recorded and mock datasets are. Each opens with a click.' },
-  ],
   canvas: [
     { id: 'tools', title: 'The Map', spots: [['[data-tour="canvas-tools"]']], body: 'Datasets, models and conditions as one tree. + Note adds a note; −, +, fit and 1:1 zoom; the last count is the runs running now.' },
     { id: 'map', title: 'Three columns', spots: [['[data-tour="canvas-map"] .rg-ws-col']], body: ({ q }) => `Datasets, then the models of the selected one, then its conditions: that model under each harness, with pass@1${/[+−]\d[\d.]*pp/.test(q.text('[data-tour="canvas-map"]')) ? ' and its paired change against the baseline on the wires' : ''}. A click on a node selects it; a double click opens its page.` },
@@ -28,13 +22,13 @@ export const PLACE_TOURS = {
         : `Its runs, pass@1, pass^3, flip rate and cost per run${/paired Δ/.test(q.text('[data-el="canvas-detail"]')) ? ', its paired change against the baseline,' : ''} and buttons to open its runs, plan more or wire a comparison.`) },
   ],
   ds: [
-    { id: 'head', title: 'Overview', spots: [['[data-el="dataset-head"]']], body: 'The scope of every number here: model, harness and the grading oracle. Change switches them everywhere; Explore the tasks lists every task.' },
+    { id: 'head', title: 'Overview', spots: [['[data-el="dataset-head"]']], body: ({ q }) => `The dataset and the cell every page asks about. Change switches the cell.${aboveTitle(q)}` },
     { id: 'stats', title: 'In numbers', spots: [['[data-el="overview-stats"]']],
-      body: ({ q }) => `pass@1 of this cell${when(q, '[data-el="dataset-pass1"]', ' and of the whole dataset')}, tasks with mixed runs, tokens per run and runs whose visible and hidden grades differ.${unrecorded(q, '[data-el="overview-stats"]')}` },
-    { id: 'findings', title: 'Findings', spots: [['[data-el="findings"]']], body: 'The most telling answers, problems first. Each row opens the runs behind it.' },
-    { id: 'next', title: 'Where to look next', spots: [['[data-el="where-to-look-next"]']], body: 'Tasks of this cell, worst first; a task opens all its runs. The folded lines hold the rest.' },
-    { id: 'models', title: 'Model performance', spots: [['[data-el="model-performance-table"]']], body: 'Each model under this harness, and its pass rate.' },
-    { id: 'fails', title: 'How runs fail', spots: [['[data-el="failure-mode-summary"]']], body: 'How failed runs failed, here and in the whole dataset; a click opens it.' },
+      body: ({ q }) => `pass@1 here${when(q, '[data-el="dataset-pass1"]', ' and over the dataset')}, mixed tasks, tokens per run, visible ≠ hidden; each links its Results page.` },
+    { id: 'provenance', title: 'The runs', spots: [['[data-el="overview-provenance"]']], body: 'This cell in counts, and where its runs came from and when.' },
+    { id: 'links', title: 'Findings', spots: [['[data-el="findings"]']], body: 'The top answers, problems first; a row opens its runs. The last line: how runs fail.' },
+    { id: 'models', title: 'Model performance', spots: [['[data-el="model-performance-table"]']], body: 'Each model under this harness; a name puts it in focus.' },
+    { id: 'next', title: 'Tasks, worst first', spots: [['[data-el="where-to-look-next"]']], body: 'Every task as Data › Tasks lists it; a task opens its runs.' },
   ],
   settings: [
     { id: 'head', title: 'Settings', spots: [[HEAD]], body: 'What this console keeps, and the keys it can use. A key is needed only for Buddy and for live models.' },

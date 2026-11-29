@@ -15,6 +15,7 @@
    Paper (light, the default), Graphite (dark), High contrast dark and light. System resolves to one
    of these in RigApp (prefers-color-scheme, prefers-contrast: more). */
 .rig[data-rig-theme="dark"]{
+  --rig-board:var(--rig-board-d);--rig-board-dot:var(--rig-board-dot-d);--rig-mark:var(--rig-mark-d);--rig-mark-soft:var(--rig-mark-soft-d);--rig-mark-line:var(--rig-mark-line-d);--rig-mark-ink:var(--rig-mark-ink-d);--rig-m1:var(--rig-m1-d);--rig-m2:var(--rig-m2-d);--rig-m3:var(--rig-m3-d);--rig-m4:var(--rig-m4-d);--rig-m5:var(--rig-m5-d);--rig-m6:var(--rig-m6-d);--rig-m7:var(--rig-m7-d);--rig-m8:var(--rig-m8-d);--rig-m9:var(--rig-m9-d);--rig-m10:var(--rig-m10-d);--rig-m11:var(--rig-m11-d);--rig-m12:var(--rig-m12-d);
   --rig-ph-explore:var(--rig-ph-explore-d);--rig-ph-reproduce:var(--rig-ph-reproduce-d);--rig-ph-edit:var(--rig-ph-edit-d);--rig-ph-test:var(--rig-ph-test-d);--rig-ph-lookup:var(--rig-ph-lookup-d);--rig-ph-env:var(--rig-ph-env-d);--rig-ph-submit:var(--rig-ph-submit-d);--rig-ph-other:var(--rig-ph-other-d);
   --rig-brand:var(--rig-brand-d);--rig-brand2:var(--rig-brand2-d);--rig-bg:var(--rig-bg-d);--rig-panel:var(--rig-panel-d);--rig-panel2:var(--rig-panel2-d);
   --rig-panel3:var(--rig-panel3-d);--rig-code:var(--rig-code-d);--rig-wash:var(--rig-wash-d);--rig-line-soft:var(--rig-line-soft-d);--rig-line:var(--rig-line-d);--rig-line2:var(--rig-line2-d);
@@ -29,6 +30,7 @@
   color-scheme:dark;
 }
 .rig,.rig[data-rig-theme="light"]{
+  --rig-board:var(--rig-board-l);--rig-board-dot:var(--rig-board-dot-l);--rig-mark:var(--rig-mark-l);--rig-mark-soft:var(--rig-mark-soft-l);--rig-mark-line:var(--rig-mark-line-l);--rig-mark-ink:var(--rig-mark-ink-l);--rig-m1:var(--rig-m1-l);--rig-m2:var(--rig-m2-l);--rig-m3:var(--rig-m3-l);--rig-m4:var(--rig-m4-l);--rig-m5:var(--rig-m5-l);--rig-m6:var(--rig-m6-l);--rig-m7:var(--rig-m7-l);--rig-m8:var(--rig-m8-l);--rig-m9:var(--rig-m9-l);--rig-m10:var(--rig-m10-l);--rig-m11:var(--rig-m11-l);--rig-m12:var(--rig-m12-l);
   --rig-ph-explore:var(--rig-ph-explore-l);--rig-ph-reproduce:var(--rig-ph-reproduce-l);--rig-ph-edit:var(--rig-ph-edit-l);--rig-ph-test:var(--rig-ph-test-l);--rig-ph-lookup:var(--rig-ph-lookup-l);--rig-ph-env:var(--rig-ph-env-l);--rig-ph-submit:var(--rig-ph-submit-l);--rig-ph-other:var(--rig-ph-other-l);
   --rig-brand:var(--rig-brand-l);--rig-brand2:var(--rig-brand2-l);--rig-bg:var(--rig-bg-l);--rig-panel:var(--rig-panel-l);--rig-panel2:var(--rig-panel2-l);
   --rig-panel3:var(--rig-panel3-l);--rig-code:var(--rig-code-l);--rig-wash:var(--rig-wash-l);--rig-line-soft:var(--rig-line-soft-l);--rig-line:var(--rig-line-l);--rig-line2:var(--rig-line2-l);
@@ -44,6 +46,7 @@
 }
 /* High contrast · dark: white on pure black, bright hairlines, a 2px focus ring at 7:1 */
 .rig[data-rig-theme="contrast"]{
+  --rig-board:var(--rig-board-hc);--rig-board-dot:var(--rig-board-dot-hc);--rig-mark:var(--rig-mark-hc);--rig-mark-soft:var(--rig-mark-soft-hc);--rig-mark-line:var(--rig-mark-line-hc);--rig-mark-ink:var(--rig-mark-ink-hc);--rig-m1:var(--rig-m1-hc);--rig-m2:var(--rig-m2-hc);--rig-m3:var(--rig-m3-hc);--rig-m4:var(--rig-m4-hc);--rig-m5:var(--rig-m5-hc);--rig-m6:var(--rig-m6-hc);--rig-m7:var(--rig-m7-hc);--rig-m8:var(--rig-m8-hc);--rig-m9:var(--rig-m9-hc);--rig-m10:var(--rig-m10-hc);--rig-m11:var(--rig-m11-hc);--rig-m12:var(--rig-m12-hc);
   --rig-ph-explore:var(--rig-ph-explore-hc);--rig-ph-reproduce:var(--rig-ph-reproduce-hc);--rig-ph-edit:var(--rig-ph-edit-hc);--rig-ph-test:var(--rig-ph-test-hc);--rig-ph-lookup:var(--rig-ph-lookup-hc);--rig-ph-env:var(--rig-ph-env-hc);--rig-ph-submit:var(--rig-ph-submit-hc);--rig-ph-other:var(--rig-ph-other-hc);
   --rig-brand:var(--rig-brand-hc);--rig-brand2:var(--rig-brand2-hc);--rig-bg:var(--rig-bg-hc);--rig-panel:var(--rig-panel-hc);--rig-panel2:var(--rig-panel2-hc);
   --rig-panel3:var(--rig-panel3-hc);--rig-code:var(--rig-code-hc);--rig-wash:var(--rig-wash-hc);--rig-line-soft:var(--rig-line-soft-hc);--rig-line:var(--rig-line-hc);--rig-line2:var(--rig-line2-hc);
@@ -59,6 +62,7 @@
 }
 /* High contrast · light: black on white, dark hairlines, the same rules */
 .rig[data-rig-theme="contrast-light"]{
+  --rig-board:var(--rig-board-hcl);--rig-board-dot:var(--rig-board-dot-hcl);--rig-mark:var(--rig-mark-hcl);--rig-mark-soft:var(--rig-mark-soft-hcl);--rig-mark-line:var(--rig-mark-line-hcl);--rig-mark-ink:var(--rig-mark-ink-hcl);--rig-m1:var(--rig-m1-hcl);--rig-m2:var(--rig-m2-hcl);--rig-m3:var(--rig-m3-hcl);--rig-m4:var(--rig-m4-hcl);--rig-m5:var(--rig-m5-hcl);--rig-m6:var(--rig-m6-hcl);--rig-m7:var(--rig-m7-hcl);--rig-m8:var(--rig-m8-hcl);--rig-m9:var(--rig-m9-hcl);--rig-m10:var(--rig-m10-hcl);--rig-m11:var(--rig-m11-hcl);--rig-m12:var(--rig-m12-hcl);
   --rig-ph-explore:var(--rig-ph-explore-hcl);--rig-ph-reproduce:var(--rig-ph-reproduce-hcl);--rig-ph-edit:var(--rig-ph-edit-hcl);--rig-ph-test:var(--rig-ph-test-hcl);--rig-ph-lookup:var(--rig-ph-lookup-hcl);--rig-ph-env:var(--rig-ph-env-hcl);--rig-ph-submit:var(--rig-ph-submit-hcl);--rig-ph-other:var(--rig-ph-other-hcl);
   --rig-brand:var(--rig-brand-hcl);--rig-brand2:var(--rig-brand2-hcl);--rig-bg:var(--rig-bg-hcl);--rig-panel:var(--rig-panel-hcl);--rig-panel2:var(--rig-panel2-hcl);
   --rig-panel3:var(--rig-panel3-hcl);--rig-code:var(--rig-code-hcl);--rig-wash:var(--rig-wash-hcl);--rig-line-soft:var(--rig-line-soft-hcl);--rig-line:var(--rig-line-hcl);
@@ -96,6 +100,7 @@
    screen shows. The chrome folds away and the document flows onto as many pages as it needs. */
 @media print{
   .rig,.rig[data-rig-theme]{
+  --rig-board:var(--rig-board-l);--rig-board-dot:var(--rig-board-dot-l);--rig-mark:var(--rig-mark-l);--rig-mark-soft:var(--rig-mark-soft-l);--rig-mark-line:var(--rig-mark-line-l);--rig-mark-ink:var(--rig-mark-ink-l);--rig-m1:var(--rig-m1-l);--rig-m2:var(--rig-m2-l);--rig-m3:var(--rig-m3-l);--rig-m4:var(--rig-m4-l);--rig-m5:var(--rig-m5-l);--rig-m6:var(--rig-m6-l);--rig-m7:var(--rig-m7-l);--rig-m8:var(--rig-m8-l);--rig-m9:var(--rig-m9-l);--rig-m10:var(--rig-m10-l);--rig-m11:var(--rig-m11-l);--rig-m12:var(--rig-m12-l);
   --rig-ph-explore:var(--rig-ph-explore-l);--rig-ph-reproduce:var(--rig-ph-reproduce-l);--rig-ph-edit:var(--rig-ph-edit-l);--rig-ph-test:var(--rig-ph-test-l);--rig-ph-lookup:var(--rig-ph-lookup-l);--rig-ph-env:var(--rig-ph-env-l);--rig-ph-submit:var(--rig-ph-submit-l);--rig-ph-other:var(--rig-ph-other-l);
     --rig-brand:var(--rig-brand-l);--rig-brand2:var(--rig-brand2-l);--rig-bg:var(--rig-bg-l);--rig-panel:var(--rig-panel-l);--rig-panel2:var(--rig-panel2-l);
   --rig-panel3:var(--rig-panel3-l);--rig-code:var(--rig-code-l);--rig-wash:var(--rig-wash-l);--rig-line-soft:var(--rig-line-soft-l);--rig-line:var(--rig-line-l);--rig-line2:var(--rig-line2-l);
@@ -119,13 +124,15 @@
      and a matrix cell all take the cool blue wash and an ink mark (a bar on a row, an edge on a chip). The
      wash is >= 15 ΔE00 from the fail tint and fill on Paper and Graphite, so a selected Pass never reads as
      a Fail; the brick accent is left to focus and the logo. */
+  /* a paper card on the board lifts a little: a hairline under it and a soft drop, in the theme's lift colour */
+  --rig-card-shadow:0 1px 0 color-mix(in srgb,var(--rig-lift) 15%,transparent),0 14px 26px -18px var(--rig-lift);
   --rig-sel-bg:var(--rig-wash);--rig-sel-bg2:var(--rig-wash);
   --rig-sel-mark:var(--rig-text);--rig-sel-edge:color-mix(in srgb,var(--rig-sel-mark) 45%,transparent);
-  /* one colour per model (em, a filled dot) and per harness (eh, a ring), the same on every page (entityColor.js):
-     the chart hues each theme already defines, so Paper, Graphite and both High contrast themes draw their own.
-     Every pair is >= 10 ΔE00 apart in each theme; a model and a harness may share a hue, never a mark. */
-  --rig-em-1:var(--rig-ser1);--rig-em-2:var(--rig-ph-reproduce);--rig-em-3:var(--rig-ph-edit);--rig-em-4:var(--rig-ph-test);
-  --rig-em-5:var(--rig-ph-lookup);--rig-em-6:var(--rig-ph-explore);--rig-em-7:var(--rig-ph-submit);--rig-em-8:var(--rig-ph-env);
+  /* one colour per model (em, a ringed dot, from the twelve-tone model palette m1-m12) and per harness (eh, a shape
+     of its own), the same on every page (entityColor.js); each theme draws its own version. A model and a harness
+     may share a hue, never a mark. */
+  --rig-em-1:var(--rig-m1);--rig-em-2:var(--rig-m2);--rig-em-3:var(--rig-m3);--rig-em-4:var(--rig-m4);--rig-em-5:var(--rig-m5);--rig-em-6:var(--rig-m6);
+  --rig-em-7:var(--rig-m7);--rig-em-8:var(--rig-m8);--rig-em-9:var(--rig-m9);--rig-em-10:var(--rig-m10);--rig-em-11:var(--rig-m11);--rig-em-12:var(--rig-m12);
   --rig-eh-1:var(--rig-ph-test);--rig-eh-2:var(--rig-ph-lookup);--rig-eh-3:var(--rig-ser1);--rig-eh-4:var(--rig-ph-reproduce);--rig-eh-5:var(--rig-ph-submit);
   --rig-eh-6:var(--rig-ph-edit);--rig-eh-7:var(--rig-ph-explore);--rig-eh-8:var(--rig-ph-env);--rig-eh-9:var(--rig-ser5);
   /* a row: hover is a 3% ink wash; selected is the wash with a 2 px ink bar, >= 8 ΔE00
@@ -146,10 +153,12 @@
   --rig-cx-bg:var(--rig-code);--rig-cx-bg2:var(--rig-panel);--rig-cx-bg3:var(--rig-panel2);--rig-cx-line:var(--rig-line-soft);--rig-cx-line2:var(--rig-line);
   --rig-cx-text:var(--rig-text);--rig-cx-dim:var(--rig-dim);--rig-cx-mute:var(--rig-mute);--rig-cx-acc:var(--rig-sel-t);
   --rig-cx-ok:var(--rig-sky-t);--rig-cx-bad:var(--rig-red-t);--rig-cx-amb:var(--rig-amb-t);--rig-cx-shadow:none;
-  --rig-mono:var(--rig-font-mono);--rig-sans:var(--rig-font-sans);--rig-num:var(--rig-font-sans);
-  position:fixed;inset:0;z-index:var(--rig-z-base);display:grid;grid-template-columns:var(--rig-nav-w) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto var(--rig-sb-h);
-  background:var(--rig-bg);color:var(--rig-text);font:var(--rig-fw-regular) var(--rig-fs-sm)/var(--rig-lead-md) var(--rig-sans);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow:hidden;
+  --rig-mono:var(--rig-font-mono);--rig-sans:var(--rig-font-sans);--rig-num:var(--rig-font-sans);--rig-note:var(--rig-font-note);
+  position:fixed;inset:0;z-index:var(--rig-z-base);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto var(--rig-sb-h);
+  background-color:var(--rig-board);background-image:radial-gradient(circle at 1px 1px,var(--rig-board-dot) 1px,transparent 1.6px);background-size:22px 22px;color:var(--rig-text);font:var(--rig-fw-regular) var(--rig-fs-sm)/var(--rig-lead-md) var(--rig-sans);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow:hidden;
 }
+/* High contrast keeps a plain ground: no dot grid */
+.rig:is([data-rig-theme="contrast"],[data-rig-theme="contrast-light"]){background-image:none}
 .rig *{box-sizing:border-box}
 /* zero-specificity reset: any class rule on a control (.rg-btn, .rg-tbtn, a view's .rg-x) wins over it */
 :where(.rig) :where(button,input,select,textarea){font:inherit;color:inherit}
@@ -170,9 +179,10 @@
 @media (prefers-reduced-motion:reduce){.rig *,.rig *::before,.rig *::after{animation:none!important;transition:none!important}}
 
 /* ---------------------------------------------------------------- utilities */
-/* .rg-mono is the historical name of the figure and id style: the word face with tabular digits.
-   Code, commands, hashes and paths take .rg-hash (Plex Mono). */
-.rg-mono{font-family:var(--rig-num);font-variant-numeric:tabular-nums}
+/* .rg-mono is the id style: Atkinson Hyperlegible Mono (--rig-mono), with tabular digits, for ids and the names of
+   datasets, tasks and harnesses, and for the figures of a table. Figures elsewhere (--rig-num, .rg-fig) stay in the
+   word face with tabular digits. Code, commands, hashes and paths take .rg-hash. */
+.rg-mono{font-family:var(--rig-mono);font-size:max(var(--rig-fs-2xs),.94em);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .rg-hash{font-family:var(--rig-mono);font-size:max(var(--rig-fs-2xs),.92em);font-variant-numeric:tabular-nums}
 /* words inside a block that sets figures in mono (a key-value list, run facts) */
 .rig .rg-sans,.rig dl dd.rg-sans{font-family:var(--rig-sans)}
@@ -444,7 +454,7 @@ button.rg-stat:hover{background:var(--rig-panel2)}
 .rg-tbl td{padding:var(--rig-s2) var(--rig-s3)}
 :where(.rg-tbl) :where(td){height:40px}
 .rg-tbl td.rg-num,.rg-tbl th.rg-num{text-align:right}
-.rg-tbl td.rg-num{font-family:var(--rig-num);font-variant-numeric:tabular-nums}
+.rg-tbl td.rg-num{font-family:var(--rig-mono);font-variant-numeric:tabular-nums}
 /* long explanations live behind "About this" (ui.jsx <About>) */
 .rg-about{max-width:72ch;font-size:var(--rig-fs-sm);color:var(--rig-dim)}
 .rg-about summary{cursor:pointer;width:max-content;max-width:100%;font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-sm) var(--rig-sans);color:var(--rig-mute);list-style:none;display:flex;align-items:center;gap:6px;padding:2px 0}
@@ -463,6 +473,8 @@ button.rg-stat:hover{background:var(--rig-panel2)}
 .rg-empty-t b{font-weight:600}
 .rg-empty-why{color:var(--rig-dim);font-size:var(--rig-fs-sm);line-height:var(--rig-lead-md);max-width:68ch;margin:0}
 .rg-next{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2)}
+/* a step named after a long dataset id wraps inside its button rather than running past the page */
+.rig .rg-next>.rg-btn{max-width:100%;white-space:normal;text-align:left}
 .rg-btnwrap{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
 .rg-why{font-size:var(--rig-fs-xs);color:var(--rig-mute)}
 .rg-why::before{content:"← ";color:var(--rig-mute)}
@@ -609,15 +621,25 @@ button.rg-chip,a.rg-chip{cursor:pointer}
 button.rg-chip:hover,a.rg-chip:hover{filter:brightness(1.12)}
 .rg-chip.live::before{content:"";flex:none;width:6px;height:6px;border-radius:var(--rig-r-full);background:currentColor;animation:rg-pl 1.2s infinite}
 .rg-fchip{cursor:help}
-/* the kind dot inside a pill: filled for recorded data, a ring for mock data */
-.rg-kdot{display:inline-block;flex:none;width:7px;height:7px;border-radius:var(--rig-r-full)}
-.rg-kdot.rg-kdot-rec{background:var(--rig-sky)}
-.rg-kdot.rg-kdot-mock{box-shadow:inset 0 0 0 1.5px var(--rig-mute)}
-/* the six dataset kinds by shape and two hues, never a rainbow: filled = runs of models, ring = not yours to vary */
-.rg-kdot.rg-kdot-imp{background:var(--rig-amb)}
-.rg-kdot.rg-kdot-cap{background:var(--rig-amb);border-radius:1px}
-.rg-kdot.rg-kdot-pub{box-shadow:inset 0 0 0 1.5px var(--rig-sky)}
-.rg-kdot.rg-kdot-demo{box-shadow:inset 0 0 0 1.5px var(--rig-amb)}
+/* a dataset's kind is an icon (recorded is a target, imported a download, captured a viewfinder), drawn
+   through a mask in the colour of the text around it */
+.rg-kdot{display:inline-block;flex:none;width:13px;height:13px;background:currentColor;-webkit-mask:var(--rig-kicon) center/contain no-repeat;mask:var(--rig-kicon) center/contain no-repeat}
+.rg-kdot-rec{--rig-kicon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.3' fill='none' stroke='black' stroke-width='1.6'/%3E%3Ccircle cx='8' cy='8' r='3.1'/%3E%3C/svg%3E")}
+.rg-kdot-imp{--rig-kicon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.8v7.4M4.9 6.3 8 9.4l3.1-3.1M2.3 10.2v3.6h11.4v-3.6' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.rg-kdot-cap{--rig-kicon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 5.6V2h3.6M10.4 2H14v3.6M14 10.4V14h-3.6M5.6 14H2v-3.6' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='8' cy='8' r='2.2'/%3E%3C/svg%3E")}
+.rg-kdot-pub{--rig-kicon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.2' fill='none' stroke='black' stroke-width='1.5'/%3E%3Cpath d='M1.8 8h12.4M8 1.8c2.2 2 2.2 10.4 0 12.4M8 1.8c-2.2 2-2.2 10.4 0 12.4' fill='none' stroke='black' stroke-width='1.3'/%3E%3C/svg%3E")}
+.rg-kdot-demo{--rig-kicon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 2.8v10.4L13 8Z' fill='none' stroke='black' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.rg-kdot-mock{--rig-kicon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='black' stroke-width='1.6' stroke-dasharray='2.4 2'/%3E%3C/svg%3E")}
+/* a pin: the marker with an ink edge, where something is pinned or in focus (a note, the page you are on) */
+.rg-pinmark{display:inline-block;flex:none;width:11px;height:11px;border-radius:var(--rig-r-full);background:var(--rig-mark);box-shadow:inset 0 0 0 1.5px var(--rig-text)}
+/* the dataset badge (DatasetBadge.jsx): the folder id on paper, the kind in paper on ink, one 1.5 px ink edge */
+/* a name whose longest part does not fit beside the kind puts the kind under it, never cutting the name */
+.rg-dsb{display:inline-flex;flex-wrap:wrap;align-items:stretch;max-width:100%;min-width:0;border:1.5px solid var(--rig-text);border-radius:var(--rig-r-sm);overflow:hidden;vertical-align:middle}
+.rg-dsid{overflow-wrap:normal;word-break:normal}
+.rg-dsb-id{flex:1 1 auto;min-width:min-content;padding:3px 7px;background:var(--rig-panel);color:var(--rig-text);font:var(--rig-fw-semi) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-mono)}
+.rg-dsb-how{display:inline-flex;align-items:center;gap:5px;flex:1 0 auto;white-space:nowrap;padding:3px 7px 3px 6px;background:var(--rig-text);color:var(--rig-panel);font:var(--rig-fw-semi) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans)}
+.rg-dsb-how .rg-kdot{width:12px;height:12px}
+/* in the left list the tag sits in a narrow column: tighter parts, so a folder id of a dozen letters stays whole */
 /* filter chips (FilterChips): dashed until chosen, then an accent outline; the count follows the search */
 .rg-filts{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2);min-width:0}
 .rig .rg-filt{display:inline-flex;align-items:center;gap:6px;height:var(--rig-h-ctl);padding:0 10px;border:1px dashed var(--rig-line2);border-radius:7px;background:none;color:var(--rig-dim);font:var(--rig-fw-medium) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap;transition:background-color var(--rig-dur-1) var(--rig-ease),color var(--rig-dur-1) var(--rig-ease),border-color var(--rig-dur-1) var(--rig-ease)}
@@ -661,10 +683,10 @@ button.rg-chip:hover,a.rg-chip:hover{filter:brightness(1.12)}
 .rg-seg button{min-height:22px;padding:0 var(--rig-s2);border:0;border-radius:5px;background:none;color:var(--rig-mute);font:var(--rig-fw-medium) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
 .rg-seg button:last-child{border-right:0}
 .rg-seg button:hover{color:var(--rig-text);background:none}
-.rg-seg button.on{background:var(--rig-panel);color:var(--rig-text);font-weight:var(--rig-fw-medium);box-shadow:0 0 0 1px var(--rig-line)}
-/* fields: 28px, bordered, the accent on the border while focused */
-.rg-inp,.rg-selc{padding:0 9px;border:1px solid var(--rig-line);border-radius:var(--rig-r-sm);background:var(--rig-panel);color:var(--rig-text);transition:border-color var(--rig-dur-1) var(--rig-ease)}
-.rg-inp:hover,.rg-selc:hover{border-color:var(--rig-line2)}
+.rg-seg button.on{background:var(--rig-text);color:var(--rig-panel);font-weight:var(--rig-fw-semi);box-shadow:none}
+/* fields: a firm 1.5 px edge (3:1 on paper and board), ink under the pointer and while focused */
+.rg-inp,.rg-selc{padding:0 9px;border:1.5px solid var(--rig-line3);border-radius:var(--rig-r-sm);background:var(--rig-panel);color:var(--rig-text);transition:border-color var(--rig-dur-1) var(--rig-ease)}
+.rg-inp:hover,.rg-selc:hover{border-color:var(--rig-text)}
 .rg-inp:focus,.rg-selc:focus{border-color:color-mix(in srgb,var(--rig-sel) 65%,transparent);outline:none}
 .rg-inp::placeholder{color:var(--rig-mute)}
 /* Form text must not inherit a field label's typography. */
@@ -687,9 +709,9 @@ button.rg-chip:hover,a.rg-chip:hover{filter:brightness(1.12)}
 .rg-pre{border-radius:var(--rig-r-md);background:var(--rig-code);border-color:var(--rig-line-soft)}
 .rg-note{border-radius:var(--rig-r-md);border-left-width:1px;background:var(--rig-panel2);border-color:var(--rig-line)}
 .rg-note.acc{box-shadow:inset 2px 0 0 var(--rig-text)}.rg-note.amb{box-shadow:inset 2px 0 0 var(--rig-amb)}.rg-note.red{box-shadow:inset 2px 0 0 var(--rig-red)}.rg-note.sky{box-shadow:inset 2px 0 0 var(--rig-sky)}
-.rg-tbl .rg-tlink{font-family:var(--rig-num);font-size:var(--rig-fs-sm);font-variant-numeric:tabular-nums}
+.rg-tbl .rg-tlink{font-family:var(--rig-mono);font-size:var(--rig-fs-sm);font-variant-numeric:tabular-nums}
 /* tables: 32px header on a hairline, 40px rows on soft dividers, the row under the pointer raised */
-.rg-tbl th{height:32px;padding:0 var(--rig-s3);border-bottom:1px solid var(--rig-line)}
+.rg-tbl th{height:32px;padding:0 var(--rig-s3);border-bottom:1.5px solid var(--rig-text)}
 .rg-tbl td{padding:0 var(--rig-s3);border-bottom:1px solid var(--rig-line-soft)}
 .rg-tbl tr.hov:hover td{background:var(--rig-row-hover)}
 .rg-tbl td.rg-num{font-size:var(--rig-fs-sm)}
@@ -697,7 +719,7 @@ button.rg-chip:hover,a.rg-chip:hover{filter:brightness(1.12)}
 /* headings, page heads and ledes */
 .rig h1,.rig h2,.rig h3{font-weight:var(--rig-fw-semi);letter-spacing:-.012em;text-wrap:balance}
 .rig h1,.rig h2{font-weight:var(--rig-fw-bold)}
-.rig .rg-dh h1{font-size:var(--rig-fs-xl);line-height:var(--rig-lead-xl);letter-spacing:var(--rig-track-title)}
+.rig .rg-dh h1{font-size:var(--rig-fs-2xl);line-height:var(--rig-lead-xl);letter-spacing:var(--rig-track-title)}
 /* bold in running text is a real semibold: the browser's 700 is not one of the three weights */
 .rig b,.rig strong{font-weight:var(--rig-fw-semi)}
 .rg-dh{position:relative;isolation:isolate}
@@ -741,27 +763,29 @@ button.rg-chip:hover,a.rg-chip:hover{filter:brightness(1.12)}
    tokens above, never from a literal. New work uses these names; the literals in the layers above
    are migrated to them by the shell owner (mapping in plans/UI_CONTRACT.md).
    Spacing      --rig-s0 2 · s1 4 · s2 8 · s3 12 · s4 16 · s5 24 · s6 32 · s7 48 · s8 64   (4px scale)
-   Radius       --rig-r-xs 4 (kbd, glyphs) · sm 6 (controls, chips, menu items) · md 8 (panels, cards,
-                notes, code) · lg 12 (popovers, dialogs) · panel 10 (the main panel) · full (dots, pills)
+   Radius       --rig-r-xs 4 (kbd, glyphs) · sm 7 (controls, chips, menu items) · md 9 (panels, fields,
+                notes, code) · lg 12 (cards, popovers, dialogs) · panel 12 (the main sheet) · full (dots, pills)
    Type         --rig-fs-2xs 12 (the floor) · xs 13 (labels) · sm 14 (body) · md 15 · lg 17 (section
-                heading) · xl 24 (page title) · 2xl 28, figures 17 / 22 / 28; the logo is never larger than the
-                page title. Weights are 400 (body), 600 (emphasis: --rig-fw-medium and --rig-fw-semi) and 650
-                (titles, key numbers: --rig-fw-bold); 500 is not used, it drew as 400 in the old Arial face.
-                Figures are set in the word face with tabular digits (--rig-num); mono is for code only.
+                heading) · xl 24 · 2xl 28 (page title), figures 17 / 22 / 28; the logo is never larger than the
+                page title. Weights are 400 (body), 600 (--rig-fw-medium), 700 (--rig-fw-semi: buttons, strong)
+                and 800 (--rig-fw-bold: titles, key numbers), all from one variable Atkinson Hyperlegible Next.
+                Figures are set in the word face with tabular digits (--rig-num); ids, names of datasets, tasks
+                and harnesses and the figures of a table are Atkinson Hyperlegible Mono (--rig-mono, .rg-mono);
+                notes a person writes are Literata (--rig-note).
    Control      --rig-h-ctl is THE control height: 28px with a mouse, 44px on a coarse pointer or a
                 phone-width window. --rig-hit is the minimum target (36px with a mouse: small controls
                 grow an invisible hit area), --rig-h-row a table row.
    Layers       --rig-z-* mirror the literals in use today, so swapping one in changes no stacking. */
 .rig{
   --rig-s0:2px;--rig-s8:64px;--rig-gutter:var(--rig-s5);--rig-measure:68ch;
-  --rig-r-xs:4px;--rig-r-sm:6px;--rig-r-md:6px;--rig-r-lg:6px;--rig-r-full:999px;--rig-r-panel:6px;
+  --rig-r-xs:4px;--rig-r-sm:7px;--rig-r-md:9px;--rig-r-lg:12px;--rig-r-full:999px;--rig-r-panel:12px;
   --rig-fs-2xs:12px;--rig-fs-xs:13px;--rig-fs-sm:14px;--rig-fs-md:15px;--rig-fs-lg:17px;--rig-fs-xl:24px;--rig-fs-2xl:28px;
   --rig-fs-fig-sm:17px;--rig-fs-fig-md:22px;--rig-fs-fig-narrow:24px;--rig-fs-fig:28px;--rig-fs-logo:20px;
   /* leading: five whole-pixel steps; a rule picks the one for its type size, never a ratio
      (a ratio of 13 or 14 px drew 17.55, 18.9, 20.02, 21.56 px lines). The lh names are the old ratios' slots. */
   --rig-lead-xs:16px;--rig-lead-sm:18px;--rig-lead-md:20px;--rig-lead-lg:24px;--rig-lead-xl:30px;
   --rig-lh-tight:var(--rig-lead-xs);--rig-lh-snug:var(--rig-lead-sm);--rig-lh-body:var(--rig-lead-md);--rig-lh-prose:var(--rig-lead-lg);--rig-lh-code:var(--rig-lead-md);
-  --rig-fw-regular:400;--rig-fw-medium:600;--rig-fw-semi:600;--rig-fw-bold:650;--rig-track-title:-.3px;--rig-track-caps:.07em;
+  --rig-fw-regular:400;--rig-fw-medium:600;--rig-fw-semi:700;--rig-fw-bold:800;--rig-track-title:-.02em;--rig-track-caps:.07em;
   --rig-h-xs:24px;--rig-h-sm:28px;--rig-h-md:36px;--rig-h-lg:44px;
   --rig-h-btn:32px;--rig-h-ctl:var(--rig-h-btn);--rig-hit:var(--rig-h-md);--rig-h-row:40px;
   --rig-z-base:1;--rig-z-sticky:10;--rig-z-rail:30;--rig-z-dropdown:45;--rig-z-dock:58;--rig-z-scrim:60;--rig-z-sheet:62;--rig-z-popover:65;--rig-z-menu:70;--rig-z-toast:80;--rig-z-tour:90;--rig-z-skip:100;
@@ -782,7 +806,7 @@ button.rg-chip:hover,a.rg-chip:hover{filter:brightness(1.12)}
 .rg-inp,.rg-selc{height:var(--rig-h-ctl)}
 .rg-seg button{min-height:calc(var(--rig-h-ctl) - 2px)}
 .rg-sw{min-height:var(--rig-h-ctl)}
-button.rg-btn,a.rg-btn{font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans)}
+button.rg-btn,a.rg-btn{font:var(--rig-fw-semi) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans)}
 
 /* ---------------------------------------------------------------- page heads keep their title
    .rg-dh: the title block has a 20rem basis, so actions that do not fit wrap UNDER it instead of
@@ -832,7 +856,7 @@ button.rg-btn,a.rg-btn{font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead
    The first row of a pane is its head: the breadcrumb (or its tabs) and the page's actions; the pane
    on the right also carries the console's own controls (search, Buddy, split, maximize, theme). */
 .rig{
-  --rig-rail-w:76px;--rig-side-w:224px;--rig-nav-w:var(--rig-rail-w);--rig-cmd-w:300px;--rig-pal-w:640px;--rig-drawer-w:420px;
+  --rig-rail-w:76px;--rig-side-w:224px;--rig-nav-w:0px;--rig-cmd-w:300px;--rig-pal-w:640px;--rig-drawer-w:420px;
   --rig-gap:var(--rig-s2);
   --rig-head-h:44px;
   --rig-sb-h:26px;
@@ -841,87 +865,44 @@ button.rg-btn,a.rg-btn{font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead
   --rig-dock-cw:clamp(320px,min(var(--rig-dock-w,420px),40vw,calc(100vw - var(--rig-nav-w) - 480px)),640px);
 }
 @media (max-width:767px),(pointer:coarse){.rig{--rig-sb-h:calc(var(--rig-h-lg) + 1px);--rig-head-h:calc(var(--rig-h-lg) + var(--rig-s2))}}
-.rig[data-rig-nav="open"]{--rig-nav-w:var(--rig-side-w)}
-.rig.has-side{grid-template-columns:var(--rig-nav-w) minmax(0,1fr) var(--rig-dock-cw)}
+.rig.has-side{grid-template-columns:minmax(0,1fr) var(--rig-dock-cw)}
 body.rg-resizing{cursor:col-resize;user-select:none}
 .rg-skip{position:fixed;left:var(--rig-s2);top:calc(-1 * var(--rig-s8));z-index:var(--rig-z-skip);padding:var(--rig-s2) var(--rig-s3);border-radius:var(--rig-r-sm);background:var(--rig-sel);color:var(--rig-sel-ink);font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans);text-decoration:none}
 .rg-skip:focus{top:var(--rig-s2)}
 
 /* ---------------------------------------------------------------- maximize: the focused pane takes the window */
-.rig[data-rig-max]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto 0}
+.rig[data-rig-max]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto 0}
 .rig.has-side[data-rig-max]{grid-template-columns:minmax(0,1fr) var(--rig-dock-cw)}
-.rig[data-rig-max] .rg-rail,.rig[data-rig-max] .rg-sb,.rig[data-rig-max] .rg-nav-scrim{display:none}
+.rig[data-rig-max] .rg-sb{display:none}
 .rig[data-rig-max] .rg-work,.rig[data-rig-max] .rg-dock:not(.side){grid-column:1;margin-left:var(--rig-gap)}
 .rig[data-rig-max] .rg-dock.side{grid-column:2}
 .rig[data-rig-max] .rg-pane:not(.focus){display:none}
 .rig[data-rig-max] .rg-pane+.rg-pane{border-left:0}
 
-/* ---------------------------------------------------------------- the logo: the "traceharness." wordmark ("t." in a square); only its period is oxide */
-.rg-mark{font:var(--rig-fw-bold) var(--rig-fs-logo)/var(--rig-lead-lg) var(--rig-sans);letter-spacing:-1.3px;color:var(--rig-text);white-space:nowrap}
-.rg-mark-dot{color:var(--rig-sel-t)}
+/* ---------------------------------------------------------------- the logo: two pins on a thread and the word ("TraceHarness"); the pins alone in a square */
+.rg-mark{display:inline-flex;align-items:center;gap:var(--rig-s2);font:var(--rig-fw-bold) var(--rig-fs-logo)/var(--rig-lead-lg) var(--rig-sans);letter-spacing:-.02em;color:var(--rig-text);white-space:nowrap}
+.rg-mark-svg{flex:none;overflow:visible}
+.rg-mark-th{fill:none;stroke:var(--rig-text);stroke-width:2}
+.rg-mark-a{fill:var(--rig-panel);stroke:var(--rig-text);stroke-width:2}
+.rg-mark-b{fill:var(--rig-mark);stroke:var(--rig-text);stroke-width:2}
 
 /* ---------------------------------------------------------------- sidebar: labelled (224) or an icon rail (56), on the app ground */
-.rg-rail{grid-column:1;grid-row:1/3;display:flex;flex-direction:column;gap:1px;min-width:0;min-height:0;padding:var(--rig-s2) calc((var(--rig-rail-w) - var(--rig-h-ctl)) / 2);background:var(--rig-bg)}
-.rig[data-rig-nav="open"] .rg-rail{padding:var(--rig-s2);overflow-x:hidden;overflow-y:auto;scrollbar-width:thin}
-.rg-rail .sp{flex:1}
-.rg-side-top{display:flex;align-items:center;gap:0;min-width:0;min-height:36px;margin-bottom:6px}
-.rig .rg-brand{display:grid;place-items:center;flex:none;width:var(--rig-h-ctl);height:var(--rig-h-ctl);padding:0;border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-text)}
-.rig .rg-brand:hover{background:var(--rig-panel2)}
-.rig[data-rig-nav="open"] .rg-side-top{flex-wrap:wrap}
-.rig[data-rig-nav="open"] .rg-brand{place-items:center start;width:auto;height:36px;padding:0 6px}
-.rig[data-rig-nav="open"] .rg-dsw{flex-basis:100%}
-.rg-nav-g{display:flex;flex-direction:column;gap:1px}
-.rg-nav-g+.rg-nav-g::before{content:"";display:block;height:1px;margin:var(--rig-s2) var(--rig-s2);background:var(--rig-line-soft)}
-.rg-nav-gl{display:none}
-.rg-rail .rg-nav-it{position:relative;display:flex;align-items:center;gap:var(--rig-s2);width:100%;height:var(--rig-h-ctl);padding:0 var(--rig-s2);border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-dim);font:var(--rig-fw-regular) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans);text-align:left;white-space:nowrap;user-select:none}
-.rg-rail .rg-nav-it .rg-ico{width:16px;height:16px;color:var(--rig-mute)}
-.rg-rail .rg-nav-it:hover{background:var(--rig-panel2);color:var(--rig-text)}
-.rg-rail .rg-nav-it.on{background:var(--rig-panel3);color:var(--rig-text)}
-.rg-rail .rg-nav-it.on .rg-ico{color:var(--rig-text)}
-.rg-rail .rg-nav-it .lbl{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.rg-nav-ct{margin-left:auto;padding-left:var(--rig-s2);color:var(--rig-mute);font:var(--rig-fw-regular) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-num);font-variant-numeric:tabular-nums}
-.rg-rail .rg-nav-foot{margin-top:auto;padding-top:var(--rig-s2)}
-.rg-rail .rg-nav-foot::before{display:none}
-.rg-rail .rg-nav-toggle{color:var(--rig-mute)}
-.rg-rail .tip{display:none;position:absolute;left:calc(100% + var(--rig-s3));top:50%;z-index:var(--rig-z-rail);padding:var(--rig-s1) var(--rig-s2);border-radius:var(--rig-r-sm);background:var(--rig-panel3);color:var(--rig-text);font:var(--rig-fw-medium) var(--rig-fs-xs)/var(--rig-lead-sm) var(--rig-sans);white-space:nowrap;pointer-events:none;opacity:0;transform:translateY(-50%);box-shadow:var(--rig-shadow)}
-.rg-rail button:hover .tip,.rg-rail button:focus-visible .tip{opacity:1}
 /* collapsed (below 1280 px, or by choice): every item keeps its words, small, under its icon, so the list is never
    a row of unnamed icons */
-.rig[data-rig-nav="closed"] .rg-rail .rg-nav-it{flex-direction:column;justify-content:center;align-items:center;gap:2px;width:100%;height:auto;min-height:calc(var(--rig-h-ctl) + var(--rig-s4));padding:var(--rig-s1) 2px}
-.rig[data-rig-nav="closed"] .rg-rail .tip{display:none}
-.rig[data-rig-nav="closed"] .rg-rail{padding-left:var(--rig-s1);padding-right:var(--rig-s1)}
-.rig[data-rig-nav="closed"] .rg-nav-it .lbl{display:block;max-width:100%;font-size:var(--rig-fs-2xs);line-height:var(--rig-lead-xs);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rig[data-rig-nav="closed"] .rg-nav-ct{display:none}
-.rig[data-rig-nav="closed"] .rg-nav-g+.rg-nav-g::before{margin:var(--rig-s1) 0 var(--rig-s2)}
 /* Help at the foot of the sidebar: its list is fixed to the window, opening upward from the button */
 .rg-help{position:relative;display:flex;flex-direction:column}
 .rg-help-m{position:fixed;left:var(--rig-help-left,var(--rig-s2));bottom:var(--rig-help-bottom,var(--rig-s8));z-index:var(--rig-z-menu);display:flex;flex-direction:column;gap:1px;width:19rem;max-width:calc(100vw - 2 * var(--rig-s4));padding:var(--rig-s1);background:var(--rig-panel);border-radius:var(--rig-r-md);box-shadow:var(--rig-shadow)}
 .rig .rg-help-it{display:flex;align-items:center;gap:var(--rig-s2);min-height:var(--rig-h-ctl);padding:var(--rig-s1) var(--rig-s2);border:0;border-radius:5px;background:none;color:var(--rig-text);font:var(--rig-fw-regular) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans);text-align:left}
 .rig .rg-help-it:hover,.rig .rg-help-it:focus-visible{background:var(--rig-panel3)}
 /* the brand row's dataset switcher: the product name, the dataset in focus under it; its menu may leave the rail */
-.rg-dsw{position:relative;flex:1;min-width:0}
-.rig .rg-dsw-b{display:flex;align-items:center;gap:var(--rig-s2);width:100%;min-height:36px;padding:var(--rig-s1) var(--rig-s2) var(--rig-s1) 6px;border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-text);text-align:left}
-.rig .rg-dsw-b:hover,.rig .rg-dsw-b[aria-expanded="true"]{background:var(--rig-panel2)}
-.rg-dsw-b>.rg-ico{flex:none;width:14px;height:14px;margin-left:auto;color:var(--rig-mute)}
-.rg-dsw-t{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
 /* the name and its folder wrap to a second line instead of being cut */
-.rg-dsw-t b{font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-num);font-variant-numeric:tabular-nums}
-.rg-dsw-t small{color:var(--rig-mute);font:var(--rig-fw-regular) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans)}
-.rg-dsw-m{position:absolute;left:0;top:calc(100% + var(--rig-s1));z-index:var(--rig-z-dropdown);display:flex;flex-direction:column;gap:1px;width:max(100%,26rem);max-width:min(26rem,calc(100vw - 2 * var(--rig-s4)));max-height:min(70vh,40rem);overflow:auto;overscroll-behavior:contain;padding:var(--rig-s1);background:var(--rig-panel);border-radius:var(--rig-r-md);box-shadow:var(--rig-shadow)}
 /* the picker says what each dataset is (DatasetOption.jsx) */
-.rg-dsw-what{margin:0;padding:var(--rig-s2) var(--rig-s2) var(--rig-s1);color:var(--rig-dim);font:var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans)}
-.rg-dsw-l{display:flex;flex-direction:column;gap:1px}
-.rg-dsw-g{display:flex;flex-direction:column;gap:1px;padding-top:var(--rig-s2)}
-.rg-dsw-gh{display:flex;align-items:center;gap:6px;padding:0 var(--rig-s2) var(--rig-s1);color:var(--rig-mute);font:var(--rig-fw-medium) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans)}
-.rg-dsw-gn{color:var(--rig-mute);font:var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-num);font-variant-numeric:tabular-nums}
-.rig .rg-dsw-l .rg-dsw-o{align-items:flex-start;min-height:0;padding:var(--rig-s2);line-height:normal}
 .rg-dso{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
 .rg-dso-h{display:flex;align-items:center;gap:var(--rig-s2);min-width:0}
 .rg-dso-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--rig-text);font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans)}
 .rg-dso-h .rg-kind{flex:none;margin-left:auto}
 .rg-dso-f{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--rig-mute);font-size:var(--rig-fs-2xs);line-height:var(--rig-lead-xs)}
 .rg-dso-s{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;color:var(--rig-dim);font:var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans)}
-.rg-dsw-gw{padding:0 var(--rig-s2) var(--rig-s1);color:var(--rig-mute);font:var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans)}
 .rg-dso-s.none{color:var(--rig-mute);font-style:italic}
 .rg-dso-m{overflow-wrap:anywhere;color:var(--rig-mute);font:var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-num);font-variant-numeric:tabular-nums}
 .rg-dso-m .rg-rate{display:inline-flex;gap:2px;font-size:inherit}
@@ -934,16 +915,9 @@ body.rg-resizing{cursor:col-resize;user-select:none}
 .rg-dsel .rg-harness-picker-popup{min-width:min(26rem,calc(100vw - 2 * var(--rig-s4)))}
 .rg-dsel .rg-harness-picker-option-copy{min-width:0;flex:1}
 .rg-ws-sel .rg-ws-dsel{flex:1 1 12rem;min-width:0}
-.rig .rg-rail:has(.rg-dsw-b[aria-expanded="true"]){position:relative;z-index:var(--rig-z-dropdown);overflow:visible}
-.rig .rg-dsw-o{display:flex;align-items:center;gap:var(--rig-s2);min-height:var(--rig-h-ctl);padding:0 var(--rig-s2);border:0;border-radius:5px;background:none;color:var(--rig-dim);font:var(--rig-fw-regular) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-num);text-align:left;font-variant-numeric:tabular-nums}
-.rg-dsw-o small{color:var(--rig-mute);font:var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-num);font-variant-numeric:tabular-nums}
-.rig .rg-dsw-o:hover{background:var(--rig-panel3);color:var(--rig-text)}
-.rig .rg-dsw-o.on{background:var(--rig-sel-bg);color:var(--rig-text)}
-.rig .rg-dsw-o.all{justify-content:space-between;margin-top:var(--rig-s1);font-family:var(--rig-sans);border-top:1px solid var(--rig-line-soft);border-radius:0 0 5px 5px}
-.rg-nav-scrim{display:none}
 
 /* ---------------------------------------------------------------- the main panel: one rounded surface on the ground */
-.rg-work{grid-column:2;grid-row:1;display:flex;min-width:0;min-height:0;margin:var(--rig-gap) var(--rig-gap) var(--rig-gap) 0;background:var(--rig-panel);border:1px solid var(--rig-line);border-radius:var(--rig-r-panel);overflow:hidden;container-type:inline-size;container-name:rgwork}
+.rg-work{grid-column:1;grid-row:2;display:flex;min-width:0;min-height:0;margin:var(--rig-gap);background:var(--rig-panel);border:1px solid var(--rig-line);border-radius:var(--rig-r-panel);box-shadow:var(--rig-card-shadow);overflow:hidden;container-type:inline-size;container-name:rgwork}
 .rg-pane{display:flex;flex-direction:column;flex:1 1 0;min-width:0;min-height:0;container-type:inline-size;container-name:rgpane}
 .rg-pane+.rg-pane{border-left:1px solid var(--rig-line)}
 /* a pane never drops under 480px: below 960px of work area only the focused one is drawn, and the
@@ -977,9 +951,9 @@ body.rg-resizing{cursor:col-resize;user-select:none}
    right under the bar */
 .rg-crumb-i:last-child{flex-shrink:1000;min-width:6ch}
 .rg-crumb-l{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rg-crumb .rg-crumb-id{font-family:var(--rig-num);font-size:var(--rig-fs-sm)}
+.rg-crumb .rg-crumb-id{font-family:var(--rig-mono);font-size:var(--rig-fs-xs)}
 .rig .rg-crumb button.rg-crumb-l{height:var(--rig-h-xs);padding:0 var(--rig-s1);margin:0 calc(-1 * var(--rig-s1));border:0;border-radius:var(--rig-r-xs);background:none;color:var(--rig-mute);line-height:var(--rig-h-xs);text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);text-underline-offset:3px}
-.rig .rg-crumb button.rg-crumb-l.rg-crumb-id{font-family:var(--rig-num);font-size:var(--rig-fs-sm)}
+.rig .rg-crumb button.rg-crumb-l.rg-crumb-id{font-family:var(--rig-mono);font-size:var(--rig-fs-xs)}
 .rig .rg-crumb button.rg-crumb-l:hover{background:var(--rig-panel2);color:var(--rig-text);text-decoration-color:currentColor}
 .rg-crumb .sep{display:grid;place-items:center;flex:none;color:var(--rig-faint)}
 .rg-crumb .sep .rg-ico{width:12px;height:12px}
@@ -1023,11 +997,7 @@ body.rg-resizing{cursor:col-resize;user-select:none}
 .rig .rg-tbtn:hover{background:var(--rig-panel3);color:var(--rig-text)}
 .rig .rg-tbtn.on,.rig .rg-tbtn[aria-pressed="true"]{background:var(--rig-sel-bg);color:var(--rig-text)}
 .rig .rg-tbtn.here{box-shadow:inset 0 -2px 0 var(--rig-line3)}
-.rg-tb-more,.rig .rg-gcl .rg-brand-m,.rg-mtab{display:none}
-.rig .rg-mtab{flex:1 1 auto;align-items:center;gap:var(--rig-s2);min-width:7.5rem;height:var(--rig-h-ctl);padding:0 var(--rig-s2) 0 var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-sm);background:var(--rig-panel2);color:var(--rig-text);text-align:left}
-.rg-mtab>.rg-ico{color:var(--rig-mute)}
-.rg-mtab .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--rig-fw-medium) var(--rig-fs-md)/var(--rig-lead-sm) var(--rig-sans)}
-.rg-mtab .n{flex:none;min-width:var(--rig-s5);padding:var(--rig-s1);border-radius:var(--rig-r-xs);background:var(--rig-panel3);color:var(--rig-text);font:var(--rig-fw-medium) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-num);text-align:center;font-variant-numeric:tabular-nums}
+.rg-tb-more{display:none}
 /* a narrow pane keeps the search as a field until it can no longer show its words, then it is an icon */
 @container rgpane (max-width:900px){.rig .rg-cmd{width:200px}}
 @container rgpane (max-width:640px){.rig .rg-cmd{width:var(--rig-h-ctl);padding:0;justify-content:center}.rg-cmd-ph,.rg-cmd-k{display:none}}
@@ -1044,9 +1014,9 @@ body.rg-resizing{cursor:col-resize;user-select:none}
 
 /* ---------------------------------------------------------------- side panel (Buddy, Event log, Capture watcher, Case file)
    A second rounded panel beside the main one from 1024px; an overlay drawer on a tablet; a bottom sheet on a phone. */
-.rg-dock{grid-column:2;grid-row:2;display:flex;flex-direction:column;min-width:0;min-height:0;margin:0 var(--rig-gap) var(--rig-gap) 0;background:var(--rig-panel);border:1px solid var(--rig-line);border-radius:var(--rig-r-panel);container-type:inline-size;container-name:rgpanel}
+.rg-dock{grid-column:1;grid-row:3;display:flex;flex-direction:column;min-width:0;min-height:0;margin:0 var(--rig-gap) var(--rig-gap);background:var(--rig-panel);border:1px solid var(--rig-line);border-radius:var(--rig-r-panel);box-shadow:var(--rig-card-shadow);container-type:inline-size;container-name:rgpanel}
 .rg-dock.open:not(.side){height:clamp(16rem,38vh,25rem)}
-.rg-dock.side{position:relative;grid-column:3;grid-row:1/3;margin:var(--rig-gap) var(--rig-gap) var(--rig-gap) 0}
+.rg-dock.side{position:relative;grid-column:2;grid-row:2/4;margin:var(--rig-gap) var(--rig-gap) var(--rig-gap) 0}
 .rg-dock-rs{position:absolute;left:calc(-1 * var(--rig-gap) - 1px);top:0;bottom:0;z-index:var(--rig-z-sticky);width:var(--rig-gap);cursor:col-resize;outline:none;border-radius:var(--rig-r-xs)}
 .rg-dock-rs:hover{background:var(--rig-line3);opacity:.55}
 .rg-dock-rs:focus-visible{background:var(--rig-sel);opacity:.55}
@@ -1069,7 +1039,7 @@ body.rg-resizing{cursor:col-resize;user-select:none}
    size, the panel launchers and search on the right. Items leave by priority as the bar narrows (dock
    labels, then the size and the connection words, then Student Lab, then the condition, then the
    dataset); the connection dot opens a popover that lists all of it, so nothing becomes unreachable. */
-.rg-sb{grid-column:1/-1;grid-row:3;display:flex;align-items:stretch;gap:var(--rig-s1);min-width:0;height:var(--rig-sb-h);padding:0 var(--rig-s2);background:var(--rig-bg);border-top:1px solid var(--rig-line);color:var(--rig-mute);font:var(--rig-fw-regular) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap;container-type:inline-size;container-name:rgsb}
+.rg-sb{grid-column:1/-1;grid-row:4;display:flex;align-items:stretch;gap:var(--rig-s1);min-width:0;height:var(--rig-sb-h);padding:0 var(--rig-s2);background:var(--rig-bg);border-top:1px solid var(--rig-line);color:var(--rig-mute);font:var(--rig-fw-regular) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap;container-type:inline-size;container-name:rgsb}
 .rig .rg-sb .it{position:relative;display:inline-flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;padding:0 6px;border:0;border-radius:var(--rig-r-xs);background:none;color:inherit;font:inherit;text-decoration:none}
 .rg-sb .it>.rg-ico{width:12px;height:12px;flex:none}
 .rg-sb .it>b,.rg-sb .it>.rg-sb-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -1172,7 +1142,7 @@ body.rg-resizing{cursor:col-resize;user-select:none}
 .rig .rg-sheet .it.on{background:var(--rig-panel3);box-shadow:inset var(--rig-row-bar) 0 0 var(--rig-sel-mark)}
 .rg-sheet-row>.rg-btn{flex:none;width:var(--rig-h-ctl);padding:0}
 /* toast: bottom centre, above the status bar */
-.rg-toast{position:fixed;left:0;right:0;bottom:calc(var(--rig-sb-h) + var(--rig-s3));z-index:var(--rig-z-toast);display:flex;align-items:center;gap:var(--rig-s3);width:max-content;max-width:calc(100vw - 2 * var(--rig-s4));margin-inline:auto;padding:var(--rig-s2) var(--rig-s3);background:var(--rig-panel2);color:var(--rig-text);border-radius:var(--rig-r-md);box-shadow:var(--rig-shadow);font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);opacity:0;pointer-events:none;transform:translateY(var(--rig-s5));transition:opacity var(--rig-dur-2) var(--rig-ease),transform var(--rig-dur-2) var(--rig-ease)}
+.rg-toast{position:fixed;left:0;right:0;bottom:calc(var(--rig-sb-h) + var(--rig-s3));z-index:var(--rig-z-toast);display:flex;align-items:center;gap:var(--rig-s3);width:max-content;max-width:calc(100vw - 2 * var(--rig-s4));margin-inline:auto;padding:var(--rig-s2) var(--rig-s3);background:var(--rig-text);color:var(--rig-panel);border-radius:var(--rig-r-md);box-shadow:var(--rig-shadow);font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);opacity:0;pointer-events:none;transform:translateY(var(--rig-s5));transition:opacity var(--rig-dur-2) var(--rig-ease),transform var(--rig-dur-2) var(--rig-ease)}
 .rg-toast.act{padding-right:var(--rig-s2)}
 .rg-toast.show{opacity:1;transform:none}
 .rg-toast.act.show{pointer-events:auto}
@@ -1180,12 +1150,8 @@ body.rg-resizing{cursor:col-resize;user-select:none}
 
 /* ---------------------------------------------------------------- tablet 768–1023: overlays instead of columns */
 @media (min-width:768px) and (max-width:1023px){
-  /* the sidebar stays a 56px rail; opened, it lies over the document (scrim, Esc or a click closes it) */
-  .rig[data-rig-nav="open"]{--rig-nav-w:var(--rig-rail-w)}
-  .rig[data-rig-nav="open"] .rg-rail{position:relative;z-index:var(--rig-z-dock);width:var(--rig-side-w);box-shadow:var(--rig-shadow)}
-  .rg-nav-scrim{display:block;position:fixed;inset:0;z-index:calc(var(--rig-z-dock) - 1);background:var(--rig-scrim)}
   /* the side panel is a drawer from the right; the document keeps its width */
-  .rig.has-side{grid-template-columns:var(--rig-nav-w) minmax(0,1fr)}
+  .rig.has-side{grid-template-columns:minmax(0,1fr)}
   .rig.has-side[data-rig-max]{grid-template-columns:minmax(0,1fr)}
   .rg-dock.side{position:fixed;top:var(--rig-gap);right:var(--rig-gap);bottom:calc(var(--rig-sb-h) + var(--rig-gap));z-index:var(--rig-z-dock);width:min(var(--rig-drawer-w),calc(100vw - var(--rig-rail-w)));margin:0;box-shadow:var(--rig-shadow)}
   .rg-dock-rs{display:none}
@@ -1198,27 +1164,23 @@ body.rg-resizing{cursor:col-resize;user-select:none}
 
 /* ---------------------------------------------------------------- phone ≤767: one pane edge to edge, sheets, whole-screen palette */
 @media (max-width:767px){
-  .rig,.rig[data-rig-max]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 0 var(--rig-sb-h)}
+  .rig,.rig[data-rig-max]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) 0 var(--rig-sb-h)}
   .rig.has-side,.rig.has-side[data-rig-max]{grid-template-columns:minmax(0,1fr)}
   .rig[data-rig-max] .rg-sb{display:flex}
   .rg-work,.rig[data-rig-max] .rg-work{grid-column:1;margin:0;border:0;border-radius:0}
-  /* no sidebar: the document switcher sheet is the navigation; the head is mark · switcher · search · Buddy · menu */
-  .rg-rail,.rg-nav-scrim{display:none}
   .rg-pane{display:none}
   .rg-pane.focus{display:flex}
   .rg-tabbar{display:none}
   .rg-panehead{gap:var(--rig-s1);padding:0 var(--rig-s2)}
+  /* the page's title is under it, and the bar above says where it is: the head keeps the page's actions only */
   .rg-panehead .rg-crumb{display:none}
-  .rig .rg-gcl .rg-brand-m{display:grid}
-  .rig .rg-mtab{display:flex}
+  .rg-panehead:not(:has(.acts:not(:empty),.rg-docs,.rg-paneswap,[data-el="evidence-chain"])){display:none}
   .rig .rg-cmd{width:var(--rig-h-ctl);margin:0;padding:0;justify-content:center;border-color:transparent;background:none;color:var(--rig-dim)}
   .rg-cmd-ph,.rg-cmd-k{display:none}
   .rig .rg-tb-more{display:inline-flex}
   .rg-gcl .rg-tb-theme{display:none}
   /* only the switcher gives way, so search, Help and the menu stay on screen at 390 px */
   .rg-panehead .tb-end,.rig .rg-gcl{flex:1 1 auto}
-  .rig .rg-gcl>:not(.rg-mtab){flex:none}
-  .rig .rg-mtab{min-width:var(--rig-h-ctl);overflow:hidden}
   .rg-panehead .tb-end .acts,.rg-panehead .tb-end .acts>.rg-btn{min-width:0;overflow:hidden}
   /* phone-hidden actions (the oracle switch lives in the status sheet) and buttons that repeat a
      status-bar launcher (.rg-sb-dup) leave the head */
@@ -1260,7 +1222,7 @@ body.rg-resizing{cursor:col-resize;user-select:none}
 /* ---------------------------------------------------------------- print: the document alone, on Paper */
 @media print{
   .rig{position:static;display:block;overflow:visible;background:var(--rig-panel)}
-  .rg-rail,.rg-sb,.rg-panehead,.rg-tabbar,.rg-chainrow,.rg-dock,.rg-skip,.rg-toast,.rg-nav-scrim,.rg-dock-scrim{display:none!important}
+  .rg-sb,.rg-panehead,.rg-tabbar,.rg-chainrow,.rg-dock,.rg-skip,.rg-toast,.rg-dock-scrim{display:none!important}
   .rg-work{display:block;margin:0;border:0;border-radius:0;overflow:visible}
   .rg-pane:not(.focus){display:none}
   .rg-pane,.rg-doc{display:block;overflow:visible;height:auto}
@@ -1320,6 +1282,8 @@ body.rg-resizing{cursor:col-resize;user-select:none}
 .rg-tour-dim{position:absolute;inset:0;display:block}
 .rg-tour-dim>path{fill:var(--rig-scrim)}
 .rg-tour-ring{fill:none;stroke:var(--rig-sel);stroke-width:2}
+/* the step card is a note pinned beside what it explains: the marker pin on its top edge */
+.rg-tour-card::before{content:"";position:absolute;left:var(--rig-s4);top:-7px;width:13px;height:13px;border-radius:var(--rig-r-full);background:var(--rig-mark);box-shadow:inset 0 0 0 1.5px var(--rig-text)}
 .rg-tour-card{position:absolute;left:var(--rig-tour-x,var(--rig-s4));top:var(--rig-tour-y,var(--rig-s4));display:flex;flex-direction:column;gap:6px;width:min(22.5rem,calc(100vw - 2 * var(--rig-s4)));padding:14px var(--rig-s4) var(--rig-s3);background:var(--rig-panel);color:var(--rig-text);border-radius:var(--rig-r-lg);box-shadow:var(--rig-shadow);transition:left var(--rig-dur-2) var(--rig-ease),top var(--rig-dur-2) var(--rig-ease)}
 .rig .rg-tour-n{margin:0;color:var(--rig-mute);font:var(--rig-fw-regular) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans)}
 .rig .rg-tour-t{margin:0;font:var(--rig-fw-semi) var(--rig-fs-md)/var(--rig-lead-md) var(--rig-sans);letter-spacing:-.01em}
@@ -1345,8 +1309,8 @@ body.rg-resizing{cursor:col-resize;user-select:none}
 /* the help line under a page's title (primitives.PageHelp): the Learn articles of the page */
 .rg-ph-help{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s3);margin-top:var(--rig-s1);min-width:0}
 /* Tour, at the top right of the top bar on every page (TourButton.jsx): a play icon and the word, never cut */
-.rig .rg-tourbtn{display:inline-flex;align-items:center;gap:6px;flex:none;height:var(--rig-h-ctl);padding:0 10px 0 8px;border:1px solid var(--rig-line);border-radius:var(--rig-r-sm);background:none;color:var(--rig-dim);font:var(--rig-fw-medium) var(--rig-fs-sm)/1 var(--rig-sans);white-space:nowrap;cursor:pointer}
-.rig .rg-tourbtn:hover{background:var(--rig-panel3);color:var(--rig-text)}
+.rig .rg-tourbtn{display:inline-flex;align-items:center;gap:6px;flex:none;height:var(--rig-h-ctl);padding:0 10px 0 8px;border:1px solid var(--rig-line);border-radius:var(--rig-r-sm);background:var(--rig-panel);color:var(--rig-text);font:var(--rig-fw-semi) var(--rig-fs-sm)/1 var(--rig-sans);white-space:nowrap;cursor:pointer}
+.rig .rg-tourbtn:hover{border-color:var(--rig-line3);color:var(--rig-text)}
 .rig .rg-tourbtn:focus-visible{outline:2px solid var(--rig-sel);outline-offset:2px}
 .rig .rg-tourbtn>.rg-ico{flex:none;width:12px;height:12px}
 /* once, on the first visit to the page type: a ring that grows and fades */
@@ -1372,41 +1336,11 @@ body.rg-resizing{cursor:col-resize;user-select:none}
    normal. The left list is 220px. Help, the panels and the rest of the controls are menus in the head. */
 .rig{--rig-side-w:220px;--rig-sb-h:0px}
 @media (max-width:767px),(pointer:coarse){.rig{--rig-sb-h:0px}}
-.rig .rg-rail .rg-side-top{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:var(--rig-s1);margin-bottom:var(--rig-s2)}
-.rig .rg-rail .rg-side-top .rg-dsw{flex:none}
-.rig[data-rig-nav="open"] .rg-side-top .rg-brand{align-self:flex-start}
-.rig .rg-rail .rg-nav-it.on{background:var(--rig-sel-bg);color:var(--rig-text);box-shadow:inset var(--rig-row-bar) 0 0 var(--rig-sel-mark)}
 /* the left list (navTree.js): seven places; the place in view opens its pages under it, in their groups */
-.rg-tree{gap:1px}
-.rg-nav-sec{display:flex;flex-direction:column;gap:1px}
-.rg-nav-sec.rule{margin-top:var(--rig-s2);padding-top:var(--rig-s2);border-top:1px solid var(--rig-line-soft)}
-.rg-nav-row{position:relative;display:flex;align-items:center;min-width:0}
-.rg-nav-row>.rg-nav-it{flex:1;min-width:0}
-.rig .rg-rail .rg-nav-it.cur{color:var(--rig-text)}
-.rig .rg-rail .rg-nav-it.cur .rg-ico{color:var(--rig-text)}
-.rig .rg-nav-tog{position:absolute;right:0;top:0;display:inline-grid;place-items:center;width:var(--rig-h-ctl);height:var(--rig-h-ctl);padding:0;border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-mute)}
-.rig .rg-nav-tog:hover{background:var(--rig-panel3);color:var(--rig-text)}
-.rg-nav-tog .rg-ico{width:12px;height:12px}
-.rg-nav-row:has(.rg-nav-tog)>.rg-nav-it{padding-right:var(--rig-h-ctl)}
-.rg-nav-kids{display:flex;flex-direction:column;gap:1px;margin:1px 0 var(--rig-s1)}
-.rg-nav-kg{display:flex;flex-direction:column;gap:1px}
-.rg-nav-kgl{display:block;padding:var(--rig-s2) var(--rig-s2) var(--rig-s1) calc(var(--rig-s2) + 16px + var(--rig-s2));color:var(--rig-mute);font:var(--rig-fw-medium) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rig .rg-rail .rg-nav-it.rg-nav-kid{height:calc(var(--rig-h-ctl) - var(--rig-s1));padding-left:calc(var(--rig-s2) + 16px + var(--rig-s2))}
-.rg-nav-ext{display:inline-flex;flex:none;color:var(--rig-mute)}
-.rg-nav-ext .rg-ico{width:12px;height:12px}
-.rg-nav-sec .rg-dsw{margin:var(--rig-s1) 0}
-.rig[data-rig-nav="closed"] .rg-nav-tog,.rig[data-rig-nav="closed"] .rg-nav-kids{display:none}
-.rig[data-rig-nav="closed"] .rg-rail .rg-nav-it.cur{background:var(--rig-sel-bg);box-shadow:inset var(--rig-row-bar) 0 0 var(--rig-sel-mark)}
-.rig[data-rig-nav="closed"] .rg-nav-row:has(.rg-nav-tog)>.rg-nav-it{padding-right:0}
-.rig[data-rig-nav="closed"] .rg-nav-sec.rule{margin-top:var(--rig-s1);padding-top:var(--rig-s1)}
 /* the phone sheet folds the left list in: the pages of the open place sit indented under it */
-.rig .rg-sheet-dsw{margin:0 0 var(--rig-s1)}
 /* its picker is a layer of the sheet (the sheet is its containing block, not the scrolling body): under the button,
    down to the sheet's foot, scrolling on its own; nothing of the sheet sits over it */
-.rig .rg-dsw.rg-dsw-insheet{position:static}
-.rig .rg-dsw-m.in-sheet{left:var(--rig-s2);right:var(--rig-s2);bottom:var(--rig-s2);width:auto;max-width:none;max-height:none;z-index:var(--rig-z-dropdown)}
 .rg-sheet-indent{display:inline-block;flex:none;width:18px}
-.rg-rail .rg-nav-foot{padding-top:var(--rig-s1)}
 
 /* the status pill */
 .rg-pill{display:inline-flex;align-items:center;gap:var(--rig-s1);flex:none;min-width:0}
@@ -1456,7 +1390,37 @@ body.rg-resizing{cursor:col-resize;user-select:none}
 
 /* the dataset's own pages (Overview, Tasks, Runs, Analysis) sit in one group under the dataset in focus: a soft panel
    with the dataset's name (the picker when the list is open, its name when the list is narrow) */
-.rig .rg-nav-ds{display:flex;flex-direction:column;gap:1px;margin:var(--rig-s1) 0;padding:var(--rig-s1);border:1px solid var(--rig-line-soft);border-radius:var(--rig-r-md);background:var(--rig-panel2)}
-.rig .rg-nav-ds>.rg-dsw{margin:0 0 var(--rig-s1)}
-.rig .rg-nav-ds-cap{display:block;max-width:100%;padding:2px 2px var(--rig-s1);border-bottom:1px solid var(--rig-line-soft);margin-bottom:2px;font-size:var(--rig-fs-2xs);line-height:var(--rig-lead-xs);font-weight:var(--rig-fw-semi);color:var(--rig-dim);text-align:center;white-space:normal;overflow-wrap:anywhere}
-.rig[data-rig-nav="closed"] .rg-nav-ds{padding:2px;margin-inline:0}
+/* the workspace in focus heads its groups: its name over its dataset badge; without one, the picker and a quiet
+   Save as a workspace under it */
+/* the dataset a workspace page reads, at the top of its header: the workspace's name, the dataset badge, where from */
+.rg-wsb{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s2);min-width:0;margin-bottom:var(--rig-s2);color:var(--rig-dim);font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-sm) var(--rig-sans)}
+.rg-wsb-ws{color:var(--rig-text);font-weight:var(--rig-fw-semi);overflow-wrap:anywhere}
+.rg-wsb-ws::after{content:"·";margin-left:var(--rig-s2);color:var(--rig-mute);font-weight:var(--rig-fw-regular)}
+.rg-wsb-ds{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s2);min-width:0}
+.rg-wsb-name{color:var(--rig-text);overflow-wrap:anywhere}
+.rg-wsb-from{overflow-wrap:anywhere}
+/* the header's dataset badge is the dataset switch (DatasetSwitch.jsx); its menu hangs from the header line, so it
+   starts at the page's left edge and fits a phone */
+.rg-wsb{position:relative}
+.rig .rg-wsb .rg-dsw{flex:none;position:static;min-width:0;max-width:100%}
+.rg-dsw-m{position:absolute;left:0;top:calc(100% + var(--rig-s1));z-index:var(--rig-z-dropdown);display:flex;flex-direction:column;gap:1px;max-width:min(26rem,calc(100vw - 2 * var(--rig-s4)));max-height:min(70vh,40rem);overflow:auto;overscroll-behavior:contain;padding:var(--rig-s1);background:var(--rig-panel);border-radius:var(--rig-r-md);box-shadow:var(--rig-shadow)}
+.rg-dsw-what{margin:0;padding:var(--rig-s2) var(--rig-s2) var(--rig-s1);color:var(--rig-dim);font:var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans)}
+.rg-dsw-l{display:flex;flex-direction:column;gap:1px}
+.rg-dsw-g{display:flex;flex-direction:column;gap:1px;padding-top:var(--rig-s2)}
+.rg-dsw-gh{display:flex;align-items:center;gap:6px;padding:0 var(--rig-s2) var(--rig-s1);color:var(--rig-mute);font:var(--rig-fw-medium) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans)}
+.rg-dsw-gn{color:var(--rig-mute);font:var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-num);font-variant-numeric:tabular-nums}
+.rig .rg-dsw-o{display:flex;align-items:center;gap:var(--rig-s2);min-height:var(--rig-h-ctl);padding:0 var(--rig-s2);border:0;border-radius:5px;background:none;color:var(--rig-dim);font:var(--rig-fw-regular) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-num);text-align:left;font-variant-numeric:tabular-nums}
+.rig .rg-dsw-l .rg-dsw-o{align-items:flex-start;min-height:0;padding:var(--rig-s2);line-height:normal}
+.rig .rg-dsw-o:hover{background:var(--rig-panel3);color:var(--rig-text)}
+.rig .rg-dsw-o.on{background:var(--rig-sel-bg);color:var(--rig-text)}
+.rig .rg-dsw-o.all{justify-content:space-between;margin-top:var(--rig-s1);font-family:var(--rig-sans);border-top:1px solid var(--rig-line-soft);border-radius:0 0 5px 5px}
+.rig .rg-dsw-bb{display:inline-flex;align-items:center;gap:var(--rig-s1);min-width:0;max-width:100%;padding:0 var(--rig-s1) 0 0;border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-mute);text-align:left}
+.rig .rg-dsw-bb:hover,.rig .rg-dsw-bb[aria-expanded="true"]{background:var(--rig-panel2);color:var(--rig-text)}
+.rig .rg-dsw-bb>.rg-ico{flex:none}
+.rig .rg-wsb .rg-dsw-m{width:min(26rem,100%)}
+.rg-dsw-ot{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.rg-dsw-ow{color:var(--rig-dim);font:var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans)}
+/* what a dataset's kind adds beside Recorded, Imported or Captured (Public, Demo, Mock): quieter words after the badge */
+.rg-kind-note{margin-left:var(--rig-s1);color:var(--rig-dim);font:var(--rig-fw-regular) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
+.rg-kindw{display:inline-flex;align-items:center;flex-wrap:wrap;gap:0 var(--rig-s1)}
+.rg-kindw .rg-kind-note{margin-left:0}

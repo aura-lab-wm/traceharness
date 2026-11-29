@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { renderRig, resetRig, rigFixture } from '../../test/rig-testing'
 import { tok3Data, taskTokensFixture, rid, TOK } from '../../test/token-fixture'
-import { analysisData, sentinelData, blocksData, captureData, recommendData } from '../../test/tour-fixtures'
+import { analysisData, sentinelData, blocksData, captureData, recommendData, workspacesData, canvasData } from '../../test/tour-fixtures'
 import { PAGE_TOURS, TOUR_STEPS, pageTourKey, isShown, pageQuery } from './Tour'
 
 // a tour renders the page at every step: on a machine running other suites it can pass 5 s
@@ -55,16 +55,21 @@ const miniLedgers = () => {
   return f
 }
 
+/** The new-workspace flow's import and record doors: the catalog, and capture with its allow-list. */
+const newImportData = () => ({ ...rigFixture(), '/hf/catalog': { refreshed: '2026-11-17', datasets: [{ id: 'acme/traces', kind: 'trajectories', rows: 9, license: 'mit', gated: false, summary: 'Traces.' }] },
+  '/hf/downloads': { downloads: [] }, '/hf/adapters': { adapters: [] }, '/import/sources': { sources: [] }, '/import/status': { status: 'idle' }, '/real/status': { status: 'idle' } })
+const newRecordData = () => ({ ...captureData(), 'private:/capture/allowlist': { file: 'capture.json', paths: [], changes: [], terminal: { python: 'python', lab: '/lab' },
+  defaults: [{ source: 'claude_code', path: '~/.claude/projects', exists: true, listed: false }] } })
 /** Every page with a tour of its own, on a fixture page that draws all of its steps. */
 const PAGES = [
-  ['home', '#/rig/home', rigFixture],
+  ['newLoad', '#/rig/new:load', rigFixture],
   ['ds', '#/rig/ds:mini', rigFixture],
   ['task', `#/rig/task:${TOK}:coder-9b:agentic:${T}`, recorded],
   ['task', `#/rig/task:${TOK}:coder-9b:agentic:${T}`, unrecorded],
   ['run', `#/rig/run:${R[1]}`, recorded],
   ['run', `#/rig/run:${R[1]}`, unrecorded],
   ['tokens', `#/rig/an:${TOK}:tokens`, recorded],
-  ['setup', '#/rig/an:mini:setup', setupData],
+  ['hExperiments', '#/rig/an:mini:setup', setupData],             // Run setup is part of Experiments now
   ['harnesses', '#/rig/harnesses', rigFixture],
   ['lanes', `#/rig/lanes:${TOK}:coder-9b:agentic:${T}`, recorded],
   ['questions', '#/rig/q:mini', rigFixture],
@@ -99,30 +104,42 @@ const PAGES = [
   ['fixed', '#/rig/shallowCards', rigFixture],
   ['build', '#/rig/blocks', blocksData],
   ['six', '#/rig/shallowApply', rigFixture],
-  ['import', '#/rig/sources', rigFixture],
-  ['sample', '#/rig/sources:sample', rigFixture],
-  ['capture', '#/rig/capture', captureData],
-  ['disk', '#/rig/sources:disk', rigFixture],
-  ['recommend', '#/rig/recommend', recommendData],
+  // the old Add data addresses open the doors of New workspace, and take the tours of those doors
+  ['newImportFile', '#/rig/sources', newImportData],
+  ['newImport', '#/rig/sources:sample', newImportData],
+  ['newManage', '#/rig/capture', captureData],
+  ['newLoad', '#/rig/sources:disk', rigFixture],
+  ['newBenchmark', '#/rig/recommend', recommendData],
   ['learn', '#/rig/guide:learn', rigFixture],
   ['readingGuide', '#/rig/guide', rigFixture],
   ['article', '#/rig/guide:reading-a-trajectory', rigFixture],
   ['glossary', '#/rig/guide:glossary', rigFixture],
   ['package', '#/rig/package', rigFixture],
+  ['newDoors', '#/rig/new', rigFixture],
+  ['newLoad', '#/rig/new:load', rigFixture],
+  ['newImport', '#/rig/new:import', newImportData],
+  ['newImportFile', '#/rig/new:import:file', newImportData],
+  ['newRecord', '#/rig/new:record', newRecordData],
+  ['newManage', '#/rig/new:record:manage', captureData],
+  ['newName', '#/rig/new:name:mini:load', rigFixture],
+  ['workspaces', '#/rig/workspaces', workspacesData],
+  ['ws', '#/rig/ws:w-000000000001?w=w-000000000001', canvasData],
 ]
 
 /** Every page type the app has, with the tour it gets. */
 const QS = ['variable', 'grader', 'repeats', 'outcomes', 'leak', 'run', 'sentinel', 'report', 'next']
 const ALL_PAGES = [
-  ['start', 'start'], ['home', 'home'], ['canvas', 'canvas'], ['ds', 'ds:mini'], ['tasks', 'tasks:mini'], ['field', 'field:mini'],
+  ['start', 'start'], ['newLoad', 'home'], ['canvas', 'canvas'], ['ds', 'ds:mini'], ['tasks', 'tasks:mini'], ['field', 'field:mini'],
   ['task', `task:${TOK}:coder-9b:agentic:${T}`], ['lanes', `lanes:${TOK}:coder-9b:agentic:${T}`], ['run', `run:${R[1]}`], ['run', `run:${R[1]}:s5`],
   ['span', `span:${R[1]}:3`], ['cmp', `cmp:${MINI_A}:${MINI_B}`], ['cmpPick', 'cmp'], ['fork', `fork:${R[1]}`], ['paused', 'paused'],
   ['questions', 'q:mini'], ...QS.map((x) => ['question', `q:mini:${x}`]), ['answerRuns', 'q:mini:repeats:runs'],
-  ['family', 'an:mini'], ...['family', 'delta', 'fit', 'outcomes', 'judge', 'tokens', 'features', 'report', 'setup'].map((v) => [v, `an:mini:${v}`]), ['sentinel', 'sentinel'],
+  ['family', 'an:mini'], ...['family', 'delta', 'fit', 'outcomes', 'judge', 'tokens', 'features', 'report'].map((v) => [v, `an:mini:${v}`]), ['hExperiments', 'an:mini:setup'], ['sentinel', 'sentinel'],
   ['harnesses', 'harnesses'], ['hExperiments', 'harnesses:view:experiments'], ['hRuns', 'harnesses:view:runs'], ['hFile', 'harnesses:view:file'], ['hVersions', 'harnesses:view:versions'],
   ['minimal', 'shallowWizard'], ['fixed', 'shallowCards'], ['build', 'blocks'], ['customize', 'blocks:customize'], ['six', 'shallowApply'],
-  ['import', 'sources'], ['sample', 'sources:sample'], ['capture', 'capture'], ['capture', 'sources:capture'], ['disk', 'sources:disk'], ['recommend', 'recommend'],
+  ['newImportFile', 'sources'], ['newImport', 'sources:sample'], ['newManage', 'capture'], ['newManage', 'sources:capture'], ['newLoad', 'sources:disk'], ['newBenchmark', 'recommend'],
   ['learn', 'guide:learn'], ['readingGuide', 'guide'], ['article', 'guide:reading-a-trajectory'], ['glossary', 'guide:glossary'], ['package', 'package'], ['settings', 'settings'],
+  ['newDoors', 'new'], ['newLoad', 'new:load'], ['newImport', 'new:import'], ['newImportFile', 'new:import:file'], ['newBenchmark', 'new:import:benchmark'], ['newRecord', 'new:record'], ['newManage', 'new:record:manage'], ['newName', 'new:name:mini:load'],
+  ['workspaces', 'workspaces'], ['ws', 'ws:w-000000000001'],
 ]
 
 /* ------------------------------------------------------------------ helpers */
@@ -248,11 +265,11 @@ describe('a clause about a mark or a button is said only where the page draws it
     expect(bodyOf(step('canvas', 'map'), noneQ)).not.toMatch(/paired change/)
     expect(bodyOf(step('canvas', 'map'), { ...noneQ, text: () => '+5.8pp −4.2pp' })).toMatch(/paired change/)
   })
-  it('home names no chips it does not list; setup says what is missing; Harnesses names no "(Guide me)"', () => {
-    expect(bodyOf(step('home', 'find'), allQ)).not.toMatch(/recorded or mock/)
-    expect(bodyOf(step('setup', 'answer'), allQ)).toMatch(/or what is missing/)
+  it('the load door names no chips it does not list; setup says what is missing; Harnesses names no "(Guide me)"', () => {
+    expect(bodyOf(step('newLoad', 'find'), allQ)).not.toMatch(/recorded or mock/)
     for (const st of PAGE_TOURS.harnesses) expect(bodyOf(st, allQ)).not.toMatch(/\(Guide me\)/)
-    expect(bodyOf(step('setup', 'estimate'), noneQ)).not.toMatch(/Launch/)
+    expect(bodyOf(step('hExperiments', 'setup'), noneQ)).not.toMatch(/Launch/)
+    expect(bodyOf(step('hExperiments', 'setup'), allQ)).toMatch(/Launch asks for a second click/)
   })
 })
 

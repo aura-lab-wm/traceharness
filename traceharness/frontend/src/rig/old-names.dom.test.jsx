@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { renderRig, resetRig, MINI } from '../../test/rig-testing'
 import { LABELS } from '../shared/index.js'
-import { NAV_BY_ID } from './navTree'
+import { NAV_ALIASES } from './navTree'
 import { buildGlossary, filterGlossary } from './learn/glossary'
 import { ARTICLES } from './learn/articles'
 
@@ -23,27 +23,27 @@ const palette = (q) => {
 const options = () => within(screen.getByRole('listbox', { name: 'Results' })).getAllByRole('option')
 
 describe('Session capture keeps its contract name', () => {
-  it('the page list row and the Add data tab say LABELS.capture_local; the newer words stay as its subtitle', () => {
+  it('LABELS.capture_local names the record door: its old address opens it, and its page says the name', () => {
     expect(LABELS.capture_local).toBe('Session capture')
-    expect(NAV_BY_ID.adddata.children.find((c) => c.id === 'capture').label).toBe(LABELS.capture_local)
+    expect(NAV_ALIASES.find((a) => a.old === LABELS.capture_local).spec).toBe('new:record:manage')
     const { container } = renderRig('#/rig/capture')
-    expect(screen.getByRole('tab', { name: 'Session capture' }).getAttribute('aria-selected')).toBe('true')
-    expect(container.querySelector('[data-el="breadcrumb"]').textContent).toContain('Session capture')
-    expect(container.querySelector('[data-el="capture-sub"]').textContent).toMatch(/^Capture sessions/)
+    // until New workspace draws its record door, the capture page opens as it is (redirects.js)
+    if (container.querySelector('.rg-doc').dataset.spec === 'new:record:manage') expect(container.querySelector('[data-el="also-called"]').textContent).toContain('Session capture')
+    else expect(screen.getByRole('tab', { name: 'Session capture' }).getAttribute('aria-selected')).toBe('true')
   })
 })
 
 describe('the handout and guide names find their place', () => {
   it.each([
     ['Trajectories', 'Runs', `field:${MINI}`],
-    ['Sources & capture', 'Add data', 'sources'],
-    ['Download a public sample', 'Public sample', 'sources:sample'],
-    ['Load trajectories', 'Add data', 'sources'],
-    ['Session capture', 'Session capture', 'capture'],
+    ['Sources & capture', 'New workspace', 'new'],
+    ['Download a public sample', 'New workspace › Import a dataset', 'new:import'],
+    ['Load trajectories', 'New workspace', 'new'],
+    ['Session capture', 'New workspace › Record a new session', 'new:record'],
     ['stand-in', 'Fixed harnesses', 'shallowCards'],
-    ['native', 'Harnesses', 'harnesses'],
+    ['native', 'One run', 'harnesses'],
     ['grader', 'Judge & integrity', `an:${MINI}:judge`],
-    ['family', 'Family matrix', `an:${MINI}:family`],
+    ['family', 'Model × harness', `an:${MINI}:family`],
   ])('⌘K "%s" offers %s and opens it', (q, title, spec) => {
     renderRig(`#/rig/ds:${MINI}`)
     palette(q)
@@ -87,9 +87,13 @@ describe('a renamed page says its old name', () => {
   it.each([
     [`field:${MINI}`, 'Trajectories'],
     [`tasks:${MINI}`, 'Trajectories'],
-    ['sources', 'Sources & capture'],
-    ['sources:sample', 'Download a public sample'],
-    ['capture', 'Sources & capture'],
+    ['new', 'Sources & capture'],
+    ['new:import', 'Public sample'],
+    ['new:record', 'Session capture'],
+    ['new:load', 'Results on disk'],
+    [`an:${MINI}:family`, 'Family matrix'],
+    [`an:${MINI}:delta`, 'Comparison'],
+    [`an:${MINI}:fit`, 'Experiment'],
     ['canvas', 'Canvas'],
   ])('%s: also called %s', (spec, old) => {
     const { container } = renderRig(`#/rig/${spec}`)
@@ -107,8 +111,8 @@ describe('a renamed page says its old name', () => {
 
 describe('the narrated step "Expand Edit configuration JSON"', () => {
   it('Harnesses, then Edit configuration JSON: the editor and Apply JSON in 2 clicks', () => {
-    renderRig(`#/rig/ds:${MINI}`, { storage: { 'rig.nav': 'open' } })
-    const list = within(screen.getByRole('navigation', { name: 'Activity' }))
+    renderRig(`#/rig/ds:${MINI}`)
+    const list = within(screen.getByRole('navigation', { name: 'Main' }))
     act(() => { fireEvent.click(list.getByRole('button', { name: 'Harnesses' })) })                     // 1
     const summary = screen.getByText('Edit configuration JSON', { selector: 'summary' })
     act(() => { fireEvent.click(summary) })                                                              // 2

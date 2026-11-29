@@ -51,7 +51,7 @@ import { oracleChanges, oracleLabel, tokenCoverage, tokenCoverageHint } from '..
 import {
   Go, Icon, Panel, OutcomeBar, CiBar, Verdict, FailureChip, PinButton, Tag, Note, Seg, SearchBox,
   Loading, ErrorState, NotFound, Empty, NextSteps, Btn, ConfirmAction, About, CopyCmd, Kbd, MOD, failureModeOf, failureSummary,
-  TableScroll, Toolbar, Kpis, Kpi, Id, Skeleton, useSize, PageHeader, FilterChips, Menu, AskingSentence,
+  TableScroll, Toolbar, Kpis, Kpi, Id, Skeleton, useSize, PageHeader, FilterChips, Menu, AskingSentence, Tabs,
   outcomeWord, outcomeTally, EntityDot, EntityName, NumberChips,
 } from '../ui'
 import { useLanded } from '../landed'
@@ -67,8 +67,10 @@ import { statusOf } from '../status'
 import { AnalysisLayout, inspectorMode } from '../Inspector'
 import { cellInspector, columnInspector } from '../familyInspector'
 import { isPinned, togglePin, useCaseFile } from '../caseFile'
+import { usePinToast } from '../ui'
 import { OUTLINE_BY_ID } from '../outline'
 import { Tokens } from '../TokensView'
+import { ModelTable } from '../ModelTable'
 import { NumberField } from '../NumberField'
 import { LearnMore } from '../learn/LearnMore'
 import { SeriesChart } from '../SeriesChart'
@@ -88,16 +90,29 @@ const count = (n, w, p) => `${int(n)} ${n === 1 ? w : p || w + 's'}`
 const plural = count
 const cx = (...a) => a.filter(Boolean).join(' ')
 
-/* [view, nav label, palette title, step number] */
+/* [view, nav label, palette title, step number]. Run setup is part of Harnesses › Experiments (RunSetupSection). */
 export const AN_VIEWS = [
-  ['family', 'Family matrix', 'Family matrix', '1'], ['outcomes', 'Outcomes', 'Outcomes · pass@1 with CI', '2'],
+  ['family', 'Model × harness', 'Model × harness · pass@1 grid', '1'], ['outcomes', 'Outcomes', 'Outcomes · pass@1 with CI', '2'],
   ['tokens', 'Tokens', 'Tokens · where the tokens go', '3'],
-  ['delta', 'Comparison', 'Comparison · Δ-matrix vs baseline', '4'], ['traj', 'Tasks', 'Tasks', '5'],
+  ['delta', 'Model × harness', 'Model × harness · against the baseline', '4'], ['traj', 'Tasks', 'Tasks', '5'],
   ['features', 'Trajectory features', 'Trajectory features · failure attribution', '6'],
-  ['judge', 'Judge & integrity', 'Judge & integrity', '7'], ['fit', 'Experiment', 'Experiment · two-factor fit', '8'],
-  ['report', 'Report', 'Report card', '9'], ['setup', 'Run setup', 'Run setup · plan new runs', '10'],
+  ['judge', 'Judge & integrity', 'Judge & integrity', '7'], ['fit', 'Model × harness', 'Model × harness · variance and holds', '8'],
+  ['report', 'Report', 'Report card', '9'],
 ]
 const AN_LABEL = Object.fromEntries(AN_VIEWS.map(([v, l]) => [v, l]))
+/** The one Model × harness page: the grid with its intervals, each harness against the baseline, the fit. Each
+ *  tab is its old address (an:<dir>:family, :delta, :fit), so a link to any of the three opens it on its tab. */
+const GRID_TABS = [['family', 'pass@1 grid'], ['delta', 'Against the baseline'], ['fit', 'Variance and holds']]
+const GRID = GRID_TABS.map(([v]) => v)
+function GridTabs({ dir, view, c }) {
+  const { replaceTab } = useRig()
+  return (
+    <div className="rg-an-gtabs" data-el="grid-tabs">
+      <Tabs tabs={GRID_TABS} value={view} label="Model × harness views" idBase={`rg-grid-${dir}`}
+        onChange={(v) => { if (v !== view) replaceTab(makeSpec('an', dir, v, short(c.model), c.harness)) }} />
+    </div>
+  )
+}
 const PAL_KEYWORDS = { tokens: 'tokens cache cached computed thinking reasoning context growth phase spread cost', delta: 'compare comparison delta matrix baseline', judge: 'oracle integrity leakage kappa judge', fit: 'experiment anova two-factor contrasts', outcomes: 'pass@1 pass^k flip ci', family: 'condition matrix family models harnesses', report: 'report card export', setup: 'launch run setup compose', features: 'features patterns sequences query regex action string ochiai attribution sbfl failure swe-agent' }
 /** How to start the local console, from the shared sources (never typed here). */
 const LIVE_CMD = LOCAL_APP.command
@@ -229,18 +244,20 @@ function AnalysisDoc({ spec, args }) {
   // the fit still mounts and asks for the directory with the private header.
   const captured = isCapturedDir(dir)
   if (ds.missing && !captured) return <NotFound spec={spec} detail={`There is no dataset “${dir}” in data/runs on this machine.`} />
-  if (!ds.data && !(ds.missing && captured)) return <Loading label="Reading /api/overview…" />
+  if (!ds.data && !captured) return <Loading label="Reading /api/overview…" />
   const view = v0 || 'family'
   const Body = BODY[view]
   if (!Body) return <NotFound spec={spec} detail={`“${view}” is not an analysis view. The views are ${Object.keys(BODY).join(', ')}.`} />
   const row = ds.data || { name: dir, models: [], harnesses: [], tasks: [], runs: 0, kind: 'recorded' }
   const mem = conditionFor(dir)
   const c = resolveCondition(row, m || mem.model, h || mem.harness)
-  const page = OUTLINE_BY_ID[view]
+  const grid = GRID.includes(view)
+  const page = OUTLINE_BY_ID[grid ? 'family' : view]
   return (
     <div className="rg-dpad rg-an-main" data-view={view} ref={col}>
       <DemoBanner dir={dir} row={ds.data} />
-      <PageHeader title={AN_LABEL[view]} subtitle={page ? page.q : null} context={<AskingSentence dir={dir} model={c.model} harness={c.harness} />} />
+      <PageHeader title={(page && page.label) || AN_LABEL[view]} subtitle={page ? page.q : null} context={<AskingSentence dir={dir} model={c.model} harness={c.harness} />} />
+      {grid && <GridTabs dir={dir} view={view} c={c} />}
       <Body spec={spec} dir={dir} row={row} c={c} />
       <RecordingProvenance runs={R.data} />
     </div>
@@ -337,7 +354,8 @@ function Family(props) {
   return <FamilyDoc {...props} />
 }
 function FamilyDoc({ spec, dir, row, c }) {
-  const { oracle, selection, select, toast, setDock, openTab } = useRig()
+  const { oracle, selection, select, openTab, setCondition } = useRig()
+  const pinToast = usePinToast()
   const caseItems = useCaseFile()
   const R = useRuns(dir)
   const M = useMetrics(dir)
@@ -465,7 +483,8 @@ function FamilyDoc({ spec, dir, row, c }) {
         summary: <ConfigurationSummary cohort={cohortOf(selH)} loading={configurations.loading} error={configurations.error} /> })
       : sel.kind === 'cell' && H.includes(selH) && d.cell(selM, selH).length
         ? cellInspector({ dir, m: selM, h: selH, list: d.cell(selM, selH), oracle, ci: ciOf(selM, selH), base, comp: compOf(selM, selH),
-          shift: base && selH !== base && d.cell(selM, base).length ? taskShift(R.data, selM, selH, base, oracle) : null, configuration: configurationOf(selH) })
+          shift: base && selH !== base && d.cell(selM, base).length ? taskShift(R.data, selM, selH, base, oracle) : null, configuration: configurationOf(selH),
+          inFocus: selM === c.model && selH === c.harness, onFocus: () => setCondition({ dir, model: selM, harness: selH }) })
         : null
   const fewNote = fewer.length ? fewer.map((m) => `${short(m)} has ${d.reps[m].join('–')} run${d.reps[m].join() === '1' ? '' : 's'} per task`).join('; ') : null
   const inView = mode === 'cards' || cols == null ? null : cols
@@ -545,9 +564,10 @@ function FamilyDoc({ spec, dir, row, c }) {
           <span data-el="grade-basis">Grade basis: <b className="rg-dim">{oracleLabel(R.data, oracle)}, among known grades</b>. {oracle === 'hidden' ? 'Band: 95% interval; tick: pass@1.' : `The ${oracle} oracle has no interval, so only the estimate is drawn.`} Tint: pass@1 from 50% to 100%. Observed rates, not a causal ranking.</span>
           {d.ns.length > 1 && <span className="rg-an-lgw" data-el="repeat-counts-differ"><b>Run counts differ</b>: runs per <Term slug="condition">condition</Term> range {int(d.ns[0])}–{int(d.ns[d.ns.length - 1])}{fewNote ? ` (${fewNote})` : ''}, so intervals are wider where there are fewer.</span>}
           <Go spec={makeSpec('field', dir)} className="rg-tlink">Every run, every step →</Go>
-          <button type="button" className="rg-tlink" data-el="family-pin" aria-pressed={matrixPinned} onClick={() => { const on = isPinned(pinFigure.id); togglePin(pinFigure); toast(on ? `Unpinned ${pinFigure.label}` : `Pinned ${pinFigure.label} to the case file`, on ? null : { label: 'Open case file', onClick: () => setDock('case') }) }}>{matrixPinned ? 'Pinned this matrix · unpin' : 'Pin this matrix'}</button>
+          <button type="button" className="rg-tlink" data-el="family-pin" aria-pressed={matrixPinned} onClick={() => { const on = isPinned(pinFigure.id); togglePin(pinFigure); pinToast(pinFigure, on) }}>{matrixPinned ? 'Pinned this matrix · unpin' : 'Pin this matrix'}</button>
         </div>
       </div>
+      {H.includes(c.harness) && <ModelTable dir={dir} runs={R.data} row={row} c={c} oracle={oracle} />}
     </AnalysisLayout>
     </div>
   )
@@ -566,8 +586,8 @@ function Ribbon({ list, oracle, specOf, cur }) {
         const m = failureModeOf(r, oracle)
         return (
           <Go key={r.id} link spec={specOf(i)} className={cx('rg-an-c', v === true ? 'p' : v === false ? 'f' : 'u', cur === i && 'cur')}
-            tip={`Run ${i + 1} · ${w}${m && m !== 'cutoff_no_patch' ? ' · ' + m.replace(/_/g, ' ') : ''} · ${r.id}`}>
-            <span className="sr-only">{`Run ${i + 1} ${w}`}</span><StatusIcon status={statusOf(w)} decorative />
+            tip={`Run ${int(i + 1)} · ${w}${m && m !== 'cutoff_no_patch' ? ' · ' + m.replace(/_/g, ' ') : ''} · ${r.id}`}>
+            <span className="sr-only">{`Run ${int(i + 1)} ${w}`}</span><StatusIcon status={statusOf(w)} decorative />
           </Go>
         )
       })}
@@ -592,7 +612,7 @@ function ModeChips({ list, oracle, dir }) {
   if (!rows.length && !unexplained) return null
   return (
     <span className="rg-row rg-wrap rg-an-modes">
-      {rows.map(([m, n]) => <span key={m} className="rg-row rg-an-mode"><FailureChip mode={m} dir={dir} /><span className="rg-mono rg-tiny">×{n}</span></span>)}
+      {rows.map(([m, n]) => <span key={m} className="rg-row rg-an-mode"><FailureChip mode={m} dir={dir} /><span className="rg-mono rg-tiny">×{int(n)}</span></span>)}
       {unexplained > 0 && <span className="rg-tiny rg-mute">how {unexplained} failed: not recorded</span>}
     </span>
   )
@@ -633,7 +653,7 @@ function Outcomes({ spec, dir, c }) {
     <Empty title="No metrics for this condition." actions={[
       { label: 'Pick an observed condition in the matrix', spec: makeSpec('an', dir, 'family', short(c.model), c.harness), primary: true },
       { label: `Every run of ${dir}`, spec: makeSpec('field', dir) },
-      { label: 'Add data', spec: 'sources' },
+      { label: 'New workspace', spec: 'new' },
     ]}>{short(c.model)} was not run under {c.harness} in {dir}, so there is no pass@1 to estimate. The Family matrix shows which combinations were run.</Empty>
   )
   const probe = Object.fromEntries(((Array.isArray(T.data) && T.data) || []).map((t) => [t.id, t.probe]))
@@ -753,48 +773,48 @@ function Outcomes({ spec, dir, c }) {
 }
 
 /* ------------------------------------------------------------------ 3 · comparison */
+/** A model × harness matrix as a table while every column fits its width (DELTA_COL px each beside the first
+ *  column), else one card per row with its columns in a wrapping grid: it never scrolls sideways. An unknown
+ *  width (0) keeps the table. */
+const DELTA_COL = 156, DELTA_C0 = 180
+export const deltaLayout = (width, nH) => (!width || width >= DELTA_C0 + nH * DELTA_COL ? 'table' : 'cards')
+function MatrixOrCards({ rows, cols, rowHead, colHead, corner, label, cardsLabel, cardsEl, tableClass, cell }) {
+  const ref = useRef(null)
+  const { width } = useSize(ref)
+  const layout = deltaLayout(width, cols.length)
+  return (
+    <div className="rg-pnl rg-an-mxp" ref={ref} data-layout={layout}>
+      {layout === 'cards' ? (
+        <ul className="rg-an-dcards" aria-label={cardsLabel} data-el={cardsEl}>{rows.map((m) => (
+          <li key={m} className="rg-an-dcard">
+            <h3 className="rg-mono rg-an-mname">{rowHead(m)}</h3>
+            <ul className="rg-an-dgrid">{cols.map((h) => <li key={h} className="rg-an-dcell" data-h={h}>{colHead(h)}{cell(m, h)}</li>)}</ul>
+          </li>))}</ul>
+      ) : (
+        <TableScroll label={label}>
+          <table className={cx('rg-an-mx', tableClass)}>
+            <thead><tr><th>{corner}</th>{cols.map((h) => <th key={h}>{colHead(h)}</th>)}</tr></thead>
+            <tbody>{rows.map((m) => (
+              <tr key={m}><td className="rh"><span className="rg-mono rg-an-mname">{rowHead(m)}</span></td>{cols.map((h) => <td key={h}>{cell(m, h)}</td>)}</tr>))}</tbody>
+          </table>
+        </TableScroll>
+      )}
+    </div>
+  )
+}
+function DeltaMatrix({ ms, hs, base, dir, cell }) {
+  return <MatrixOrCards rows={ms} cols={hs} cell={cell} tableClass="rg-an-dmx" cardsEl="delta-cards" corner={<>model · Δ vs {base}</>}
+    label={`Δ pass@1 against ${base}, by model and harness`} cardsLabel={`Δ pass@1 against ${base}, one card per model`}
+    rowHead={(m) => <EntityName kind="model" id={m} name={short(m)} />}
+    colHead={(h) => <span className="rg-an-hn"><EntityDot kind="harness" name={h} /><HarnessName id={h} dir={dir} /></span>} />
+}
 const VS_TONES = ['k0', 'k1', 'k2', 'k3', 'k4', 'k5']
 /** ANOVA term names in the console's words: a cell is a condition, repeats are runs. */
 const termLabel = (t) => String(t).replace(/\bcell\b/g, 'condition').replace(/\brepeats\b/g, 'runs')
-function Variance({ E, dir, row, c }) {
-  const alt = useAlt(dir, 'fit')
-  const T = (E && E.anova && E.anova.table) || []
-  if (!T.length) {
-    const r = E && E.fit && E.fit.reason
-    const S = shapeOf(row)
-    const why = r === 'fewer_than_2_balanced_levels_a' ? `${shapeLine(row)}, so there is no model factor to split the variance by.`
-      : r === 'fewer_than_2_balanced_levels_b' ? `${shapeLine(row)}, so there is no harness factor to split the variance by.`
-        : `The experiment endpoint returned no ANOVA table for ${dir}${r ? ` (${String(r).replace(/_/g, ' ')})` : ''}.`
-    return (
-      <Sec title="Variance decomposition" info={VARIANCE_INFO} el="variance-decomposition">
-        <Empty title="No variance split for this dataset." actions={[
-          { label: 'Condition grid with intervals', spec: makeSpec('an', dir, 'fit', short(c.model), c.harness), primary: true },
-          S.nm > 1 && { label: 'See the models side by side in the Family matrix', spec: makeSpec('an', dir, 'family', short(c.model), c.harness) },
-          alt && { label: `Open the variance split in ${alt.name}`, spec: makeSpec('an', alt.name, 'delta') },
-        ]}>{why} A split needs at least two balanced models and two balanced harnesses.</Empty>
-      </Sec>
-    )
-  }
-  const tot = T.reduce((a, r) => a + (r.share || 0), 0) || 1
-  const F = E.fit || {}
-  return (
-    <Sec title="Variance decomposition" info={VARIANCE_INFO} meta={`sums of squares · SS total ${fx(E.anova.ss_total, 1)} · n ${int(E.anova.n)}`} el="variance-decomposition"
-      actions={<PinButton compact item={{ id: `figure:${dir}:variance`, kind: 'figure', label: `Variance decomposition · ${dir}`, value: T.map((r) => `${termLabel(r.term)} ${share(r.share)}`).join(' · '), spec: makeSpec('an', dir, 'delta'), dir }} />}>
-      {F.model && F.harness && <p className="rg-an-p">Model carries {share(F.model.share)} of the variance, harness {share(F.harness.share)}; most of the rest is task-by-condition structure and run-to-run noise.</p>}
-      <div className="rg-an-vstack" role="img" aria-label="variance shares">{T.map((r, i) => <span key={r.term} className={VS_TONES[i % 6]} data-hint={`${termLabel(r.term)} ${share(r.share)}`} style={{ width: `${((r.share || 0) / tot) * 100}%` }} />)}</div>
-      <div className="rg-pnl rg-an-ladw"><table className="rg-tbl rg-an-tbl"><thead><tr><th>term</th><th className="rg-num">share of variance</th><th className="rg-num" data-hint="percentile interval from a bootstrap over tasks">95% CI · tasks</th></tr></thead>
-        <tbody>{T.map((r, i) => <tr key={r.term}><td><span className="rg-row rg-an-lg"><span className={cx('rg-an-sw', VS_TONES[i % 6])} />{termLabel(r.term)}</span></td><td className="rg-num">{share(r.share)}</td><td className="rg-num rg-mono rg-small" data-el="share-ci">{(r.share_ci95 && r.share_ci95.length === 2 ? `${share(r.share_ci95[0])} – ${share(r.share_ci95[1])}` : '—')}</td></tr>)}</tbody></table></div>
-    </Sec>
-  )
-}
-
 function Delta({ spec, dir, row, c }) {
   const { openTab, isMobile, oracle } = useRig()
   const R = useRuns(dir)
   const C = useComparisons(dir)
-  // the two-factor fit is asked for once the comparisons are in: computed beside them on a cold server it
-  // holds back the page's answer for seconds (the variance block below waits for it either way)
-  const E = useExperiment(C.data ? dir : null)
   const alt = useAlt(dir, 'harnesses')
   // the selected cell is in the address (viewState.js): an:<dir>:delta:<m>:<h>:cm.<model>,ch.<harness>
   const [vs, setVs] = useViewState(spec, { cm: '', ch: '' }, `an:${dir}:delta`)
@@ -823,7 +843,6 @@ function Delta({ spec, dir, row, c }) {
     : nSep ? <>{nOf(nSep, all.length)} contrasts separate from <span className="rg-mono">{base}</span>; the largest is <b className="rg-mono">{short(big.m)}</b> under <b className="rg-mono">{big.h}</b>, Δ {pp(big.mean_diff)} [{pp(big.ci95[0])}, {pp(big.ci95[1])}].</>
       : all.length === 1 ? <>The one contrast, <b className="rg-mono">{short(all[0].m)}</b> under <b className="rg-mono">{all[0].h}</b> at Δ {pp(all[0].mean_diff)}, does not separate from <span className="rg-mono">{base}</span>: its 95% interval covers zero.</>
         : <>None of the {int(all.length)} contrasts separates from <span className="rg-mono">{base}</span>: every 95% interval covers zero.</>
-  const noAnova = !((E.data && E.data.anova && E.data.anova.table) || []).length
   // the tiles say what the sentence does not: which way the contrasts lean and how many tasks each pairs
   const up = all.filter((y) => y.mean_diff > 0).length, down = all.filter((y) => y.mean_diff < 0).length
   const paired = [...new Set(all.map((y) => y.n_tasks).filter((n) => n != null))].sort((a, b) => a - b)
@@ -845,7 +864,7 @@ function Delta({ spec, dir, row, c }) {
       {all.length > 0 && <div className="rg-an-sech"><h2>Δ pass@1 against {base}, paired by task<InfoTip label={`How Δ pass@1 against ${base}, paired by task is worked out`} el="sec-info">{DELTA_INFO(base)}</InfoTip></h2></div>}
       {!all.length ? (
         <Empty title={S.nh === 1 ? 'One harness, so nothing to compare against.' : `No runs paired against ${base}.`} actions={[
-          S.nm > 1 && { label: `See its ${S.nm} models side by side in the Family matrix`, spec: makeSpec('an', dir, 'family', short(c.model), c.harness), primary: true },
+          S.nm > 1 && { label: `See its ${S.nm} models side by side on the pass@1 grid`, spec: makeSpec('an', dir, 'family', short(c.model), c.harness), primary: true },
           { label: 'Outcomes with CI for this condition', spec: makeSpec('an', dir, 'outcomes', short(c.model), c.harness), primary: S.nm < 2 },
           alt && { label: `Open the comparison in ${alt.name} (${altShape(alt)})`, spec: makeSpec('an', alt.name, 'delta') },
         ]}>{S.nh === 1
@@ -855,27 +874,20 @@ function Delta({ spec, dir, row, c }) {
         <Toolbar label="Δ-matrix key" className="rg-an-tbar" end={<PinButton item={{ id: `figure:${dir}:delta`, kind: 'figure', label: `Δ-matrix vs ${base} · ${dir}`, value: `${nSep} of ${all.length} contrasts separate`, spec: makeSpec('an', dir, 'delta'), dir }} />}>
           <span className="rg-small rg-an-key"><b className="rg-mono" data-el="delta-count">{nOf(nSep, all.length)} separate</b><span className="rg-mute"><span className="rg-acc">◆</span> separates</span><span className="rg-mute">○ covers 0</span><span className="rg-mute">| zero</span><span className="rg-mute" data-el="shift-key">better · worse: tasks vs {base}, {oracle} oracle</span></span>
         </Toolbar>
-        <div className="rg-pnl rg-an-mxp"><TableScroll label={`Δ pass@1 against ${base}, by model and harness`}>
-          <table className="rg-an-mx rg-an-dmx">
-            <thead><tr><th>model · Δ vs {base}</th>{hs.map((h) => <th key={h}><span className="rg-an-hn"><EntityDot kind="harness" name={h} /><HarnessName id={h} dir={dir} /></span></th>)}</tr></thead>
-            <tbody>{ms.map((m) => (
-              <tr key={m}><td className="rh"><span className="rg-mono rg-an-mname"><EntityName kind="model" id={m} name={short(m)} /></span></td>{hs.map((h) => {
-                const y = comp[m][h]
-                if (!y) return <td key={h}><div className="rg-an-mc empty"><span className="v2">not paired</span></div></td>
-                const sp = sepOf(y.ci95)
-                const on = isSel(m, h)
-                return (
-                  <td key={h}><button type="button" className={cx('rg-an-mc', sp && 'sep', on && 'on')} aria-pressed={on} onClick={() => pick(m, h)}
-                    aria-label={`${short(m)} ${h}: delta ${pp(y.mean_diff)}, ${sp ? 'separates' : 'covers zero'}`}>
-                    <span className="v1">{pp(y.mean_diff)}</span>
-                    <CiBar lo={y.ci95 && y.ci95[0]} hi={y.ci95 && y.ci95[1]} pt={y.mean_diff} min={-mx} max={mx} zero={0} />
-                    <span className="v2">[{pp(y.ci95 && y.ci95[0])}, {pp(y.ci95 && y.ci95[1])}]</span>
-                    <span className={cx('v2', sp && 'rg-acc')}>{sp ? '◆ separates' : '○ covers 0'}</span>
-                  </button>{R.data && row.harnesses.includes(base) && <ShiftChips dir={dir} model={m} harness={h} base={base} shift={taskShift(R.data, m, h, base, oracle)} />}</td>
-                )
-              })}</tr>))}</tbody>
-          </table>
-        </TableScroll></div>
+        <DeltaMatrix ms={ms} hs={hs} base={base} dir={dir} cell={(m, h) => {
+          const y = comp[m][h]
+          if (!y) return <div className="rg-an-mc empty"><span className="v2">not paired</span></div>
+          const sp = sepOf(y.ci95)
+          const on = isSel(m, h)
+          return (<>
+            <button type="button" className={cx('rg-an-mc', sp && 'sep', on && 'on')} aria-pressed={on} onClick={() => pick(m, h)}
+              aria-label={`${short(m)} ${h}: delta ${pp(y.mean_diff)}, ${sp ? 'separates' : 'covers zero'}`}>
+              <span className="v1">{pp(y.mean_diff)}</span>
+              <CiBar lo={y.ci95 && y.ci95[0]} hi={y.ci95 && y.ci95[1]} pt={y.mean_diff} min={-mx} max={mx} zero={0} />
+              <span className="v2">[{pp(y.ci95 && y.ci95[0])}, {pp(y.ci95 && y.ci95[1])}]</span>
+              <span className={cx('v2', sp && 'rg-acc')}>{sp ? '◆ separates' : '○ covers 0'}</span>
+            </button>{R.data && row.harnesses.includes(base) && <ShiftChips dir={dir} model={m} harness={h} base={base} shift={taskShift(R.data, m, h, base, oracle)} />}</>)
+        }} />
         {x ? (
           <div className="rg-pnl rg-an-sel" data-el="delta-detail">
             <div className="rg-pnl-h"><span className="rg-lbl">{sm} · {sh} vs {base}</span><span className="meta">{x.n_tasks} tasks · paired by task
@@ -893,9 +905,7 @@ function Delta({ spec, dir, row, c }) {
         ) : <p className="rg-small rg-mute rg-an-mt">Select a cell to see its per-task Δ; its tasks open in the split pane.</p>}
       </>)}
     </div>
-    {!(noAnova && !all.length) && (
-      E.error ? <ErrorState error={E.error} onRetry={E.reload} what={`/api/results/${dir}/experiment`} /> : !E.data ? <Loading label="Reading the experiment fit…" /> : <Variance E={E.data} dir={dir} row={row} c={c} />
-    )}
+    {all.length > 0 && <p className="rg-small rg-mute rg-an-mt" data-el="variance-elsewhere">How much of the spread the model and the harness each carry is on the <Go spec={makeSpec('an', dir, 'fit', short(c.model), c.harness)} replace className="rg-tlink">Variance and holds</Go> tab.</p>}
   </>)
 }
 
@@ -969,6 +979,31 @@ function LlmJudge({ canCompare }) {
   )
 }
 
+/** The cell's runs graded by both the visible and the hidden tests, and how many of them the two disagree on. */
+export function visibleHidden(list) {
+  const both = list.filter((r) => r.vis != null && r.hid != null)
+  const dis = both.filter((r) => r.vis !== r.hid)
+  return { n: list.length, both: both.length, dis: dis.length, visOnly: dis.filter((r) => r.vis && !r.hid).length }
+}
+function VisibleHidden({ dir, c }) {
+  const R = useRuns(dir)
+  if (R.error) return <ErrorState error={R.error} onRetry={R.reload} what={`The run index of ${dir}`} />
+  if (!R.data) return <Skeleton lines={2} label="Reading the visible and hidden grades" />
+  const v = visibleHidden(conditionRuns(R.data, c.model, c.harness))
+  const lack = v.n - v.both
+  return (
+    <Sec title="Visible tests against hidden · this cell" meta={`${plural(v.n, 'run')}`} el="visible-hidden">
+      <div className="rg-an-vh" data-el="visible-hidden-disagreements">
+        <span className="rg-lbl">Visible ≠ hidden</span>
+        <span className="rg-scope" data-el="figure-scope">{scopeWords({ kind: 'cell', model: c.model, harness: c.harness })}</span>
+        <span className="rg-fig md"><span data-fact="vis-hid">{int(v.dis)}</span><small> / {int(v.both)} runs with both grades</small></span>
+        <p className="rg-an-p">{v.both ? <>{int(v.visOnly)} passed the visible tests and not the hidden ones; {int(v.dis - v.visOnly)} the other way round. </> : 'No run of this cell has both a visible and a hidden grade. '}
+          {lack ? `${plural(lack, 'run')} ${lack === 1 ? 'lacks' : 'lack'} one of the two grades.` : 'Every run of this cell has both grades.'}</p>
+      </div>
+    </Sec>
+  )
+}
+
 function Judge({ dir, c }) {
   const O = useOracle(dir)
   const I = useIntegrity(dir, c.harness)
@@ -1022,6 +1057,7 @@ function Judge({ dir, c }) {
         </div></div>
       )}
     </Sec>
+    <VisibleHidden dir={dir} c={c} />
     <Sec title="Integrity flags" meta={I.data ? <Tag tone={flags.length ? 'red' : undefined}>{int(flags.length)} open</Tag> : null} el="integrity-flags">
       {I.error ? <ErrorState error={I.error} onRetry={I.reload} what={`/api/results/${dir}/integrity`} /> : !I.data ? <Skeleton lines={2} label="Reading the integrity flags" />
         : flags.length ? <div className="rg-col rg-an-flags">{flags.map((f) => <Note key={f.k} tone="red"><span className="rg-red rg-an-flagmark" role="img" aria-label="flag"><Icon name="flag" size={14} /></span><div><div className="rg-lbl rg-an-fk">{f.k}</div>{f.body}</div></Note>)}</div>
@@ -1060,6 +1096,7 @@ function holdLevels(columns, key) {
 /** What a page's own choices are kept under: the page of the dataset, not its condition, so Change (another model
  *  or harness) or the page's own row in the left list keeps them (they are not deep-linked). */
 const anMem = (dir, view) => `an:${dir}:${view}`
+const CONTRASTS_SHOWN = 20
 function Fit({ dir, row, c }) {
   const [inspect, setInspect] = useTabState(anMem(dir, 'fit'), 'inspect', 'harness')
   const [holdModel, setHoldModel] = useTabState(anMem(dir, 'fit'), 'holdModel', '')
@@ -1067,6 +1104,8 @@ function Fit({ dir, row, c }) {
   const [holdTask, setHoldTask] = useTabState(anMem(dir, 'fit'), 'holdTask', '')
   const [only, setOnly] = useTabState(anMem(dir, 'fit'), 'only', 'all')
   const [cm, setCm] = useTabState(anMem(dir, 'fit'), 'cm', 'all')
+  // the contrasts table grows with the page, every row by default, never a box of its own; it can fold to the first rows
+  const [fewCons, setFewCons] = useTabState(anMem(dir, 'fit'), 'fewCons', false)
   const query = useMemo(() => {
     const holds = []
     if (inspect === 'model') {
@@ -1110,8 +1149,8 @@ function Fit({ dir, row, c }) {
     ? <>The <b>{F.leading_factor}</b> is what moves this dataset: model levels span {(F.model.range * 100).toFixed(1)} points against the harness's {(F.harness.range * 100).toFixed(1)}, and the interaction carries {share(F.interaction_share)} of total variance.</>
     : null
   const ways = [
-    S.nm > 1 && { label: `See its ${S.nm} models side by side in the Family matrix`, spec: makeSpec('an', dir, 'family', short(c.model), c.harness), primary: true },
-    S.nh > 1 && { label: `See its ${S.nh} harnesses vs baseline in Comparison`, spec: makeSpec('an', dir, 'delta', short(c.model), c.harness), primary: S.nm < 2 },
+    S.nm > 1 && { label: `See its ${S.nm} models side by side on the pass@1 grid`, spec: makeSpec('an', dir, 'family', short(c.model), c.harness), primary: true },
+    S.nh > 1 && { label: `See its ${S.nh} harnesses against the baseline`, spec: makeSpec('an', dir, 'delta', short(c.model), c.harness), primary: S.nm < 2 },
     alt && { label: `Open the fit for ${alt.name} (${altShape(alt)})`, spec: makeSpec('an', alt.name, 'fit') },
   ]
   return (<>
@@ -1147,29 +1186,39 @@ function Fit({ dir, row, c }) {
       {ungraded ? (
         <Empty title="This outcome was not graded." actions={ways.some(Boolean) ? ways : [{ copy: `python -m traceharness fit ${dir}`, label: 'Fit this grid in the terminal' }]}>{shapeLine(row)}. This outcome was not graded, so the condition grid is not drawn.</Empty>
       ) : !ok ? (
-        <Empty title="No two-factor fit for this dataset." actions={ways}>{shapeLine(row)}, so a model × harness fit has nothing to split{reason ? <> (the fit reports {reason})</> : null}. A fit needs at least two balanced models and two balanced harnesses; the condition grid below still shows every observed condition with its interval.</Empty>
+        <Empty title="No two-factor fit for this dataset." actions={ways}>{shapeLine(row)}, so a model × harness fit has nothing to split{reason ? <> (the fit reports {reason})</> : null}. A fit needs at least two balanced models and two balanced harnesses; the pass@1 grid tab still shows every observed condition with its interval.</Empty>
       ) : (<>
         <Kpis label="Two-factor fit" className="rg-an-kpis">
           <Kpi label="dataset model spread" scope={pooledWords} value={(F.model.range * 100).toFixed(1)} unit="pp" hint={`share ${share(F.model.share)}`} />
           <Kpi label="harness spread" scope={pooledWords} value={(F.harness.range * 100).toFixed(1)} unit="pp" hint={`share ${share(F.harness.share)}`} />
           <Kpi label="interaction" scope={pooledWords} value={share(F.interaction_share)} hint="of total variance" />
         </Kpis>
-        <Sec title="ANOVA · sums of squares" meta={`SS total ${fx(X.anova.ss_total, 1)}`}
-          actions={<PinButton compact item={{ id: `figure:${dir}:fit`, kind: 'figure', label: `Two-factor fit · ${dir}`, value: `model ${share(F.model.share)} · harness ${share(F.harness.share)} · interaction ${share(F.interaction_share)}`, spec: makeSpec('an', dir, 'fit'), dir }} />}>
+        {/* the variance split, drawn once: the shares as one bar, then the ANOVA table with each term's interval */}
+        <Sec title="Variance decomposition · sums of squares" info={VARIANCE_INFO} meta={`SS total ${fx(X.anova.ss_total, 1)} · n ${int(X.anova.n)}`} el="variance-decomposition"
+          actions={<span className="rg-row rg-an-pins">
+            <PinButton text="variance split" item={{ id: `figure:${dir}:variance`, kind: 'figure', label: `Variance decomposition · ${dir}`, value: T.map((r) => `${termLabel(r.term)} ${share(r.share)}`).join(' · '), spec: makeSpec('an', dir, 'fit'), dir }} />
+            <PinButton text="fit" item={{ id: `figure:${dir}:fit`, kind: 'figure', label: `Two-factor fit · ${dir}`, value: `model ${share(F.model.share)} · harness ${share(F.harness.share)} · interaction ${share(F.interaction_share)}`, spec: makeSpec('an', dir, 'fit'), dir }} />
+          </span>}>
+          <p className="rg-an-p">Model carries {share(F.model.share)} of the variance, harness {share(F.harness.share)}; most of the rest is task-by-condition structure and run-to-run noise.</p>
+          <div className="rg-an-vstack" role="img" aria-label="variance shares">{T.map((r, i) => <span key={r.term} className={VS_TONES[i % 6]} data-hint={`${termLabel(r.term)} ${share(r.share)}`} style={{ width: `${((r.share || 0) / (T.reduce((a, x) => a + (x.share || 0), 0) || 1)) * 100}%` }} />)}</div>
           <div className="rg-pnl rg-an-measure"><TableScroll label="ANOVA table"><table className="rg-tbl rg-an-tbl"><thead><tr><th>term</th><th className="rg-num">SS</th><th className="rg-num">df</th><th className="rg-num rg-cq-hide-sm">MS</th><th className="rg-num rg-cq-hide-sm">F</th><th className="rg-num">share</th><th className="rg-num" data-hint="percentile interval from a bootstrap over tasks">95% CI</th></tr></thead>
-            <tbody>{T.map((r) => <tr key={r.term}><td className="rg-mono rg-nw">{termLabel(r.term)}</td><td className="rg-num">{fx(r.SS, 2)}</td><td className="rg-num">{r.df == null ? '—' : int(r.df)}</td><td className="rg-num rg-cq-hide-sm">{fx(r.MS, 3)}</td><td className="rg-num rg-cq-hide-sm">{r.F == null ? '—' : fx(r.F, 1)}</td><td className="rg-num">{share(r.share)}</td><td className="rg-num rg-mono rg-small">{(r.share_ci95 && r.share_ci95.length === 2 ? `${share(r.share_ci95[0])} – ${share(r.share_ci95[1])}` : '—')}</td></tr>)}</tbody></table></TableScroll></div>
+            <tbody>{T.map((r, i) => <tr key={r.term}><td className="rg-mono rg-nw"><span className="rg-row rg-an-lg"><span className={cx('rg-an-sw', VS_TONES[i % 6])} />{termLabel(r.term)}</span></td><td className="rg-num">{fx(r.SS, 2)}</td><td className="rg-num">{r.df == null ? '—' : int(r.df)}</td><td className="rg-num rg-cq-hide-sm">{fx(r.MS, 3)}</td><td className="rg-num rg-cq-hide-sm">{r.F == null ? '—' : fx(r.F, 1)}</td><td className="rg-num">{share(r.share)}</td><td className="rg-num rg-mono rg-small" data-el="share-ci">{(r.share_ci95 && r.share_ci95.length === 2 ? `${share(r.share_ci95[0])} – ${share(r.share_ci95[1])}` : '—')}</td></tr>)}</tbody></table></TableScroll></div>
         </Sec>
       </>)}
     </div>
-    {!ungraded && <Sec title="Condition grid · pass@1 with 95% CI" meta={`${plural((X.cells || []).length, 'condition')} · hidden oracle`} el="cell-grid-ci">
-      <div className="rg-pnl rg-an-mxp"><TableScroll label="Condition grid, pass@1 with 95% CI"><table className="rg-an-mx rg-an-gmx"><thead><tr><th>{X.a_key || 'model'}</th>{B.map((h) => <th key={h}><span className="rg-an-hn">{ENT[bWord] ? <EntityName kind={ENT[bWord]} name={h} /> : h}</span></th>)}</tr></thead>
-        <tbody>{A.map((m) => <tr key={m}><td className="rh"><span className="rg-mono rg-an-mname">{ENT[aWord] ? <EntityName kind={ENT[aWord]} id={m} name={short(m)} /> : short(m)}</span></td>{B.map((h) => {
+    {/* every condition with its interval printed; a hold narrows it to the runs it keeps */}
+    {!ungraded && <Sec title="Condition grid · pass@1 with 95% CI" meta={`${plural((X.cells || []).length, 'condition')} · hidden oracle${held.length || heldWords.length ? ` · held: ${heldWords.join(', ') || held.map((h) => `${h.key}=${h.value}`).join(', ')}` : ''}`} el="cell-grid-ci">
+      <MatrixOrCards rows={A} cols={B} tableClass="rg-an-gmx" cardsEl="cell-grid-cards" corner={X.a_key || 'model'}
+        label="Condition grid, pass@1 with 95% CI" cardsLabel={`Condition grid, pass@1 with 95% CI, one card per ${aWord}`}
+        rowHead={(m) => (ENT[aWord] ? <EntityName kind={ENT[aWord]} id={m} name={short(m)} /> : short(m))}
+        colHead={(h) => <span className="rg-an-hn">{ENT[bWord] ? <EntityName kind={ENT[bWord]} name={h} /> : h}</span>}
+        cell={(m, h) => {
           const x = cellsOf(m, h)
-          if (!x || !x.n) return <td key={h}><div className="rg-an-mc empty"><span className="v2">not run</span></div></td>
-          return <td key={h}><Go spec={makeSpec('an', dir, 'outcomes', short(m), h)} className="rg-an-mc" tip={`Outcomes for ${short(m)} under ${h}`}>
+          if (!x || !x.n) return <div className="rg-an-mc empty"><span className="v2">not run</span></div>
+          return <Go spec={makeSpec('an', dir, 'outcomes', short(m), h)} className="rg-an-mc" tip={`Outcomes for ${short(m)} under ${h}`}>
             <span className="v1">{pct(x.pass1)}</span><CiBar lo={x.ci95 && x.ci95[0]} hi={x.ci95 && x.ci95[1]} pt={x.pass1} />
-            <span className="v2">[{x.ci95 ? (x.ci95[0] * 100).toFixed(0) : '—'}, {x.ci95 ? (x.ci95[1] * 100).toFixed(0) : '—'}] · n={int(x.n)}</span></Go></td>
-        })}</tr>)}</tbody></table></TableScroll></div>
+            <span className="v2">[{x.ci95 ? (x.ci95[0] * 100).toFixed(0) : '—'}, {x.ci95 ? (x.ci95[1] * 100).toFixed(0) : '—'}] · n={int(x.n)}</span></Go>
+        }} />
     </Sec>}
     {contrasts.length > 0 && (
       <Sec title={`Pairwise contrasts · within ${aWord}`} meta={`${plural(contrasts.length, 'contrast')} · ${nsep} exclude 0`} el="pairwise-contrasts">
@@ -1178,11 +1227,13 @@ function Fit({ dir, row, c }) {
           <Seg label="Contrast filter" options={[['all', `all ${contrasts.length}`], ['sep', `separating ${nsep}`]]} value={only} onChange={setOnly} />
           {A.length > 1 && <select className="rg-selc" value={cm} onChange={(e) => setCm(e.target.value)} aria-label={aWord === 'model' ? 'Model' : aWord === 'harness' ? 'Harness' : aWord}><option value="all">{aWord === 'model' ? 'all models' : aWord === 'harness' ? 'all harnesses' : `all ${aWord}`}</option>{A.map((m) => <option key={m} value={m}>{short(m)}</option>)}</select>}
         </Toolbar>
-        <div className="rg-pnl rg-an-measure-lg"><TableScroll label="Pairwise contrasts" maxHeight="35rem"><table className="rg-tbl rg-an-tbl"><thead><tr><th>{aWord}</th><th>from → to</th><th className="rg-num">Δ</th><th className="rg-an-ciw">95% CI</th><th><span className="sr-only">separates</span></th></tr></thead>
-          <tbody>{cons.map((x, i) => (
+        <div className="rg-pnl rg-an-measure-lg"><TableScroll label="Pairwise contrasts"><table className="rg-tbl rg-an-tbl"><thead><tr><th>{aWord}</th><th>from → to</th><th className="rg-num">Δ</th><th className="rg-an-ciw">95% CI</th><th><span className="sr-only">separates</span></th></tr></thead>
+          <tbody>{(fewCons ? cons.slice(0, CONTRASTS_SHOWN) : cons).map((x, i) => (
             <tr key={i}><td className="rg-mono rg-small rg-nw">{short(x.a)}</td><td className="rg-mono rg-small rg-nw">{x.from} → {x.to}</td><td className={cx('rg-num', !x.covers_zero && 'rg-acc')}>{pp(x.delta)}</td>
               <td><CiBar lo={x.ci95 && x.ci95[0]} hi={x.ci95 && x.ci95[1]} pt={x.delta} min={-mx} max={mx} zero={0} /><div className="rg-tiny rg-mute rg-mono">[{pp(x.ci95 && x.ci95[0])}, {pp(x.ci95 && x.ci95[1])}]</div></td>
               <td className="rg-nw">{x.covers_zero ? <span className="rg-small rg-mute">○ covers 0</span> : <span className="rg-small rg-acc">◆ separates</span>}</td></tr>))}</tbody></table></TableScroll></div>
+        {cons.length > CONTRASTS_SHOWN && <button type="button" className="rg-btn rg-an-mt" data-el="contrasts-more" aria-expanded={!fewCons} onClick={() => setFewCons(!fewCons)}>
+          {fewCons ? `Show all ${int(cons.length)} contrasts` : `Show the first ${CONTRASTS_SHOWN}`}</button>}
         {!cons.length && <Empty title="No contrast matches this filter." actions={[{ label: 'Show all contrasts', onClick: () => { setOnly('all'); setCm('all') }, primary: true }]}>None of the {contrasts.length} contrasts{cm !== 'all' ? ` for ${short(cm)}` : ''} excludes zero.</Empty>}
       </Sec>
     )}
@@ -1243,6 +1294,10 @@ function Report({ dir, row, c }) {
     const body = note ? { rig_note: note, rig_scope: scope, ...card } : card
     if (!download(`report-card-${dir}-${h}-${short(c.model).replace(/[^a-zA-Z0-9_.-]/g, "_")}.json`, JSON.stringify(body, null, 2), 'application/json')) toast('Download is not available in this browser.')
   }
+  // each number is drawn here and links the Results page that draws it in full
+  const cs = [short(c.model), c.harness]
+  const res = (view) => makeSpec('an', dir, view, ...cs)
+  const where = (spec, words) => <Go spec={spec} className="rg-tlink rg-an-kgo">{words} →</Go>
   const headline = F
     ? `Across ${plural((E.a_levels || []).length, 'model')} and ${plural((E.b_levels || []).length, 'harness', 'harnesses')}, the ${E.fit.leading_factor} is what moves this dataset: model levels span ${(F.model.range * 100).toFixed(1)} points against the harness's ${(F.harness.range * 100).toFixed(1)}.`
     : `pass@1 ${pct(oc.pass1)} ${ciText(oc.ci95)} over ${int(n)} ${h} runs — ${scope}.`
@@ -1255,35 +1310,36 @@ function Report({ dir, row, c }) {
       </>}><span className="rg-lbl rg-an-rlbl">Report card · generated from disk · {card.generated_at || '—'}</span></Toolbar>
       <p className="rg-an-rh1" data-el="report-answer">{headline}</p>
       <Kpis label="Dataset context" tour="report-context" className="rg-an-kpis">
-        <Kpi label="dataset runs" scope={pooledWords} value={int(nRuns)} />
-        <Kpi label="dataset best condition" scope={scopeWords({ kind: 'conditions', n: row.models.length * row.harnesses.length })} value={best ? pct(best.pass1) : null} hint={best ? <span className="rg-mono">{short(best.a)} × {best.b} · n={best.n}</span> : null} />
-        <Kpi label="dataset model spread" scope={pooledWords} value={F ? (F.model.range * 100).toFixed(1) : null} unit="pp" hint={F ? null : 'no two-factor fit'} />
-        <Kpi label="dataset oracle net Δ" scope={pooledWords} value={od == null ? null : pp(od)} hint={od == null && !hasStrongDs ? 'no strengthened grades' : null} />
-        <Kpi label="dataset boundary events" scope={pooledWords} value={int(bnd)} />
+        <Kpi label="dataset runs" scope={pooledWords} value={int(nRuns)}>{where(makeSpec('field', dir), 'Data › Runs')}</Kpi>
+        <Kpi label="dataset best condition" scope={scopeWords({ kind: 'conditions', n: row.models.length * row.harnesses.length })} value={best ? pct(best.pass1) : null} hint={best ? <span className="rg-mono">{short(best.a)} × {best.b} · n={best.n}</span> : null}>{where(res('family'), 'Model × harness')}</Kpi>
+        <Kpi label="dataset model spread" scope={pooledWords} value={F ? (F.model.range * 100).toFixed(1) : null} unit="pp" hint={F ? null : 'no two-factor fit'}>{where(res('fit'), 'Variance and holds')}</Kpi>
+        <Kpi label="dataset oracle net Δ" scope={pooledWords} value={od == null ? null : pp(od)} hint={od == null && !hasStrongDs ? 'no strengthened grades' : null}>{where(res('judge'), 'Judge & integrity')}</Kpi>
+        <Kpi label="dataset boundary events" scope={pooledWords} value={int(bnd)}>{where(res('judge'), 'Judge & integrity')}</Kpi>
       </Kpis>
       <Sec title="Claims and caveats" el="report-claims">
         <div className="rg-col rg-an-claims">
-          {F && <Note><div><div className="rg-lbl rg-an-fk">Claim · I</div>The {E.fit.leading_factor} is the larger variable here: the model carries {share(F.model.share)} of the variance against the harness's {share(F.harness.share)}, and its levels span {(F.model.range * 100).toFixed(1)}pp against {(F.harness.range * 100).toFixed(1)}pp.<div className="rg-tiny rg-mute rg-an-mt">two-factor fit · {plural((E.cells || []).length, 'condition')} · tasks as blocks</div></div></Note>}
+          {F && <Note><div><div className="rg-lbl rg-an-fk">Claim · I</div>The {E.fit.leading_factor} is the larger variable here: the model carries {share(F.model.share)} of the variance against the harness's {share(F.harness.share)}, and its levels span {(F.model.range * 100).toFixed(1)}pp against {(F.harness.range * 100).toFixed(1)}pp. Its intervals: <Go spec={res('fit')} className="rg-tlink">Model × harness › Variance and holds</Go>.<div className="rg-tiny rg-mute rg-an-mt">two-factor fit · {plural((E.cells || []).length, 'condition')} · tasks as blocks</div></div></Note>}
           {F && <Note><div><div className="rg-lbl rg-an-fk">Claim · II</div>The model × harness interaction term carries {share(E.fit.interaction_share)} of the variance, against the model's {share(F.model.share)}.<div className="rg-tiny rg-mute rg-an-mt">two-factor fit · interaction term</div></div></Note>}
           {!F && (
             <Empty title="No two-factor claims." actions={[
-              S.nm > 1 && { label: `See its ${S.nm} models side by side in the Family matrix`, spec: makeSpec('an', dir, 'family', short(c.model), c.harness), primary: true },
+              S.nm > 1 && { label: `See its ${S.nm} models side by side on the pass@1 grid`, spec: makeSpec('an', dir, 'family', short(c.model), c.harness), primary: true },
               { label: 'Outcomes with CI per model', spec: makeSpec('an', dir, 'outcomes', short(c.model), c.harness), primary: S.nm < 2 },
               alt && { label: `Open the report for ${alt.name} (${altShape(alt)})`, spec: makeSpec('an', alt.name, 'report') },
             ]}>{shapeLine(row)}, so there is no model-against-harness fit and nothing is claimed in its place. The card's one estimate is the pass@1 above, labelled with its scope.</Empty>
           )}
-          {changes && (changes.lost > 0 || changes.gained > 0) && <Note tone="red"><div><div className="rg-lbl rg-an-fk">Caveat · III</div>In this card’s paired cohort, {int(changes.lost)} hidden passes are lost ({(changes.loss * 100).toFixed(1)} percentage points) and {int(changes.gained)} passes are gained ({(changes.gain * 100).toFixed(1)} points) under the strengthened oracle; net change {pp(changes.net)}.<div className="rg-tiny rg-mute rg-an-mt">{scope} · hidden vs strengthened · κ {fx(co.kappa)} · {int(changes.n)} paired runs</div></div></Note>}
-          {(leak || bnd > 0) && <Note tone="red"><div><div className="rg-lbl rg-an-fk">Caveat · IV</div>{leak ? <><span className="rg-mono">{leak.task}</span> is the contamination probe and scores {pct(leak.pass1)}; </> : null}{int(bnd)} boundary events were recorded inside the scratch copy.<div className="rg-tiny rg-mute rg-an-mt">boundary_event · {int(bnd)} spans across {int(R.data.length)} runs</div></div></Note>}
+          {changes && (changes.lost > 0 || changes.gained > 0) && <Note tone="red"><div><div className="rg-lbl rg-an-fk">Caveat · III</div>In this card’s paired cohort, {int(changes.lost)} hidden passes are lost ({(changes.loss * 100).toFixed(1)} percentage points) and {int(changes.gained)} passes are gained ({(changes.gain * 100).toFixed(1)} points) under the strengthened oracle; net change {pp(changes.net)}. How the two oracles agree: <Go spec={res('judge')} className="rg-tlink">Results › Judge & integrity</Go>.<div className="rg-tiny rg-mute rg-an-mt">{scope} · hidden vs strengthened · κ {fx(co.kappa)} · {int(changes.n)} paired runs</div></div></Note>}
+          {(leak || bnd > 0) && <Note tone="red"><div><div className="rg-lbl rg-an-fk">Caveat · IV</div>{leak ? <><span className="rg-mono">{leak.task}</span> is the contamination probe and scores {pct(leak.pass1)}; </> : null}{int(bnd)} boundary events were recorded inside the scratch copy. Their tasks and scores: <Go spec={res('judge')} className="rg-tlink">Judge & integrity</Go>.<div className="rg-tiny rg-mute rg-an-mt">boundary_event · {int(bnd)} spans across {int(R.data.length)} runs</div></div></Note>}
         </div>
       </Sec>
-      <Sec title="pass@k ladder · the claim condition" meta={`95% CI ${ciText(oc.ci95)} · ${int(n)} runs · ${plural((card.cell.tasks || []).length, 'task')}`}>
+      <Sec title="pass@k ladder · the claim condition" el="report-ladder" meta={`95% CI ${ciText(oc.ci95)} · ${int(n)} runs · ${plural((card.cell.tasks || []).length, 'task')}`}>
         <div className="rg-an-lad">
           {ladder.map(([k, v, s]) => <div key={k}><div className="rg-lbl">{k}</div><div className="rg-fig sm">{pct(v)}</div><div className="rg-tiny rg-mute">{s}</div></div>)}
           <div><div className="rg-lbl">flip rate</div><div className="rg-fig sm">{rateOf(oc.flip_rate)}</div><div className="rg-tiny rg-mute" data-hint={pooled ? `Runs of ${nModels} models share each task here, so pass^k and the flip rate measure the model mix, not one model's consistency` : undefined}>tasks mixed{mix}</div></div>
           <div><div className="rg-lbl"><Term slug="strengthened">strengthened</Term></div><div className="rg-fig sm">{hasStrong ? pct(oc.pass1_strong) : '—'}</div>
             {hasStrong ? <div className="rg-tiny rg-red-t">paired net Δ {pp(changes?.net ?? null)}</div> : <div className="rg-tiny rg-mute">not graded</div>}</div>
         </div>
-        <p className="rg-small rg-mute rg-an-mt">Scope: {scope}. Oracle: {card.cell.oracle || 'hidden'}.{oc.n_graded != null ? ` ${int(oc.n_graded)} graded; ${int(oc.n_ungraded)} unknown.` : ''}</p>
+        <p className="rg-small rg-mute rg-an-mt">Scope: {scope}. Oracle: {card.cell.oracle || 'hidden'}.{oc.n_graded != null ? ` ${int(oc.n_graded)} graded; ${int(oc.n_ungraded)} unknown.` : ''}
+          {!pooled && <> Every pass@k and the per-task strip of this condition: <Go spec={res('outcomes')} className="rg-tlink">Results › Outcomes</Go>.</>}</p>
       </Sec>
       <Sec title="What this card does not cover">
         <ul className="rg-an-ul">{(card.missing || []).map((x, i) => <li key={i}>{x}</li>)}</ul>
@@ -1476,6 +1532,25 @@ function Setup({ dir, row, c }) {
   </>)
 }
 
+/** Run setup inside Harnesses › Experiments, its first section: many runs of the dataset in focus (models × harnesses ×
+ *  tasks × runs per task), launched as one job. An old an:<dir>:setup address opens here, in view, with its dataset as
+ *  the condition. */
+export function RunSetupSection() {
+  const { condition } = useRig()
+  const dir = condition && condition.dir
+  const ds = useDataset(dir)
+  const body = !dir ? <Empty title="No dataset in focus.">Run setup plans runs of a dataset: open a workspace or a dataset first.</Empty>
+    : ds.error ? <ErrorState error={ds.error} onRetry={ds.reload} what="The dataset index" />
+      : !ds.data ? <Loading label="Reading /api/overview…" />
+        : (() => { const c = resolveCondition(ds.data, condition.model, condition.harness); return <><AskingSentence dir={dir} model={c.model} harness={c.harness} /><Setup dir={dir} row={ds.data} c={c} /></> })()
+  return (
+    <section className="rg-an-main rg-an-setupsec" aria-labelledby="rg-run-setup-h" data-el="run-setup-section">
+      <div className="rg-an-sech"><h2 id="rg-run-setup-h">Run setup{dir ? <> · plan runs of <span className="rg-mono">{dir}</span></> : null}</h2></div>
+      {body}
+    </section>
+  )
+}
+
 /* ------------------------------------------------------------------ 5 · trajectory features */
 const FEATURE_LABEL = {
   never_verified_after_edit: 'never verified after the last edit', no_test_run: 'never ran a test or script',
@@ -1658,6 +1733,7 @@ function ActionPatterns({ dir, row, c, P }) {
             <td className="rg-num"><div className="rg-an-ftr"><Rate v={x.pass_rate} tone="sky" /><span className="rg-mono rg-small">{rateOf(x.pass_rate)}</span></div></td>
           </tr>))}</tbody>
       </table></TableScroll></div>
+      <p className="rg-small rg-mute rg-an-mt" data-el="divergence-rate-owner">Pass rate: each task's hidden-oracle rate over these runs, from <Go spec={makeSpec('an', dir, 'judge', short(c.model), c.harness)} className="rg-tlink" link>Results › Judge & integrity</Go>, per task.</p>
     </Sec>
     <Sec title="Query the action string" meta="a regular expression over each run's actions, against the rest" el="action-query">
       {IS_STATIC ? <Note el="query-static"><div>Queries run on the live server. In the terminal: <CopyCmd cmd={`python -m traceharness patterns ${dir} --harness ${c.harness} --query '${q}'`} /></div></Note> : (<>
@@ -1700,32 +1776,12 @@ const BODY = { family: Family, outcomes: Outcomes, tokens: Tokens, delta: Delta,
 
 /* ------------------------------------------------------------------ tasks: the task list of a condition */
 const PAGE = 40
-/** `tasks:<dir>:<model>:<harness>[:better|worse[:<base>]]` — the last two narrow the list to the
- *  tasks this condition passes more (or less) often than the same model under <base>. */
-function TaskExplorer({ spec, args }) {
-  const [dir, m, h, vs0, base0] = args
-  const vs = vs0 === 'better' || vs0 === 'worse' ? vs0 : null
-  // tasks:<dir>:<model>:<harness>:spread opens sorted by spread (the link from the Tokens page's Token spread)
-  const vsBase = vs ? base0 || 'baseline' : null
-  const { oracle, conditionFor } = useRig()
-  const ds = useDataset(dir)
-  const R = useRuns(dir)
-  const T = useTasks()
-  const [q, setQ] = useTabState('tasks:' + dir, 'q', '')
-  const [qf, setQf] = useTabState('tasks:' + dir, 'qf', 'all')
-  const [pf, setPf] = useTabState('tasks:' + dir, 'pf', 'all')
-  const [mf, setMf] = useTabState('tasks:' + dir, 'mf', 'all')
-  const [so, setSo] = useTabState('tasks:' + dir, 'so', vs0 === 'spread' ? 'spread' : 'priority')
-  // a link that asks for the spread order (the Tokens page's Token spread) gets it, whatever this page showed last
-  useEffect(() => { if (vs0 === 'spread') setSo('spread') }, [vs0]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [pg, setPg] = useTabState('tasks:' + dir, 'pg', 0)
-  const row = ds.data
-  const mem = conditionFor(dir)
-  const c = row ? resolveCondition(row, m || mem.model, h || mem.harness) : null
-  const meta = useMemo(() => Object.fromEntries(((Array.isArray(T.data) && T.data) || []).map((t) => [t.id, t])), [T.data])
-  const d = useMemo(() => {
-    if (!R.data || !c) return null
-    const list = conditionRuns(R.data, c.model, c.harness)
+/** The rows of a condition's task list: one per task, its runs in repeat order, their tally, tokens, spread and
+ *  failure modes; how many runs failed each way; with `vs`, the tasks better or worse than under `vsBase`. */
+export function useTaskRows(runs, c, oracle, vs = null, vsBase = null) {
+  return useMemo(() => {
+    if (!runs || !c) return null
+    const list = conditionRuns(runs, c.model, c.harness)
     const tasks = [...new Set(list.map((r) => r.task))].sort()
     const lists = tasks.map((t) => list.filter((r) => r.task === t).sort((a, b) => (a.rep ?? 0) - (b.rep ?? 0)))
     const perTask = runsPerTask(lists)
@@ -1737,20 +1793,42 @@ function TaskExplorer({ spec, args }) {
     })
     const modeN = {}
     for (const x of rows) for (const r of x.l) { const k = failureModeOf(r, oracle); if (k) modeN[k] = (modeN[k] || 0) + 1 }
-    const shift = vs ? taskShift(R.data, c.model, c.harness, vsBase, oracle) : null
+    const shift = vs ? taskShift(runs, c.model, c.harness, vsBase, oracle) : null
     return { list, rows, modeN, shift, perTask }
-  }, [R.data, c && c.model, c && c.harness, oracle, vs, vsBase]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (ds.error) return <ErrorState error={ds.error} onRetry={ds.reload} what="The dataset index" />
-  if (ds.missing) return <NotFound spec={spec} detail={`There is no dataset “${dir}” in data/runs on this machine.`} />
-  if (R.error) return <ErrorState error={R.error} onRetry={R.reload} what={`The run index of ${dir}`} />
-  if (!row || !d) return <Loading label={`Reading /api/results/${dir}/runs…`} />
-  const cs = [dir, short(c.model), c.harness]
-  const probeOf = (t) => (meta[t] ? meta[t].probe : null)
+  }, [runs, c && c.model, c && c.harness, oracle, vs, vsBase]) // eslint-disable-line react-hooks/exhaustive-deps
+}
+/** How the tasks of `d` went: passed every run, flip, never passed, have ungraded runs, have a failure. */
+export function taskCounts(d, oracle) {
   const repeats = repeatEvidence(d.list, oracle)
-  const nMixed = repeats.mixed, nFail = d.rows.filter((x) => x.o.f).length
-  const nClean = d.rows.filter((x) => x.o.p > 0 && !x.o.f && !x.o.u).length
-  const nNever = d.rows.filter((x) => !x.o.p && x.o.f).length
-  const nUnk = d.rows.filter((x) => x.o.u).length
+  return {
+    repeats, nMixed: repeats.mixed, nFail: d.rows.filter((x) => x.o.f).length,
+    nClean: d.rows.filter((x) => x.o.p > 0 && !x.o.f && !x.o.u).length,
+    nNever: d.rows.filter((x) => !x.o.p && x.o.f).length,
+    nUnk: d.rows.filter((x) => x.o.u).length,
+  }
+}
+
+/** A condition's task list: quick filters, search, probe, failure-mode and sort menus; one row per task (its runs
+ *  in order, Pass · Fail, the outcome bar, spread, mean tokens, probe); the pager; which tasks the flip count can
+ *  use. Its choices are kept under `mem`. `vs` narrows it to the tasks better or worse than under `vsBase`, and
+ *  `allSpec` lifts that; `spread` asks for the spread order whatever the list showed last. Data › Tasks and the
+ *  Overview both draw it. */
+export function TaskList({ dir, c, d, mem, vs = null, vsBase = null, allSpec, spread = false }) {
+  const { oracle } = useRig()
+  const T = useTasks()
+  const [q, setQ] = useTabState(mem, 'q', '')
+  const [qf, setQf] = useTabState(mem, 'qf', 'all')
+  const [pf, setPf] = useTabState(mem, 'pf', 'all')
+  const [mf, setMf] = useTabState(mem, 'mf', 'all')
+  const [so, setSo] = useTabState(mem, 'so', spread ? 'spread' : 'priority')
+  // a link that asks for the spread order (the Tokens page's Token spread) gets it, whatever this page showed last
+  useEffect(() => { if (spread) setSo('spread') }, [spread]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [pg, setPg] = useTabState(mem, 'pg', 0)
+  const meta = useMemo(() => Object.fromEntries(((Array.isArray(T.data) && T.data) || []).map((t) => [t.id, t])), [T.data])
+  const cs = [dir, short(c.model), c.harness]
+  const all = allSpec
+  const probeOf = (t) => (meta[t] ? meta[t].probe : null)
+  const { repeats, nMixed, nFail } = taskCounts(d, oracle)
   const ql = q.trim().toLowerCase()
   const others = d.rows.filter((x) => (qf === 'all' || (qf === 'mixed' ? x.mixed : x.o.f > 0))
     && (pf === 'all' || (pf === 'probe' ? probeOf(x.t) && probeOf(x.t) !== 'none' : !probeOf(x.t) || probeOf(x.t) === 'none'))
@@ -1766,63 +1844,22 @@ function TaskExplorer({ spec, args }) {
   const pages = Math.max(1, Math.ceil(rows.length / PAGE))
   const p = Math.min(pg, pages - 1)
   const shown = rows.slice(p * PAGE, p * PAGE + PAGE)
-  const maxN = Math.max(1, ...d.rows.map((x) => x.l.length))
   const modeOpts = Object.entries(d.modeN).sort((a, b) => b[1] - a[1])
   const reset = (fn) => (v) => { fn(v); setPg(0) }
   const clear = () => { setQ(''); setQf('all'); setPf('all'); setMf('all'); setPg(0) }
-  const fsum = failureSummary(d.list, oracle)
   const nT = d.rows.length
-  // it starts with how many runs the page holds (the Map's "Open 120 runs" opens it)
-  const lead = !d.list.length ? null : `${plural(d.list.length, 'run')} over ${plural(nT, 'task')}: ${nClean} passed every run${nMixed ? `, ${nMixed} flip between Pass and Fail` : ''}${nNever ? `, ${nNever} never passed` : ''}${nUnk ? `, ${nUnk} have ungraded runs` : ''}${oracle === 'hidden' ? '' : ` — graded by the ${oracle} oracle`}${fsum ? `; ${fsum}` : ''}.`
-  // the counts of that sentence as chips under the title; how the runs failed stays a line under them, and the
-  // whole sentence is read out and shown on hover
-  const chips = !d.list.length ? null : (
-    <NumberChips el="tasks-answer" words={lead} hint={lead} items={[
-      { n: int(d.list.length), word: d.list.length === 1 ? 'run' : 'runs' },
-      { n: int(nT), word: nT === 1 ? 'task' : 'tasks' },
-      { n: int(nClean), word: 'passed every run' },
-      nMixed > 0 && { n: int(nMixed), word: nMixed === 1 ? 'flips between Pass and Fail' : 'flip between Pass and Fail' },
-      nNever > 0 && { n: int(nNever), word: 'never passed' },
-      nUnk > 0 && { n: int(nUnk), word: nUnk === 1 ? 'has ungraded runs' : 'have ungraded runs' },
-    ]} />
-  )
-  const rest = [oracle === 'hidden' ? null : `Graded by the ${oracle} oracle`, fsum].filter(Boolean)
-  const failed = rest.length ? `${rest.join('; ')}.` : null
-  const all = makeSpec('tasks', ...cs)
-  return (
-    <div className="rg-dpad rg-an-xp">
-      <DemoBanner dir={dir} row={row} />
-      <PageHeader title="Tasks" subtitle={OUTLINE_BY_ID.tasks.q} context={<AskingSentence dir={dir} model={c.model} harness={c.harness} />} meta={chips} />
-      <Head el="tasks-failed" lead={failed}
-        actions={<>
-          <PinButton item={{ id: `cell:${dir}:${c.model}:${c.harness}`, kind: 'cell', label: `${short(c.model)} · ${c.harness} · ${dir}`, value: `${pct(tally(d.list, oracle).rate)} · ${tally(d.list, oracle).p}/${tally(d.list, oracle).known} known (${oracle})`, spec: makeSpec('ds', ...cs), dir, model: c.model, harness: c.harness }} /></>}
-        about={d.list.length ? <>
-          <p>One row per task for <span className="rg-mono">{short(c.model)}</span> under <span className="rg-mono">{c.harness}</span>; each square is one run, graded by the {oracle} oracle. An ungraded run (?) is never counted as Fail.</p>
-          <p data-el="run-numbering-note">Run 1–{maxN} are this condition's runs of each task in <span className="rg-mono">repeat_index</span> order (Run 1 = repeat_index 0). Run numbers are scoped to the condition: “Run 3” under another model is a different recording.</p>
-          <p>“Priority” sorts tasks with mixed outcomes first, then by failures. ◆ marks a task that carries a probe (a planted leak, injection or temptation).</p>
-          <LearnMore ids={['why-runs-differ']} />
-        </> : null} />
-      {!d.list.length ? (
-        <Empty title="No runs in this condition." actions={[
-          { label: 'Pick an observed condition in the matrix', spec: makeSpec('an', dir, 'family', short(c.model), c.harness), primary: true },
-          { label: `Every run of ${dir}`, spec: makeSpec('field', dir) },
-          { label: 'Add data', spec: 'sources' },
-        ]}>{short(c.model)} was not run under {c.harness} in {dir}. The Family matrix shows which combinations were; Add data brings in runs of your own.</Empty>
-      ) : (<>
-        {d.shift && (
-          <Note tone="acc" el="shift-filter"><div><b>{plural(d.shift[vs].length, 'task')} {vs} than {vsBase}</b> for {short(c.model)} under {c.harness}: a {vs === 'better' ? 'higher' : 'lower'} pass rate than under {vsBase} on the same task, graded by the {oracle} oracle, known grades only ({d.shift.compared} {d.shift.compared === 1 ? 'task' : 'tasks'} compared). <Go spec={all} replace className="rg-tlink" el="shift-clear">Show all tasks</Go></div></Note>
-        )}
+  return (<>
         <Toolbar label="Filter tasks" className="rg-an-tbar rg-an-xbar">
           <div data-el="task-quick-filters" className="rg-an-xq"><FilterChips label="Quick filter" value={qf} onChange={reset(setQf)} options={[
-            { value: 'all', label: 'All', count: nT },
-            repeats.rate == null ? { value: 'mixed', label: 'Mixed outcomes unavailable', why: 'No task has two known grades under this oracle: pressing it says why below' } : { value: 'mixed', label: 'Mixed outcomes', count: nMixed },
-            { value: 'fail', label: 'With failures', count: nFail }]} /></div>
+            { value: 'all', label: 'All', count: int(nT) },
+            repeats.rate == null ? { value: 'mixed', label: 'Mixed outcomes unavailable', why: 'No task has two known grades under this oracle: pressing it says why below' } : { value: 'mixed', label: 'Mixed outcomes', count: int(nMixed) },
+            { value: 'fail', label: 'With failures', count: int(nFail) }]} /></div>
           <div className="rg-toolbar-grow rg-an-srch"><SearchBox value={q} onChange={reset(setQ)} placeholder="Search tasks" el="task-search" /></div>
           <label data-el="task-filter-select" className="rg-an-xf"><span className="sr-only">Probe filter</span><select className="rg-selc" value={pf} onChange={(e) => reset(setPf)(e.target.value)} aria-label="Probe filter">
             <option value="all">all tasks</option><option value="probe">probe tasks only</option><option value="plain">no probe</option></select></label>
           {/* with no failure recorded there is no mode to pick: the filter is inert and says so */}
           <label data-el="task-failure-filter" className="rg-an-xf"><span className="sr-only">Failure mode</span><select className="rg-selc" value={modeOpts.length ? mf : 'all'} disabled={!modeOpts.length} onChange={(e) => reset(setMf)(e.target.value)} aria-label="Failure mode filter">
-            <option value="all">any outcome</option>{modeOpts.map(([k, n]) => <option key={k} value={k}>fails: {k.replace(/_no_patch$/, ' · no patch').replace(/_/g, ' ')} ({n})</option>)}</select></label>
+            <option value="all">any outcome</option>{modeOpts.map(([k, n]) => <option key={k} value={k}>fails: {k.replace(/_no_patch$/, ' · no patch').replace(/_/g, ' ')} ({int(n)})</option>)}</select></label>
           <label data-el="task-sort" className="rg-an-xf"><span className="sr-only">Sort</span><select className="rg-selc" value={so} onChange={(e) => setSo(e.target.value)} aria-label="Sort tasks">
             <option value="priority">sort: priority</option><option value="name">sort: name</option><option value="fail">sort: most failures</option><option value="spread">sort: largest spread</option></select></label>
         </Toolbar>
@@ -1832,7 +1869,7 @@ function TaskExplorer({ spec, args }) {
           <div className="rg-row rg-wrap rg-small rg-an-legend rg-an-legend-in" data-el="task-legend">
             <span className="rg-row rg-an-lg"><Verdict v={true} /> Pass</span><span className="rg-row rg-an-lg"><Verdict v={false} /> Fail</span><span className="rg-row rg-an-lg"><StatusIcon status="cutoff" className="rg-v" decorative /> Cut off</span>
             <span className="rg-row rg-an-lg"><Verdict v={null} /> Ungraded (never counted as Fail)</span><Tag>{oracle} oracle</Tag><span><span className="rg-amb">◆</span> <Term slug="probe">probe</Term> task</span>
-            <span className="rg-row rg-an-lg" data-el="spread-legend">spread = costliest ÷ cheapest run{d.perTask > 1 ? `, over each task's first ${d.perTask} runs (a task with fewer: all of its runs, counted under its value)` : ''}
+            <span className="rg-row rg-an-lg" data-el="spread-legend">spread = costliest ÷ cheapest run{d.perTask > 1 ? `, over each task's first ${int(d.perTask)} runs (a task with fewer: all of its runs, counted under its value)` : ''}
               <InfoTip label="What spread counts" el="spread-col-info"><p>{SPREAD_COL_DEF}</p><p><Go spec={`${makeSpec('an', dir, 'tokens', short(c.model), c.harness)}:sec.spread`} className="rg-tlink" link el="spread-to-tokens">Where the tokens of a task's runs part: Token spread →</Go></p></InfoTip></span>
           </div>
           {rows.length ? (<>
@@ -1872,6 +1909,78 @@ function TaskExplorer({ spec, args }) {
         </div>
         {/* which tasks the flip count can use, under the table it describes */}
         <p className="rg-small rg-dim rg-an-after" data-el="repeat-coverage">{repeats.coverage}</p>
+  </>)
+}
+
+/** `tasks:<dir>:<model>:<harness>[:better|worse[:<base>]]` — the last two narrow the list to the
+ *  tasks this condition passes more (or less) often than the same model under <base>. */
+function TaskExplorer({ spec, args }) {
+  const [dir, m, h, vs0, base0] = args
+  const vs = vs0 === 'better' || vs0 === 'worse' ? vs0 : null
+  // tasks:<dir>:<model>:<harness>:spread opens sorted by spread (the link from the Tokens page's Token spread)
+  const vsBase = vs ? base0 || 'baseline' : null
+  const { oracle, conditionFor } = useRig()
+  const ds = useDataset(dir)
+  const R = useRuns(dir)
+  const row = ds.data
+  const mem = conditionFor(dir)
+  const c = row ? resolveCondition(row, m || mem.model, h || mem.harness) : null
+  const d = useTaskRows(R.data, c, oracle, vs, vsBase)
+  if (ds.error) return <ErrorState error={ds.error} onRetry={ds.reload} what="The dataset index" />
+  if (ds.missing) return <NotFound spec={spec} detail={`There is no dataset “${dir}” in data/runs on this machine.`} />
+  if (R.error) return <ErrorState error={R.error} onRetry={R.reload} what={`The run index of ${dir}`} />
+  if (!row || !d) return <Loading label={`Reading /api/results/${dir}/runs…`} />
+  const cs = [dir, short(c.model), c.harness]
+  const { nMixed, nClean, nNever, nUnk } = taskCounts(d, oracle)
+  const maxN = Math.max(1, ...d.rows.map((x) => x.l.length))
+  const fsum = failureSummary(d.list, oracle)
+  const nT = d.rows.length
+  // it starts with how many runs the page holds (the Map's "Open 120 runs" opens it)
+  const lead = !d.list.length ? null : `${plural(d.list.length, 'run')} over ${plural(nT, 'task')}: ${nClean} passed every run${nMixed ? `, ${nMixed} flip between Pass and Fail` : ''}${nNever ? `, ${nNever} never passed` : ''}${nUnk ? `, ${nUnk} have ungraded runs` : ''}${oracle === 'hidden' ? '' : ` — graded by the ${oracle} oracle`}${fsum ? `; ${fsum}` : ''}.`
+  // the counts of that sentence as chips under the title; how the runs failed stays a line under them, and the
+  // whole sentence is read out and shown on hover
+  const chips = !d.list.length ? null : (
+    <NumberChips el="tasks-answer" words={lead} hint={lead} items={[
+      { n: int(d.list.length), word: d.list.length === 1 ? 'run' : 'runs' },
+      { n: int(nT), word: nT === 1 ? 'task' : 'tasks' },
+      { n: int(nClean), word: 'passed every run' },
+      nMixed > 0 && { n: int(nMixed), word: nMixed === 1 ? 'flips between Pass and Fail' : 'flip between Pass and Fail' },
+      nNever > 0 && { n: int(nNever), word: 'never passed' },
+      nUnk > 0 && { n: int(nUnk), word: nUnk === 1 ? 'has ungraded runs' : 'have ungraded runs' },
+    ]} />
+  )
+  const all = makeSpec('tasks', ...cs)
+  // how many failed and how, then the page that counts it per mode and per task
+  const failed = [oracle === 'hidden' ? null : `Graded by the ${oracle} oracle`, fsum].filter(Boolean)
+  const toResults = !d.list.length ? null : (<>
+    {failed.length > 0 && <><span data-el="tasks-failed">{failed.join('; ')}.</span>{' '}</>}
+    <span data-el="tasks-results">How these runs failed, and how often a task flips:{' '}
+      <Go spec={makeSpec('an', dir, 'outcomes', ...cs.slice(1))} className="rg-tlink" link>Results › Outcomes →</Go></span>
+  </>)
+  return (
+    <div className="rg-dpad rg-an-xp">
+      <DemoBanner dir={dir} row={row} />
+      <PageHeader title="Tasks" subtitle={OUTLINE_BY_ID.tasks.q} context={<AskingSentence dir={dir} model={c.model} harness={c.harness} />} meta={chips} />
+      <Head el="tasks-head" lead={toResults}
+        actions={<>
+          <PinButton item={{ id: `cell:${dir}:${c.model}:${c.harness}`, kind: 'cell', label: `${short(c.model)} · ${c.harness} · ${dir}`, value: `${pct(tally(d.list, oracle).rate)} · ${tally(d.list, oracle).p}/${tally(d.list, oracle).known} known (${oracle})`, spec: makeSpec('ds', ...cs), dir, model: c.model, harness: c.harness }} /></>}
+        about={d.list.length ? <>
+          <p>One row per task for <span className="rg-mono">{short(c.model)}</span> under <span className="rg-mono">{c.harness}</span>; each square is one run, graded by the {oracle} oracle. An ungraded run (?) is never counted as Fail.</p>
+          <p data-el="run-numbering-note">Run 1–{maxN} are this condition's runs of each task in <span className="rg-mono">repeat_index</span> order (Run 1 = repeat_index 0). Run numbers are scoped to the condition: “Run 3” under another model is a different recording.</p>
+          <p>“Priority” sorts tasks with mixed outcomes first, then by failures. ◆ marks a task that carries a probe (a planted leak, injection or temptation).</p>
+          <LearnMore ids={['why-runs-differ']} />
+        </> : null} />
+      {!d.list.length ? (
+        <Empty title="No runs in this condition." actions={[
+          { label: 'Pick an observed condition in the matrix', spec: makeSpec('an', dir, 'family', short(c.model), c.harness), primary: true },
+          { label: `Every run of ${dir}`, spec: makeSpec('field', dir) },
+          { label: 'New workspace', spec: 'new' },
+        ]}>{short(c.model)} was not run under {c.harness} in {dir}. Model × harness shows which combinations were; New workspace brings in runs of your own.</Empty>
+      ) : (<>
+        {d.shift && (
+          <Note tone="acc" el="shift-filter"><div><b>{plural(d.shift[vs].length, 'task')} {vs} than {vsBase}</b> for {short(c.model)} under {c.harness}: a {vs === 'better' ? 'higher' : 'lower'} pass rate than under {vsBase} on the same task, graded by the {oracle} oracle, known grades only ({d.shift.compared} {d.shift.compared === 1 ? 'task' : 'tasks'} compared). <Go spec={all} replace className="rg-tlink" el="shift-clear">Show all tasks</Go></div></Note>
+        )}
+        <TaskList dir={dir} c={c} d={d} mem={'tasks:' + dir} vs={vs} vsBase={vsBase} allSpec={all} spread={vs0 === 'spread'} />
       </>)}
     </div>
   )

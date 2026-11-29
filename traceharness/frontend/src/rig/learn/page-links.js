@@ -39,7 +39,8 @@ export function pageLinkKey(spec, { originOf = () => null, runDir = () => null }
   if (kind === 'run') return imported(runDir(args[0])) ? 'run:imported' : 'run'
   if (kind === 'ds') return imported(args[0]) ? 'ds:imported' : 'ds'
   if (kind === 'an') return `an:${args[1] || 'family'}`
-  if (kind === 'sources' || kind === 'capture') return 'sources'
+  // the Add data pages are the doors of New workspace now; naming the workspace needs no article
+  if (kind === 'sources' || kind === 'capture' || (kind === 'new' && args[0] !== 'name')) return 'sources'
   return kind
 }
 

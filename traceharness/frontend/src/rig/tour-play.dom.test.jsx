@@ -5,8 +5,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, within } from '@testing-library/react'
-import { renderRig, resetRig } from '../../test/rig-testing'
+import { renderRig, resetRig, rigFixture } from '../../test/rig-testing'
+import { workspacesData, recommendData, captureData } from '../../test/tour-fixtures'
 import { PAGE_TOURS } from './Tour'
+import { pageTourKey } from './pageTours'
 import { readingMs, READ_BASE_MS, READ_CAP_MS, glide, bezier } from './tourPlay'
 import { readPageTours } from './pageTourPrefs'
 
@@ -96,6 +98,20 @@ describe('on a phone', SLOW, () => {
     act(() => { fireEvent.click(first) })
     expect(stepId()).toBe(PAGE_TOURS.ds[0].id)
   })
+  it('every page of the workspaces model starts its own tour from the More menu', () => {
+    const pages = [['#/rig/workspaces', workspacesData], ['#/rig/new', rigFixture], ['#/rig/new:load', rigFixture], ['#/rig/new:import:benchmark', recommendData],
+      ['#/rig/new:record:manage', captureData], ['#/rig/new:name:mini:load', rigFixture], ['#/rig/an:mini:family', rigFixture], ['#/rig/settings', rigFixture], ['#/rig/guide:learn', rigFixture]]
+    for (const [hash, data] of pages) {
+      resetRig(); phone(); renderRig(hash, { data: data() })
+      expect(document.querySelector('.rg-gcl > [data-el="tour-this-page"]'), hash).toBeNull()
+      fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0])
+      const first = within(screen.getByRole('menu')).getAllByRole('menuitem')[0]
+      expect(first.textContent, hash).toBe(' Tour this page')
+      act(() => { fireEvent.click(first) })
+      const key = pageTourKey(hash.replace('#/rig/', ''))
+      expect(PAGE_TOURS[key].map((st) => st.id), hash).toContain(stepId())
+    }
+  })
   it('the More button carries the pulse, once per page type', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     phone(); renderRig('#/rig/an:mini:fit')
@@ -154,16 +170,16 @@ describe('the glide into view', () => {
 describe('a page still reading its data', SLOW, () => {
   it('holds a step past its 3 s wait while the page says it is loading, then shows it', () => {
     startOn('#/rig/ds:mini')
-    const f = document.querySelector('[data-el="findings"]')
-    f.setAttribute('data-el', 'findings-gone')
+    const f = document.querySelector('[data-el="overview-provenance"]')
+    f.setAttribute('data-el', 'provenance-gone')
     const busy = document.createElement('div')
     busy.setAttribute('data-el', 'loading-state'); busy.textContent = 'Reading…'
     document.getElementById('rig-doc-main').append(busy)
     press('ArrowRight'); press('ArrowRight')
     tick(8000)
-    expect(stepId()).toBe('findings')
+    expect(stepId()).toBe('provenance')
     expect(card().textContent).toContain('Loading…')
-    busy.remove(); f.setAttribute('data-el', 'findings')
+    busy.remove(); f.setAttribute('data-el', 'overview-provenance')
     tick(300)
     expect(card().textContent).not.toContain('Loading…')
   })
@@ -194,7 +210,7 @@ describe('a part the page draws again', SLOW, () => {
       const top = tops.get(this) ?? 100
       return { left: 0, top, right: 300, bottom: top + 40, width: 300, height: 40, x: 0, y: top }
     })
-    const old = document.querySelector('[data-el="findings"]')
+    const old = document.querySelector('[data-el="overview-provenance"]')
     tops.set(old, 2000)
     press('ArrowRight'); press('ArrowRight')
     tick(300)
@@ -219,7 +235,7 @@ describe('edge cases of a playing tour', SLOW, () => {
     tick(1500)
     expect(stepId()).toBe('stats')                                   // not the 1 s it had left before
     tick(ms)
-    expect(stepId()).toBe('findings')
+    expect(stepId()).toBe('provenance')
   })
   it('a tap on a touch screen does not hold the tour (its emulated mouseenter has no mouseleave)', () => {
     startOn('#/rig/ds:mini')
@@ -246,16 +262,16 @@ describe('edge cases of a playing tour', SLOW, () => {
     const into = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
     startOn('#/rig/ds:mini')
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function () {
-      const top = this.getAttribute && this.getAttribute('data-el') === 'findings' ? 2400 : 100
+      const top = this.getAttribute && this.getAttribute('data-el') === 'overview-provenance' ? 2400 : 100
       return { left: 0, top, right: 300, bottom: top + 40, width: 300, height: 40, x: 0, y: top }
     })
-    const f = document.querySelector('[data-el="findings"]')
-    f.setAttribute('data-el', 'findings-gone')
+    const f = document.querySelector('[data-el="overview-provenance"]')
+    f.setAttribute('data-el', 'provenance-gone')
     const busy = document.createElement('div'); busy.setAttribute('data-el', 'loading-state')
     document.getElementById('rig-doc-main').append(busy)
     press('ArrowRight'); press('ArrowRight')
     tick(8000)                                                       // longer than the 12 tries of 250 ms
-    busy.remove(); f.setAttribute('data-el', 'findings')
+    busy.remove(); f.setAttribute('data-el', 'overview-provenance')
     tick(600)
     expect(into.mock.instances).toContain(f)
   })
@@ -383,17 +399,17 @@ describe('a page tour plays', SLOW, () => {
   })
   it('a step still loading does not count down', () => {
     startOn('#/rig/ds:mini')
-    const f = document.querySelector('[data-el="findings"]')
-    f.setAttribute('data-el', 'findings-gone')
+    const f = document.querySelector('[data-el="overview-provenance"]')
+    f.setAttribute('data-el', 'provenance-gone')
     press('ArrowRight'); press('ArrowRight')
     expect(card().textContent).toContain('Loading…')
     expect(card().querySelector('[data-el="tour-time"]')).toBeNull()
-    f.setAttribute('data-el', 'findings')
+    f.setAttribute('data-el', 'overview-provenance')
     tick(300)
-    expect(stepId()).toBe('findings')
+    expect(stepId()).toBe('provenance')
     const ms = readingMs(shown())
     tick(ms - 100)
-    expect(stepId()).toBe('findings')
+    expect(stepId()).toBe('provenance')
   })
 })
 

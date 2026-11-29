@@ -15,28 +15,10 @@ const CELL = 'this cell: alpha-1 under baseline'
 const POOLED = 'pooled: all 2 models × 2 harnesses'
 
 describe('Overview', () => {
-  it('each figure names its scope; the pooled pass@1 says pooled', () => {
+  it('each count names its scope: the runs of this cell', () => {
     const { container } = renderRig('#/rig/ds:mini:alpha-1:baseline', { data: rigFixture() })
-    expect(scopeOf(container, 'success-rate')).toBe(CELL)
-    expect(scopeOf(container, 'dataset-pass1')).toBe(POOLED)
-    for (const name of ['mixed-outcomes-count', 'mean-tokens', 'visible-hidden-disagreements']) expect(scopeOf(container, name), name).toBe('this cell')
-  })
-  it('one sentence says why the two pass@1 differ', () => {
-    const { container } = renderRig('#/rig/ds:mini:alpha-1:baseline', { data: rigFixture() })
-    const s = el(container, 'scope-differs')
-    expect(s.textContent).toMatch(/^They differ because pooled adds the other model and harness: \d+ runs, not this cell’s \d+\.$/)
-  })
-  it('a dataset of one condition has one pass@1 and no sentence', () => {
-    const { container } = renderRig('#/rig/ds:mock_ctl', { data: rigFixture() })
-    expect(el(container, 'dataset-pass1')).toBeNull()
-    expect(el(container, 'scope-differs')).toBeNull()
-  })
-  it('each finding row says what its number is of and which runs it counts', async () => {
-    const { container, findAllByText } = renderRig('#/rig/ds:mini:alpha-1:baseline', { data: rigFixture() })
-    await findAllByText(/of \d+ failures/)
-    const rows = [...container.querySelectorAll('[data-el="findings"] a.rg-ds-find')]
-    expect(rows.length).toBeGreaterThan(0)
-    for (const r of rows) expect(r.querySelector('[data-el~="finding-scope"]').textContent, r.textContent).toMatch(/^(this cell|pooled|one harness|one cell|the Sentinel)/)
+    expect(scopeOf(container, 'overview-runs')).toBe(CELL)
+    for (const name of ['overview-tasks', 'overview-graded', 'overview-tokens']) expect(scopeOf(container, name), name).toBe('this cell')
   })
 })
 

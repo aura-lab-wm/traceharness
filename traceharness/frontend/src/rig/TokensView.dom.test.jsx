@@ -27,11 +27,8 @@ describe('tokenFigures', () => {
 })
 
 describe('an:<dir>:tokens', () => {
-  it('is step 3 of the analysis nav and answers with read, generated, cached and computed', () => {
+  it('answers with read, generated, cached and computed', () => {
     const { container, requests } = renderRig(`#/rig/an:${TOK}:tokens`, { data: tok3Data() })
-    const nav = within(el(container, 'analysis-nav'))
-    expect(nav.getByRole('button', { name: 'Tokens' }).getAttribute('aria-current')).toBe('page')
-    expect(nav.getByRole('button', { name: 'Tokens' }).closest('[role="group"]').getAttribute('aria-label')).toBe('How runs behave')
     const lead = el(container, 'tokens-answer').textContent
     expect(lead).toContain('Across 12 runs of 4 tasks in tok3, the model read 9.64M prompt tokens and generated 212K.')
     expect(lead).toContain('97.0% of what it read came from the cache, so the server computed 501K tokens: counted tokens are 19.7× the computed ones.')

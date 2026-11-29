@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 
@@ -220,7 +220,7 @@ describe('the run console follows the theme', () => {
   it('the dot token and the accent hover exist in every theme; nothing paints the dot grid', () => {
     expect(root).toMatch(/--rig-dot-d:rgba\(255,255,255,\.07\)/)
     expect(root).toMatch(/--rig-dot-l:rgba\(0,0,0,\.075\)/)
-    expect(tok('rig-sel-h-d')).toBe('#f6a26d'); expect(tok('rig-sel-h-l')).toBe('#9e3d1c')
+    expect(tok('rig-sel-h-d')).toBe('#ffffff'); expect(tok('rig-sel-h-l')).toBe('#22314f')
     for (const t of HC) expect(tok(`rig-sel-h-${t}`)).toMatch(/^#[0-9a-fA-F]{6}$/)
     for (const f of files) expect(strip(readFileSync(f, 'utf8')), f).not.toContain('var(--rig-dot)')
   })
@@ -338,10 +338,15 @@ describe('accent, washes, type and focus', () => {
     expect(rigCss).toContain('.rig :focus-visible{outline:var(--rig-focus-ring);outline-offset:var(--rig-focus-offset)}')
     expect(rigCss).toContain('.rg-search:focus-within{outline:var(--rig-focus-ring);outline-offset:2px}')
   })
-  it('words and figures are the system grotesk (Arial the last fallback); code is IBM Plex Mono, vendored and inlined', () => {
-    expect(root).toContain('--rig-font-sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;')
-    expect(root).toContain("--rig-font-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;")
-    for (const w of ['400', '500']) expect(css).toMatch(new RegExp(`@font-face\\{font-family:'IBM Plex Mono';font-style:normal;font-weight:${w};[^}]*url\\(\\./fonts/ibm-plex-mono[^)]*\\.woff2\\)`))
+  it('words are Atkinson Hyperlegible Next, ids and code Atkinson Hyperlegible Mono, notes Literata: each vendored and inlined, a system face behind it', () => {
+    expect(root).toContain('--rig-font-sans:\'Atkinson Hyperlegible Next\',system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;')
+    expect(root).toContain("--rig-font-mono:'Atkinson Hyperlegible Mono',ui-monospace,Menlo,monospace;")
+    expect(root).toContain("--rig-font-note:'Literata',Georgia,'Times New Roman',serif;")
+    for (const [fam, file] of [['Atkinson Hyperlegible Next', 'atkinson-hyperlegible-next-latin'], ['Atkinson Hyperlegible Mono', 'atkinson-hyperlegible-mono-latin'], ['Literata', 'literata-latin']]) {
+      expect(css).toMatch(new RegExp(`@font-face\\{font-family:'${fam}';font-style:normal;font-weight:[^;]+;font-display:swap;src:url\\(\\./fonts/${file}\\.woff2\\)`))
+      expect(existsSync(new URL(`../fonts/${file}.woff2`, import.meta.url)), file).toBe(true)
+    }
+    for (const lic of ['OFL-AtkinsonHyperlegibleNext.txt', 'OFL-AtkinsonHyperlegibleMono.txt', 'OFL-Literata.txt']) expect(readFileSync(new URL(`../fonts/${lic}`, import.meta.url), 'utf8')).toMatch(/SIL Open Font License, Version 1\.1/)
     expect(css).not.toMatch(/Geist/)
   })
 })
@@ -399,7 +404,7 @@ describe('type floor (all stylesheets)', () => {
 describe('text colours', () => {
   const rigCss = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? rigCss(join(dir, f.name)) : f.name.endsWith('.css') ? [join(dir, f.name)] : []))
   const rules = rigCss(RIG).flatMap((f) => [...strip(readFileSync(f, 'utf8')).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => [f.slice(RIG.length), sel.trim(), body]))
-  const ON_OWN_FILL = /^(sel-ink|panel|cx-k-[a-z])$/
+  const ON_OWN_FILL = /^(sel-ink|panel|mark-ink|cx-k-[a-z])$/
   const ICON_ONLY = new Set(['.rg-crumb .sep'])   // an aria-hidden chevron icon, no text
   it('every colour set on text is a text token; faint and line3 never paint text', () => {
     const bad = []
@@ -478,7 +483,7 @@ describe('one colour, one role: the accent marks selection, focus and links only
     expect(bad).toEqual([])
     // the playhead's point on the risk chart is the selected step: ink, ringed in the accent
     expect(sheet('views/console.css')).toMatch(/\.rig \.rg-cx-spark \.head\.cur\{fill:var\(--rig-text\);stroke:var\(--rig-sel\)/)
-    expect(sheet('rig.css')).toContain('.rg-mark-dot{color:var(--rig-sel-t)}')
+    expect(sheet('rig.css')).toContain('.rg-mark-b{fill:var(--rig-mark);stroke:var(--rig-text);stroke-width:2}')
   })
   it('every rule that paints with the accent is about selection, focus or a link (or the logo period)', () => {
     const allCss = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? allCss(join(dir, f.name)) : f.name.endsWith('.css') ? [join(dir, f.name)] : []))
@@ -583,6 +588,12 @@ describe('mono for figures and ids, one look for links', () => {
   const sheetsOf = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? sheetsOf(join(dir, f.name)) : f.name.endsWith('.css') ? [join(dir, f.name)] : []))
   const rules = sheetsOf(RIG).flatMap((f) => [...strip(readFileSync(f, 'utf8')).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => [f.slice(RIG.length), sel.trim(), body]))
   const bodyOf = (sel) => rules.filter(([, s]) => s === sel).map(([, , b]) => b).join(';')
+  it('what a person writes (a run note, a case-file note, a note to a paused agent) is set in Literata, the notes face', () => {
+    expect(readFileSync(join(RIG, 'rig.css'), 'utf8')).toMatch(/--rig-note:var\(--rig-font-note\)/)
+    for (const sel of ['.rig .rg-traj-notes textarea.rg-inp', '.rig .rg-case-main>input.rg-case-memo', '.rig .rg-pause-note textarea.rg-inp']) {
+      expect(bodyOf(sel), sel).toMatch(/var\(--rig-note\)/)
+    }
+  })
   it('the lines that carry sentences are set in the word font', () => {
     for (const sel of ['.rg-agent-count', '.rig .rg-cx-h .mt', '.rg-hjson-identity', '.rg-matrix-sum-meta', '.rg-ds-sub', '.rig .rg-ws-words dd', '.rig .rg-cx-evs .d']) {
       expect(bodyOf(sel), sel).toMatch(/var\(--rig-sans\)/)
@@ -618,13 +629,11 @@ describe('mono for figures and ids, one look for links', () => {
 })
 
 describe('the phone head (≤767 px)', () => {
-  it('lets only the document switcher give way, so search, Help and the menu stay on a 390 px screen', () => {
+  it('keeps the page\'s actions only: the page title is under it and the bar above says where it is', () => {
     const rigCss = strip(readFileSync(new URL('./rig.css', import.meta.url), 'utf8'))
     const blocks = rigCss.split('@media (max-width:767px){').slice(1).map((b) => b.slice(0, b.indexOf('\n}')))
     const phone = blocks.find((b) => b.includes('.rg-panehead .rg-crumb{display:none}'))
-    expect(phone).toContain('.rg-panehead .tb-end,.rig .rg-gcl{flex:1 1 auto}')
-    expect(phone).toContain('.rig .rg-gcl>:not(.rg-mtab){flex:none}')            // every icon button keeps its 44 px
-    expect(phone).toMatch(/\.rig \.rg-mtab\{min-width:var\(--rig-h-ctl\);overflow:hidden\}/)
+    expect(phone).toContain('.rg-panehead:not(:has(.acts:not(:empty),.rg-docs,.rg-paneswap,[data-el="evidence-chain"])){display:none}')
   })
 })
 

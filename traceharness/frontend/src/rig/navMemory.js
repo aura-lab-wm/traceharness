@@ -16,6 +16,7 @@ let seq = 0
 let current = null
 let quietUntil = 0
 const MAX_ENTRIES = 400
+const scrollListeners = new Set()
 
 const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now())
 const readId = () => {
@@ -51,6 +52,8 @@ export function noteScroll(key, top, win, force = false) {
   byEntry.set(`${currentEntry()}|${key}`, v)
   byTab.set(key, v)
   if (byEntry.size > MAX_ENTRIES) byEntry.delete(byEntry.keys().next().value)
+  const pending = [...scrollListeners]
+  for (const l of pending) l()
 }
 /** Where `key` was in history entry `entry`, or null. */
 export const recallEntry = (entry, key) => byEntry.get(`${entry}|${key}`) || null
@@ -90,6 +93,20 @@ export function restoreScrolls(want) {
   quiet(RESTORE_MS + 100)
   step()
 }
+
+/* A saved workspace keeps where each of its tabs was (workspaces.js). */
+const at = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > 0 ? n : 0 }
+/** { '<pane>|<page>': { top, win } } for every tab seen. */
+export function exportTabScrolls() { return Object.fromEntries([...byTab].map(([k, v]) => [k, { top: v.top, win: v.win }])) }
+/** Replace the per-tab memory with a saved one; entries that are not objects are skipped. */
+export function importTabScrolls(saved) {
+  byTab.clear()
+  for (const [k, v] of Object.entries(saved && typeof saved === 'object' ? saved : {})) {
+    if (v && typeof v === 'object') byTab.set(k, { top: at(v.top), win: at(v.win) })
+  }
+}
+/** Called after each scroll recorded. */
+export function subscribeScroll(fn) { scrollListeners.add(fn); return () => scrollListeners.delete(fn) }
 
 /** Forget everything (tests). */
 export function resetNavMemory() { byEntry.clear(); byTab.clear(); current = null; quietUntil = 0 }

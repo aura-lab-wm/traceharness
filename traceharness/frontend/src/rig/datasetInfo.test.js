@@ -36,16 +36,16 @@ describe('names and facts', () => {
 })
 
 describe('grouping', () => {
-  it('groups by kind in the fixed order, newest first inside a group, with a count per group', () => {
+  it('groups by how the data got here (Recorded, Imported, Captured), newest first inside a group, with a count per group', () => {
     const rows = [
       row({ name: 'm_old', origin: 'mock', updated: '2025-01-01' }), row({ name: 'r_new', origin: 'recorded', updated: '2026-05-01' }),
       row({ name: 'm_new', origin: 'mock', updated: '2026-03-01' }), row({ name: 'i_one', origin: 'imported' }),
       row({ name: 'r_old', origin: 'recorded', updated: '2024-01-01' }), row({ name: 'r_nodate', origin: 'recorded', updated: '' }),
     ]
     const g = groupDatasets(rows)
-    expect(g.map((x) => [x.kind, x.label, x.count])).toEqual([['recorded', 'Recorded agents', 3], ['imported', 'Imported by you', 1], ['mock', 'Mock control', 2]])
-    expect(g[0].rows.map((r) => r.name)).toEqual(['r_new', 'r_old', 'r_nodate'])
-    expect(g[2].rows.map((r) => r.name)).toEqual(['m_new', 'm_old'])
+    // a mock control is Recorded (its kind is said beside the badge, kindNote)
+    expect(g.map((x) => [x.kind, x.label, x.count])).toEqual([['recorded', 'Recorded', 5], ['imported', 'Imported', 1]])
+    expect(g[0].rows.map((r) => r.name)).toEqual(['r_new', 'm_new', 'm_old', 'r_old', 'r_nodate'])
   })
   it('a tie on the date sorts by name; an empty list has no groups', () => {
     const g = groupDatasets([row({ name: 'b' }), row({ name: 'a' })])

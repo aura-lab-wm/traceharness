@@ -34,10 +34,9 @@ describe('the page rhythm', () => {
 describe('the Overview', () => {
   const css = 'views/dataset.css'
   it('blocks of the condition stand a section gap apart; the notes under the stats and the counted lines sit closer', () => {
-    expect(bodyOf(css, '.rg-ds-cond')).toContain('gap:0')
-    expect(bodyOf(css, '.rg-ds-cond>*+*')).toBe('margin-top:var(--rig-gap-sec)')
-    expect(bodyOf(css, '.rg-ds-cond>.rg-ds-pooled')).toBe('margin-top:var(--rig-gap-in)')
-    expect(bodyOf(css, '.rg-ds-cond>:is(.rg-ds-more,.rg-ds-more-wait,.rg-ds-more-none):not(.rg-ds-fail)')).toBe('margin-top:var(--rig-gap-line)')
+    expect(bodyOf(css, '.rg-ds-cond')).toContain('gap:var(--rig-gap-sec)')
+    expect(bodyOf(css, '.rg-ds-figs')).toContain('gap:var(--rig-gap-in)')
+    expect(bodyOf(css, '.rg-ds-card>.rg-ds-more,.rg-ds-card>.rg-ds-more-none,.rg-ds-card>.rg-ds-more-wait')).toBe('margin-top:calc(var(--rig-gap-line) - var(--rig-s2))')
   })
   it('no blank is reserved under the findings, and a counted line, its stand-in and its quiet twin are one height', () => {
     expect(bodyOf(css, '.rg-ds-morebox')).not.toMatch(/min-height/)

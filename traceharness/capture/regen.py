@@ -30,6 +30,8 @@ class Regenerated:
     uuids: list = field(default_factory=list)
     last_ts: str = ""
     source_path: str = ""
+    session_id: str = ""
+    parent_session_id: str = ""          # set on a subagent's transcript: the session that spawned it
 
 
 def _swap_in(tmp_dir: str, final_dir: str) -> None:
@@ -91,5 +93,6 @@ def regenerate(source_path: str, out_root: str, gap_s: float, adapter: str = "cl
         _swap_in(tmp_dir, final_dir)
         produced.append(Regenerated(run_id=run_id, summary=summary, extras=extras, uuids=uuids,
                                     last_ts=next((e.ts for e in reversed(seg.events) if e.ts), ""),
-                                    source_path=source_path))
+                                    source_path=source_path, session_id=sess.session_id or "",
+                                    parent_session_id=sess.extra.get("parent_session_id", "") or ""))
     return produced

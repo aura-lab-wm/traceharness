@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { act, fireEvent } from '@testing-library/react'
 import { renderRig, resetRig, rigFixture, miniRuns, MINI } from '../../../test/rig-testing'
 
 /* Every count a page prints goes through fmt.int, so 1,200 never sits beside 1200. The mini fixture is copied
@@ -36,18 +35,11 @@ const raw = (el) => {
 }
 
 describe('counts of a thousand or more carry a separator', () => {
-  it('the Overview: stats, model table, the counted lines and how runs fail', () => {
+  it('the Overview: its counts, the counted lines and the token coverage', () => {
     const { container } = renderRig('#/rig/ds:mini:alpha-1:baseline', { data: bigFixture() })
-    const fail = container.querySelector('[data-el="failure-mode-summary"]')
-    act(() => { fail.open = true; fireEvent(fail, new Event('toggle')) })
     expect(container.querySelector('.rg-ds').textContent).toContain('4,000')
     expect(raw(container.querySelector('.rg-ds'))).toEqual([])
-  })
-  it('the model table cell and the token coverage line', () => {
-    const { container } = renderRig('#/rig/ds:mini:alpha-1:baseline', { data: bigFixture() })
-    const row = container.querySelector('[data-el="model-performance-table"] tbody tr')
-    expect(raw(row)).toEqual([])
-    expect(row.textContent).toContain('token counts for 3,000 of 4,000 runs')
+    expect(container.querySelector('[data-el="overview-tokens"]').textContent).toContain('recorded for 3,000 of 4,000 runs')
   })
   it('the experiment fit\'s ANOVA table: a residual df of thousands', () => {
     const data = rigFixture()

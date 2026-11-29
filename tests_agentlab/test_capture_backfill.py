@@ -150,6 +150,14 @@ def copy_fixture(dest, extra_rows=()):
     return dest
 
 
+def copy_other_session(dest):
+    """The fixture with every record uuid renamed: the same shape, but a different conversation."""
+    import re
+    with open(FIX, encoding="utf-8") as src, open(dest, "w", encoding="utf-8") as out:
+        out.write(re.sub(r'"([aru])-(\d{4})"', r'"o\1-\2"', src.read()))
+    return dest
+
+
 def read_bytes(path):
     with open(path, "rb") as f:
         return f.read()
@@ -313,7 +321,7 @@ class TestAScopedPassLeavesOtherSourcesAlone(Tmp):
         self.b = os.path.join(self.tmp, "sessions", "b")
         os.makedirs(self.a); os.makedirs(self.b)
         copy_fixture(os.path.join(self.a, "sess-cap-1.jsonl"))
-        copy_fixture(os.path.join(self.b, "sess-cap-2.jsonl"))
+        copy_other_session(os.path.join(self.b, "sess-cap-2.jsonl"))
         self.open_now = identity.parse_ts("2026-09-10T10:10:00Z")
         self.captured = os.path.join(self.runs, "captured")
 
@@ -424,18 +432,18 @@ class TestBackfill(Tmp):
         self.assertEqual(self.index_rows()[0]["root_uuid"], "u-0001")
         self.assertEqual(self.load("inflight.json"), {"runs": []})
 
-    def test_open_runs_go_to_inflight_not_the_index(self):
+    def test_open_runs_go_to_inflight_and_to_the_index_marked_open(self):
         rep = backfill.run([self.src], self.runs, gap_s=1800, now=self.still_open)
         self.assertEqual((rep["open"], rep["closed_new"]), (1, 0))
-        self.assertEqual(self.index_rows(), [])
+        self.assertEqual([r["open"] for r in self.index_rows()], [True])
         self.assertEqual(len(self.load("inflight.json")["runs"]), 1)
 
     def test_a_resumed_copy_supersedes_its_parent(self):
         copy_fixture(os.path.join(self.src, "sess-cap-2.jsonl"), RESUME_TAIL)
         rep = backfill.run([self.src], self.runs, gap_s=1800, now=self.closed)
-        self.assertEqual((rep["runs"], rep["superseded"], rep["forks"]), (2, 1, 0))
+        self.assertEqual((rep["runs"], rep["superseded"], rep["forks"]), (1, 1, 0))
         rows = {os.path.basename(r["run_id"]): r for r in self.index_rows()}
-        self.assertEqual(len(rows), 2)
+        self.assertEqual(len(rows), 1)
         rel = self.load("identity.json")["relations"]
         (parent,) = [rid for rid, v in rel.items() if v["superseded_by"]]
         (child,) = rel[parent]["superseded_by"]
@@ -540,7 +548,7 @@ class TestCli(Tmp):
         src = os.path.join(self.tmp, "sessions")
         os.makedirs(src)
         copy_fixture(os.path.join(src, "sess-cap-1.jsonl"))
-        p = self.cli("--backfill", "--path", src, "--lab", lab, "--no-archive")
+        p = self.cli("--backfill", "--yes", "--path", src, "--lab", lab, "--no-archive")
         self.assertEqual(p.returncode, 0, p.stderr)
         report = json.loads(p.stdout)
         self.assertEqual(report["runs"], 1)
@@ -556,7 +564,7 @@ class TestCli(Tmp):
         src = os.path.join(self.tmp, "sessions")
         os.makedirs(src)
         copy_fixture(os.path.join(src, "sess-cap-1.jsonl"))
-        p = self.cli("--backfill", "--path", src, "--lab", lab, "--no-archive")
+        p = self.cli("--backfill", "--yes", "--path", src, "--lab", lab, "--no-archive")
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertNotIn("sources", json.loads(p.stdout))
         self.assertNotIn("sess-cap-1.jsonl", p.stdout)
@@ -573,7 +581,7 @@ class TestCli(Tmp):
         os.makedirs(src)
         copy_fixture(os.path.join(src, "sess-cap-1.jsonl"))
         runs = os.path.join(lab, "data", "runs")
-        proc = subprocess.Popen([sys.executable, "-m", "traceharness.capture", "--watch", "--interval", "1",
+        proc = subprocess.Popen([sys.executable, "-m", "traceharness.capture", "--watch", "--yes", "--interval", "1",
                                  "--lab", lab, "--path", src, "--no-archive"],
                                 cwd=LAB, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         try:
@@ -600,7 +608,7 @@ class TestCli(Tmp):
         f = copy_fixture(os.path.join(src, "sess-cap-1.jsonl"))
         quiet = os.stat(f).st_mtime_ns - 3600 * 10 ** 9      # a session nobody has touched for an hour
         os.utime(f, ns=(quiet, quiet))
-        self.assertEqual(self.cli("--backfill", "--path", src, "--lab", lab, "--no-archive").returncode, 0)
+        self.assertEqual(self.cli("--backfill", "--yes", "--path", src, "--lab", lab, "--no-archive").returncode, 0)
         p = self.cli("--seed-cursors", "--path", src, "--lab", lab)
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(json.loads(p.stdout)["seeded"], 1)

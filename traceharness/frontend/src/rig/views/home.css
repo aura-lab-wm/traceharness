@@ -5,7 +5,7 @@
 .rg-dpad.rg-home{padding-top:20px}
 
 /* ---- filter row: a field, the kind chips and, while they narrow the list, Reset */
-.rg-home-lib{display:flex;flex-direction:column;min-width:0}
+.rg-home-lib{display:flex;flex-direction:column;min-width:0;container-type:inline-size}
 .rg-home-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2);min-width:0;margin-bottom:var(--rig-s3)}
 /* wide enough for its whole placeholder, "Filter by name, model or harness" */
 .rg-home-bar>.rg-search{flex:0 1 19rem;min-width:min(19rem,100%)}
@@ -18,7 +18,13 @@
 .rg-home-list{margin:0 calc(-1 * var(--rig-s3));min-width:0;overflow-x:auto}
 .rg-home-tbl{width:100%;min-width:720px;table-layout:fixed;border-collapse:separate;border-spacing:0}
 .rg-home-c-kind{width:124px}.rg-home-c-runs{width:68px}.rg-home-c-tasks{width:70px}.rg-home-c-models{width:17%}
-.rg-home-c-harnesses{width:15%}.rg-home-c-pass{width:16%}.rg-home-c-updated{width:96px}
+.rg-home-c-harnesses{width:15%}.rg-home-c-pass{width:16%}.rg-home-c-updated{width:96px}.rg-home-c-use{width:76px}
+/* in the load door: Use at the end of a row, and the row's harness versions under its name and, opened, under the row */
+.rg-home-use{text-align:right}
+.rig .rg-home-tbl .rg-home-ver{display:inline-block;margin-top:2px;padding:0;border:0;background:none;color:var(--rig-dim);font:var(--rig-fw-regular) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans);text-decoration:underline;text-underline-offset:2px}
+.rig .rg-home-tbl .rg-home-ver:hover{color:var(--rig-text)}
+.rg-home-tbl tbody tr.rg-home-vrow{cursor:default}
+.rg-home-tbl tbody tr.rg-home-vrow td{padding:var(--rig-s3)}
 /* a wide pane (1440 px and up): the names have room, the models and harnesses take more of it */
 @container (min-width:1100px){.rg-home-c-models{width:20%}.rg-home-c-harnesses{width:17%}}
 .rg-home-tbl thead th{position:sticky;top:0;z-index:var(--rig-z-base);height:32px;padding:0 var(--rig-s3);border-bottom:1px solid var(--rig-line);text-align:left}
@@ -68,6 +74,24 @@
 .rg-home-ml>.rg-home-models{overflow-wrap:break-word}
 .rg-home-more{white-space:nowrap;color:var(--rig-dim);text-decoration:underline dotted;text-underline-offset:3px;border-radius:var(--rig-r-sm);outline-offset:2px}
 .rg-home-sep{flex:none;color:var(--rig-mute);white-space:pre}
+/* tasks: a count at the right; the longer lists of a wide pane stay out until it is one */
+.rg-home-tcell>.rg-home-ml{display:inline-flex}
+.rg-home-tcell .rg-home-mn{min-width:0}
+.rg-home-tcell .rg-home-models{font-family:var(--rig-mono)}
+.rg-home-tbl .rg-home-all{display:none}
+.rg-home-note{color:var(--rig-dim);font-family:var(--rig-num);white-space:nowrap}
+/* a wide pane (a 1920 px window): every harness, each model with its runs and the first tasks, in place of the short
+   lists; the tasks read from the left like the models and harnesses, and take a share of the width */
+@container (min-width:1600px){
+  .rg-home-tbl .rg-home-all{display:inline}
+  .rg-home-tbl .rg-home-few{display:none}
+  /* a name moves to the next line whole, and breaks only when it is wider than the column */
+  .rg-home-all .rg-home-nm{display:inline-block;max-width:100%;vertical-align:top}
+  .rg-home-tcell>.rg-home-ml{display:flex}
+  .rg-home-tcell .rg-home-mn{min-width:2ch}
+  .rg-home-tbl thead th.rg-home-h-tasks,.rg-home-tbl tbody td.rg-home-tcell{text-align:left}
+  .rg-home-c-tasks{width:15%}.rg-home-c-models{width:17%}.rg-home-c-harnesses{width:19%}.rg-home-c-pass{width:13%}
+}
 /* the rate and what it pools fill their cell: the words wrap under the figure instead of running past the cell */
 .rg-home-rate{display:flex;flex-direction:column;gap:1px;min-width:0;border-radius:var(--rig-r-sm);outline-offset:2px}
 .rg-home-scope{font-size:var(--rig-fs-2xs);line-height:var(--rig-lead-xs);color:var(--rig-mute)}
@@ -107,13 +131,33 @@
 
 /* a narrow pane (a split, a laptop with a panel open): models and harnesses keep their counts and drop
    the names (still in the hint), giving the width to the name; then the bar beside the rate, the
-   availability notes and the key hints go. Below 640px the table scrolls inside its own box. */
+   availability notes and the key hints go. The fixed columns take 672px and the name keeps 200px, so a pane narrower
+   than that scrolls the table inside its own box. */
 @container (max-width:900px){
-  .rg-home-tbl{min-width:640px}
-  .rg-home-models,.rg-home-sep{display:none}
-  .rg-home-c-kind{width:120px}.rg-home-c-runs{width:64px}.rg-home-c-tasks{width:64px}
-  .rg-home-c-models{width:84px}.rg-home-c-harnesses{width:104px}.rg-home-c-pass{width:144px}.rg-home-c-updated{width:92px}
+  .rg-home-tbl{min-width:856px}
+  .rg-home-models,.rg-home-sep,.rg-home-prt{display:none}
+  .rg-home-c-kind{width:120px}.rg-home-c-runs{width:60px}.rg-home-c-tasks{width:56px}
+  .rg-home-c-models{width:72px}.rg-home-c-harnesses{width:84px}.rg-home-c-pass{width:116px}.rg-home-c-updated{width:80px}.rg-home-c-use{width:64px}
   .rg-home-sub>.rg-home-tag{display:none}
+}
+/* under 860 px of list a row is a card: the name, then its facts two by two with their names, then Use; the headers
+   stay as one wrapped row of sorts */
+@container (max-width:860px){
+  .rg-home-list{margin:0;overflow:visible}
+  .rg-home-tbl,.rg-home-tbl tbody,.rg-home-tbl thead{display:block;width:100%;min-width:0}
+  .rg-home-tbl colgroup{display:none}
+  .rg-home-tbl thead tr{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s4);padding:0 0 var(--rig-s3)}
+  .rg-home-tbl thead th{position:static;display:block;height:auto;padding:0;border:0}
+  .rg-home-tbl thead th.rg-home-useh{display:none}
+  .rg-home-tbl tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--rig-s2) var(--rig-s4);margin:0 0 var(--rig-s2);padding:var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-lg);background:var(--rig-panel)}
+  .rg-home-tbl tbody tr:hover{border-color:var(--rig-line3)}
+  .rg-home-tbl tbody tr.rg-home-cur{background:var(--rig-sel-bg)}
+  .rig .rg-home-tbl tbody td,.rig .rg-home-tbl tbody tr:hover td,.rig .rg-home-tbl tbody tr:focus-visible td{display:block;height:auto;padding:0;border:0;border-radius:0;text-align:left;background:none;box-shadow:none}
+  .rg-home-tbl tbody td.rg-home-name,.rg-home-tbl tbody td.rg-home-kcell,.rg-home-tbl tbody td.rg-home-pcell,.rg-home-tbl tbody td.rg-home-use{grid-column:1/-1}
+  .rg-home-tbl tbody td[data-l]::before{content:attr(data-l);display:block;color:var(--rig-dim);font:var(--rig-fw-regular) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans)}
+  .rg-home-models,.rg-home-sep{display:inline}
+  .rg-home-tbl tbody tr.rg-home-vrow{display:block;padding:var(--rig-s2)}
+  .rg-home-use .rg-btn{width:100%}
 }
 @container (max-width:640px){
   .rg-home-prt,.rg-home-ng>.rg-mono{display:none}

@@ -47,6 +47,8 @@ button.rg-an-nb{display:inline-flex;align-items:center;flex:none;min-height:40px
 .rg-an-sec .rg-an-sech h2,.rg-an-fam>.rg-an-sech h2,[data-el~="delta-matrix"]>.rg-an-sech h2{margin:0;font-size:var(--rig-fs-lg);font-weight:var(--rig-fw-bold);line-height:var(--rig-lead-lg);letter-spacing:-.01em;color:var(--rig-text)}
 /* the (i) after a panel title: the formula of what the panel shows (analysis-info.jsx) */
 .rg-an-sech h2{display:inline-flex;align-items:center;gap:var(--rig-s1)}
+/* Run setup opened in view (an old Run setup address) keeps a little room above its heading */
+.rg-an-setupsec{scroll-margin-top:var(--rig-s4)}
 .rg-an-fam>.rg-an-sech,[data-el~="delta-matrix"]>.rg-an-sech{margin-top:var(--rig-gap-sec)}
 .rg-an-fam>.rg-an-sech:first-child,[data-el~="delta-matrix"]>.rg-an-sech:first-child{margin-top:0}
 /* the matrix block stands a section gap under the figures above it */
@@ -398,7 +400,8 @@ button.rg-an-shift:focus-visible{outline:var(--rig-focus-ring);outline-offset:va
   .rg-an-trow .t-tok,.rg-an-trow .t-probe{display:none}
   .rg-an-trow .t-pm{display:inline}
 }
-@container (max-width:640px){
+/* 748 px of row plus the document's own 50: stack before the page would scroll sideways */
+@container (max-width:800px){
   .rg-an-trow{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--rig-s2)}
   .rg-an-trow .t-name{grid-column:1/2}
   .rg-an-trow .t-cnt{grid-column:2;grid-row:1}
@@ -593,3 +596,26 @@ button.rg-an-shift:focus-visible{outline:var(--rig-focus-ring);outline-offset:va
    the one disabled look (feel.css), so it reads as inert; its hint says why */
 .rig .rg-btn[data-here]:is([data-el~="run-query"],[data-el^="jump-"]),.rig .rg-btn[data-here]:is([data-el~="run-query"],[data-el^="jump-"]):hover{background:var(--rig-panel2);border-color:var(--rig-line);color:var(--rig-mute);filter:none}
 .rig .rg-btn.pri[data-here][data-el~="run-query"],.rig .rg-btn.pri[data-here][data-el~="run-query"]:hover{background:var(--rig-panel3);border-color:var(--rig-line2)}
+/* visible against hidden, one cell (Judge) */
+.rg-an-vh{display:flex;flex-direction:column;gap:var(--rig-s1)}
+.rg-an-vh .rg-fig small{font-size:var(--rig-fs-sm);color:var(--rig-dim);font-weight:var(--rig-fw-regular)}
+/* one harness, every model (Model × harness) */
+.rg-an-mtab{margin-top:var(--rig-s5)}
+.rg-an-mtbl .rg-an-mtn{overflow-wrap:break-word}
+.rg-an-msub{margin-top:var(--rig-s0);color:var(--rig-mute);font:var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);white-space:normal}
+.rg-an-mtbl td.rg-num{white-space:nowrap}
+.rg-an-mtbl td.rg-num .rg-an-msub{white-space:normal}
+.rg-an-mtbl tr.sel td{background:var(--rig-panel2)}
+.rg-an-mbar{margin-top:var(--rig-s1);margin-left:auto;width:5rem}
+/* Against the baseline, as cards when its columns do not fit: one model a card, its harnesses in a wrapping grid */
+.rg-an-dcards{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.rg-an-dcard{padding:var(--rig-s3) var(--rig-s4) var(--rig-s4);border-top:1px solid var(--rig-line)}
+.rg-an-dcard:first-child{border-top:0}
+.rig .rg-an-dcard h3{margin:0 0 var(--rig-s2);font-size:var(--rig-fs-sm)}
+.rg-an-dgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(9.75rem,1fr));gap:var(--rig-s2)}
+.rg-an-dcell{display:flex;flex-direction:column;gap:var(--rig-s1);min-width:0;border:1px solid var(--rig-line);border-radius:var(--rig-r-sm);overflow:hidden}
+.rg-an-dcell>.rg-an-hn{padding:var(--rig-s2) var(--rig-s3) 0;font-size:var(--rig-fs-xs);min-width:0;overflow-wrap:anywhere}
+.rg-an-dcell>.rg-an-shifts{padding:0 var(--rig-s3) var(--rig-s2)}
+.rg-an-pins{flex-wrap:wrap;gap:var(--rig-s2)}
+/* report tiles: the page each figure comes from, under it */
+.rg-an-kpis .rg-an-kgo{margin-top:auto;padding-top:var(--rig-s1);font-size:var(--rig-fs-xs);line-height:var(--rig-lead-sm)}

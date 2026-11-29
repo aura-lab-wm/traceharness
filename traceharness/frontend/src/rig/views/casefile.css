@@ -31,6 +31,7 @@
 .rig .rg-case-head button.rg-case-ttl:focus-visible{outline:var(--rig-focus-ring);outline-offset:var(--rig-focus-offset)}
 .rig .rg-case-val{font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-sm) var(--rig-num);color:var(--rig-dim);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .rig .rg-case-main>.rg-case-memo{width:100%;margin-top:var(--rig-s2)}
+.rig .rg-case-main>input.rg-case-memo{font:var(--rig-fw-regular) var(--rig-fs-sm)/var(--rig-lead-md) var(--rig-note)}
 
 /* unpin: a square icon button on the title's line */
 .rig .rg-case-it button.rg-case-x{width:var(--rig-hit);min-width:var(--rig-hit);padding:0;border-color:transparent;background:none;color:var(--rig-mute)}

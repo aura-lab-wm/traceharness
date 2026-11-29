@@ -40,9 +40,9 @@ describe('a page opened with Enter takes the focus to its title', () => {
     expect(location.hash).toContain('lanes:')
     expect(landed().tagName).toBe('H1')
   })
-  it('the focus stays where it is when a control keeps it (a page-list row stays on screen)', () => {
-    renderRig(`#/rig/ds:${MINI}`, { storage: { 'rig.nav': 'open' } })
-    const row = within(screen.getByRole('navigation', { name: 'Activity' })).getByRole('button', { name: 'Tasks' })
+  it('the focus stays where it is when a control keeps it (a place of the top bar stays on screen)', () => {
+    renderRig(`#/rig/ds:${MINI}`)
+    const row = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Harnesses' })
     enter(row)
     expect(landed()).toBe(row)
   })
@@ -70,7 +70,7 @@ const silentLabels = (root) => [...root.querySelectorAll('span[aria-label]:not([
 
 describe('labels that are read', () => {
   it('the failure chips and the human-intervened chip have a role, so their meaning is read', () => {
-    const { container } = renderRig(`#/rig/ds:${MINI}:alpha-1:baseline`)
+    const { container } = renderRig(`#/rig/an:${MINI}:outcomes:alpha-1:baseline`)   // how runs fail is Results' (Outcomes)
     const chip = container.querySelector('.rg-fchip')
     expect(chip.getAttribute('role')).toBe('img')
     expect(chip.getAttribute('aria-label')).toMatch(/^cut off · no patch: /)

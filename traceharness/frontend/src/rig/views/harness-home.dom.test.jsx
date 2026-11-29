@@ -39,14 +39,14 @@ function local({ library = [A, B], one = (id) => library.find((r) => r.id === id
 const advanced = () => screen.getByRole('region', { name: 'Advanced harness settings' })
 
 describe('Customize opens One run with Advanced settings open', () => {
-  it('the old address keeps working and the left list marks One run', async () => {
+  it('the old address keeps working and the top bar marks Harnesses, its strip One run', async () => {
     const { fetchImpl } = local()
-    const { container } = renderRig('#/rig/blocks:customize', { fetchImpl, storage: { 'rig.nav': 'open' } })
+    const { container } = renderRig('#/rig/blocks:customize', { fetchImpl })
     expect(container.querySelector('.rg-doc').dataset.spec).toBe('blocks:customize')
     expect(container.querySelector('[data-el="harness-composer"]')).toBeTruthy()
     expect(advanced()).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Advanced settings' }).getAttribute('aria-expanded')).toBe('true')
-    expect([...document.querySelectorAll('.rg-rail [aria-current]')].map((b) => b.getAttribute('aria-label'))).toEqual(['One run'])
+    expect([...document.querySelectorAll('[data-el="topbar"] [aria-current], .rg-strip [aria-current]')].map((b) => b.getAttribute('aria-label'))).toEqual(['Harnesses', 'One run'])
     // the wizard's way back and its reset are where Customize had them
     const nav = within(container.querySelector('[data-el="minimal-customize-nav"]'))
     expect(nav.getByRole('button', { name: 'Back to Minimal Wizard' }).getAttribute('data-spec')).toBe('shallowWizard')
@@ -71,6 +71,27 @@ describe('Customize opens One run with Advanced settings open', () => {
     expect(panel.getAllByRole('option').map((o) => o.value).filter(Boolean)).toEqual([B.id])
     fireEvent.change(panel.getByRole('searchbox', { name: 'Find a saved harness' }), { target: { value: 'nothing like it' } })
     expect(panel.getByRole('option', { name: 'No saved harness matches this search' })).toBeTruthy()
+  })
+  it('with nothing saved, or nothing matching, the picker is off (there is nothing to choose) and says why', async () => {
+    const { fetchImpl } = local({ library: [] })
+    renderRig('#/rig/blocks:customize', { fetchImpl })
+    const panel = within((await screen.findByRole('heading', { name: 'Your saved harnesses' })).parentElement)
+    await waitFor(() => expect(panel.getByText('Showing 0 of 0 saved minimal harnesses.')).toBeTruthy())
+    const pick = panel.getByRole('combobox', { name: 'Saved minimal harnesses' })
+    expect(pick.disabled).toBe(true)
+    expect(panel.getByRole('option', { name: 'No minimal harnesses saved yet' })).toBeTruthy()
+  })
+  it('a search that matches nothing turns the picker off until it matches again', async () => {
+    const { fetchImpl } = local()
+    renderRig('#/rig/blocks:customize', { fetchImpl })
+    const panel = within((await screen.findByRole('heading', { name: 'Your saved harnesses' })).parentElement)
+    await waitFor(() => expect(panel.getByText('Showing 2 of 2 saved minimal harnesses.')).toBeTruthy())
+    const pick = () => panel.getByRole('combobox', { name: 'Saved minimal harnesses' })
+    expect(pick().disabled).toBe(false)
+    fireEvent.change(panel.getByRole('searchbox', { name: 'Find a saved harness' }), { target: { value: 'nothing like it' } })
+    expect(pick().disabled).toBe(true)
+    fireEvent.change(panel.getByRole('searchbox', { name: 'Find a saved harness' }), { target: { value: 'bash' } })
+    expect(pick().disabled).toBe(false)
   })
   it('reopens a saved harness by its ID only after the server returns it', async () => {
     const { fetchImpl, requests } = local()

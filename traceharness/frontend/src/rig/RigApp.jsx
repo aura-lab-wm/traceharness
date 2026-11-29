@@ -2,35 +2,39 @@
    Rig · RigApp.jsx — the workbench shell at #/rig, TraceHarness's one UI (ported from the Rig prototype:
    directions/rig/src/00_core.js, 90_boot.js, shell.html, style.css).
 
-   The Collection on the app ground (Collection.jsx: the logo, the dataset with its condition and oracle,
-   the dataset's pages 01–12, the tools; Help, Settings) · ONE rounded main panel with one or two panes of document tabs (split with
-   Ctrl/⌘-\); each pane's head carries its breadcrumb or tabs and the page's actions, and the
-   right-hand pane's head the console's controls (search, Buddy, split, maximize, theme) ·
-   bottom dock (Buddy / Case file) and a right-hand panel (Event log /
-   Capture watcher: docks registered with `side: true`) ·
-   a quiet status bar (connection, running jobs, runs waiting, a new version) · command
-   palette (⌘K / Ctrl-K; ↑↓ ↵, ⌘↵ opens to the side) · the first-visit tour (Tour.jsx) · phone layout (single tab, switcher
-   sheet, full-screen palette, dock as bottom sheet) · theme scoped to the Rig root ·
-   maximize (Ctrl/⌘-Shift-Enter, or double-click a tab): rail and status bar fold away, the
-   focused pane takes the window, and the browser goes full screen where it allows it.
+   The top bar across the window (TopBar.jsx: the logo, My Workspaces · New workspace · Harnesses · Learn, and the
+   console's controls: status, search, Tour, Help, More, Settings; a phone's Menu) · ONE rounded main sheet: the open
+   workspaces as tabs, the workspace's Data · Results · Analysis strip (or the Harnesses pages), then one or two panes
+   of document tabs (split with Ctrl/⌘-\); each pane's head carries its breadcrumb or tabs and the page's actions ·
+   bottom dock (Buddy / Case file) and a right-hand panel (Event log / Capture watcher: docks registered with
+   `side: true`) · command palette (⌘K / Ctrl-K; ↑↓ ↵, ⌘↵ opens to the side) · the first-visit tour (Tour.jsx) ·
+   phone layout (single tab, Menu sheet, full-screen palette, dock as bottom sheet) · theme scoped to the Rig root ·
+   maximize (Ctrl/⌘-Shift-Enter, or double-click a tab): the focused pane takes the sheet, and the browser goes full
+   screen where it allows it.
 
    The hash is the state (route.js). Views are looked up in the registry by kind. Views talk to
    the shell only through useRig() (context.js). Nothing here writes to the backend.
    ==================================================================================== */
 import { DISPLAY_CLASSES, up, below } from './displayClasses'
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { IS_STATIC } from '../api'
+import { IS_STATIC, isPrivateDir } from '../api'
 import { parseHash, toHash, parseSpec, makeSpec, withChain, specKind, isRigHash, makeSel, parseSel, SUITES } from './route'
 import { RigContext, PaneContext, useRig } from './context'
-import Collection, { BrandMark, DatasetSwitch } from './Collection'
-import { navModel, alsoCalled } from './navTree'
+import { navModel, alsoCalled, topModel, inWorkspace } from './navTree'
+import { TopBar, SectionBar, HarnessStrip, NoWorkspace, SearchButton } from './TopBar'
+import { redirectRoute, redirectSpec, doorsOf } from './redirects'
 import { getView, listDocks } from './registry'
-import { useApi, paths, useOverview, useJobs, useCacheVersion, useConnection, normOverview, peek, findRunCached, resolveCondition, short } from './data'
+import { useApi, paths, useOverview, useDataset, useJobs, useCacheVersion, useConnection, normOverview, peek, findRunCached, resolveCondition, short } from './data'
 import { useCaseFile } from './caseFile'
 import { useBuildWatch } from './buildWatch'
 import { evidenceOrigin } from './shallowEvidence'
 import { mountKey, canonSpec, pageKey } from './harnessViews'
 import { noteVisit } from './recent'
+import { useWorkspaceSession } from './workspaceSession'
+import { WorkspaceTabs } from './WorkspaceTabs'
+import { getActive, openWorkspace } from './workspaces'
+import { getOpen } from './openWorkspaces'
+import { switchPlan, planWords } from './datasetMove'
 import { ensureEntry, nextEntryId, setCurrentEntry, currentEntry, noteScroll, recallEntry, recallTab, quiet, scrollKey, saveScrolls, restoreScrolls } from './navMemory'
 import GettingStarted from './GettingStarted'
 import HelpMenu, { helpItems } from './HelpMenu'
@@ -47,7 +51,7 @@ import Palette from './PaletteDialog'
 import { harnessNote, modelLine } from './datasetInfo'
 import { EntityName } from './EntityDot'
 import { harnessLine } from './HarnessName'
-import { Icon, Kbd, MOD, NotFound, EvidenceChain, Toaster, toast as showToast, Seg, NextSteps, Menu, ScrollX, Modal, useSize, StatusIcon } from './ui'
+import { Icon, Kbd, MOD, NotFound, EvidenceChain, Toaster, toast as showToast, Seg, NextSteps, Menu, ScrollX, Modal, StatusIcon } from './ui'
 
 const cx = (...a) => a.filter(Boolean).join(' ')
 import './rig.css'
@@ -55,11 +59,9 @@ import './palette.css'
 import './feel.css'
 
 const LAB_KEY = 'hs.studentLab'
-const NAV_KEY = 'rig.nav'
+/** The console's home: My Workspaces (a read-only snapshot keeps no workspaces, so About TraceHarness there). */
+const HOME_SPEC = IS_STATIC ? 'start' : 'workspaces'
 const DOCKW_KEY = 'rig.dockW'
-/* The sidebar opens with labels on a laptop or wider; the reader's own choice wins after that. */
-const readNav = () => { try { const v = localStorage.getItem(NAV_KEY); if (v === 'open' || v === 'closed') return v === 'open' } catch { /* blocked */ } return typeof window === 'undefined' || window.innerWidth >= DISPLAY_CLASSES.laptop }
-const writeNav = (open) => { try { localStorage.setItem(NAV_KEY, open ? 'open' : 'closed') } catch { /* this visit only */ } }
 const DOCK_MIN = 320, DOCK_DEFAULT = 420
 const clampDock = (w) => Math.round(Math.max(DOCK_MIN, Math.min(w, (typeof window !== 'undefined' ? window.innerWidth : 1600) * 0.6)))
 const readDockW = () => { try { const n = Number(localStorage.getItem(DOCKW_KEY)); return Number.isFinite(n) && n > 0 ? n : DOCK_DEFAULT } catch { return DOCK_DEFAULT } }
@@ -85,7 +87,16 @@ function useMedia(query) {
 const env = () => {
   const ov = peek('/overview')
   const n = ov ? normOverview(ov) : null
-  return { peek, findRun: findRunCached, dataset: (dir) => (n ? n.results.find((r) => r.name === dir) || null : null), datasets: n ? n.results : [] }
+  const own = (dir) => { const row = isPrivateDir(dir) ? peek(paths.dataset(dir)) : null; return row ? normOverview({ results: [row] }).results[0] : null }
+  return { peek, findRun: findRunCached, dataset: (dir) => (n ? n.results.find((r) => r.name === dir) || null : null) || own(dir), datasets: n ? n.results : [] }
+}
+/** The dataset a page's address names, from its view's ctx(), or null. */
+function curDirOf(spec) {
+  try {
+    const { kind, args } = parseSpec(spec)
+    const def = getView(kind)
+    return (def && def.ctx && (def.ctx(args, env()) || {}).dir) || null
+  } catch { return null }
 }
 function tabInfo(spec) {
   const { kind, args } = parseSpec(spec)
@@ -94,6 +105,12 @@ function tabInfo(spec) {
   let title = kind
   try { title = def.title ? def.title(args, env()) : kind } catch { title = kind }
   return { title: title || kind, tag: def.tag || kind, def, kind, args }
+}
+/** The dataset a tab's page reads, from its view's ctx(), or null. */
+function ctxDirOf(spec) {
+  const { kind, args } = parseSpec(spec)
+  const def = getView(kind)
+  try { return (def && def.ctx && def.ctx(args, env()).dir) || null } catch { return null }
 }
 /** The chain a tab carries: explicit `~q:` suffix, or implied by a q:<dir>:<qid> spec. */
 function chainOf(spec) {
@@ -143,8 +160,40 @@ class Boundary extends Component {
 
 
 /* ================================================================ the shell */
+/** The doors New workspace draws: an Add data address goes to its door once it is drawn (redirects.js). */
+const doorsDrawn = () => doorsOf(getView('new'))
+/** An address that names no page (#/rig/) opens the console's home. */
+function withHome(hash) {
+  const r = parseHash(hash)
+  const path = String(hash || '').replace(/^#\/?rig\/?/, '').split('?')[0]
+  return path ? r : { ...r, panes: [{ tabs: [HOME_SPEC], active: 0 }], focus: 0 }
+}
+/** My Workspaces is no workspace's page: with it in the focused pane the route names no workspace (w=), so no
+ *  workspace tab is marked current there, after a reload too. */
+function leaveOnHome(route) {
+  const p = route.panes[route.focus] || route.panes[0]
+  return route.w && p && p.tabs[p.active] === 'workspaces' ? { ...route, w: null } : route
+}
+/** A route with a retired page sent to its new home (redirects.js), and My Workspaces out of any workspace. */
+function settle(r) {
+  const { route, changed } = redirectRoute(r, doorsDrawn())
+  const out = leaveOnHome(route)
+  return { route: out, changed: changed || out !== route }
+}
+/** The route an address names, settled. */
+const readRoute = (hash) => settle(withHome(hash)).route
+/** A retired address in the bar is rewritten in place, so Back does not return to it. */
+function settleHash() {
+  if (typeof location === 'undefined' || !isRigHash(location.hash)) return
+  const homed = withHome(location.hash)
+  const { route, changed } = settle(homed)
+  if (!changed && toHash(homed) === toHash(parseHash(location.hash))) return
+  const h = toHash(route)
+  try { history.replaceState(history.state, '', h) } catch { location.hash = h }
+}
+
 export default function RigApp() {
-  const [route, setRoute] = useState(() => parseHash(typeof location !== 'undefined' ? location.hash : ''))
+  const [route, setRoute] = useState(() => { settleHash(); return readRoute(typeof location !== 'undefined' ? location.hash : '') })
   const routeRef = useRef(route)
   routeRef.current = route
   const [lab, setLabState] = useState(readLab)
@@ -158,19 +207,14 @@ export default function RigApp() {
   const tourRef = useRef(tour)
   tourRef.current = tour
   const [guideTarget, setGuideTarget] = useState(null)
-  const [navOpen, setNavOpenState] = useState(readNav)
-  const navOpenRef = useRef(navOpen)
-  navOpenRef.current = navOpen
-  const setNavOpen = useCallback((open) => { setNavOpenState(open); writeNav(open) }, [])
   const [dockW, setDockWState] = useState(readDockW)
   const setDockW = useCallback((w) => { const v = clampDock(w); setDockWState(v); try { localStorage.setItem(DOCKW_KEY, String(v)) } catch { /* this visit only */ } }, [])
   const isMobile = useMedia(below('tablet'))
-  // 761–1099px: the opened sidebar lies over the document instead of taking 224px from it
-  const navOverlay = useMedia(`${up('tablet')} and ${below('tablet-wide')}`)
+  // 768–1099px: a side panel is a drawer over the document, with a scrim
+  const dockOverlay = useMedia(`${up('tablet')} and ${below('tablet-wide')}`)
   const prefersLight = useMedia('(prefers-color-scheme: light)')
   const prefersMore = useMedia('(prefers-contrast: more)')
   const workRef = useRef(null)
-  const workW = useSize(workRef).width
   const ov = useOverview()
   const jobs = useJobs()
   const waiting = usePausedCount(jobs.data.running > 0)   // an idle console asks nothing; a run started from a terminal is on the Waiting tab
@@ -186,7 +230,8 @@ export default function RigApp() {
 
   /* ---- hash <-> state. Each entry the shell pushes carries an id (navMemory.js): the scroll of the page it
      leaves is kept under the old entry, and Back or Forward put it back. */
-  const commit = useCallback((next, replace = false) => {
+  const commit = useCallback((next0, replace = false) => {
+    const next = settle(next0).route
     const h = toHash(next)
     if (location.hash !== h) {
       try {
@@ -197,13 +242,16 @@ export default function RigApp() {
     routeRef.current = next
     setRoute(next)
   }, [])
+  // the saved workspace in focus (w=): its state comes back when it opens and is saved as it changes
+  const ws = useWorkspaceSession(route, commit)
   const restoreAt = useRef(null)   // the entry whose scroll to put back once its route is drawn (Back, Forward)
   const scrollPlan = useRef(null)  // where the page openTab or focusTab just showed goes: { pi, back: {top}|null (the top) }
   useEffect(() => {
     ensureEntry()
     const on = () => {
       if (!isRigHash(location.hash)) return
-      const s = parseHash(location.hash)
+      settleHash()
+      const s = readRoute(location.hash)
       saveScrolls()   // the page still drawn belongs to the entry being left: keep where it was, for Forward
       restoreAt.current = ensureEntry()
       quiet(1500)
@@ -262,8 +310,9 @@ export default function RigApp() {
   // the condition a dataset page shows when its link names none (a bare ds:<dir>); set once conditionFor exists
   const resolveRef = useRef(() => null)
   const openTab = useCallback((spec, opt = {}) => {
-    const s0 = routeRef.current
-    let target = String(spec)
+    const moved = redirectSpec(spec, doorsDrawn())
+    const s0 = moved && moved.cond ? { ...routeRef.current, cond: moved.cond } : routeRef.current
+    let target = moved ? moved.spec : String(spec)
     const cur = s0.panes[s0.focus] || s0.panes[0]
     const from = cur.tabs[cur.active]
     if (opt.chain !== undefined) target = withChain(target, opt.chain)
@@ -346,7 +395,7 @@ export default function RigApp() {
     if (p.active >= p.tabs.length) p.active = p.tabs.length - 1
     else if (i < p.active) p.active--
     if (!p.tabs.length) {
-      if (st.panes.length > 1) { st.panes.splice(pi, 1); st.focus = 0 } else { p.tabs = ['start']; p.active = 0 }   // no tab open: Home
+      if (st.panes.length > 1) { st.panes.splice(pi, 1); st.focus = 0 } else { p.tabs = [HOME_SPEC]; p.active = 0 }   // no tab open: My Workspaces
     }
     st.focus = Math.min(st.focus, st.panes.length - 1)
     commit(st)
@@ -481,7 +530,14 @@ export default function RigApp() {
   }, [commit])
 
   /* ---- condition */
-  const datasets = ov.data ? ov.data.results : []
+  // the private store is in no list: a workspace on it, or an address in focus on it, brings its own row
+  const wsDoc = route.w && ws.id === route.w && ws.doc ? ws.doc : null
+  const privDir = [route.cond && route.cond.dir, wsDoc && wsDoc.dir, curDirOf(curSpec)].find(isPrivateDir) || null
+  const own = useDataset(privDir)
+  const datasets = useMemo(() => {
+    const listed = ov.data ? ov.data.results : []
+    return own.data && !listed.some((r) => r.name === own.data.name) ? [...listed, own.data] : listed
+  }, [ov.data, own.data])
   const rowOf = useCallback((dir) => datasets.find((r) => r.name === dir) || null, [datasets])
   const conditionFor = useCallback((dir) => {
     const row = rowOf(dir)
@@ -515,7 +571,12 @@ export default function RigApp() {
   if (condDir !== seenCond) { setSeenCond(condDir); if (condDir) setLastFocus(condDir) }
   if (focusDir && focusDir !== lastFocus) setLastFocus(focusDir)
   const lastDir = lastFocus && rowOf(lastFocus) ? lastFocus : null
-  const fallbackDir = focusDir || lastDir || condDir || (biggest && biggest.name) || null
+  // with a workspace in focus, its dataset is the one a page about no dataset keeps
+  const wsInFocus = wsDoc
+  const wsDir = wsInFocus && rowOf(wsInFocus.dir) ? wsInFocus.dir : null
+  // the dataset the address names (c=, e.g. an old Run setup link) beats the workspace and the remembered one
+  const addrDir = condDir && rowOf(condDir) ? condDir : null
+  const fallbackDir = focusDir || addrDir || wsDir || lastDir || condDir || (biggest && biggest.name) || null
   const condition = focusDir ? { dir: focusDir, model: focusCtx.model, harness: focusCtx.harness } : (fallbackDir ? conditionFor(fallbackDir) : null)
   const conditionDir = condition && rowOf(condition.dir) ? condition.dir : null
   conditionRef.current = conditionDir ? condition : null
@@ -556,13 +617,47 @@ export default function RigApp() {
       openTab(makeSpec('ds', c.dir, short(c.model), c.harness))
     } else commit(st, true)   // the page stays as it is (a page whose condition is not in its address): only c= changes
   }, [ctxOf, rowOf, fallbackDir, commit, openTab, conditionFor])
+  /** Another dataset for the page in view, or for `spec` (a page to open for it). A workspace keeps its dataset
+   *  (datasetMove.js): with none in focus, or for its own dataset, the page changes in place; else it opens in that
+   *  dataset's open workspace tab, else outside the workspace, alone in its pane. A toast says which. */
+  const switchDataset = useCallback((dir, spec = null, opt = {}) => {
+    const s0 = routeRef.current
+    const row = rowOf(dir)
+    if (!row) return null
+    const active = getActive()
+    const doc = s0.w && active.id === s0.w ? active.doc : null
+    const plan = switchPlan(dir, { w: s0.w, wsDir: doc ? doc.dir : null, open: getOpen() })
+    if (plan.how === 'here') {
+      if (spec) openTab(spec, opt.side ? { side: true } : {})
+      else setCondition({ dir })
+      return plan
+    }
+    const p0 = s0.panes[s0.focus] || s0.panes[0]
+    const cur = parseSpec(p0.tabs[p0.active])
+    const c = resolveCondition(row, null, null)
+    let next = null
+    try { const def = getView(cur.kind); next = def && def.retarget ? def.retarget(cur.args, c) : null } catch { next = null }
+    const target = spec || next || makeSpec('ds', dir, short(c.model), c.harness)
+    const from = doc ? doc.name : 'this workspace'
+    if (plan.how === 'workspace') {
+      openWorkspace(plan.id).then((d) => {
+        if (!d) { showToast(`Could not open the workspace ${plan.name}`); return }
+        openTab(target)
+        showToast(`${dir} opened in the workspace ${plan.name}; ${from} keeps ${doc ? doc.dir : 'its dataset'}`)
+      })
+      return plan
+    }
+    setPop(null)
+    commit({ ...s0, w: null, cond: { dir, model: c.model, harness: c.harness }, panes: [{ tabs: [target], active: 0 }], focus: 0, sel: null, pal: false, sheet: null })
+    showToast(`${dir} opened outside the workspace ${from}, which keeps ${doc ? doc.dir : 'its dataset'}; its tab brings it back`)
+    return plan
+  }, [rowOf, openTab, setCondition, commit])
 
   /** Open the oracle menu (the one oracle control) or the condition menu from anywhere: beside a sidebar
    *  item, else under `anchor` (the Asking… line). A second press on the same sidebar item closes it. */
   const openPopAt = useCallback((id, anchor) => {
     const r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null
-    const inRail = !!(anchor && anchor.closest && anchor.closest('.rg-rail'))
-    setPop(!r ? { id, left: 8 } : inRail ? { id, left: r.right + 8, top: r.top } : { id, left: r.left, top: r.bottom + 4 })
+    setPop(!r ? { id, left: 8 } : { id, left: r.left, top: r.bottom + 4 })
   }, [])
   // model, harness and oracle are changed in one menu, the scope line's Change; a run page, whose model and
   // harness are fixed, offers the oracle alone
@@ -580,8 +675,10 @@ export default function RigApp() {
     const p = route.panes[Number.isInteger(pi) && route.panes[pi] ? pi : Math.min(route.focus, route.panes.length - 1)]
     if (!p) return false
     const shown = p.tabs[p.active]
-    // a run or event link opened from a chained tab inherits the chain (openTab), so it is compared with it
-    let s = String(spec)
+    // a run or event link opened from a chained tab inherits the chain (openTab), so it is compared with it; an old
+    // address is compared as the page it opens now
+    const moved = redirectSpec(spec, doorsDrawn())
+    let s = moved ? moved.spec : String(spec)
     if (['run', 'span'].includes(specKind(s)) && !s.includes('~')) { const ch = chainOf(shown); if (ch) s = withChain(s, ch) }
     return canonSpec(s, conditionFor) === canonSpec(shown, conditionFor)
   }, [route, conditionFor])
@@ -591,8 +688,8 @@ export default function RigApp() {
     oracle: route.oracle, setOracle, openOracle, openCondition, condition, conditionFor, setCondition,
     lab, setLab, theme, themePref: pref, setTheme, cvd, setCvd, isMobile, focusCtx, toast: showToast, datasets, showGuidance, startTour, startPageTour,
     selection: parseSel(route.sel), select,
-    rewriteTab, bumpCrumbs, crumbTick,
-  }), [isHere, crumbTick, bumpCrumbs, route, openTab, replaceTab, rewriteTab, leaveTo, closeTab, focusTab, toggleSplit, setMax, toggleMax, setDock, toggleDock, setPalette, setOracle, openOracle, openCondition, condition, conditionFor, setCondition, lab, setLab, theme, pref, setTheme, cvd, setCvd, isMobile, focusCtx, datasets, showGuidance, startTour, startPageTour, select])
+    rewriteTab, bumpCrumbs, crumbTick, switchDataset,
+  }), [isHere, crumbTick, bumpCrumbs, switchDataset, route, openTab, replaceTab, rewriteTab, leaveTo, closeTab, focusTab, toggleSplit, setMax, toggleMax, setDock, toggleDock, setPalette, setOracle, openOracle, openCondition, condition, conditionFor, setCondition, lab, setLab, theme, pref, setTheme, cvd, setCvd, isMobile, focusCtx, datasets, showGuidance, startTour, startPageTour, select])
 
   /* ---- keyboard */
   useEffect(() => {
@@ -608,7 +705,6 @@ export default function RigApp() {
       if (mod && k === 'j') { e.preventDefault(); toggleDock('buddy'); return }
       if (mod && e.key === '\\') { e.preventDefault(); toggleSplit(); return }
       if (mod && e.shiftKey && e.key === 'Enter') { e.preventDefault(); toggleMax(); return }
-      if (mod && !e.shiftKey && k === 'b' && !typing) { e.preventDefault(); setNavOpenState((o) => { writeNav(!o); return !o }); return }
       if (!typing && e.altKey && k === 'w') { e.preventDefault(); const p = s.panes[s.focus]; closeTab(s.focus, p.active); return }
       if (!typing && e.altKey && (e.key === ']' || e.key === '[')) {
         e.preventDefault(); const p = s.panes[s.focus]
@@ -618,7 +714,6 @@ export default function RigApp() {
         if (pop) { setPop(null); return }
         // a selection the page cannot show is dropped without spending the Esc on it
         if (s.sel) { const shown = document.querySelector('[data-el~="inspector"]:not([hidden])'); select(null); if (shown) return }
-        if (navOverlay && navOpenRef.current) { setNavOpen(false); return }
         if (s.sheet) { setSheet(null); return }
         if (s.dock) { setDock(null); return }
         if (s.max) { setMax(false); return }
@@ -640,7 +735,7 @@ export default function RigApp() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [setPalette, toggleDock, toggleSplit, toggleMax, setMax, closeTab, focusTab, setDock, setSheet, select, pop, keysOpen, navOverlay, setNavOpen])
+  }, [setPalette, toggleDock, toggleSplit, toggleMax, setMax, closeTab, focusTab, setDock, setSheet, select, pop, keysOpen])
 
   useEffect(() => {
     const t = tabInfo(curSpec).title
@@ -678,21 +773,26 @@ export default function RigApp() {
     ;(h || doc).focus({ preventScroll: true })
   }, [docId])
 
-  const nTabs = panes.reduce((a, p) => a + p.tabs.length, 0)
   /* The status bar's connection item: the dot is always drawn; the words leave below 1280px of bar and
      are repeated, with everything else the bar hides, in the status popover the item opens. */
   const connection = IS_STATIC ? { dot: <span className="rg-dot off" />, label: 'read-only snapshot', words: <span data-el="read-only-export-state">read-only snapshot</span> }
     : ov.error || !online ? { dot: <span className="rg-dot warn" />, label: 'backend unreachable · retrying', words: <span data-el="backend-down">backend unreachable · retrying</span> }
     : ov.data ? { dot: <span className="rg-dot" />, label: 'local workspace · connected', words: 'local workspace · connected', ok: true } : { dot: <span className="rg-dot off" />, label: 'connecting…', words: 'connecting…', connecting: true }
   const jobsWords = `${jobs.data.running} ${jobs.data.running === 1 ? 'run' : 'runs'} in progress`
-  const curInfo = tabInfo(curSpec)
-  // the destinations for the palette and the phone's Go to list; the Collection draws the page outline
+  // the top bar, the workspace's sections or the Harnesses pages under it, and the same places in the phone's Menu
   const kind = specKind(curSpec)
-  const rail = railItems(kind, fallbackDir, condition, { open: true, args: parseSpec(curSpec).args })
-  // the console's controls sit in the head of the right-hand pane, or of the one pane that is drawn
-  const clusterPane = route.max || isMobile || (workW > 0 && workW < 960) ? focus : panes.length - 1
+  const curArgs = parseSpec(curSpec).args
+  // a workspace named by the address draws its sections from the first paint, on the page's own dataset until it loads
+  const wsShown = wsInFocus || (route.w && ws.status !== 'error' && focusCtx.dir ? { id: route.w, dir: focusCtx.dir } : null)
+  const top = topModel({ kind, args: curArgs, dir: fallbackDir, condition, workspace: wsShown, waiting: !ov.data && !ov.error })
+  const ownPage = inWorkspace(kind, curArgs)
+  const sections = ownPage ? top.sections : []
+  // an old address of a workspace's page, opened with none: it says so, and can be kept as one
+  const loose = ownPage && !IS_STATIC && !wsInFocus && !(route.w && ws.status !== 'error')
+  const keepAsWorkspace = useCallback((id) => commit({ ...routeRef.current, w: id }, true), [commit])
   const side = (e) => !!e && (e.metaKey || e.ctrlKey)
   const help = helpItems({
+    onAbout: (e) => openTab('start', { side: side(e) }),
     onTour: startTour,
     onLearn: (e) => openTab(LEARN_HOME, { side: side(e) }),
     learnDesc: learnHelpDesc(lab),
@@ -702,36 +802,40 @@ export default function RigApp() {
     onBuddy: () => setDock('buddy'),   // Ask Buddy opens Buddy; ⌘J is the toggle
   })
   const go = useCallback((spec, opt = {}) => openTab(spec, opt.side ? { side: true } : { replace: true }), [openTab])
+  const controls = <Controls tourKey={pageTourKey(curSpec)} pref={pref} split={panes.length > 1} help={help} cycleTheme={cycleTheme} caseCount={caseItems.length}
+    pill={<StatusPill connection={connection} jobsWords={!IS_STATIC && jobs.data.running > 0 ? jobsWords : null} waiting={IS_STATIC ? 0 : waiting} stale={build.stale} lab={lab} pop={pop} onPop={togglePop} />}
+    helpOn={kind === 'start'} />
 
   return (
     <RigContext.Provider value={rig}>
-      <div className={cx('rig', sideDock && 'has-side')} data-rig-theme={theme} data-rig-cvd={cvd ? '1' : undefined} data-rig-mobile={isMobile ? '1' : undefined} data-rig-max={route.max && !isMobile ? '1' : undefined} data-rig-nav={navOpen ? 'open' : 'closed'} style={{ '--rig-dock-w': `${dockW}px` }}>
+      <div className={cx('rig', sideDock && 'has-side')} data-rig-theme={theme} data-rig-cvd={cvd ? '1' : undefined} data-rig-mobile={isMobile ? '1' : undefined} data-rig-max={route.max && !isMobile ? '1' : undefined} style={{ '--rig-dock-w': `${dockW}px` }}>
         <a className="rg-skip" href="#rig-doc-main" data-el="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('rig-doc-main')?.focus() }}>Skip to document</a>
-        {/* tablet: the opened sidebar overlays the document; choosing a destination closes it */}
-        {navOpen && navOverlay && <div className="rg-nav-scrim" aria-hidden="true" onClick={() => setNavOpen(false)} />}
-        <Collection kind={kind} args={parseSpec(curSpec).args} condition={conditionDir ? condition : null} datasets={datasets} navOpen={navOpen} setNavOpen={setNavOpen}
-          navOverlay={navOverlay} onGo={go} waiting={!ov.data && !ov.error} pendingDir={focusCtx.dir || null} />
+        <TopBar model={top} onGo={go} onHome={() => openTab(HOME_SPEC, { replace: true })} homeHere={isHere(HOME_SPEC)} onMenu={() => setSheet(route.sheet ? null : 'tabs')} end={controls} />
 
         <main className="rg-work" id="rig-work" data-panes ref={workRef}>
-          {panes.map((p, pi) => {
-            const o = panes.length > 1 ? panes[pi ? 0 : 1] : null
-            return <Pane key={pi} pi={pi} pane={p} focused={pi === focus} nPanes={panes.length} lab={lab} onDocs={() => setSheet(route.sheet ? null : 'tabs')}
-              controls={pi === clusterPane ? <Controls tourKey={pageTourKey(curSpec)} pref={pref} nTabs={nTabs} curTitle={curInfo.title} split={panes.length > 1} help={help} cycleTheme={cycleTheme} onSheet={() => setSheet(route.sheet ? null : 'tabs')} caseCount={caseItems.length}
-                pill={<StatusPill connection={connection} jobsWords={!IS_STATIC && jobs.data.running > 0 ? jobsWords : null} waiting={IS_STATIC ? 0 : waiting} stale={build.stale} lab={lab} pop={pop} onPop={togglePop} />}
-                navOpen={navOpen} setNavOpen={setNavOpen} helpOn={kind === 'guide' || kind === 'package'} /> : null}
-              other={o && o.tabs.length ? { pi: pi ? 0 : 1, active: o.active, title: tabInfo(o.tabs[o.active]).title } : null} />
-          })}
+          <WorkspaceTabs />
+          <SectionBar sections={sections} onGo={go} />
+          <HarnessStrip strip={top.strip} onGo={go} />
+          {loose && <NoWorkspace dir={focusCtx.dir || conditionDir} onSaved={keepAsWorkspace} />}
+          <div className="rg-panes">
+            {panes.map((p, pi) => {
+              const o = panes.length > 1 ? panes[pi ? 0 : 1] : null
+              // a workspace put back draws its pages again, so each reads the tab state it saved
+              return <Pane key={`${ws.gen}:${pi}`} pi={pi} pane={p} focused={pi === focus} nPanes={panes.length} lab={lab} onDocs={() => setSheet(route.sheet ? null : 'tabs')}
+                other={o && o.tabs.length ? { pi: pi ? 0 : 1, active: o.active, title: tabInfo(o.tabs[o.active]).title } : null} />
+            })}
+          </div>
         </main>
 
         {/* tablet and phone: the panel is a drawer or a sheet over the document; the scrim closes it */}
-        {route.dock && (isMobile || navOverlay) && <div className="rg-dock-scrim" aria-hidden="true" onClick={() => setDock(null)} />}
+        {route.dock && (isMobile || dockOverlay) && <div className="rg-dock-scrim" aria-hidden="true" onClick={() => setDock(null)} />}
         {route.dock && <Dock dock={route.dock} side={sideDock} setDock={setDock} ctx={focusCtx} onBack={() => openTab('home')} caseCount={caseItems.length} width={dockW} setWidth={setDockW} />}
 
 
         {pop && <StatusPop pop={pop} setPop={setPop} close={() => setPop(null)} condition={condition} rowOf={rowOf} connection={connection} jobsWords={!IS_STATIC && jobs.data.running > 0 ? jobsWords : null} stale={build.stale} />}
         {route.pal && <Palette close={() => setPalette(false)} datasets={datasets} condition={condition} onKeys={() => setKeysOpen(true)} onTour={startTour} onVoice={() => setVoiceOpen(true)} env={env} railItems={railItems} />}
         {keysOpen && <KeySheet close={() => setKeysOpen(false)} />}
-        {route.sheet === 'tabs' && <TabSheet panes={panes} focus={focus} close={() => setSheet(null)} rail={rail} help={help} condition={conditionDir ? condition : null} datasets={datasets} />}
+        {route.sheet === 'tabs' && <TabSheet panes={panes} focus={focus} close={() => setSheet(null)} model={top} sections={sections} help={help} onGo={go} />}
         <GettingStarted open={voiceOpen} onClose={() => setVoiceOpen(false)} onGuide={(topic) => showGuidance(topic, focusCtx)} />
         {tour && <Tour step={tour.step} onStep={(n) => setTour((t) => (t ? { ...t, step: n } : t))} onClose={endTour} go={tourGo}
           steps={tour.page ? PAGE_TOURS[tour.page] || GENERAL_PAGE_TOUR : undefined} page={tour.page || null} here={curSpec}
@@ -748,8 +852,8 @@ export default function RigApp() {
 /** The left list's places as a flat list: the seven sections, then the pages under them (navTree.js),
  *  then Settings. The palette's "Go to" group and the phone's Go to sheet read it. `open` limits the
  *  pages to the sections the list has open (the phone sheet); without it every page is listed. */
-export function railItems(kind, dir, condition, { open = false, args = [] } = {}) {
-  const model = navModel({ kind, args, dir, condition })
+export function railItems(kind, dir, condition, { open = false, args = [], workspace = null } = {}) {
+  const model = navModel({ kind, args, dir, condition, workspace })
   const items = []
   for (const s of model.sections) {
     // the page's own row is marked; the place that holds it is only drawn open, as in the left list
@@ -757,12 +861,12 @@ export function railItems(kind, dir, condition, { open = false, args = [] } = {}
     if (open && !s.open) continue
     for (const c of s.children) if (!c.link) items.push({ group: s.label, label: c.label, spec: c.spec, icon: null, el: c.el, on: c.on, parent: s.label })
   }
-  const bottom = [{ group: null, label: 'Settings', spec: 'settings', icon: 'gear', el: 'nav-settings', on: kind === 'settings' }]
-  return { items, bottom }
+  // Settings is a place of the list itself now; nothing is left for the foot
+  return { items, bottom: [] }
 }
-/** The console's own controls, at the right of a pane head: the phone's mark and document switcher, search
- *  (the command palette), Tour (a tour of the page in focus), Help, and one menu for the rest. */
-function Controls({ tourKey, pref, nTabs, curTitle, split, help, cycleTheme, onSheet, caseCount, pill, navOpen, setNavOpen, helpOn }) {
+/** The console's own controls, at the right of the top bar: the status dot, search (the command palette), Tour (a tour
+ *  of the page in focus), Help, and one menu for the rest. On a phone Tour is the first item of that menu. */
+function Controls({ tourKey, pref, split, help, cycleTheme, caseCount, pill, helpOn }) {
   const rig = useRig()
   const route = rig.state
   const next = nextTheme(pref)
@@ -770,15 +874,14 @@ function Controls({ tourKey, pref, nTabs, curTitle, split, help, cycleTheme, onS
   const startTour = () => rig.startPageTour()
   return (
     <div className="rg-gcl">
-      <button type="button" className="rg-tbtn rg-brand-m" aria-label="TraceHarness home" aria-disabled={rig.isHere('home') || undefined} data-here={rig.isHere('home') ? '' : undefined} data-hint={rig.isHere('home') ? 'Datasets · you are here' : undefined} onClick={() => rig.openTab('home')}><BrandMark short /></button>
-      <button type="button" className="rg-mtab" aria-label={`Switch document (${nTabs} open)`} onClick={onSheet}><Icon name="tabs" size={16} /><span className="tt">{curTitle}</span><span className="n">{nTabs}</span></button>
       {pill}
-      <button type="button" className="rg-cmd" data-tour="palette" aria-label="Open command palette" onClick={() => rig.setPalette(true)}><Icon name="search" size={14} /><span className="rg-cmd-ph">Search runs, tasks, models…</span><span className="rg-cmd-k"><Kbd>{MOD === '⌘' ? '⌘K' : 'Ctrl K'}</Kbd></span></button>
+      <SearchButton />
       {!rig.isMobile && <TourButton pulse={pulse} onStart={startTour} />}
-      <HelpMenu items={help} on={helpOn} />
-      {/* the panels, then theme, colour-blind colours, split, maximize, Student Lab, the page list and Settings */}
+      {/* a phone's Help is in Menu */}
+      {!rig.isMobile && <HelpMenu items={help} on={helpOn} />}
+      {/* the panels, then theme, colour-blind colours, split, maximize and Student Lab */}
       <Menu className="rg-tb-more" label={<><Icon name="more" size={16} />{caseCount > 0 && <span className="rg-tbtn-n" aria-hidden="true">{caseCount}</span>}</>} buttonLabel="More actions" buttonClassName={rig.isMobile && pulse ? 'rg-tbtn pulse' : 'rg-tbtn'} caret={false} items={[
-        // a phone: Tour is the menu's first item (the bar keeps the document switcher's title)
+        // a phone: Tour is the menu's first item
         rig.isMobile && { label: <><Icon name="play" size={12} /> Tour this page</>, onClick: startTour, el: 'tour-this-page', title: 'A guided tour of this page' },
         ...listDocks().map((d) => ({ label: `${d.label}${d.id === 'case' && caseCount > 0 ? ` (${caseCount} pinned)` : ''}`, onClick: () => rig.toggleDock(d.id), pressed: route.dock === d.id, el: d.id === 'buddy' ? 'dock-buddy' : `dock-${d.id}`, title: `${route.dock === d.id ? 'Hide' : 'Show'} ${d.label}${d.id === 'buddy' ? ` (${MOD}+J)` : ''}` })),
         { label: `Theme: ${THEME_NAMES[pref]} · switch to ${THEME_NAMES[next]}`, onClick: cycleTheme, el: 'appearance' },
@@ -786,13 +889,11 @@ function Controls({ tourKey, pref, nTabs, curTitle, split, help, cycleTheme, onS
         { label: split ? 'Close split view' : 'Split view', onClick: rig.toggleSplit, pressed: split, title: `${MOD}+\\`, el: 'split' },
         { label: route.max ? 'Restore layout' : 'Maximize document', onClick: rig.toggleMax, pressed: !!route.max, title: `${MOD}+Shift+Enter`, el: 'maximize' },
         { label: `Student Lab: ${rig.lab ? 'on' : 'off'}`, onClick: () => rig.setLab(!rig.lab), pressed: !!rig.lab, el: 'student-lab-menu' },
-        { label: navOpen ? 'Collapse the page list' : 'Expand the page list', onClick: () => setNavOpen(!navOpen), title: `${MOD}+B` },
-        rig.isHere('settings') ? { label: 'Settings', el: 'nav-settings', disabled: true, title: 'Settings · you are here' } : { label: 'Settings', spec: 'settings', el: 'nav-settings' },
       ]} />
     </div>
   )
 }
-/** The connection as a dot in the pane head; it speaks only when something is not normal: the backend is
+/** The connection as a dot in the top bar; it speaks only when something is not normal: the backend is
  *  unreachable, connecting, a read-only snapshot, runs in progress, a run waits, a new version, Student Lab.
  *  A click opens the workspace popover, which lists the dataset, condition, oracle and the rest. */
 function StatusPill({ connection, jobsWords, waiting, stale, lab, pop, onPop }) {
@@ -833,7 +934,7 @@ const crumbWords = (label) => (typeof label === 'string' && label ? label[0].toU
    controls; a narrower pane (a laptop under 1366 px, a split) draws it on its own row under the bar, whole, instead of
    in a strip that scrolls sideways. */
 const CHAIN_ROW_BELOW = 1100
-function Pane({ pi, pane, focused, nPanes, lab, controls, other, onDocs }) {
+function Pane({ pi, pane, focused, nPanes, lab, other, onDocs }) {
   const rig = useRig()
   const strip = useRef(null)
   const [paneEl, setPaneEl] = useState(null)
@@ -846,7 +947,9 @@ function Pane({ pi, pane, focused, nPanes, lab, controls, other, onDocs }) {
   }, [paneEl])
   const specHere = pane.tabs[pane.active]
   const alsoKey = (() => { const p = parseSpec(specHere); return alsoCalled(p.kind, p.args).join('|') })()
-  const paneCtx = useMemo(() => ({ pi, focused, el: paneEl, also: alsoKey ? alsoKey.split('|') : [], spec: specHere }), [pi, focused, paneEl, alsoKey, specHere])
+  // the dataset the page reads, for the badge in its header (WorkspaceBadge)
+  const paneDir = ctxDirOf(specHere)
+  const paneCtx = useMemo(() => ({ pi, focused, el: paneEl, also: alsoKey ? alsoKey.split('|') : [], spec: specHere, dir: paneDir }), [pi, focused, paneEl, alsoKey, specHere, paneDir])
   // the active tab is kept in view when the strip scrolls
   useEffect(() => {
     const t = strip.current && strip.current.querySelector('.rg-tab.act')
@@ -926,12 +1029,12 @@ function Pane({ pi, pane, focused, nPanes, lab, controls, other, onDocs }) {
             )
           })}
           </div></ScrollX>
-          <div className="tb-end">{acts}{swapBtn}{controls}</div>
+          <div className="tb-end">{acts}{swapBtn}</div>
         </div>
       ) : (
         <div className="rg-doctb rg-panehead" onDoubleClick={(e) => { if (e.target === e.currentTarget) { rig.focusTab(pi, pane.active); rig.toggleMax() } }}>
           {chainBelow ? <span className="rg-head-sp" /> : trail}{docsBtn}
-          <div className="tb-end">{acts}{swapBtn}{controls}</div>
+          <div className="tb-end">{acts}{swapBtn}</div>
         </div>
       )}
       {(showTabs || chainBelow) && effChain && step && <div className="rg-doctb rg-chainrow">{trail}</div>}
@@ -1006,7 +1109,12 @@ function StatusPop({ pop, setPop, close, condition, rowOf, connection, jobsWords
   }, [close])
   const left = Math.max(8, Math.min(pop.left || 8, (typeof window !== 'undefined' ? window.innerWidth : 400) - 336))
   const reopen = (id) => () => setPop({ ...pop, id })
-  const label = pop.id === 'status' ? 'Workspace status' : pop.id === 'oracle' ? 'Oracle' : 'Change model, harness or oracle'
+  // on a Harnesses page (Run setup plans the dataset in focus) the menu offers the dataset too
+  const p0 = rig.state.panes[rig.state.focus] || rig.state.panes[0]
+  const withDatasets = pop.id === 'scope' && specKind(p0.tabs[p0.active]) === 'harnesses' && (rig.datasets || []).length > 0
+  const active = getActive()
+  const wsDir = rig.state.w && active.id === rig.state.w && active.doc ? active.doc.dir : null
+  const label = pop.id === 'status' ? 'Workspace status' : pop.id === 'oracle' ? 'Oracle' : withDatasets ? 'Change dataset, model, harness or oracle' : 'Change model, harness or oracle'
   return (
     <>
       <div className={cx('rg-pop', pop.top != null && 'below')} role="dialog" aria-label={label} style={{ '--rig-pop-left': `${left}px`, ...(pop.top != null && { '--rig-pop-top': `${pop.top}px` }) }} ref={ref} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close() } }}>
@@ -1031,6 +1139,15 @@ function StatusPop({ pop, setPop, close, condition, rowOf, connection, jobsWords
           </div>
         </>}
         {(pop.id === 'scope' || pop.id === 'oracle') && <>
+          {withDatasets && <div className="rg-pop-sec" data-el="change-dataset"><span className="rg-lbl">Dataset</span>
+            <div className="rg-stack rg-stack-xs">{rig.datasets.map((r, i) => {
+              const on = !!condition && r.name === condition.dir
+              const words = on ? null : planWords(switchPlan(r.name, { w: rig.state.w, wsDir, open: getOpen() }))
+              return (
+                <div key={r.name} className="rg-pop-opt"><button type="button" className={`rg-btn opt${on ? ' pri' : ''}`} aria-pressed={on} aria-disabled={on || undefined} data-here={on ? '' : undefined}
+                  data-hint={on ? `${r.name} · in focus` : undefined} aria-describedby={words ? `rg-pop-d${i}` : undefined} onClick={() => { if (!on) { close(); rig.switchDataset(r.name) } }}><span className="rg-mono">{r.name}</span></button>
+                  {words && <small id={`rg-pop-d${i}`} className="rg-pop-sub">{words}</small>}</div>)
+            })}</div></div>}
           {pop.id === 'oracle' ? null : row && condition && condition.model ? <>
             {/* each choice says what it is under it: a model its provider and recorded price, a harness its notes */}
             <div className="rg-pop-sec"><span className="rg-lbl">Model · {row.name}</span>
@@ -1054,7 +1171,20 @@ function StatusPop({ pop, setPop, close, condition, rowOf, connection, jobsWords
 }
 
 /* ---------------------------------------------------------------- mobile tab sheet */
-function TabSheet({ panes, focus, close, rail, help, condition, datasets }) {
+/** The places of the top bar, with the pages of the workspace's sections (or of Harnesses) under the one in view. */
+function menuRows(model, sections) {
+  const rows = []
+  const kids = (s) => s.children.map((c) => ({ label: c.label, spec: c.spec, el: c.el, on: c.on, wait: c.wait, parent: s.label }))
+  for (const p of [...model.places, model.settings]) {
+    rows.push({ label: p.label, spec: p.spec, el: p.el, on: p.on || p.has })
+    if (p.id === 'harnesses' && model.strip) rows.push(...kids(model.strip))
+  }
+  for (const s of sections) { rows.push({ label: s.label, spec: s.spec, el: s.el, on: s.on || s.has, wait: s.wait }); rows.push(...kids(s)) }
+  return rows
+}
+/** The phone's Menu (and the open documents anywhere): the open documents, the top bar's places, the pages of the
+ *  workspace's section or of Harnesses, Help, the panels and the palette. */
+function TabSheet({ panes, focus, close, model, sections, help, onGo }) {
   const rig = useRig()
   const ref = useRef(null)
   useEffect(() => {
@@ -1091,10 +1221,8 @@ function TabSheet({ panes, focus, close, rail, help, condition, datasets }) {
             )
           })}
           <div className="rg-lbl rg-sheet-gl">Go to</div>
-          {/* the left list, folded into the sheet below 768px: the seven places, the pages of the open one, the dataset picker */}
-          <div className="rg-sheet-dsw"><DatasetSwitch inSheet condition={condition} datasets={datasets || []} /></div>
-          {/* a row replaces the page in place, as the left list does; the page you are on says so and does nothing */}
-          {[...rail.items, ...rail.bottom].map((r) => { const here = rig.isHere(r.spec); return <button key={(r.parent || '') + r.label} type="button" className={`it${r.parent ? ' kid' : ''}${r.on ? ' on' : ''}`} aria-current={here ? 'page' : r.on ? 'location' : undefined} aria-disabled={here || undefined} data-here={here ? '' : undefined} data-hint={here ? `${r.label} · you are here` : undefined} data-el={r.el} onClick={() => { if (here) { close(); return } rig.openTab(r.spec, { replace: true }) }}>{r.icon ? <Icon name={r.icon} size={18} /> : <span className="rg-sheet-indent" aria-hidden="true" />}<span>{r.label}</span></button> })}
+          {/* a row replaces the page in place, as the top bar does; the page you are on says so and does nothing */}
+          {menuRows(model, sections).map((r) => { const here = !r.wait && rig.isHere(r.spec); return <button key={(r.parent || '') + r.label} type="button" className={`it${r.parent ? ' kid' : ''}${r.on ? ' on' : ''}`} aria-current={here ? 'page' : r.on ? 'location' : undefined} aria-disabled={here || undefined} data-here={here ? '' : undefined} data-hint={here ? `${r.label} · you are here` : undefined} data-el={r.el} disabled={r.wait || undefined} onClick={() => { if (here) { close(); return } close(); onGo(r.spec, {}) }}>{r.parent ? <span className="rg-sheet-indent" aria-hidden="true" /> : null}<span>{r.label}</span></button> })}
           <div className="rg-lbl rg-sheet-gl">Help</div>
           {(help || []).map((h) => <button key={h.id} type="button" className="it" onClick={(e) => { close(); h.run(e) }}><Icon name="q" size={18} /><span>{h.label}</span></button>)}
           <div className="rg-lbl rg-sheet-gl">Panels</div>
@@ -1112,7 +1240,6 @@ const KEYS = [
   ['Open to the side from the palette or a link', [MOD, '↵ / click']],
   ['Ask Buddy', [MOD, 'J']],
   ['Split view on / off', [MOD, '\\']],
-  ['Sidebar: collapse / expand', [MOD, 'B']],
   ['Maximize the document / restore', [MOD, 'Shift', 'Enter']],
   ['Next / previous tab', ['Alt', '] / [']],
   ['Close the tab', ['Alt', 'W']],

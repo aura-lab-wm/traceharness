@@ -21,8 +21,9 @@
                                               //   what the dataset is (backend/dataset_meta.py); null = unknown
                       availability,           // subset of ['school'] (SPEC 4.8), or null
                                               //   when the server did not say (never guessed)
-                      updated_source }        // 'runs' | 'unknown' (SPEC 4.7), or null; an empty
-                                              //   `updated` is shown as "not recorded" 
+                      updated_source,         // 'runs' | 'unknown' (SPEC 4.7), or null; an empty
+                                              //   `updated` is shown as "not recorded"
+                      sourceKind, sourceOrigin }  // 'recorded'|'imported'|'captured' and where from, or null
        Run          { id, ds, task, harness, model, rep, exit,
                       vis, hid, str,          // true | false | null (null = unknown, never fail)
                       in, out, cost, wall,    // null when not recorded (imports have no ledger
@@ -35,7 +36,7 @@
      than re-deriving, so every screen counts unknowns the same way.
    ==================================================================================== */
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
-import { api, IS_STATIC, PRIVATE } from '../api'
+import { api, IS_STATIC, optsIn, isPrivateDir } from '../api'
 import { can } from '../environment'
 import { originOf } from './datasetInfo'
 
@@ -45,7 +46,8 @@ const listeners = new Set()
 let version = 0
 const emit = () => { version++; const pending = [...listeners]; for (const l of pending) l() }
 const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l) }
-const keyOf = (path, opts) => (opts && opts.private ? 'private:' : '') + path
+// a read that opts in to the private store is cached apart from one that does not (api.optsIn decides)
+const keyOf = (path) => (optsIn(path) ? 'private:' : '') + path
 
 /* ------------------------------------------------------------------ connection
    Whether the local server answers. fetch() rejects with a TypeError when nothing answers at all
@@ -68,11 +70,11 @@ export function useConnection() { return useSyncExternalStore(subscribe, isOnlin
 
 /** Fetch (once) and cache. Always resolves: with the data, or undefined on error (the error is
  *  in the cache for hooks to render). Safe to fire-and-forget for prefetching. */
-export function load(path, opts = {}) {
-  const key = keyOf(path, opts)
+export function load(path) {
+  const key = keyOf(path)
   const hit = cache.get(key)
   if (hit && (hit.status === 'ok' || hit.status === 'loading')) return hit.promise.then((d) => d, () => undefined)
-  const promise = api(path, opts.private ? { headers: PRIVATE } : {})
+  const promise = api(path)
   const entry = { status: 'loading', data: hit ? hit.data : null, error: null, promise }
   cache.set(key, entry)
   emit()
@@ -87,14 +89,32 @@ export function load(path, opts = {}) {
 export function useCacheVersion() { return useSyncExternalStore(subscribe, () => version, () => 0) }
 
 /** The cached value for a path, or undefined. Synchronous; use in title() functions. */
-export function peek(path, opts) {
-  const e = cache.get(keyOf(path, opts))
+export function peek(path) {
+  const e = cache.get(keyOf(path))
   return e && e.status === 'ok' ? e.data : undefined
 }
 
 /** Drop cached paths starting with `prefix` (all when omitted); mounted hooks refetch. */
 export function invalidate(prefix = '') {
   for (const k of cache.keys()) if (k.replace(/^private:/, '').startsWith(prefix)) cache.delete(k)
+  emit()
+}
+
+/** Read cached paths starting with `prefix` again, keeping their data on screen until the new answer lands (a page
+ *  never drops back to its loading state); a path that had failed is dropped, so a mounted hook asks again. */
+export function refresh(prefix = '') {
+  for (const [k, e] of cache) {
+    const path = k.replace(/^private:/, '')
+    if (!path.startsWith(prefix)) continue
+    if (e.status !== 'ok') { cache.delete(k); continue }
+    const promise = api(path)
+    const entry = { ...e, promise }
+    cache.set(k, entry)
+    promise.then(
+      (data) => { settle(null); if (cache.get(k) === entry) { cache.set(k, { status: 'ok', data, error: null, promise }); emit() } },
+      (error) => settle(error),
+    )
+  }
   emit()
 }
 
@@ -110,23 +130,23 @@ export function primeError(path, message = 'failed') {
   cache.set(path, { status: 'error', data: null, error, promise })
   emit()
 }
-export function resetCache() { cache.clear(); online = true; emit() }
+export function resetCache() { cache.clear(); online = true; jobsSeen = null; emit() }
 
 const NONE = { status: 'none', data: null, error: null }
 /** Two polled answers say the same thing (they are small JSON documents). */
 export const sameAnswer = (a, b) => { try { return JSON.stringify(a) === JSON.stringify(b) } catch { return false } }
 
-/** Generic hook: any GET path. opts: { private: true } adds the private-results header;
- *  { poll: ms } refetches on an interval (never in a static export). */
+/** Generic hook: any GET path. opts: { poll: ms } refetches on an interval (never in a static export).
+ *  Whether the read carries the private opt-in is api.optsIn's call, from the path. */
 export function useApi(path, opts = {}) {
-  const key = path ? keyOf(path, opts) : null
+  const key = path ? keyOf(path) : null
   const entry = useSyncExternalStore(subscribe, () => (key ? cache.get(key) || NONE : NONE), () => NONE)
   useEffect(() => {
     if (!path) return
     const e = cache.get(key)
-    if (!e) load(path, opts)
+    if (!e) load(path)
   }, [key, entry]) // eslint-disable-line react-hooks/exhaustive-deps
-  const reload = useCallback(() => { if (path) { cache.delete(key); load(path, opts) } }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const reload = useCallback(() => { if (path) { cache.delete(key); load(path) } }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
   const poll = opts.poll
   useEffect(() => {
     if (!path || !poll || IS_STATIC) return
@@ -135,7 +155,7 @@ export function useApi(path, opts = {}) {
       if (e && e.status === 'loading') return
       // keep the old data visible while refetching: swap the entry only when the answer lands, and only
       // when it says something new (an idle console answers the same every 5 s: nothing redraws)
-      api(path, opts.private ? { headers: PRIVATE } : {}).then(
+      api(path).then(
         (data) => {
           settle(null)
           const was = cache.get(key)
@@ -258,6 +278,7 @@ function once(obj, tag, fn) {
 const PLACES = ['school']
 const placesOf = (a) => (Array.isArray(a) ? PLACES.filter((p) => a.includes(p)) : null)
 const DATE_SOURCES = ['runs', 'unknown']
+export const SOURCE_KINDS = ['recorded', 'imported', 'captured']
 
 const str = (v) => (typeof v === 'string' && v.trim() ? v : null)
 /** A plain object from the server, else null (an array or a value is not a lookup table). */
@@ -274,9 +295,22 @@ export function normOverview(raw) {
       // what the dataset is, from its own files (backend/dataset_meta.py); null where no file says
       origin: originOf(r), display_name: str(r.display_name), summary: str(r.summary), description: str(r.description),
       bundled: r.bundled === true, source: plainObject(r.source), harness_notes: plainObject(r.harness_notes),
+      // how the data got here, for the workspace badge (backend/dataset_meta.py source_of); null when not said
+      sourceKind: SOURCE_KINDS.includes(r.source_kind) ? r.source_kind : null, sourceOrigin: plainObject(r.source_origin),
     }))
     return { results, harnesses: (raw && raw.harnesses) || [], tasks: (raw && raw.tasks) || [], key_present: !!(raw && raw.key_present), jobs: (raw && raw.jobs) || [] }
   })
+}
+
+// sources whose input_tokens leave the cached prompt out (core/tokens.py CACHE_OUTSIDE_INPUT)
+export const CACHE_OUTSIDE_INPUT = new Set(['claude_code', 'kimi_code', 'codex', 'qwen_code'])
+
+/** The whole prompt of a run, cache included, as core.tokens.run_total_tokens counts it. */
+function promptOf(r) {
+  if (r.input_tokens == null) return null
+  const [kind, name] = String(r.provider || '').split(':')
+  const source = r.import_source || (kind === 'capture' || kind === 'import' ? name : '')
+  return CACHE_OUTSIDE_INPUT.has(source) ? r.input_tokens + (r.cache_read_tokens || 0) + (r.cache_write_tokens || 0) : r.input_tokens
 }
 
 export function normRun(r, ds) {
@@ -286,7 +320,7 @@ export function normRun(r, ds) {
   return {
     id: r.run_id, ds, task: r.task_id, harness: r.harness_id, model: r.model, rep: r.repeat_index, exit: r.exit_reason,
     vis: nb(r.visible_pass), hid: nb(r.hidden_pass), str: nb(r.strong_pass),
-    in: r.input_tokens ?? null, out: r.output_tokens ?? null, cached: r.cache_read_tokens ?? null,
+    in: promptOf(r), out: r.output_tokens ?? null, cached: r.cache_read_tokens ?? null,
     usageEstimated: r.provider === 'nebius/SWE-agent-trajectories',
     // a person (or a timeout / cancel that changed what the agent did) decided something mid-run; rows written before the fields existed have neither
     human: !!r.human_intervened || (r.human_interventions || 0) > 0, humanN: r.human_interventions || 0,
@@ -313,6 +347,7 @@ const E = encodeURIComponent
 const qs = (o) => { const p = Object.entries(o).filter(([, v]) => v != null && v !== '').map(([k, v]) => `${k}=${E(v)}`); return p.length ? '?' + p.join('&') : '' }
 export const paths = {
   overview: () => '/overview',
+  dataset: (dir) => `/results/${E(dir)}`,
   runs: (dir) => `/results/${E(dir)}/runs`,
   runDetail: (dir, id) => `/results/${E(dir)}/runs/${E(id)}`,
   outcomes: (dir) => `/outcomes/${E(dir)}`,
@@ -346,14 +381,21 @@ export function useDatasets() {
   const r = useOverview()
   return { ...r, data: r.data ? r.data.results : null }
 }
-/** One dataset row; `missing` is true once the overview has loaded without it. */
+/** One dataset row; `missing` is true once the overview has loaded without it. The private store is in no
+ *  list, so its row is asked for by name, and it is missing when the server says it is not there. */
 export function useDataset(dir) {
   const r = useOverview()
+  const own = useApi(isPrivateDir(dir) ? paths.dataset(dir) : null)
+  const ownRow = useMemo(() => (own.data ? normOverview({ results: [own.data] }).results[0] : null), [own.data])
+  if (isPrivateDir(dir)) {
+    const gone = !!(own.error && own.error.status === 404)
+    return { ...own, data: ownRow, error: gone ? null : own.error, missing: gone }
+  }
   const row = r.data && dir ? r.data.results.find((x) => x.name === dir) || null : null
   return { ...r, data: row, missing: !!(r.data && dir && !row) }
 }
 export function useOutcomes(dir) {
-  const r = useApi(dir ? paths.outcomes(dir) : null, privateOpts(dir))
+  const r = useApi(dir ? paths.outcomes(dir) : null)
   const data = useMemo(() => {
     if (!r.data) return null
     const meaning = Object.fromEntries((r.data.modes || []).map((m) => [m.id, m]))
@@ -365,20 +407,16 @@ export function useOutcomes(dir) {
 /** Runs of a dataset, normalised and joined with /api/outcomes. The outcomes join is
  *  best-effort: if that endpoint fails, runs still load with mode null (`outcomesError` set). */
 export function useRuns(dir) {
-  const r = useApi(dir ? paths.runs(dir) : null, privateOpts(dir))
-  const o = useApi(dir ? paths.outcomes(dir) : null, privateOpts(dir))
+  const r = useApi(dir ? paths.runs(dir) : null)
+  const o = useApi(dir ? paths.outcomes(dir) : null)
   const data = useMemo(() => (r.data ? joinOutcomes(normRuns(r.data, dir), o.data) : null), [r.data, o.data, dir])
   return { data, error: r.error, loading: r.loading || (o.loading && !o.error), outcomesError: o.error, reload: () => { r.reload(); o.reload() } }
 }
-export function useRunDetail(dir, id) { return useApi(dir && id ? paths.runDetail(dir, id) : null, privateOpts(dir)) }
+export function useRunDetail(dir, id) { return useApi(dir && id ? paths.runDetail(dir, id) : null) }
 export function useMetrics(dir, baseline) { return useApi(dir ? paths.metrics(dir, baseline) : null) }
 export function useComparisons(dir, baseline = 'baseline') { return useApi(dir ? paths.comparisons(dir, baseline) : null) }
-/** Exact directory name `captured`, after trimming slashes. `captured_claude_code` is a public stand-in. */
-export function isCapturedDir(dir) {
-  return String(dir || '').replace(/\/+$/, '').trim().toLowerCase() === 'captured'
-}
-/** The private directory is read only with the opt-in header (backend/private_guard.py). */
-const privateOpts = (dir) => (isCapturedDir(dir) ? { private: true } : undefined)
+/** Exact directory name `captured`, after trimming slashes (api.isPrivateDir). */
+export const isCapturedDir = isPrivateDir
 /** Experiment URL. Defaults (model × harness_id, hidden_pass, no hold) stay the bare path so
  *  Report, Comparison, and the question stack keep the response they already prime.
  *  A static export ignores the query: the snapshot was taken without holds. */
@@ -394,7 +432,7 @@ export function experimentPath(dir, query) {
 }
 export function useExperiment(dir, query) {
   const path = dir ? experimentPath(dir, query) : null
-  return useApi(path, privateOpts(dir))
+  return useApi(path)
 }
 export function useOracle(dir) { return useApi(dir ? paths.oracle(dir) : null) }
 export function useIntegrity(dir, harness) { return useApi(dir ? paths.integrity(dir, harness) : null) }
@@ -417,14 +455,37 @@ export function useTasks() { return useApi(paths.tasks()) }
 export function useModels() { return useApi(paths.models()) }
 export function useSettings() { return useApi(IS_STATIC ? null : paths.settings()) }
 export function useStatus() { return useApi(paths.status()) }
+/** A job wrote runs into `dir`: the dataset list and that dataset's answers are read again. */
+export function datasetChanged(dir) {
+  refresh(paths.overview())
+  if (!dir) return
+  const d = E(dir)
+  for (const prefix of [`/results/${d}/`, `/outcomes/${d}`, `/repeats/${d}`, `/real/${d}/`, `/harness/versions?dir=${d}`]) refresh(prefix)
+}
+const ACTIVE_JOB = new Set(['queued', 'running'])
+// the last status seen of each job; null until the first /jobs answer, whose jobs are only noted
+let jobsSeen = null
+/** A job seen to end, or one new since the last answer that has already ended, has written its runs. */
+function noteJobs(jobs) {
+  const first = jobsSeen == null
+  if (first) jobsSeen = new Map()
+  for (const j of jobs) {
+    if (!j || !j.id) continue
+    const was = jobsSeen.get(j.id)
+    jobsSeen.set(j.id, j.status)
+    if (first || ACTIVE_JOB.has(j.status) || (was !== undefined && !ACTIVE_JOB.has(was))) continue
+    datasetChanged(j.out)
+  }
+}
 /** Jobs, polled every 5 s by the local console. `running` = run ids executing right now. */
 export function useJobs(poll = 5000) {
   const r = useApi(IS_STATIC ? null : paths.jobs(), { poll })
   const data = useMemo(() => {
     const jobs = Array.isArray(r.data) ? r.data : []
-    const active = jobs.filter((j) => j.status === 'running' || j.status === 'queued')
+    const active = jobs.filter((j) => ACTIVE_JOB.has(j.status))
     return { jobs, active, running: active.reduce((a, j) => a + ((j.running || []).length), 0) }
   }, [r.data])
+  useEffect(() => { if (Array.isArray(r.data)) noteJobs(r.data) }, [r.data])
   return { ...r, data }
 }
 
@@ -490,8 +551,8 @@ export function findRunCached(key) {
  *  miss, a 6-character suffix) every dataset is searched at once: a hint never adds a wait. */
 export function useFindRun(key, hint) {
   const ov = useOverview()
-  const hintOk = !!key && !!hint && !!ov.data && ov.data.results.some((r) => r.name === hint)
-  const hinted = hintOk ? peek(paths.runs(hint), privateOpts(hint)) : undefined
+  const hintOk = !!key && !!hint && (isPrivateDir(hint) || (!!ov.data && ov.data.results.some((r) => r.name === hint)))
+  const hinted = hintOk ? peek(paths.runs(hint)) : undefined
   const hintHit = Array.isArray(hinted) ? normRuns(hinted, hint).find((r) => r.id === key) || null : null
   const snap = useAllRuns(!!key && !hintHit)
   const hit = key ? hintHit || snap.index.byId.get(key) || snap.index.bySfx.get(key) || null : null
@@ -510,5 +571,5 @@ export function useFindRun(key, hint) {
 }
 /** Load the private captured index into the cache (so a run page finds a captured run at once). */
 export function loadCaptured() {
-  return Promise.all([load(paths.runs('captured'), { private: true }), load(paths.outcomes('captured'), { private: true })])
+  return Promise.all([load(paths.runs('captured')), load(paths.outcomes('captured'))])
 }

@@ -31,9 +31,9 @@ export function learnPage(args = []) {
 }
 
 const DATASET_KINDS = ['ds', 'tasks', 'task', 'an', 'field', 'q', 'lanes']
-/** The tabs of Add data and the pages of Harnesses and Analysis a step may open, by the names they show. */
-const ADD_TABS = { import: 'Import files', sample: 'Public sample', capture: 'Session capture', disk: 'Results on disk' }
-const PAGE_NAMES = { shallowWizard: 'Minimal harness', shallowCards: 'Fixed harnesses', blocks: 'Build a harness', shallowApply: 'One prompt, six shells', sentinel: 'Sentinel', home: 'Datasets' }
+/** The old Add data tabs a step may still open, by the New workspace door each opens now (redirects.js). */
+const ADD_TABS = { import: 'Import a file or folder', sample: 'Import from Hugging Face', capture: 'Record a new session', disk: 'Load existing data' }
+const PAGE_NAMES = { shallowWizard: 'Minimal harness', shallowCards: 'Fixed harnesses', blocks: 'Build a harness', shallowApply: 'One prompt, six shells', sentinel: 'Sentinel', home: 'Load existing data' }
 /** The dataset a spec opens, or null when the spec does not say (a run, a comparison). */
 export function specDataset(spec) {
   const { kind, args } = parseSpec(spec)
@@ -60,7 +60,7 @@ export function linkLabel(spec) {
   if (kind === 'field') return 'Open Runs'
   if (kind === 'an') return `Open ${(OUTLINE_BY_ID[args[1]] || { label: 'the analysis' }).label}`
   if (kind === 'lanes') return `Open all runs of ${args[3]}`
-  if (kind === 'sources') return `Open ${ADD_TABS[args[0] || 'import'] || 'Add data'}`
+  if (kind === 'sources') return `Open ${ADD_TABS[args[0] || 'import'] || 'New workspace'}`
   if (kind === 'capture') return `Open ${ADD_TABS.capture}`
   if (kind === 'recommend') return 'Open Which benchmark?'
   if (kind === 'harnesses') return `Open ${(HARNESS_VIEWS.find((v) => v.id === (args[0] || 'setup')) || { label: 'Harnesses' }).label}`

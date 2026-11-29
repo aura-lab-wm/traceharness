@@ -6,6 +6,7 @@ through ``capture.redact`` -- the same redaction as before -- and writes a zip::
 
     manifest.json                        format, version, created_at, redaction version, sources, files
     index.jsonl                          the dataset-index rows of the exported runs
+    identity.json                        resume, fork and subagent links among them (version 2 only)
     runs/<run_id>/summary.json
     runs/<run_id>/ledger.jsonl
     runs/<run_id>/patch.diff             only when the run has a patch
@@ -25,9 +26,15 @@ is anything written:
   * an entry over MAX_ENTRY_BYTES (declared or actually decompressed), more than MAX_ENTRIES members, or
     more than MAX_TOTAL_BYTES in total is refused, so a zip bomb never inflates;
   * the SHA-256 and size of every member must equal the manifest's;
-  * the ledger must be JSON lines and the summary a JSON object naming the same run.
+  * the ledger must be JSON lines and the summary a JSON object naming the same run;
+  * the summary must add up to its ledger (steps, tokens, cost), each index row must agree with its
+    summary, and the manifest's run list must name exactly the runs the archive holds. The hashes
+    catch damage; these catch an edit whose hashes were recomputed. A run forged consistently in all
+    three is not caught -- an export is not signed.
 
-Existing runs are never overwritten: a run already in the lab is skipped and reported.
+A run already in the lab is skipped and reported, unless the archive's ledger strictly extends the lab's
+(the same spans, then more: a run that grew), in which case it is swapped in whole. A copy that differs
+in any other way is kept out and reported; `--refresh` replaces it anyway.
 """
 from __future__ import annotations
 
@@ -48,9 +55,12 @@ from traceharness.core.span_schema import first_span_problem, loads_finite, span
 
 FORMAT = "traceharness-capture-export"
 VERSION = 1
-KNOWN_VERSIONS = frozenset({1})
+#: version 2 adds identity.json (lineage); an archive without lineage is still written as version 1
+LINEAGE_VERSION = 2
+KNOWN_VERSIONS = frozenset({1, 2})
 MANIFEST = "manifest.json"
 INDEX = "index.jsonl"
+IDENTITY = "identity.json"
 RUN_FILES = ("summary.json", "ledger.jsonl", "patch.diff")
 REQUIRED = ("summary.json", "ledger.jsonl")
 
@@ -60,6 +70,8 @@ MAX_ENTRIES = 3 * 20000 + 2
 MAX_MANIFEST_BYTES = 16 * 1024 * 1024
 
 RUN_ID_RE = re.compile(r"^(?!\.{1,2}$)[A-Za-z0-9_.@-]{1,120}$")
+#: a writer's scratch folder: <run>.tmp-<pid>/ and <run>.old-<pid>/ (regen), <run>.tmp-<pid>-<x>/ (import)
+DEBRIS_RE = re.compile(r"\.(?:tmp|old)-\d+(?:-[^/]*)?$")
 _MEMBER_RE = re.compile(r"^runs/([A-Za-z0-9_.@-]{1,120})/(summary\.json|ledger\.jsonl|patch\.diff)$")
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 
@@ -226,6 +238,17 @@ def _index_rows(path: str) -> dict:
     return rows
 
 
+def _inflight(cap: str) -> dict:
+    """run_id -> last activity, for the runs inflight.json lists as open."""
+    try:
+        with open(os.path.join(cap, "inflight.json"), encoding="utf-8") as f:
+            listed = (json.load(f) or {}).get("runs") or []
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return {r["run_id"]: r.get("last_ts") or r.get("last_activity") or ""
+            for r in listed if isinstance(r, dict) and isinstance(r.get("run_id"), str)}
+
+
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -250,10 +273,15 @@ def export_archive(runs_root: str, out_path: str, *, sources: Iterable[str] = ()
     except OSError:
         names = []
     rows = _index_rows(os.path.join(cap, "index.jsonl"))
+    open_runs = _inflight(cap)
     members: dict[str, bytes] = {}
     runs, index_lines, skipped = [], [], []
     total = 0
     for run_id in names:
+        if DEBRIS_RE.search(run_id):
+            # a copy of a run left by a killed writer, never a session of its own
+            skipped.append((run_id, "crash debris from an interrupted capture or import (see --sweep)"))
+            continue
         if not RUN_ID_RE.match(run_id):
             skipped.append((run_id, "run id has characters the archive format does not accept"))
             continue
@@ -286,15 +314,25 @@ def export_archive(runs_root: str, out_path: str, *, sources: Iterable[str] = ()
         total += size
         for name, data in red.items():
             members[f"runs/{run_id}/{name}"] = data
-        row = rows.get(run_id) or dict(summary, root_uuid="")
-        index_lines.append(json.dumps(redact(row), ensure_ascii=False, sort_keys=True))
+        # The lab's own row, as it stands: an open run stays marked open. A run the lab never indexed
+        # (superseded, or a folder a killed pass left unrecorded) gets no row here either; a row made
+        # up from its summary arrived as a finished run and was counted in the importing lab's totals.
+        row = rows.get(run_id)
+        if row is None and run_id in open_runs:
+            row = dict(summary, root_uuid="", open=True, last_ts=open_runs[run_id])
+        if row is not None:
+            index_lines.append(json.dumps(redact(row), ensure_ascii=False, sort_keys=True))
         runs.append({"run_id": run_id, "source": src})
     if index_lines:
         members[INDEX] = ("\n".join(index_lines) + "\n").encode("utf-8")
+    lineage = _lineage_of(cap, {r["run_id"] for r in runs})
+    if lineage:
+        members[IDENTITY] = json.dumps(redact({"relations": lineage}), ensure_ascii=False,
+                                       sort_keys=True).encode("utf-8")
     now = now or datetime.now(timezone.utc)
     manifest = {
         "format": FORMAT,
-        "version": VERSION,
+        "version": LINEAGE_VERSION if lineage else VERSION,
         "created_at": now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "redaction_version": REDACTION_VERSION,
         "sources": sorted({r["source"] for r in runs}),
@@ -349,7 +387,7 @@ def _read_member(z: zipfile.ZipFile, info: zipfile.ZipInfo, limit: int) -> bytes
 
 
 def _check_member_name(name: str) -> None:
-    if (name != MANIFEST and name != INDEX and not _MEMBER_RE.match(name)) or ".." in name.split("/"):
+    if (name not in (MANIFEST, INDEX, IDENTITY) and not _MEMBER_RE.match(name)) or ".." in name.split("/"):
         raise ExchangeError(f"refusing archive member with an unexpected name: {name!r}")
 
 
@@ -440,6 +478,11 @@ def verify_archive(path: str) -> dict:
         for r in declared_runs:
             if isinstance(r, dict) and isinstance(r.get("run_id"), str):
                 sources[r["run_id"]] = r.get("source")
+    for extra in sorted(set(runs) - set(sources)):
+        raise ExchangeError(f"run {extra!r} is in the archive but not in the manifest's run list")
+    for absent in sorted(set(sources) - set(runs)):
+        raise ExchangeError(f"the manifest's run list names {absent!r}, which the archive does not hold")
+    summaries: dict = {}
     for run_id, files in runs.items():
         for need in REQUIRED:
             if need not in files:
@@ -447,9 +490,12 @@ def verify_archive(path: str) -> dict:
         try:
             summary = loads_finite(files["summary.json"].decode("utf-8"))
             seen = False
+            spans = []
             for number, raw in enumerate(files["ledger.jsonl"].decode("utf-8").splitlines(), 1):
                 if raw.strip():
-                    check_ledger_line(loads_finite(raw), f"run {run_id!r} ledger line {number}", first=not seen)
+                    span = loads_finite(raw)
+                    check_ledger_line(span, f"run {run_id!r} ledger line {number}", first=not seen)
+                    spans.append(span)
                     seen = True
             files["patch.diff"].decode("utf-8") if "patch.diff" in files else None
             src = source_of(files["ledger.jsonl"])
@@ -460,6 +506,8 @@ def verify_archive(path: str) -> dict:
         check_summary_row(summary, f"run {run_id!r} summary.json")
         if src not in SOURCES or (run_id in sources and sources[run_id] != src):
             raise ExchangeError(f"run {run_id!r} has an unknown capture source {src!r}")
+        _summary_matches_ledger(run_id, summary, spans)
+        summaries[run_id] = summary
     index = []
     if INDEX in data:
         try:
@@ -469,13 +517,111 @@ def verify_archive(path: str) -> dict:
                     if not isinstance(row, dict) or row.get("run_id") not in runs:
                         raise ValueError
                     check_summary_row(row, f"an index.jsonl row for run {row['run_id']!r}")
+                    _row_matches_summary(row, summaries[row["run_id"]])
                     index.append(row)
         except (ValueError, UnicodeDecodeError):
             raise ExchangeError("index.jsonl is malformed or names a run the archive does not hold") from None
-    return {"manifest": manifest, "runs": runs, "index": index}
+    return {"manifest": manifest, "runs": runs, "index": index,
+            "relations": _checked_lineage(data.get(IDENTITY), set(runs))}
+
+
+#: what an index row copies from its run's summary.json (sniffer._AGREE, plus who and what ran)
+_ROW_AGREES = ("task_id", "model", "steps", "input_tokens", "output_tokens", "cost_usd", "lines_added",
+               "lines_removed")
+_EDITED = "the archive was edited after export"
+
+
+def _same(a, b) -> bool:
+    if isinstance(a, float) or isinstance(b, float):
+        return (a is not None and b is not None
+                and abs(float(a) - float(b)) <= 1e-9 + 1e-9 * abs(float(b)))
+    return a == b
+
+
+_ID_LISTS = ("supersedes", "superseded_by", "subagents", "parent_runs")
+
+
+def _lineage_of(cap: str, held: set) -> dict:
+    """identity.json's relations among the runs being exported, links to runs left out dropped."""
+    try:
+        with open(os.path.join(cap, "identity.json"), encoding="utf-8") as f:
+            rel = (json.load(f) or {}).get("relations") or {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+    out = {}
+    for rid, entry in rel.items() if isinstance(rel, dict) else ():
+        if rid not in held or not isinstance(entry, dict):
+            continue
+        kept = {k: [x for x in entry.get(k) or [] if x in held] for k in _ID_LISTS if k in entry}
+        kept["forked_from"] = [f for f in entry.get("forked_from") or []
+                               if isinstance(f, dict) and f.get("run_id") in held]
+        if isinstance(entry.get("parent_session_id"), str) and entry["parent_session_id"]:
+            kept["parent_session_id"] = entry["parent_session_id"]
+        if any(kept.values()):
+            out[rid] = {"supersedes": [], "superseded_by": [], **kept}
+    return out
+
+
+def _checked_lineage(body: Optional[bytes], runs: set) -> dict:
+    """The archive's relations, or ExchangeError: every key and every link a run the archive holds."""
+    if body is None:
+        return {}
+    bad = ExchangeError("identity.json is malformed or links a run the archive does not hold")
+    try:
+        doc = loads_finite(body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        raise bad from None
+    rel = doc.get("relations") if isinstance(doc, dict) else None
+    if not isinstance(rel, dict):
+        raise bad
+    for rid, entry in rel.items():
+        if rid not in runs or not isinstance(entry, dict):
+            raise bad
+        for k in _ID_LISTS:
+            ids = entry.get(k, [])
+            if not isinstance(ids, list) or not all(isinstance(x, str) and x in runs for x in ids):
+                raise bad
+        forks = entry.get("forked_from", [])
+        if not isinstance(forks, list) or not all(
+                isinstance(f, dict) and f.get("run_id") in runs and _is_int(f.get("shared_prefix_len"))
+                for f in forks):
+            raise bad
+        if not isinstance(entry.get("parent_session_id", ""), str):
+            raise bad
+    return rel
+
+
+def _summary_matches_ledger(run_id: str, summary: dict, spans: list) -> None:
+    """A capture summary is derived from its ledger: steps are the chat spans, tokens and cost their
+    sums (null when the source records no usage). The manifest's hashes cannot catch an edit whose
+    hashes were recomputed; a summary that no longer adds up to its ledger can."""
+    chats = [sp for sp in spans if isinstance(sp, dict) and sp.get("span") == "chat"]
+    if summary.get("steps") is not None and summary["steps"] != len(chats):
+        raise ExchangeError(f"run {run_id!r}: summary.json says {summary['steps']} steps, its ledger has "
+                            f"{len(chats)}; {_EDITED}")
+    for key, field in (("input_tokens", "gen_ai.usage.input_tokens"),
+                       ("output_tokens", "gen_ai.usage.output_tokens"), ("cost_usd", "cost_usd")):
+        if summary.get(key) is None:
+            continue
+        total = sum(c.get(field) for c in chats if isinstance(c.get(field), (int, float))
+                    and not isinstance(c.get(field), bool))
+        if not _same(float(summary[key]) if key == "cost_usd" else summary[key],
+                     float(total) if key == "cost_usd" else total):
+            raise ExchangeError(f"run {run_id!r}: summary.json has {key} {summary[key]}, its ledger adds up "
+                                f"to {total}; {_EDITED}")
+
+
+def _row_matches_summary(row: dict, summary: dict) -> None:
+    for key in _ROW_AGREES:
+        if not _same(row.get(key), summary.get(key)):
+            raise ExchangeError(f"index.jsonl row for run {row['run_id']!r} has {key} {row.get(key)!r}, its "
+                                f"summary.json has {summary.get(key)!r}; {_EDITED}")
 
 
 def _write_run(cap: str, run_id: str, files: dict) -> None:
+    """Write one run, staged and renamed into place. An existing run is swapped out whole, so a reader
+    sees the old run, briefly no run, then the new one -- never a mix (as regen._swap_in)."""
+    import shutil
     final = os.path.join(cap, run_id)
     stage = tempfile.mkdtemp(dir=cap, prefix=f"{run_id}.tmp-{os.getpid()}-")
     try:
@@ -486,35 +632,148 @@ def _write_run(cap: str, run_id: str, files: dict) -> None:
                 f.flush()
                 os.fsync(f.fileno())
         os.chmod(stage, 0o700)
-        os.rename(stage, final)
+        if os.path.lexists(final):
+            old = f"{final}.old-{os.getpid()}"
+            shutil.rmtree(old, ignore_errors=True)
+            os.replace(final, old)
+            os.rename(stage, final)
+            shutil.rmtree(old, ignore_errors=True)
+        else:
+            os.rename(stage, final)
     except BaseException:
-        import shutil
         shutil.rmtree(stage, ignore_errors=True)
         raise
 
 
-def import_archive(runs_root: str, path: str) -> dict:
-    """Verify `path`, then write its runs into `runs_root`/captured. Returns
-    {"imported": [run_id], "skipped": [run_id already present], "sources": [...]}."""
+def _ledger_spans(data: bytes) -> list:
+    """The non-blank lines of a ledger, as bytes."""
+    return [line for line in data.split(b"\n") if line.strip()]
+
+
+def _ledger_steps(lines: list) -> int:
+    """Model requests in a ledger: one chat span each, as the writer counts summary.steps."""
+    steps = 0
+    for line in lines:
+        try:
+            span = json.loads(line)
+        except ValueError:
+            continue
+        steps += int(isinstance(span, dict) and span.get("span") == "chat")
+    return steps
+
+
+def _extends(old: bytes, new: bytes) -> bool:
+    """Whether `new` is `old` grown the way a capture ledger grows, judged from the ledgers alone.
+
+    A re-capture of a longer session moves the start span's last_uuid, appends spans, and writes a new
+    end span; every span between start and end stays byte for byte. So: the same start span apart from
+    last_uuid, the old body a prefix of the new one, and more spans. A summary.json is never consulted --
+    the archive is untrusted and its counts are just numbers."""
+    o, n = _ledger_spans(old), _ledger_spans(new)
+    if len(o) < 2 or len(n) <= len(o):
+        return False
+    try:
+        so, sn = json.loads(o[0]), json.loads(n[0])
+    except ValueError:
+        return False
+    if not (isinstance(so, dict) and isinstance(sn, dict)):
+        return False
+    if {k: v for k, v in so.items() if k != "last_uuid"} != {k: v for k, v in sn.items() if k != "last_uuid"}:
+        return False
+    return n[1:len(o) - 1] == o[1:-1]
+
+
+def _row_for(cap: str, run_id: str, archive_row: Optional[dict]) -> Optional[dict]:
+    """The index row of a run as written in the lab: its summary.json, its root uuid from its own
+    start span, and the open mark (with the last activity in its ledger) when the archive says open."""
+    files = read_run_dir(os.path.join(cap, run_id))
+    if files is None:
+        return None
+    try:
+        row = json.loads(files["summary.json"].decode("utf-8"))
+        lines = _ledger_spans(files["ledger.jsonl"])
+        start = json.loads(lines[0]) if lines else {}
+    except (ValueError, UnicodeDecodeError):
+        return None
+    if not isinstance(row, dict):
+        return None
+    row["root_uuid"] = str((start or {}).get("root_uuid") or "") if isinstance(start, dict) else ""
+    row["steps"] = _ledger_steps(lines)          # counted, not taken from the archive's summary
+    if (archive_row or {}).get("open") is True:
+        stamps = []
+        for line in lines:
+            try:
+                ts = json.loads(line).get("ts")
+            except (ValueError, AttributeError):
+                continue
+            if isinstance(ts, str) and ts:
+                stamps.append(ts)
+        row.update(open=True, last_ts=max(stamps) if stamps else "")
+    return row
+
+
+def import_archive(runs_root: str, path: str, refresh: bool = False) -> dict:
+    """Verify `path`, then write its runs into `runs_root`/captured. Returns {"imported", "refreshed",
+    "differs", "replaced", "skipped", "sources"}: lists of run ids, except sources.
+
+    A run the lab does not have is written with the archive's index row. A run it has is:
+      * skipped when the archive holds the same files;
+      * refreshed when the archive's ledger strictly extends the lab's (_extends) -- a run that grew,
+        or an open run whose archive row says it has closed;
+      * otherwise left alone and listed in `differs`, unless `refresh` asks to replace it (`replaced`).
+    A refreshed or replaced run's index row is rebuilt from what was written; the lab's row is never
+    dropped because the archive left one out."""
     from .backfill import _append_index
     verified = verify_archive(path)
     cap = os.path.join(runs_root, "captured")
-    imported, skipped = [], []
+    report: dict = {k: [] for k in ("imported", "refreshed", "differs", "replaced", "skipped")}
+    rows_in = {r["run_id"]: r for r in verified["index"]}
     with CaptureLock(runs_root):
         os.makedirs(cap, exist_ok=True)
         if os.path.realpath(cap) != os.path.join(os.path.realpath(runs_root), "captured"):
             raise ExchangeError("the lab's captured folder is a link; refusing to write through it")
+        local_rows = _index_rows(os.path.join(cap, "index.jsonl"))
+        rows: list = []
         for run_id, files in sorted(verified["runs"].items()):
-            if os.path.lexists(os.path.join(cap, run_id)):
-                skipped.append(run_id)
+            if not os.path.lexists(os.path.join(cap, run_id)):
+                _write_run(cap, run_id, files)
+                report["imported"].append(run_id)
+                if run_id in rows_in:
+                    rows.append(rows_in[run_id])
+                continue
+            local = read_run_dir(os.path.join(cap, run_id))
+            was_open = (local_rows.get(run_id) or {}).get("open") is True
+            closes = run_id in rows_in and rows_in[run_id].get("open") is not True
+            if local == files:
+                if was_open and closes:
+                    report["refreshed"].append(run_id)
+                    rows.append(_row_for(cap, run_id, rows_in.get(run_id)))
+                else:
+                    report["skipped"].append(run_id)
+                continue
+            if local is not None and _extends(local["ledger.jsonl"], files["ledger.jsonl"]):
+                kind = "refreshed"
+            elif refresh:
+                kind = "replaced"
+            else:
+                report["differs"].append(run_id)
                 continue
             _write_run(cap, run_id, files)
-            imported.append(run_id)
-        rows = [r for r in verified["index"] if r["run_id"] in set(imported)]
+            report[kind].append(run_id)
+            # an extended run without a row in the archive keeps the lab's open mark
+            rows.append(_row_for(cap, run_id, rows_in.get(run_id, local_rows.get(run_id))))
+        rows = [r for r in rows if r is not None]
         if rows:
             _append_index(os.path.join(cap, "index.jsonl"), rows)
-    return {"imported": imported, "skipped": skipped,
-            "sources": sorted(verified["manifest"].get("sources") or [])}
+        written = {r for k in ("imported", "refreshed", "replaced") for r in report[k]}
+        lineage = {rid: v for rid, v in verified["relations"].items() if rid in written}
+        if lineage:
+            from .backfill import _atomic_json, _read_json
+            path_id = os.path.join(cap, "identity.json")
+            local = (_read_json(path_id, {}) or {}).get("relations") or {}
+            _atomic_json(path_id, {"relations": {**local, **lineage}})
+    report["sources"] = sorted(verified["manifest"].get("sources") or [])
+    return report
 
 
 # --- command line ---------------------------------------------------------------------------------
@@ -562,11 +821,14 @@ def import_main(argv: list[str]) -> int:
         description="Read a capture export zip into this lab's captured sessions. Nothing in the zip is run.")
     p.add_argument("archive", metavar="FILE.zip")
     p.add_argument("--lab", default=None, metavar="DIR", help="lab root holding data/runs/")
+    p.add_argument("--refresh", action="store_true",
+                   help="replace a run this lab already has with the archive's copy even when that copy "
+                        "does not simply extend it (by default such a run is kept and reported)")
     args = p.parse_args(argv)
-    return import_path(args.archive, _lab(args))
+    return import_path(args.archive, _lab(args), refresh=args.refresh)
 
 
-def import_path(archive: str, runs_root: str) -> int:
+def import_path(archive: str, runs_root: str, refresh: bool = False) -> int:
     import sys
     from .lock import CaptureLocked
     archive = os.path.abspath(os.path.expanduser(archive))
@@ -574,7 +836,7 @@ def import_path(archive: str, runs_root: str) -> int:
         print(f"no such file: {archive}", file=sys.stderr)
         return 1
     try:
-        report = import_archive(runs_root, archive)
+        report = import_archive(runs_root, archive, refresh=refresh)
     except ExchangeError as e:
         print(f"refused: {e}. Nothing was written.", file=sys.stderr)
         return 2
@@ -583,6 +845,11 @@ def import_path(archive: str, runs_root: str) -> int:
               f"watcher: traceharness capture --pause", file=sys.stderr)
         return 1
     print(f"imported {len(report['imported'])} session(s)"
+          + (f", refreshed {len(report['refreshed'])} that grew" if report["refreshed"] else "")
+          + (f", replaced {len(report['replaced'])} on --refresh" if report["replaced"] else "")
           + (f", skipped {len(report['skipped'])} already in this lab" if report["skipped"] else "")
           + f" into {os.path.join(runs_root, 'captured')}")
+    for run_id in report["differs"]:
+        print(f"kept   {run_id}: differs from the run in this lab; not replaced (--refresh replaces it)",
+              file=sys.stderr)
     return 0

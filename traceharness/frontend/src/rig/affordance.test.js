@@ -45,7 +45,6 @@ describe('controls look like controls at rest', () => {
     expect(bodyOf('.rig .rg-filt[aria-pressed="true"]:hover')).toContain('border-color:var(--rig-sel-mark)')
     expect(bodyOf('.rig .rg-traj-att:not(.on):hover')).toContain('border-color:var(--rig-line3)')
     expect(bodyOf('.rig .rg-traj-att.on:hover')).toContain('border-color:var(--rig-sel-mark)')
-    expect(bodyOf('.rig .rg-ds-next:hover')).toContain('background:var(--rig-row-hover)')
   })
   it('the Home sort headers say they sort before one is chosen; the reading guide steps carry a chevron', () => {
     expect(bodyOf('.rig .rg-home-sort:not(:has(.rg-ico))::after')).toMatch(/content:"↕"/)

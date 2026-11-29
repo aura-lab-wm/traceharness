@@ -3,7 +3,7 @@
    ("Loading findings… reading 16 runs"). */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
-import { renderRig, resetRig, rigFixture } from '../../test/rig-testing'
+import { renderRig, resetRig } from '../../test/rig-testing'
 import { tok3Data, TOK } from '../../test/token-fixture'
 import { Skeleton, waitWords } from './primitives'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
@@ -48,16 +48,6 @@ describe('Skeleton', () => {
 })
 
 describe('the slow waits say what they wait for', () => {
-  it('the Overview findings: their rows keep their places under "Loading findings… reading N runs"', async () => {
-    const data = rigFixture()
-    delete data['/results/mini/metrics']
-    renderRig('#/rig/ds:mini:alpha-1:baseline', { data, fetchImpl: hang() })
-    await act(async () => {})
-    const f = document.querySelector('[data-el="findings"]')
-    expect(f.querySelectorAll('.rg-ds-find-wait')).toHaveLength(3)
-    expect(f.querySelector('.rg-skel-cap').textContent).toBe('Loading findings… reading 16 runs')
-    expect(bareSkeletons()).toEqual([])
-  })
   it('the task page token comparison names the runs it reads', async () => {
     const data = tok3Data()
     for (const k of Object.keys(data)) if (/\/tokens\/task/.test(k) || /tokens\?.*task=/.test(k)) delete data[k]

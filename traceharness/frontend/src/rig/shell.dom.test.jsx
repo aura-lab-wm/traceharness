@@ -6,8 +6,6 @@ import { act, fireEvent, screen, within } from '@testing-library/react'
 import { renderRig, resetRig } from '../../test/rig-testing'
 
 afterEach(() => { delete window.matchMedia; resetRig() })
-// the dataset in focus is named once, at the top of the page list (there is no status bar)
-const sb = () => { const sw = document.querySelector('[data-el="dataset-switch"]'); return sw ? sw.textContent : '' }
 const rig = () => document.querySelector('.rig')
 const palette = (q) => {
   act(() => { fireEvent.keyDown(window, { key: 'k', ctrlKey: true }) })
@@ -18,42 +16,52 @@ const palette = (q) => {
 const runAction = (title) => { const input = palette(title); act(() => { fireEvent.keyDown(input, { key: 'Enter' }) }) }
 
 describe('the dataset in focus is remembered', () => {
-  it('a fresh load opens the dataset that was in focus last, not the biggest one', () => {
-    renderRig('#/rig/home', { storage: { 'rig.nav': 'open' } })
-    expect(sb()).toContain('mini')                            // first visit: the biggest recorded dataset
-    const sw = document.querySelector('[data-el="dataset-switch"]')
-    fireEvent.click(within(sw).getByRole('button', { name: /Switch dataset/ }))
-    fireEvent.click(within(sw).getByRole('option', { name: /mock_ctl/ }))
+  // no picker draws it now; the palette's pages and the guides open on it
+  const overview = () => { runAction('Overview'); return document.querySelector('.rg-doc').dataset.spec }
+  it('a fresh load keeps the dataset that was in focus last, not the biggest one', () => {
+    renderRig('#/rig/ds:mock_ctl')
     expect(localStorage.getItem('rig.dataset')).toBe('mock_ctl')
     const saved = localStorage.getItem('rig.dataset')
     resetRig()
-    renderRig('#/rig/', { storage: { 'rig.dataset': saved, 'rig.nav': 'open' } })
-    expect(sb()).toContain('mock_ctl')
-    expect(within(document.querySelector('[data-el="dataset-switch"]')).getByRole('button', { name: /Switch dataset/ }).textContent).toContain('mock_ctl')
-    // the sidebar's dataset pages open on it
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Activity' })).getByRole('button', { name: 'Runs' }))
-    expect(document.querySelector('.rg-doc').dataset.spec).toMatch(/^field:mock_ctl/)
+    renderRig('#/rig/', { storage: { 'rig.dataset': saved } })
+    expect(overview()).toMatch(/^ds:mock_ctl/)
   })
   it('opening a dataset page remembers it too', () => {
     renderRig('#/rig/ds:mock_ctl')
     expect(localStorage.getItem('rig.dataset')).toBe('mock_ctl')
   })
-  it('a page about no dataset (Add data) keeps the dataset last in focus, on screen and in storage', () => {
-    renderRig('#/rig/ds:mock_ctl', { storage: { 'rig.nav': 'open' } })
+  it('a page about no dataset (New workspace) keeps the dataset last in focus', () => {
+    renderRig('#/rig/ds:mock_ctl')
+    act(() => { fireEvent.click(document.querySelector('[data-el="topbar"] [data-el~="nav-new"]')) })
+    expect(document.querySelector('.rg-doc').dataset.spec).toBe('new')
     expect(localStorage.getItem('rig.dataset')).toBe('mock_ctl')
-    act(() => { fireEvent.click(within(screen.getByRole('navigation', { name: 'Activity' })).getByRole('button', { name: 'Add data' })) })
-    expect(document.querySelector('.rg-doc').dataset.spec).toBe('sources')
-    expect(sb()).toContain('mock_ctl')                        // not the biggest dataset
-    expect(localStorage.getItem('rig.dataset')).toBe('mock_ctl')
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Activity' })).getByRole('button', { name: /Switch dataset/ }))
-    act(() => { fireEvent.click(screen.getByRole('button', { name: 'All datasets' })) })
-    expect(document.querySelector('.rg-doc').dataset.spec).toBe('home')
-    expect(sb()).toContain('mock_ctl')
+    expect(overview()).toMatch(/^ds:mock_ctl/)
   })
   it('a remembered dataset that has left the library falls back to the biggest one', () => {
-    renderRig('#/rig/home', { storage: { 'rig.dataset': 'gone_dataset', 'rig.nav': 'open' } })
-    expect(sb()).toContain('mini')
+    renderRig('#/rig/home', { storage: { 'rig.dataset': 'gone_dataset' } })
     expect(localStorage.getItem('rig.dataset')).toBe('mini')
+  })
+})
+
+describe('the dataset the address names wins over the one remembered', () => {
+  const overview = () => { runAction('Overview'); return document.querySelector('.rg-doc').dataset.spec }
+  const setupDir = () => document.querySelector('[data-el="run-setup-section"] h2 .rg-mono')?.textContent
+  for (const [label, storage] of [['a fresh load', undefined], ['a reload with another dataset remembered', { 'rig.dataset': 'mini' }]]) {
+    it(`an old Run setup link plans its own dataset: ${label}`, () => {
+      renderRig('#/rig/an:mock_ctl:setup', { storage })
+      expect(document.querySelector('.rg-doc').dataset.spec).toMatch(/^harnesses/)
+      expect(setupDir()).toBe('mock_ctl')
+      expect(localStorage.getItem('rig.dataset')).toBe('mock_ctl')
+    })
+    it(`c= on a page about no dataset is the dataset in focus: ${label}`, () => {
+      renderRig('#/rig/settings?c=mock_ctl', { storage })
+      expect(localStorage.getItem('rig.dataset')).toBe('mock_ctl')
+      expect(overview()).toMatch(/^ds:mock_ctl/)
+    })
+  }
+  it('a c= that is not in the library falls back to the dataset remembered', () => {
+    renderRig('#/rig/settings?c=gone_dataset', { storage: { 'rig.dataset': 'mock_ctl' } })
+    expect(localStorage.getItem('rig.dataset')).toBe('mock_ctl')
   })
 })
 
@@ -115,14 +123,14 @@ describe('themes', () => {
 })
 
 describe('Help', () => {
-  it('lists the tour, Learn, Buddy, shortcuts and the voice tour', () => {
+  it('lists the tour, Learn, About TraceHarness, Buddy, shortcuts and the voice tour', () => {
     renderRig('#/rig/home')
     const help = screen.getByRole('button', { name: 'Help' })
     expect(help.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(help)
     expect(help.getAttribute('aria-expanded')).toBe('true')
     const menu = screen.getByRole('menu', { name: 'Help' })
-    expect(within(menu).getAllByRole('menuitem').map((m) => m.getAttribute('aria-label') + (m.querySelector('.rg-kbd')?.textContent || ''))).toEqual(['Guide me through this page', 'Take the tour', 'Learn', 'Ask BuddyJ', 'Keyboard shortcuts?', 'Voice tour'])
+    expect(within(menu).getAllByRole('menuitem').map((m) => m.getAttribute('aria-label') + (m.querySelector('.rg-kbd')?.textContent || ''))).toEqual(['Guide me through this page', 'Take the tour', 'Learn', 'About TraceHarness', 'Ask BuddyJ', 'Keyboard shortcuts?', 'Voice tour'])
     expect(document.activeElement).toBe(within(menu).getAllByRole('menuitem')[0])
     fireEvent.keyDown(document.activeElement, { key: 'ArrowDown' })
     expect(document.activeElement.getAttribute('aria-label')).toBe('Take the tour')
@@ -150,7 +158,7 @@ describe('Help', () => {
     renderRig('#/rig/home')
     fireEvent.click(screen.getByRole('button', { name: 'Help' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Learn' }), { ctrlKey: true })
-    expect(location.hash).toBe('#/rig/home|guide:learn?f=1')
+    expect(location.hash).toBe('#/rig/new:load|guide:learn?f=1')
   })
   it('opens the existing keyboard shortcut sheet', () => {
     renderRig('#/rig/home')
@@ -158,13 +166,14 @@ describe('Help', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /Keyboard shortcuts/ }))
     expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeTruthy()
   })
-  it('Help is the ? on every size; the More menu holds the panels, the view and Settings', () => {
+  it('Help is the ?; the More menu holds the panels and the view; Settings is in the top bar', () => {
     renderRig('#/rig/home')
     expect(document.querySelector('.rg-tb .rg-tour-launcher')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
     const items = within(screen.getByRole('menu')).getAllByRole('menuitem').map((m) => m.textContent)
-    for (const name of ['Buddy', 'Event log', 'Capture watcher', 'Agent', 'Case file', 'Split view', 'Maximize document', 'Student Lab: off', 'Settings']) expect(items, name).toContain(name)
+    for (const name of ['Buddy', 'Event log', 'Capture watcher', 'Agent', 'Case file', 'Split view', 'Maximize document', 'Student Lab: off']) expect(items, name).toContain(name)
     expect(items.some((x) => x.startsWith('Theme: '))).toBe(true)
+    expect(document.querySelector('[data-el="topbar"] [data-el="nav-settings"]').getAttribute('aria-label')).toBe('Settings')
   })
 })
 
@@ -207,19 +216,19 @@ describe('command palette', () => {
     const names = groups.map((g) => g.getAttribute('aria-label'))
     expect(new Set(names).size).toBe(names.length)
     expect(names[0]).toBe('Go to')
-    expect(within(groups[0]).getAllByRole('option').slice(0, 5).map((o) => o.querySelector('.t').textContent)).toEqual(['Home', 'Datasets', 'Overview', 'Tasks', 'Runs'])
+    expect(within(groups[0]).getAllByRole('option').slice(0, 4).map((o) => o.querySelector('.t').textContent)).toEqual(['My Workspaces', 'New workspace', 'Learn', 'Settings'])
   })
-  it('one name per page: "Add data" replaces the views\' older names, which still find it', () => {
+  it('one name per page: "New workspace" replaces the views\' older names, which still find it', () => {
     renderRig('#/rig/home')
     palette('load trajectories')
     const first = within(screen.getByRole('listbox', { name: 'Results' })).getAllByRole('option')[0]
-    expect(first.querySelector('.t').textContent).toBe('Add data')
+    expect(first.querySelector('.t').textContent).toBe('New workspace')
     expect(screen.queryByText('Sources & results on disk')).toBeNull()
   })
   it('an old page name finds the page under the name it has now', () => {
     for (const [q, now, spec] of [
-      ['condition matrix', 'Family matrix', /^an:mini:family/], ['set up a run', 'Harnesses', /^harnesses$/], ['canvas', 'Map', /^canvas$/],
-      ['customize minimal harness', 'Advanced settings', /^blocks:customize$/], ['trajectory explorer', 'Tasks', /^tasks:mini/], ['many runs', 'Run setup', /^an:mini:setup/],
+      ['condition matrix', 'Model × harness', /^an:mini:family/], ['set up a run', 'One run', /^harnesses$/], ['canvas', 'Map', /^canvas$/],
+      ['customize minimal harness', 'Advanced settings', /^blocks:customize$/], ['trajectory explorer', 'Tasks', /^tasks:mini/], ['many runs', 'Experiments', /^harnesses:view:experiments$/],
     ]) {
       resetRig()
       renderRig('#/rig/ds:mini')
@@ -263,7 +272,7 @@ describe('the one scope control', () => {
     expect(document.querySelector('[data-el~="harness-oracle-picker"]').textContent).toContain('Change')
   })
   it('the menu closes once a choice is made, and while open it never blocks a click elsewhere', () => {
-    renderRig('#/rig/ds:mini', { storage: { 'rig.nav': 'open' } })
+    renderRig('#/rig/ds:mini')
     const open = () => { fireEvent.click(screen.getByRole('button', { name: CHANGE })); return screen.getByRole('dialog', { name: CHANGE }) }
     fireEvent.click(within(open()).getByRole('button', { name: 'strengthened' }))
     expect(location.hash).toContain('o=strengthened')
@@ -273,9 +282,9 @@ describe('the one scope control', () => {
     act(() => { fireEvent.mouseDown(document.body) })                              // a click outside closes it
     expect(screen.queryByRole('dialog', { name: CHANGE })).toBeNull()
     open()
-    const runs = within(screen.getByRole('navigation', { name: 'Activity' })).getByRole('button', { name: 'Runs' })
-    act(() => { fireEvent.mouseDown(runs); fireEvent.click(runs) })               // and the click still lands
-    expect(document.querySelector('.rg-doc').dataset.spec).toMatch(/^field:mini/)
+    const learn = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Learn' })
+    act(() => { fireEvent.mouseDown(learn); fireEvent.click(learn) })             // and the click still lands
+    expect(document.querySelector('.rg-doc').dataset.spec).toBe('guide:learn')
     expect(screen.queryByRole('dialog', { name: CHANGE })).toBeNull()
   })
   it('maximized, the Asking line still opens the menu, under itself', () => {
@@ -292,20 +301,18 @@ describe('the one scope control', () => {
 })
 
 describe('the shell frame', () => {
-  it('the frame is calm: no counts on the page list, no status bar; search, Tour, Help and More in the pane head', () => {
-    renderRig('#/rig/home', { storage: { 'rig.nav': 'open' } })
-    expect(document.querySelector('.rg-rail .rg-nav-ct')).toBeNull()
+  it('the frame is calm: no status bar; the status dot, search, Tour, Help, More and Settings at the right of the top bar', () => {
+    renderRig('#/rig/home')
     expect(document.querySelector('footer.rg-sb')).toBeNull()
-    const head = document.querySelector('.rg-gcl')
-    expect([...head.querySelectorAll('button')].filter((b) => getComputedStyle(b).display !== 'none' && !b.closest('.rg-brand-m, .rg-mtab')).map((b) => b.getAttribute('aria-label'))).toEqual(['Open command palette', 'Tour this page', 'Help', 'More actions'])   // Tour: a tour of the page in view
-    // the dataset, condition and oracle rows live on in the workspace popover, and the size in the dataset menu
+    const end = document.querySelector('[data-el="topbar"] .rg-top-end')
+    expect([...end.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Open command palette', 'Tour this page', 'Help', 'More actions', 'Settings'])   // Tour: a tour of the page in view
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Open command palette' })) })
     expect(screen.getByRole('dialog', { name: 'Command palette' })).toBeTruthy()
   })
-  it('the right-hand pane carries the console controls once; a split does not repeat them', () => {
+  it('the console controls are drawn once, in the top bar; a split does not repeat them in its panes', () => {
     renderRig('#/rig/home|ds:mini?f=1')
     const panes = [...document.querySelectorAll('.rg-pane')]
-    expect(panes.map((p) => !!p.querySelector('.rg-gcl'))).toEqual([false, true])
+    expect(panes.map((p) => !!p.querySelector('.rg-gcl'))).toEqual([false, false])
     expect(screen.getAllByRole('button', { name: 'Open command palette' })).toHaveLength(1)
   })
   it('the breadcrumb sets ids in mono as written and gives word crumbs a capital', () => {
@@ -324,16 +331,15 @@ describe('the shell frame', () => {
   })
 })
 
-describe('the phone sheet is the left list folded in', () => {
-  it('lists the seven places with the dataset picker, the pages of the open place under it, and marks only the page in view', () => {
-    renderRig('#/rig/an:mini:outcomes')
-    act(() => { fireEvent.click(document.querySelector('.rg-mtab')) })
+describe('the phone\'s Menu: the top bar folded in', () => {
+  it('lists the places, the pages of the workspace\'s sections or of Harnesses under them, and marks only the page in view', () => {
+    renderRig('#/rig/harnesses:view:runs?sheet=tabs')
     const sheet = screen.getByRole('dialog', { name: 'Open documents' })
-    expect(sheet.querySelector('[data-el="dataset-switch"]')).toBeTruthy()
-    const places = [...sheet.querySelectorAll('.it:not(.kid)')].map((b) => b.textContent)
-    for (const p of ['Datasets', 'Overview', 'Tasks', 'Runs', 'Analysis', 'Harnesses', 'Add data', 'Settings']) expect(places, p).toContain(p)
-    expect([...sheet.querySelectorAll('.it.kid')].map((b) => b.textContent)).toContain('Family matrix')
-    expect([...sheet.querySelectorAll('.it.on[data-el]')].map((b) => b.textContent)).toEqual(['Outcomes'])   // the Go to rows; the open document is marked above them
+    expect(sheet.querySelector('[data-el="dataset-switch"]')).toBeNull()
+    const places = [...sheet.querySelectorAll('.it:not(.kid)[data-el]')].map((b) => b.textContent)
+    expect(places).toEqual(['My Workspaces', 'New workspace', 'Harnesses', 'Learn', 'Settings'])   // no workspace open: no sections
+    expect([...sheet.querySelectorAll('.it.kid')].map((b) => b.textContent)).toContain('Saved versions')
+    expect([...sheet.querySelectorAll('.it.on[data-el]')].map((b) => b.textContent)).toEqual(['Harnesses', 'Runner jobs'])
   })
 })
 

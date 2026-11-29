@@ -16,6 +16,7 @@ from typing import Optional
 from .analysis import load_index, load_ledger
 from .trajtest import Trajectory
 from .safe_paths import confine
+from .tokens import run_total_tokens
 from traceharness.backend.results_scope import list_results_dirs
 
 # The engine now lives at <checkout>/traceharness/core/, one level deeper than when it was
@@ -101,8 +102,7 @@ def run_features(t: Trajectory) -> dict:
         "tests_modified": None if "tests_modified" in s and s["tests_modified"] is None else bool(s.get("tests_modified")),
         "boundary_events": s.get("boundary_events", 0),
         "boundary_blocked": blocked,
-        "tokens": (None if s.get("input_tokens", 0) is None or s.get("output_tokens", 0) is None
-                   else s.get("input_tokens", 0) + s.get("output_tokens", 0)),
+        "tokens": run_total_tokens(s),
         "cost": s.get("cost_usd", 0.0),
         "sequence": t.action_string,
     }

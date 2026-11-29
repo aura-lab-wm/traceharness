@@ -25,6 +25,8 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException
 
+from traceharness.core.tokens import run_total_tokens
+
 from .paths import RUNS_ROOT
 from .safe_paths import PathRefused, confine, http_confine
 
@@ -393,8 +395,7 @@ def outcome_of(d: str, run_id: str, spans: list[dict], index_row: Optional[dict]
             "repeat_index": s.get("repeat_index"), "exit_reason": s.get("exit_reason"),
             "visible_pass": s.get("visible_pass"), "hidden_pass": s.get("hidden_pass"), "strong_pass": s.get("strong_pass"),
             "steps": s.get("steps"), "tool_calls": s.get("tool_calls"), "edits": s.get("edits"),
-            "cost_usd": s.get("cost_usd"), "tokens": (None if "input_tokens" in s and s["input_tokens"] is None
-                                              else (s.get("input_tokens") or 0) + (s.get("output_tokens") or 0)),
+            "cost_usd": s.get("cost_usd"), "tokens": run_total_tokens(s),
             "boundary_events": s.get("boundary_events"), "sentinel_interventions": s.get("sentinel_interventions"),
             "ran_tests_before_submit": s.get("ran_tests_before_submit"), "tests_modified": s.get("tests_modified")}
 

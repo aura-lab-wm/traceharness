@@ -1,6 +1,7 @@
 import { Component, useEffect } from 'react'
 import RigApp from './rig/RigApp'
 import { isRigHash, makeSpec } from './rig/route'
+import { IS_STATIC } from './api'
 
 /* One UI. TraceHarness serves the Rig workbench and nothing else.
 
@@ -28,7 +29,8 @@ export function legacyToRig(hash) {
   const model = params.get('model'), harness = params.get('harness'), dataset = params.get('dataset')
   const rig = (spec) => '#/rig/' + spec
   switch (a) {
-    case undefined: case 'home': case 'studies': case 'new':
+    case undefined: return START_HASH   // #/ names no page, as the empty address
+    case 'home': case 'studies': case 'new':
       return rig('home')
     case 'workspace': case 'designs':
       return dataset ? rig(makeSpec('ds', dataset, model, harness)) : rig('home')
@@ -56,9 +58,9 @@ export function legacyToRig(hash) {
   }
 }
 
-/** The app opened with nothing in its address (what `python -m traceharness` opens) starts on Home. An old
- *  link, #/ included, keeps its own page (legacyToRig). */
-export const START_HASH = '#/rig/start'
+/** The app opened with nothing in its address (what `python -m traceharness` opens) starts on My Workspaces (a
+ *  read-only snapshot keeps none: About TraceHarness there). An old link, #/ included, keeps its own page (legacyToRig). */
+export const START_HASH = IS_STATIC ? '#/rig/start' : '#/rig/workspaces'
 function normalise() {
   if (typeof location === 'undefined' || isRigHash(location.hash)) return false
   const next = location.hash === '' || location.hash === '#' ? START_HASH : legacyToRig(location.hash)

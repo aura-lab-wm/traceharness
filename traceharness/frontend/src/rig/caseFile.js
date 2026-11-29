@@ -18,6 +18,10 @@
          clearCase() · pinId(kind, ...parts) · caseMarkdown(items, meta) · downloadText(name, text, type)
    Persisted to localStorage 'rig.case' inside try/catch: blocked storage keeps the case file
    for this visit only (storageOk() tells the UI so) and never throws.
+   With a saved workspace in focus the list is that workspace's pins: bindCase(items, onChange) swaps
+   them in and hands every change to the workspace instead of 'rig.case'; unbindCase() goes back to
+   the browser's list, which globalItems() can still read while bound (old pins move into a new
+   workspace of their dataset).
    ==================================================================================== */
 import { useSyncExternalStore } from 'react'
 
@@ -25,6 +29,7 @@ const KEY = 'rig.case'
 const listeners = new Set()
 let items = read()
 let ok = true
+let bound = null   // the workspace's onChange while one is in focus
 
 function read() {
   try {
@@ -36,7 +41,16 @@ function read() {
 function write() {
   try { window.localStorage.setItem(KEY, JSON.stringify(items)); ok = true } catch { ok = false }
 }
-function set(next) { items = next; write(); const pending = [...listeners]; for (const l of pending) l() }
+const tell = () => { const pending = [...listeners]; for (const l of pending) l() }
+function set(next) { items = next; if (bound) bound(next); else write(); tell() }
+const clean = (list) => (Array.isArray(list) ? list.filter((x) => x && typeof x.id === 'string') : [])
+
+/** Show and edit a workspace's pins; every change goes to `onChange(items)`. */
+export function bindCase(list, onChange) { bound = typeof onChange === 'function' ? onChange : () => {}; items = clean(list); tell() }
+/** Back to the browser's own list ('rig.case'). */
+export function unbindCase() { if (!bound) return; bound = null; items = read(); tell() }
+/** The browser's own list, whatever is in focus. */
+export const globalItems = () => (bound ? read() : items)
 
 export const storageOk = () => ok
 export const getItems = () => items
@@ -52,7 +66,7 @@ export function togglePin(item) { if (isPinned(item.id)) unpin(item.id); else pi
 export function setNote(id, note) { set(items.map((x) => (x.id === id ? { ...x, note } : x))) }
 export function clearCase() { set([]) }
 /** Tests: reload from storage (after localStorage was changed underneath). */
-export function reloadCase() { items = read(); const pending = [...listeners]; for (const l of pending) l() }
+export function reloadCase() { bound = null; items = read(); tell() }
 
 const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l) }
 export function useCaseFile() { return useSyncExternalStore(subscribe, getItems, getItems) }

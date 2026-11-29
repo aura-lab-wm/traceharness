@@ -114,6 +114,9 @@ def _add_import_args(p: argparse.ArgumentParser) -> argparse.ArgumentParser:
                         "(default: imported_<source>_<path slug>)")
     p.add_argument("--lab", default=None, metavar="DIR",
                    help="lab root to import into (default: the same one `traceharness serve` uses)")
+    p.add_argument("--refresh", action="store_true",
+                   help="capture export zips only: replace a session this lab already has even when the "
+                        "zip's copy does not simply extend it")
     return p
 
 
@@ -163,7 +166,7 @@ def import_cli(argv: list[str]) -> int:
 
     from traceharness.capture import exchange                    # noqa: E402
     if not args.detect and not args.source and os.path.isfile(path) and exchange.is_export_archive(path):
-        return exchange.import_path(path, paths.RUNS_ROOT)       # a capture export, not a foreign trace
+        return exchange.import_path(path, paths.RUNS_ROOT, refresh=args.refresh)   # a capture export
 
     if args.source and args.source not in known:
         print(f"unknown adapter {args.source!r}", file=sys.stderr)

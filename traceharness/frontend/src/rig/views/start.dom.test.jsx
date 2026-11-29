@@ -30,32 +30,36 @@ function manyDatasets(n) {
   return f
 }
 
-describe('Home', () => {
-  it('opens at #/rig/start, says what TraceHarness is for, and is the first row of the left list', () => {
-    renderRig('#/rig/start', { storage: { 'rig.nav': 'open' } })
-    expect(screen.getByRole('heading', { level: 1, name: 'Home' })).toBeTruthy()
+describe('About TraceHarness (the old Home)', () => {
+  it('opens at #/rig/start, says what TraceHarness is for, and lives in Help: the first place of the top bar is My Workspaces', () => {
+    renderRig('#/rig/start')
+    expect(screen.getByRole('heading', { level: 1, name: 'About TraceHarness' })).toBeTruthy()
     expect(el('start-what').textContent).toMatch(/^TraceHarness is for /)
-    const rows = [...document.querySelectorAll('.rg-rail .rg-nav-sec > .rg-nav-row > .rg-nav-it')]
-    expect(rows[0].textContent).toBe('HomeHome')   // label and its tooltip
-    expect(rows[0].getAttribute('data-el')).toBe('nav-start')
-    // you are here: the row is marked and inert
-    expect(rows[0].getAttribute('aria-current')).toBe('page')
-    click(rows[0])
-    expect(location.hash).toBe('#/rig/start')
-    expect(document.title).toBe('Home · TraceHarness')
+    const rows = [...document.querySelectorAll('[data-el="topbar"] nav .rg-nav-it')]
+    expect(rows[0].textContent).toBe('My Workspaces')
+    expect(rows[0].getAttribute('data-el')).toBe('nav-workspaces')
+    expect(screen.getByRole('button', { name: 'Help' }).getAttribute('aria-current')).toBe('page')
+    expect(document.title).toBe('About TraceHarness · TraceHarness')
+    // Help opens it from any page
+    resetRig()
+    renderRig('#/rig/ds:mini')
+    click(screen.getByRole('button', { name: 'Help' }))
+    click(screen.getByRole('menuitem', { name: 'About TraceHarness' }))
+    expect(document.querySelector('.rg-doc').dataset.spec).toBe('start')
   })
-  it('the app opened with nothing in the address opens Home; #/ and #/rig/home are still Datasets', async () => {
+  it('the app opened with nothing in the address opens My Workspaces; #/rig/home opens the one dataset list', async () => {
     renderRig('/', { Root: App })   // the address with no fragment at all, as the server opens it
-    expect(location.hash).toBe('#/rig/start')
-    expect(await screen.findByRole('heading', { name: 'Home', level: 1 })).toBeTruthy()
+    expect(location.hash).toBe('#/rig/workspaces')
+    expect(document.querySelector('.rg-doc').dataset.spec).toBe('workspaces')
     resetRig()
     renderRig('#/rig/home')
-    expect(screen.getByRole('heading', { name: 'Datasets', level: 1 })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'New workspace', level: 1 })).toBeTruthy()
+    expect(document.querySelector('[data-el="dataset-list"]')).toBeTruthy()
   })
-  it('closing the last tab opens Home', () => {
+  it('closing the last tab opens My Workspaces', () => {
     renderRig('#/rig/ds:mini')
     act(() => { fireEvent.keyDown(window, { key: 'w', altKey: true }) })
-    expect(location.hash).toBe('#/rig/start')
+    expect(location.hash).toBe('#/rig/workspaces')
   })
   it('the search opens ⌘K, and its three questions open their answer pages on the dataset in focus', () => {
     renderRig('#/rig/start')
@@ -77,7 +81,7 @@ describe('Home', () => {
     expect(links.map(specOf)).toEqual(['home', 'home:sort.runs', 'home:sort.tasks', 'home:sort.models', 'home:sort.harnesses'])
     expect(line.textContent).toMatch(/on this machine$/)
     click(links[1])
-    expect(location.hash).toBe('#/rig/start+!home:sort.runs')
+    expect(location.hash).toBe('#/rig/start+!new:load:sort.runs')
     expect(home().querySelector('[aria-sort="descending"]').textContent).toBe('Runs')
   })
   it('a model or harness counted once, whatever its provider prefix or the datasets it is in', () => {
@@ -217,12 +221,14 @@ describe('Home: the hero band', () => {
     const facts = el('start-facts')
     expect([...facts.querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['Dataset', 'Models', 'Harnesses', 'Tasks · runs', 'Pass rate', 'Graded by'])
     const links = [...facts.querySelectorAll('a')].filter((a) => a.dataset.spec)
-    expect(links.map(specOf)).toEqual(['ds:mini', 'an:mini:family', 'an:mini:delta', 'tasks:mini', 'field:mini', 'q:mini:grader'])
-    expect(el('start-fact-models').getAttribute('aria-label')).toBe('2 models: alpha-1, beta-2. Opens the Family matrix')
+    expect(links.map(specOf)).toEqual(['ds:mini', 'an:mini:family', 'an:mini:delta', 'tasks:mini', 'field:mini', 'an:mini:outcomes', 'q:mini:grader'])
+    expect(el('start-fact-models').getAttribute('aria-label')).toBe('2 models: alpha-1, beta-2. Opens Model × harness')
     expect([...el('start-fact-models').querySelectorAll('[data-name]')].map((d) => d.dataset.name)).toEqual(['acme/alpha-1', 'acme/beta-2'])
     expect(el('start-fact-tasks').textContent).toBe('2 tasks')
     expect(el('start-fact-runs').textContent).toBe('16 runs')
-    expect(facts.textContent).toContain('73.3%')
+    // the pass rate is Results' number: a link to it, not a copy
+    expect(facts.textContent).not.toContain('73.3%')
+    expect(el('start-fact-pass').textContent).toBe('in Results › Outcomes')
     expect(el('start-fact-grader').textContent).toBe('the hidden oracle')
   })
   it('a dataset with no grade says so, with no link to its grader', () => {
@@ -304,7 +310,7 @@ describe('Home: you are here', () => {
     expect(sq[1].getAttribute('aria-label')).toBe(`Article ${ARTICLES[1].number}, ${ARTICLES[1].title}: next to read`)
     expect(sq.map((a) => a.textContent)).toEqual(ARTICLES.map((a) => String(a.number)))
   })
-  it('the panel is dark; with no history it holds Learn alone', () => {
+  it('the panel sits on the board; with no history it holds Learn alone', () => {
     renderRig('#/rig/start')
     expect(el('start-you-are-here').classList.contains('rg-start-band')).toBe(true)
     expect(el('start-you-are-here').classList.contains('solo')).toBe(true)
@@ -342,20 +348,18 @@ describe('Home: cards, the closing band and the footer', () => {
 
 describe('Home: the look\'s rules', () => {
   const css = (f) => readFileSync(join(__dirname, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-  it('the small labels are mono small capitals on the caps tracking token; no text is set upper-case', () => {
+  it('the small labels are plain words in the word face: no capitals, no small capitals, no tracking', () => {
     const c = css('start.css')
-    expect(c).not.toMatch(/text-transform/)
-    expect((c.match(/\.rig \.rg-start-kick\{([^}]*)\}/) || [])[1]).toMatch(/var\(--rig-mono\);font-variant-caps:all-small-caps;letter-spacing:var\(--rig-track-caps\)/)
+    expect(c).not.toMatch(/text-transform|font-variant-caps|--rig-track-caps/)
+    expect((c.match(/\.rig \.rg-start-kick\{([^}]*)\}/) || [])[1]).toMatch(/font:var\(--rig-fw-semi\) var\(--rig-fs-xs\)\/var\(--rig-lead-xs\) var\(--rig-sans\)/)
   })
-  it('inside a dark band every theme token is Graphite\'s, and the colours rig.css derives are derived again, the same', () => {
+  it('a band is the board: its dot grid on the board colour, the theme\'s own tokens (none swapped), no dots in High contrast', () => {
     const c = css('start.css')
-    const rig = readFileSync(join(__dirname, '..', 'rig.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
     const band = (c.match(/\.rig \.rg-start-band\{([^}]*)\}/) || [])[1] || ''
-    for (const n of ['text', 'dim', 'mute', 'panel', 'panel2', 'line', 'line2', 'line3', 'sel', 'sel-ink', 'sky', 'qty', 'ph-edit']) expect(band).toContain(`--rig-${n}:var(--rig-${n}-d);`)
-    const derived = [...rig.matchAll(/--rig-(em|eh)-\d+:var\(--rig-[\w-]+\);/g)].map((m) => m[0])
-    expect(derived.length).toBe(17)
-    for (const d of derived) expect(band).toContain(d)
-    expect(band).toContain('--rig-focus-ring:2px solid var(--rig-sel);')
+    expect(band).toContain('background-color:var(--rig-board)')
+    expect(band).toContain('background-image:radial-gradient(circle at 1px 1px,var(--rig-board-dot) 1px,transparent 1.6px)')
+    expect(band).not.toMatch(/--rig-(text|panel|sel|sky|line)[\w-]*:/)
+    expect(c).toContain('.rig:is([data-rig-theme="contrast"],[data-rig-theme="contrast-light"]) .rg-start-band{background-image:none}')
   })
   it('laptop widths: the page name and the logo\'s period beside it share one baseline', () => {
     expect((css('start.css').match(/\.rig \.rg-start-pill\{([^}]*)\}/) || [])[1]).toMatch(/display:inline-flex;align-items:baseline/)
@@ -364,8 +368,9 @@ describe('Home: the look\'s rules', () => {
     expect((css('start.css').match(/\.rig \.rg-start-ds \.desc\{([^}]*)\}/) || [])[1]).not.toMatch(/line-clamp|overflow|ellipsis/)
     expect((css('start-run.css').match(/\.rig \.rg-start-runr \.big b\{([^}]*)\}/) || [])[1]).toMatch(/display:inline-block;font:var\(--rig-fw-bold\) var\(--rig-fs-xl\)\/var\(--rig-lead-xl\)/)
   })
-  it('in Graphite a band is deeper than the page and edged with a line', () => {
-    expect(css('start.css')).toContain('.rig[data-rig-theme="dark"] .rg-start-band{--rig-band:color-mix(in srgb,var(--rig-bg-d) 45%,var(--rig-bg-hc));border-color:var(--rig-line)}')
+  it('what is raised on a band is a paper card that lifts: the facts in focus', () => {
+    expect((css('start.css').match(/\.rig \.rg-start-facts\{([^}]*)\}/) || [])[1]).toMatch(/background:var\(--rig-band-raise\);box-shadow:var\(--rig-card-shadow\)/)
+    expect(css('start.css')).toContain('--rig-band-raise:var(--rig-panel)')
   })
   it('the band of the run fills in once on the figure\'s timing tokens, and its calls step back on a token', () => {
     const c = css('start-run.css')

@@ -160,7 +160,7 @@
    "credit": "TraceHarness bundled data (AURA lab, William & Mary)."
   },
   "open": [
-   "Click the dataset name at the top of the left list and choose study_v04.",
+   "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
    "Click Analysis, then Family matrix, and read all 27 cells.",
    "Click Analysis, then Experiment, and read the ANOVA table of sums of squares."
   ],
@@ -180,7 +180,7 @@
  },
  "try_it": {
   "clicks": [
-   "Click the dataset name at the top of the left list and choose study_v04.",
+   "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
    "Click Analysis, then Experiment.",
    "Read the share column of the ANOVA table, then its SS column."
   ],

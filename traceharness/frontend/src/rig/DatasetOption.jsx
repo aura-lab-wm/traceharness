@@ -9,16 +9,25 @@
    <DatasetSelect label value datasets onChange hideLabel?/>   a searchable dataset select (HarnessPicker) whose options
                           are DatasetOptions grouped by kind; Find matches the folder and the description too. */
 import { fmt } from './data'
-import { KINDS, datasetName, datasetFacts, groupDatasets, shortDate } from './datasetInfo'
+import { KINDS, HOW, howOf, kindNote, datasetName, datasetFacts, groupDatasets, shortDate } from './datasetInfo'
 import { RateWithCI } from './RateWithCI'
 import { HarnessPicker } from './harnessPicker'
 import { BrandMarks, SourceName } from './brand/BrandMark'
+import { KindIcon } from './DatasetBadge'
 
 const cx = (...a) => a.filter(Boolean).join(' ')
 
-export function KindBadge({ kind, el }) {
+/** The kind alone: the ink half of the dataset badge (DatasetBadge.jsx); `short` says it in one word. */
+export function KindBadge({ kind, el, short = false, className }) {
   const k = KINDS[kind] || KINDS.recorded
-  return <span className="rg-tag dash rg-kind" data-el={el} data-kind={kind}><span className={`rg-kdot rg-kdot-${k.dot}`} aria-hidden="true" />{k.label}</span>
+  return <span className={cx('rg-dsb solo rg-kind', className)} data-el={el} data-kind={kind}><span className="rg-dsb-how"><KindIcon kind={kind} />{short ? k.short : k.label}</span></span>
+}
+
+/** How a dataset's data got here, as every badge says it (Recorded, Imported, Captured), with what its kind adds
+ *  (Public, Demo, Mock) beside it in quieter words. */
+export function DatasetKind({ row, el, className }) {
+  const note = kindNote(row)
+  return <span className="rg-kindw"><KindBadge kind={howOf(row)} el={el} short className={className} />{note && <span className="rg-kind-note" data-el="dataset-kind-note">{note}</span>}</span>
 }
 
 /** The rate cell of an option: the rate with its interval, or "not graded". */
@@ -33,7 +42,7 @@ export function DatasetOption({ row, className, badge = true }) {
   const date = shortDate(row.updated)
   return (
     <span className={cx('rg-dso', className)}>
-      <span className="rg-dso-h"><b className="rg-dso-n">{name}</b>{badge && <KindBadge kind={row.origin} />}</span>
+      <span className="rg-dso-h"><b className="rg-dso-n">{name}</b>{badge ? <DatasetKind row={row} /> : kindNote(row) && <span className="rg-kind-note" data-el="dataset-kind-note">{kindNote(row)}</span>}</span>
       {name !== row.name && <span className="rg-dso-f rg-mono">{row.name}</span>}
       <SourceName source={row.source} />
       <span className={cx('rg-dso-s', !row.summary && 'none')}>{row.summary || 'no description yet'}</span>
@@ -60,14 +69,15 @@ function sourceLines(row) {
 
 export function DatasetCard({ row }) {
   const k = KINDS[row.origin] || KINDS.recorded
+  const how = HOW[howOf(row)]
   const lines = sourceLines(row)
   return (
     <span className="rg-dsc">
-      <span className="rg-dso-h"><b className="rg-dso-n">{datasetName(row)}</b><KindBadge kind={row.origin} /></span>
+      <span className="rg-dso-h"><b className="rg-dso-n">{datasetName(row)}</b><DatasetKind row={row} /></span>
       <span className="rg-dso-f rg-mono">data/runs/{row.name}</span>
       <span className="rg-dsc-d">{row.description || row.summary || 'No description yet: no file in this folder says what it is.'}</span>
       {lines.length > 0 && <span className="rg-dsc-src">{lines.map(([label, v]) => <span key={label}><span className="rg-mute">{label}</span> {v}</span>)}</span>}
-      <span className="rg-dsc-k">{k.what}</span>
+      <span className="rg-dsc-k">{how.what}{kindNote(row) ? ` ${k.what}` : ''}</span>
       <span className="rg-dso-m">{datasetFacts(row).join(' · ')} · <Rate row={row} />{row.pass_rate != null && row.graded != null && <> of {fmt.int(row.graded)} graded</>}</span>
     </span>
   )

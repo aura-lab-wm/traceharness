@@ -7,15 +7,18 @@
 .rg-q-stack{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 var(--rig-s5)}
 @container (max-width:900px){.rg-q-stack{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (max-width:640px){.rg-q-stack{grid-template-columns:minmax(0,1fr)}}
-.rg-q-stack li{display:flex;min-width:0}
+.rg-q-stack li{display:flex;flex-direction:column;min-width:0}
+/* the Results page an answer's number comes from, under its card */
+.rg-q-stack .rg-q-owner{margin:0;padding:0 var(--rig-s3) var(--rig-s3) calc(var(--rig-s5) + var(--rig-s2) + var(--rig-s2))}
 /* the question and its number first; the answer sentence behind the switch above the list */
 .rg-q-stack.brief .qa{display:none}
 .rg-q-tog{display:flex;justify-content:flex-end;margin:0 0 var(--rig-s2)}
 /* Cards on one row share their three tracks (question · figure · sentence), so a question that wraps
    to two lines does not push its figure below its neighbours'. */
 @supports (grid-template-rows:subgrid){
-  .rg-q-stack li{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:var(--rig-s2)}
-  .rg-q-stack li>.rg-q-card{grid-row:1 / -1;grid-template-rows:subgrid}
+  .rg-q-stack li{display:grid;grid-row:span 4;grid-template-rows:subgrid;row-gap:var(--rig-s2)}
+  .rg-q-stack li>.rg-q-card{grid-row:1 / 4;grid-template-rows:subgrid}
+  .rg-q-stack li>.rg-q-owner{grid-row:4}
 }
 /* a question is a block under a hairline, not a boxed card */
 .rg-q-card{display:grid;grid-template-columns:var(--rig-s5) minmax(0,1fr);grid-template-areas:"n qq" "n qv" "n qa";gap:6px var(--rig-s2);align-content:start;width:100%;min-width:0;padding:var(--rig-s3) var(--rig-s3) var(--rig-s4) var(--rig-s2);border-radius:var(--rig-r-sm);border:0;border-top:1px solid var(--rig-line);border-radius:0;background:none;text-align:left;color:var(--rig-text);cursor:pointer}

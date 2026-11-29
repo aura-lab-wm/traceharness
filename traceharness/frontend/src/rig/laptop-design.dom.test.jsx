@@ -60,6 +60,37 @@ describe('the Datasets list on a laptop', () => {
   })
 })
 
+describe('the Datasets list on a wide screen (1920 px and up)', () => {
+  const css = read('views/home.css').replace(/\/\*[\s\S]*?\*\//g, '')
+  it('names every harness, each model with its runs and the first task names', () => {
+    const data = rigFixture()
+    const mini = data['/overview'].results[0]
+    mini.harnesses = ['baseline', 'terse', 'long_output', 'no_test_tool', 'permissive', 'reprompt', 'short_history', 'short_observations', 'tight_budget']
+    mini.tasks = ['t1', 't2', 't3', 't4', 't5', 't6']
+    mini.model_runs = { 'acme/alpha-1': 1080, 'acme/beta-2': 6 }
+    const { container } = renderRig('#/rig/new:load', { data })
+    const row = container.querySelector('[data-el="dataset-list"] tr[data-row="mini"]')
+    const wide = (el) => row.querySelector(`.rg-home-all[data-el="${el}"]`)
+    expect(wide('dataset-harness-names-all').textContent).toBe(mini.harnesses.join(', '))
+    expect(wide('dataset-model-runs').textContent).toBe('alpha-1 1,080, beta-2 6')
+    expect(wide('dataset-task-names').textContent).toBe('t1, t2, t3, t4 +2 more')
+    expect(wide('dataset-task-names').querySelector('[data-el="dataset-more"]').getAttribute('data-hint')).toBe('t5\nt6')
+    // the laptop lists are still there, as they were
+    expect(row.querySelector('[data-el="dataset-harness-names"]').textContent).toBe('baseline, terse +7 more')
+    expect(row.querySelector('[data-el="dataset-tasks"]').textContent).toBe('6')
+  })
+  it('swaps the short lists for the long ones only in a list wider than a 1512 px window gives it', () => {
+    // the list is about 1350 px wide in a 1512 px window and 1740 px in a 1920 px one
+    expect(baseRulesFor(css, '.rg-home-tbl .rg-home-all')).toContain('display:none')
+    const wide = [...css.matchAll(/@container \(min-width:(\d+)px\)\{((?:[^{}]*\{[^{}]*\})*)[^{}]*\}/g)]
+      .find((m) => rulesFor(m[2], '.rg-home-tbl .rg-home-all').includes('display:inline'))
+    expect(wide).toBeTruthy()
+    expect(Number(wide[1])).toBeGreaterThan(1350)
+    expect(Number(wide[1])).toBeLessThan(1740)
+    expect(rulesFor(wide[2], '.rg-home-tbl .rg-home-few')).toContain('display:none')
+  })
+})
+
 describe('the dataset in focus, at the head of the open page list', () => {
   const css = read('rig.css')
   it('wraps its name and folder over two lines instead of cutting "Lab runs, three more models"', () => {

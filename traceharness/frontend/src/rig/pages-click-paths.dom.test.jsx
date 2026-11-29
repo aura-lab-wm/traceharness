@@ -7,13 +7,15 @@ import { createElement as h, useState } from 'react'
 import { webcrypto } from 'node:crypto'
 import { cleanup, render } from '@testing-library/react'
 import { renderRig, resetRig, rigFixture } from '../../test/rig-testing'
+import { workspaceServer, workspaceFetch } from '../../test/workspace-server'
+import { resetWorkspaces } from './workspaces'
 import { NativePrompts } from './NativePrompts.jsx'
 import { nativeInventoryFixture, nativeResponseFixture, nativeRuntimeFixture } from '../../test/native-prompts-fixture.js'
 
-afterEach(() => { resetRig(); vi.unstubAllGlobals() })
+afterEach(() => { resetWorkspaces(); resetRig(); vi.unstubAllGlobals() })
 const H = () => decodeURIComponent(location.hash)
 const tabs = () => H().replace(/^#\/rig\//, '').split('?')[0].split('+').map((t) => t.replace(/^!/, ''))
-const nav = () => within(screen.getByRole('navigation', { name: 'Activity' }))
+const nav = () => within(screen.getByRole('navigation', { name: 'Workspace sections' }))
 const change = () => act(() => { fireEvent.click(screen.getByRole('button', { name: 'Change model, harness or oracle' })) })
 const spec = () => document.querySelector('.rg-doc').dataset.spec
 
@@ -26,11 +28,16 @@ describe('a page\'s own choices survive Change and its own row', () => {
     const before = document.querySelector('[data-el="setup-answer"]').textContent
     change()
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'acme/beta-2' })) })
-    expect(spec()).toMatch(/^an:mini:setup:beta-2/)
+    // Run setup is part of Harnesses › Experiments: the page stays, the condition (c=) follows Change
+    expect(spec()).toBe('harnesses:view:experiments')
+    expect(location.hash).toContain('c=mini:acme/beta-2')
     expect(document.querySelector('[data-el="setup-answer"]').textContent).toBe(before)
   })
-  it('Tasks: another harness in Change keeps the search; the page\'s own row (opened bare) keeps it too', () => {
-    renderRig('#/rig/tasks:mini', { storage: { 'rig.nav': 'open' } })
+  it('Tasks: another harness in Change keeps the search; the page\'s own row (opened bare) keeps it too', async () => {
+    const srv = workspaceServer({ mini: { runs: 16 } })
+    const w = srv.add('mini', 'Study')
+    renderRig(`#/rig/tasks:mini?w=${w.id}`, { fetchImpl: workspaceFetch(srv) })
+    await screen.findByRole('navigation', { name: 'Workspace sections' })
     act(() => { fireEvent.change(screen.getByRole('searchbox'), { target: { value: 't2' } }) })
     const row = nav().getByRole('button', { name: 'Tasks' })
     expect(row.getAttribute('aria-disabled')).toBe('true')
@@ -92,15 +99,16 @@ describe('Tasks and Family controls', () => {
 })
 
 describe('links that leave the tabs alone', () => {
-  it('a recommend card\'s "Open Add data" opens a tab beside the others; the dock and the oracle stay', async () => {
+  it('a recommend card\'s "Preview" opens it on the Hugging Face tab, in place; the other tabs, the dock and the oracle stay', async () => {
     const body = { rules_version: 1, catalog_refreshed: 'x', method: 'm', params: {},
       pick: { id: 'n/t', title: 'T', score: 1, excluded: false, subset: { rows: 1, repeats: 1, of_rows: 1 }, estimate: { known: false, basis: 'unknown', text: 'u' }, reasons: [], command: 'traceharness hf import n/t', sources_view: '#/rig/sources:sample' },
       runner_up: null, not_this: null, considered: [], size_advice: { detect_points: 10, tasks: 1, repeats: 1, baseline_pass_rate: 0.5, baseline_basis: 'b', repeats_reason: 'r', arithmetic: 'a' } }
     const fetchImpl = async () => ({ ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => body })
     renderRig('#/rig/home+ds:mini+!recommend?o=visible&dock=case', { data: rigFixture(), fetchImpl })
     await waitFor(() => expect(document.querySelector('[data-el="rec-import"]')).not.toBeNull())
-    fireEvent.click(within(document.querySelector('[data-el="rec-import"]')).getByRole('link', { name: 'Open Add data' }))
-    expect(tabs()).toEqual(['home', 'ds:mini', 'recommend', 'sources:sample'])
+    expect(tabs()).toEqual(['new:load', 'ds:mini', 'new:import:benchmark'])
+    fireEvent.click(within(document.querySelector('[data-el="rec-import"]')).getByRole('button', { name: 'Preview n/t' }))
+    expect(tabs()).toEqual(['new:load', 'ds:mini', 'new:import'])
     expect(H()).toContain('o=visible')
     expect(H()).toContain('dock=case')
   })
@@ -109,7 +117,7 @@ describe('links that leave the tabs alone', () => {
     act(() => { fireEvent.keyDown(window, { key: ']', altKey: true }) })
     expect(spec()).toBe('settings')
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Return to work' })) })
-    expect(tabs()).toEqual(['home', 'ds:mini', 'field:mini'])
+    expect(tabs()).toEqual(['new:load', 'ds:mini', 'field:mini'])
     expect(spec()).toBe('field:mini')
   })
   it('the Datasets error state on Datasets itself says "you are here" instead of a Back that does nothing', async () => {

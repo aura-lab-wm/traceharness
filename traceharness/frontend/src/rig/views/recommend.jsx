@@ -13,6 +13,7 @@
    ==================================================================================== */
 import { useMemo, useState } from 'react'
 import { can } from '../../environment'
+import { isDatasetId } from '../../hf-api'
 import { Unavailable } from '../unavailable'
 import { useApi, fmt } from '../data'
 import { downloadText } from '../caseFile'
@@ -73,7 +74,7 @@ function Estimate({ est }) {
   )
 }
 
-function Card({ label, tone, card, el }) {
+function Card({ label, tone, card, el, onPick }) {
   if (!card) {
     return (
       <section className={cx('rg-rec-card', tone)} data-el={el} aria-label={label}>
@@ -97,7 +98,8 @@ function Card({ label, tone, card, el }) {
         <p className="rg-rec-import" data-el="rec-import">
           Import it: <code className="rg-mono rg-rec-cmd">{card.command}</code>
           {/* a tab like any other link, beside the open ones: a raw href would replace every tab, the dock and the oracle */}
-          {typeof card.sources_view === 'string' && card.sources_view.startsWith('#/rig/') && <> · <Go link spec={card.sources_view.slice(6).split('?')[0] || 'sources'} className="rg-elink">Open Add data</Go></>}
+          {onPick && ((card.url && HUB.test(card.url)) || card.sources_view) && isDatasetId(card.id) && <> · <button type="button" className="rg-tlink" data-el="rec-preview" onClick={() => onPick(card.id)}>Preview {card.id}</button></>}
+          {!onPick && typeof card.sources_view === 'string' && card.sources_view.startsWith('#/rig/') && <> · <Go link spec={card.sources_view.slice(6).split('?')[0] || 'sources'} className="rg-elink">Open Add data</Go></>}
           {card.import_note && <span className="rg-rec-calc" data-el="rec-import-note">{card.import_note}</span>}
         </p>
       )}
@@ -157,7 +159,7 @@ function Table({ result }) {
     <section className="rg-rec-sec" data-el="rec-table">
       <h2 className="rg-rec-h2">Why these three</h2>
       <p className="rg-rec-lead">Every dataset in the catalog, best first. A rule marked as excluding removes a dataset from the pick; the others add or subtract their points.</p>
-      <TableScroll label="Every dataset considered">
+      <TableScroll label="Every dataset considered" stickyCol={false}>
         <table className="rg-tbl">
           <thead><tr><th>Dataset</th><th>Call</th><th>Kind</th><th className="rg-num">Score</th><th>Rules that fired</th></tr></thead>
           <tbody>
@@ -178,7 +180,7 @@ function Table({ result }) {
   )
 }
 
-function Result({ data }) {
+function Result({ data, onPick }) {
   const copy = async () => {
     try { await navigator.clipboard.writeText(data.method); toast('Method paragraph copied') } catch { toast('Copy failed: select the text instead') }
   }
@@ -186,9 +188,9 @@ function Result({ data }) {
   return (
     <>
       <div className="rg-rec-cards" data-el="rec-cards">
-        <Card label="Recommended" tone="pick" card={data.pick} el="rec-pick" />
-        <Card label="Runner-up" tone="second" card={data.runner_up} el="rec-runner-up" />
-        <Card label="Not this" tone="not" card={data.not_this} el="rec-not-this" />
+        <Card label="Recommended" tone="pick" card={data.pick} el="rec-pick" onPick={onPick} />
+        <Card label="Runner-up" tone="second" card={data.runner_up} el="rec-runner-up" onPick={onPick} />
+        <Card label="Not this" tone="not" card={data.not_this} el="rec-not-this" onPick={onPick} />
       </div>
       <section className="rg-rec-sec" data-el="rec-sizing">
         <h2 className="rg-rec-h2">Sizing</h2>
@@ -211,7 +213,8 @@ function Result({ data }) {
   )
 }
 
-function Recommend() {
+/** The form and its answer; `onPick(id)` lets a card's dataset be previewed where the recommender is embedded. */
+export function RecommendBody({ onPick }) {
   const [form, setForm] = useState(DEFAULTS)
   const initial = useMemo(() => buildQuery(DEFAULTS).query, [])
   const [query, setQuery] = useState(initial)
@@ -226,9 +229,7 @@ function Recommend() {
     setError(''); setForm(f); setQuery(q.query)
   }
   return (
-    <div className="rg-dpad rg-rec" data-el="recommend">
-      <PageHeader title="Which benchmark?"
-        lede="One pick, one runner-up and one to avoid, chosen by a visible rule table from the Hugging Face catalog and this lab's own recorded runs." />
+    <>
       <Unavailable capability="run.local" what="The benchmark recommender" />
       {can('run.local') && (
         <>
@@ -236,14 +237,25 @@ function Recommend() {
           {same && res.data && !res.loading && <p className="rg-small rg-mute" role="status" data-el="rec-same">Same request: showing the last answer.</p>}
           {res.loading && !res.data && <Loading label="Choosing…" />}
           {res.error && <ErrorState error={res.error} onRetry={res.reload} what="The recommendation" />}
-          {res.data && <Result data={res.data} />}
+          {res.data && <Result data={res.data} onPick={onPick} />}
         </>
       )}
+    </>
+  )
+}
+
+function Recommend() {
+  return (
+    <div className="rg-dpad rg-rec" data-el="recommend">
+      <PageHeader title="Which benchmark?"
+        lede="One pick, one runner-up and one to avoid, chosen by a visible rule table from the Hugging Face catalog and this lab's own recorded runs." />
+      <RecommendBody />
     </div>
   )
 }
 
 export const views = {
   recommend: { tag: 'rec', title: () => 'Which benchmark?', render: Recommend, crumbs: () => [['Add data', 'sources'], ['Which benchmark?']], outsideGuided: () => true,
-    palette: () => [{ title: 'Which benchmark?', detail: 'a pick, a runner-up and a "not this" from a visible rule table', spec: 'recommend', keywords: 'recommend choose benchmark dataset swe-bench' }] },
+    // the address opens New workspace › Import a dataset › Which benchmark?, which ⌘K lists (views/new.jsx)
+  },
 }

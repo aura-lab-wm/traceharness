@@ -22,10 +22,11 @@ describe('home · dataset library', () => {
     const list = container.querySelector('[data-el="dataset-list"]')
     const rows = within(list).getAllByRole('row').slice(1)
     expect(rows.map((r) => r.querySelector('b').textContent)).toEqual(['mini', 'mock_ctl'])   // recorded first
-    expect(within(rows[0]).getByText('Recorded')).toBeTruthy()
-    expect(within(rows[1]).getByText('Mock')).toBeTruthy()
+    expect(rows[0].querySelector('[data-el="dataset-kind"]').textContent).toBe('Recorded')
+    expect(rows[1].querySelector('[data-el="dataset-kind"]').textContent).toBe('Recorded')   // a mock control is recorded by the runner
+    expect(rows[1].querySelector('[data-el="dataset-kind-note"]').textContent).toBe('Mock')
     expect(rows[0].textContent).toContain('73.3%')            // pass_rate 11/15 from the overview row
-    expect(requests).toEqual([])                               // everything came from the primed cache
+    expect(requests.filter((r) => /\/(overview|results)\b/.test(r.url))).toEqual([])   // every dataset came from the primed cache
   })
   it('search and filter narrow the list; an empty result says why and offers a reset', () => {
     const { container } = renderRig('#/rig/home')
@@ -39,25 +40,24 @@ describe('home · dataset library', () => {
   it('the filter counts follow the search', () => {
     renderRig('#/rig/home')
     const counts = () => within(document.querySelector('[data-el="dataset-filter"]')).getAllByRole('button').map((b) => b.textContent)
-    expect(counts()).toEqual(['All 2', 'Recorded 1', 'Mock 1'])
+    expect(counts()).toEqual(['All 2', 'Recorded 2', 'Mock 1'])
     fireEvent.change(screen.getByPlaceholderText('Filter by name, model or harness'), { target: { value: 'terse' } })   // only mini has a terse harness
     expect(counts()).toEqual(['All 1', 'Recorded 1', 'Mock 0'])
     fireEvent.change(screen.getByPlaceholderText('Filter by name, model or harness'), { target: { value: 'zzz' } })
     expect(counts()).toEqual(['All 0', 'Recorded 0', 'Mock 0'])
   })
-  it('H1 is Datasets, with one filled action: Add data', () => {
+  it('the Datasets address opens New workspace › Load existing data, where the list counts what is here', () => {
     const { container } = renderRig('#/rig/home')
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Datasets')
-    expect(container.querySelector('[data-el="home-head"]').textContent).toContain('2 datasets · 18 runs')
-    expect(container.querySelectorAll('.rg-btn.pri')).toHaveLength(1)
-    expect(container.querySelector('.rg-btn.pri').textContent).toBe('Add dataA')   // the label and its key
+    expect(location.hash).toBe('#/rig/new:load')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('New workspace')
+    expect(container.querySelector('[data-el="new-load-count"]').textContent).toContain('2 datasets · 18 runs')
+    expect(container.querySelectorAll('[data-el="dataset-list"] [data-el="new-load-use"]')).toHaveLength(2)   // one Use per row
   })
-  it('an empty library offers the ways to fill it', () => {
+  it('an empty library points at the other ways in', () => {
     renderRig('#/rig/home', { data: { ...rigFixture(), '/overview': { results: [], harnesses: [], tasks: [], jobs: [] } } })
-    const empty = document.querySelector('[data-el~="empty-state"]')
-    expect(empty.textContent).toContain('No datasets yet.')
-    act(() => { fireEvent.click(within(empty).getByRole('button', { name: 'Add data' })) })
-    expect(location.hash).toContain('sources')
+    const empty = document.querySelector('[data-el~="new-load-empty"]')
+    expect(empty.textContent).toContain('No dataset is on this computer yet.')
+    expect(empty.textContent).toContain('Import a dataset or record your own sessions')   // the two other doors, just above it
   })
   it('the library is one stacked table; the mock-control explanation sits behind About', () => {
     const { container } = renderRig('#/rig/home')
@@ -85,7 +85,7 @@ describe('home · dataset library', () => {
     const { container } = renderRig('#/rig/home')
     expect(container.querySelector('[data-el="dataset-availability"]')).toBeNull()
   })
-  it('a dataset whose date is not recorded says so in the library, the dataset header and Sources', () => {
+  it('a dataset whose date is not recorded says so in the library, the dataset header and Load existing data', () => {
     const data = rigFixture()
     data['/overview'].results[0].updated = null
     data['/overview'].results[0].updated_source = 'unknown'
@@ -100,8 +100,8 @@ describe('home · dataset library', () => {
     expect(updated).not.toMatch(/null|Invalid Date|1970/)
     resetRig()
     const src = renderRig('#/rig/sources:disk', { data: { ...data, '/settings': { results_root: 'data/runs', key_present: false }, '/import/sources': { sources: [] }, '/import/status': { status: 'idle', history: [] }, '/real/status': { status: 'idle' } } })
-    const disk = src.container.querySelector('[data-el="results-on-disk"]')
-    const mini = [...disk.querySelectorAll('tbody tr')].find((tr) => tr.querySelector('b').textContent === 'mini')
+    const disk = src.container.querySelector('[data-el="dataset-list"]')
+    const mini = disk.querySelector('[data-el="new-load-row"][data-dir="mini"]')
     expect(mini.textContent).toContain('not recorded')
     expect(disk.textContent).not.toMatch(/null|Invalid Date|1970/)
   })
@@ -131,7 +131,7 @@ describe('home · dataset library', () => {
     expect(names()).toEqual(['mock_ctl', 'mini'])
     expect(head('Runs').closest('th').getAttribute('aria-sort')).toBe('ascending')
   })
-  it('the keys the footer names: arrows move from the filter through the rows, Enter opens one, A opens Add data', () => {
+  it('the keys the footer names: arrows move from the filter through the rows, Enter uses one, A opens the import door', () => {
     const { container } = renderRig('#/rig/home')
     const input = screen.getByPlaceholderText('Filter by name, model or harness')
     input.focus()
@@ -142,12 +142,12 @@ describe('home · dataset library', () => {
     fireEvent.keyDown(document.activeElement, { key: 'ArrowUp' })
     expect(document.activeElement.dataset.row).toBe('mini')
     act(() => { fireEvent.keyDown(document.activeElement, { key: 'Enter' }) })
-    expect(location.hash).toBe('#/rig/home+!ds:mini')
+    expect(location.hash).toBe('#/rig/new:name:mini:load')
     resetRig()
     renderRig('#/rig/home')
     document.activeElement.blur()
     act(() => { fireEvent.keyDown(window, { key: 'a' }) })
-    expect(location.hash).toBe('#/rig/home+!sources')
+    expect(location.hash).toBe('#/rig/new:import')
     expect(container).toBeTruthy()
   })
   it('marks the dataset in focus as open', () => {
@@ -159,7 +159,7 @@ describe('home · dataset library', () => {
   it('opening a dataset adds a ds: tab and writes it to the hash', () => {
     renderRig('#/rig/home')
     act(() => { fireEvent.click(screen.getByRole('link', { name: 'Open mini' })) })
-    expect(location.hash).toBe('#/rig/home+!ds:mini')
+    expect(location.hash).toBe('#/rig/new:load+!ds:mini')
     // one pane: the open documents are one button away
     fireEvent.click(screen.getByRole('button', { name: 'Open documents (2)' }))
     expect(within(screen.getByRole('dialog', { name: 'Open documents' })).getByRole('button', { name: /mini/, current: 'page' })).toBeTruthy()

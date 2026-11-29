@@ -164,7 +164,7 @@ describe('the glossary', () => {
   it('keeps every old page name: each row says the name the page has now and opens it', () => {
     renderRig('#/rig/guide:glossary')
     const names = () => [...document.querySelectorAll('[data-el="glossary-alias"]')]
-    expect(names().map((r) => r.querySelector('dt').textContent)).toEqual(expect.arrayContaining(['Condition matrix → Family matrix', 'Set up a run → One run', 'Customize minimal harness → Advanced settings', 'Canvas → Map', 'Answer 6 questions → Guide me']))
+    expect(names().map((r) => r.querySelector('dt').textContent)).toEqual(expect.arrayContaining(['Condition matrix → Model × harness', 'Set up a run → One run', 'Customize minimal harness → Advanced settings', 'Canvas → Map', 'Answer 6 questions → Guide me', 'Results on disk → New workspace › Load existing data']))
     const matrix = names().find((r) => r.querySelector('dt').textContent.startsWith('Condition matrix'))
     expect(matrix.querySelector('a').getAttribute('data-spec')).toMatch(/^an:mini:family/)   // with the condition in focus
     // the filter finds a page by its old name, and says how many names it shows

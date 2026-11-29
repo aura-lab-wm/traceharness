@@ -152,11 +152,14 @@
 .rg-traj-lesson>.rg-pnl-h{background:var(--rig-panel2)}
 .rg-traj-lesson-b{--rig-col-min:14rem}
 .rg-traj-lesson .rg-lbl{display:block;margin-bottom:var(--rig-s2)}
+.rig .rg-traj-totals{font-family:var(--rig-sans)}
 .rg-traj-notes{max-width:48rem;display:flex;flex-direction:column;gap:var(--rig-s3)}
 .rig .rg-traj-note-l{font:var(--rig-fw-medium) var(--rig-fs-md)/var(--rig-lead-md) var(--rig-sans);text-transform:none;letter-spacing:0;color:var(--rig-text)}
 .rg-traj-note-hint{margin:calc(var(--rig-s2) * -1) 0 0}
 /* a textarea takes its height from rows, not from the one-line control height */
 .rig .rg-traj-notes textarea,.rig .rg-traj-forkdraft textarea{height:auto;padding:var(--rig-s3);line-height:var(--rig-lead-md);resize:vertical}
+/* your own words are set in the notes face, so a note never looks like machine output */
+.rig .rg-traj-notes textarea.rg-inp{font:var(--rig-fw-regular) var(--rig-fs-md)/var(--rig-lead-lg) var(--rig-note)}
 .rg-traj-note-acts{gap:var(--rig-s3)}
 .rg-traj-notes [role=status]{margin:0}
 
@@ -227,7 +230,8 @@
 .rg-traj-unavail{display:flex;flex-direction:column;gap:var(--rig-s3);padding:var(--rig-s5);border:1px dashed var(--rig-line3);border-radius:var(--rig-r-lg)}
 .rg-traj-unavail .rg-cluster{gap:var(--rig-s2) var(--rig-s3)}
 .rg-traj-unavail p{margin:0;max-width:var(--rig-measure)}
-.rg-traj-forkseg{min-width:0}
+.rg-traj-forkseg{min-width:0;container-type:inline-size}
+.rg-traj-forkseg>.rg-seg{flex-wrap:wrap;overflow-x:visible}
 /* stacked above the editor, the step list is a bounded scroller so the editor is one swipe away */
 @container (max-width:900px){.rg-traj-forklist .rg-traj-evs{max-height:20rem;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}}
 
@@ -236,6 +240,8 @@
 .rg-traj-pager{padding:var(--rig-s3) var(--rig-s4);border-top:1px solid var(--rig-line);gap:var(--rig-s2)}
 /* the run list fills its card and lets the verdict cell wrap (the sticky-column default is max-content) */
 .rg-sticky-col table.rg-traj-field{min-width:100%}
+/* the Runs list beside a folded left list at 1024 is a little narrower than the columns: the two that can go do */
+@container (max-width:960px){.rg-traj-field .rg-cq-hide-md{display:none!important}.rg-traj-field .rg-cq-show-md{display:block!important}}
 /* row links and the row pin keep their drawn line but take a full target; the negative block
    margin gives the extra height back, so rows stay one table row high */
 .rig .rg-traj-field .rg-tlink,.rig .rg-traj-choose .rg-tlink{display:inline-flex;align-items:center;min-height:var(--rig-hit);margin-block:calc((var(--rig-h-xs) - var(--rig-hit)) / 2);vertical-align:middle}

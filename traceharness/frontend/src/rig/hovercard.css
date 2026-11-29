@@ -4,7 +4,7 @@
 @keyframes rg-hc-in{from{opacity:.4}to{opacity:1}}
 .rig .rg-hc{position:static}
 .rg-hc-card{position:fixed;inset:auto;margin:0;box-sizing:border-box;z-index:var(--rig-z-popover);width:max-content;max-width:min(22rem,calc(100vw - 16px));overflow:auto;overscroll-behavior:contain;
-  padding:var(--rig-s2) var(--rig-s3);background:var(--rig-panel);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);box-shadow:0 4px 16px color-mix(in srgb,var(--rig-text) 8%,transparent);
+  padding:var(--rig-s2) var(--rig-s3);background:var(--rig-panel);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);box-shadow:var(--rig-card-shadow),0 4px 16px color-mix(in srgb,var(--rig-text) 8%,transparent);
   color:var(--rig-text);font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-sm) var(--rig-sans);text-align:left;white-space:normal;text-transform:none;letter-spacing:normal}
 .rg-hc-card[data-open="false"]{display:none}
 .rg-hc-card[data-open="true"]{display:block;animation:rg-hc-in var(--rig-dur-1) var(--rig-ease) both}

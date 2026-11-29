@@ -35,6 +35,9 @@ dependencies = [
 [project.optional-dependencies]
 # Streaming real SWE-agent trajectories (exercise 7 / the Real Data page).
 real = ["datasets>=2.18"]
+# Reading parquet files of Hugging Face datasets: a download loaded into a workspace, and the public SWE-agent
+# sample. Without it the jsonl and json files still load and the row sampler still reads the Hub's rows.
+hf = ["pyarrow>=14"]
 # Exporting runs as Inspect AI eval logs (/api/export/{dir}/runs/{id}.inspect.json).
 inspect = ["inspect_ai>=0.3.60"]
 # Figures for the CLI exercises.

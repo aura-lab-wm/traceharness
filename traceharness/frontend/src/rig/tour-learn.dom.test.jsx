@@ -10,19 +10,17 @@ afterEach(() => { resetRig(); vi.restoreAllMocks() })
 const card = () => within(document.querySelector('[data-el="tour"]')).getByRole('dialog')
 const next = () => act(() => { fireEvent.click(screen.getByRole('button', { name: /^(Next|Finish)$/ })) })
 
-describe('the page list step', () => {
-  it('names every row the page list shows, and no count it does not have', () => {
-    renderRig('#/rig/home', { tour: true, storage: { 'rig.nav': 'open' } })
+describe('the top bar step', () => {
+  it('names every place the top bar shows, and no count it does not have', () => {
+    renderRig('#/rig/home', { tour: true })
     act(() => { fireEvent.click(within(document.querySelector('[data-el="tour-offer"]')).getByRole('button', { name: /Take the 1-minute tour/ })) })
     next()
     const body = card().querySelector('.rg-tour-b').textContent
     expect(body).not.toMatch(/\bseven\b/i)
-    const list = within(screen.getByRole('navigation', { name: 'Activity' }))
-    const rows = list.getAllByRole('button').map((b) => b.getAttribute('aria-label') || b.textContent.trim())
-      .filter((t) => t && !/^(Show|Hide) the /.test(t) && !t.startsWith('Switch dataset'))
-    expect(rows.length).toBeGreaterThan(7)
-    for (const row of rows) if (!/study|mini|Fx|dataset/i.test(row)) expect(body, row).toContain(row.replace(/\s*\d+$/, ''))
-    expect(body).toContain('the dataset in focus')
+    const rows = [...document.querySelectorAll('[data-el="topbar"] .rg-nav-it')].map((b) => b.getAttribute('aria-label'))
+    expect(rows).toEqual(['My Workspaces', 'New workspace', 'Harnesses', 'Learn', 'Settings'])
+    for (const row of rows) expect(body, row).toContain(row)
+    for (const page of ['Data', 'Overview', 'Results', 'Outcomes', 'Analysis', 'Report']) expect(body, page).toContain(page)
   })
   it('the page tour of any page claims no count either', () => {
     expect(GENERAL_PAGE_TOUR.find((s) => s.id === 'list').body).not.toMatch(/\bseven\b/i)
@@ -71,13 +69,13 @@ describe('the Analysis step', () => {
   })
 })
 
-describe('Help on a Learn page', () => {
+describe('Help on the page it holds (About TraceHarness)', () => {
   it('the ? button is not lit like a pressed control; it carries a quiet "you are in Help" mark', () => {
-    renderRig('#/rig/guide:learn')
+    renderRig('#/rig/start')
     const help = screen.getByRole('button', { name: 'Help' })
     expect(help.classList.contains('on')).toBe(false)
     expect(help.classList.contains('here')).toBe(true)
-    expect(help.getAttribute('data-hint')).toContain('Learn is open')
+    expect(help.getAttribute('data-hint')).toContain('About TraceHarness is open')
     resetRig()
     renderRig('#/rig/home')
     expect(screen.getByRole('button', { name: 'Help' }).classList.contains('here')).toBe(false)

@@ -13,6 +13,7 @@ import { makeSpec, withChain } from '../route'
 import { useDataset, useDatasets, useRuns, useMetrics, useExperiment, useOracle, useIntegrity, useSentinel, useReport, useOutcomes,
   short, sfx, fmt, verdict, tally, isFailureMode, resolveCondition, invalidate } from '../data'
 import { QUESTIONS, QMAP, answerQuestion, operatingPoint, sourceDataset, plainParts } from '../answers'
+import { HOW, howOf, kindNote } from '../datasetInfo'
 import { Term } from '../Term'
 import { useRig, useTabState } from '../context'
 import { PinButton, Go, Wb, Panel, HBar, OutcomeBar, CiBar, Verdict, FailureChip, Tag, Loading, ErrorState, NotFound, Empty, NextSteps, Seg, About,
@@ -20,6 +21,8 @@ import { PinButton, Go, Wb, Panel, HBar, OutcomeBar, CiBar, Verdict, FailureChip
 import { DemoBanner } from '../DemoBanner'
 import { AskBar } from '../AskBar'
 import { PagePath } from '../PagePath'
+import { WorkspaceBadge } from '../WorkspaceBadge'
+import { DatasetId } from '../DatasetBadge'
 import './questions.css'
 import { StatusIcon } from '../StatusIcon'
 
@@ -56,6 +59,15 @@ export function useAnswers(dir, override) {
 }
 
 /* ---------------------------------------------------------------- pieces */
+/** The page of Results that draws an answer's number: the answer says it and links there, so the number has one
+ *  home. An answer about one run, the Sentinel, the report or what to run next is Analysis' or Data's own. */
+const OWNER = { grader: ['judge', 'Judge & integrity'], leak: ['judge', 'Judge & integrity'], variable: ['fit', 'Model × harness › Variance and holds'],
+  repeats: ['outcomes', 'Outcomes'], outcomes: ['outcomes', 'Outcomes'] }
+function AnswerOwner({ dir, qid }) {
+  const o = OWNER[qid]
+  if (!o) return null
+  return <p className="rg-small rg-q-owner" data-el="answer-owner"><span className="rg-dim">from </span><Go spec={makeSpec('an', dir, o[0])} className="rg-tlink" link>Results › {o[1]}</Go></p>
+}
 export function Sentence({ parts }) {
   return <>{(parts || []).map((p, i) => (typeof p === 'string' ? <span key={i}>{p}</span>
     : p.term ? <Term key={i} slug={p.term}>{p.text}</Term> : <mark key={i} className="rg-q-mark-t">{p.mark}</mark>))}</>
@@ -79,6 +91,7 @@ export function QuestionStack({ dir, compact, model, harness, brief }) {
             {state === 'loading' && <span className="qa rg-skel-cap">Answering from the runs…</span>}
             {state === 'unanswered' && <><span className="qv"><Tag tone="dash">not answered</Tag></span><span className="qa">{reason}</span></>}
           </Go>
+          {state === 'answered' && <AnswerOwner dir={dir} qid={q.id} />}
         </li>
       ))}
     </ol>
@@ -271,7 +284,7 @@ function localWays(qid, dir, reason, A, setCondition) {
   if (qid === 'report') acts.push({ label: 'Open the report view', spec: makeSpec('an', dir, 'report') })
   if (qid === 'outcomes') acts.push({ label: 'What did one run do?', spec: makeSpec('q', dir, 'run') })
   if (qid === 'leak') acts.push({ label: 'How do runs fail?', spec: makeSpec('q', dir, 'outcomes') })
-  if (qid === 'next') acts.push({ label: 'Add data', spec: 'sources' })
+  if (qid === 'next') acts.push({ label: 'New workspace', spec: 'new' })
   if (qid === 'repeats' || qid === 'run') acts.push(...condSwitches(A.input.runs, dir, A.input.cond, setCondition))
   return acts
 }
@@ -310,8 +323,8 @@ function QuestionsDoc({ spec, args }) {
       <div className="rg-dpad rg-q">
         <DemoBanner dir={dir} row={A.row} />
         <PageHeader el="questions-head" title={<PagePath kind="q" args={[dir]}>Questions</PagePath>}
-          subtitle={<>{A.row.kind === 'mock' ? 'Mock control' : 'Recorded dataset'} · <span className="rg-mono">{dir}</span> · {fmt.int(A.row.runs)} {A.row.runs === 1 ? 'run' : 'runs'}</>}
-          lede={<>What do you want to know about <span className="rg-mono rg-break">{dir}</span>? Nine questions; open one for its runs and the exact event behind it.</>} />
+          subtitle={<>{HOW[howOf(A.row)].label}{kindNote(A.row) ? ` · ${kindNote(A.row)}` : ''} · <span className="rg-mono">{dir}</span> · {fmt.int(A.row.runs)} {A.row.runs === 1 ? 'run' : 'runs'}</>}
+          lede={<>What do you want to know about <span className="rg-mono"><DatasetId dir={dir} /></span>? Nine questions; open one for its runs and the exact event behind it.</>} />
         <AskBar dir={dir} busy={A.results.some((r) => r.state === 'loading')} />
         <AnswersToggle spec={spec} dir={dir} />
       </div>
@@ -324,6 +337,7 @@ function QuestionsDoc({ spec, args }) {
   return (
     <div className="rg-dpad rg-q">
       <DemoBanner dir={dir} row={A.row} />
+      <WorkspaceBadge />
       <div className="rg-q-ask"><span className="rg-q-mark" aria-hidden="true">?</span><h1>{q.q(cond)}</h1></div>
       <PageHelp />
       <AskBar dir={dir} busy={res.state === 'loading'} {...askScope(res)} />
@@ -335,6 +349,7 @@ function QuestionsDoc({ spec, args }) {
           <div className="big"><div className="v">{res.answer.num}</div><div className="l">{res.answer.numLabel}</div>{res.answer.scope && <div className="l sc" data-el="answer-scope">{res.answer.scope}</div>}</div>
           <p className="a"><Sentence parts={res.answer.sentence} /></p>
         </div>
+        <AnswerOwner dir={dir} qid={qid} />
         <div className="rg-q-foot">
           {res.answer.note && <p className="rg-q-note">{res.answer.note}</p>}
           <PinButton item={{ id: `answer:${dir}:${qid}`, kind: 'answer', label: q.q(cond), value: `${res.answer.num} — ${plain(res.answer.sentence)}`, spec: makeSpec('q', dir, qid), dir, model: cond.model, harness: cond.harness }} />

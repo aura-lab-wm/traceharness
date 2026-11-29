@@ -75,7 +75,7 @@ describe('⌘K "Edit configuration JSON"', () => {
     palette('')
     const shown = options().map((x) => x.querySelector('.t').textContent)
     expect(shown).not.toContain('Edit configuration JSON')
-    expect(shown).toContain('Harnesses')
+    expect(shown).toContain('One run')
   })
   it('plain Harnesses still opens One run with the disclosure closed', () => {
     renderRig('#/rig/harnesses')

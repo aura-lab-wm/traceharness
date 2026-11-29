@@ -8,7 +8,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { renderRig, resetRig, rigFixture, miniRuns, MINI } from '../../test/rig-testing'
 import { prime, resetCache, useApi, useCacheVersion, useFindRun } from './data'
 import { Toaster, toast } from './ui'
-import Collection from './Collection'
+import { SectionBar } from './TopBar'
+import { topModel } from './navTree'
 import { flipOffsets } from './flip'
 
 afterEach(() => { resetRig(); vi.useRealTimers() })
@@ -142,16 +143,15 @@ describe('a toast', () => {
   })
 })
 
-describe('the page list while the library loads', () => {
-  const props = { kind: 'home', args: [], condition: null, datasets: [], navOpen: true, setNavOpen: () => {}, navOverlay: false, onGo: vi.fn() }
-  it('draws the dataset’s pages in their places, not yet pressable, and the switch at its size', () => {
-    const { container } = render(<Collection {...props} waiting />)
+describe('a snapshot\'s sections while the library loads', () => {
+  const sections = (o) => topModel({ kind: 'ds', args: [], snapshot: true, ...o }).sections
+  it('draws the dataset’s pages in their places, not yet pressable', () => {
+    const { container } = render(<SectionBar sections={sections({ waiting: true })} onGo={vi.fn()} />)
     const pages = container.querySelectorAll('[data-el~="outline-overview"], [data-el~="nav-analysis"]')
     expect(pages).toHaveLength(2)
     for (const p of pages) expect(p.disabled).toBe(true)
-    expect(container.querySelector('.rg-dsw-wait')).not.toBeNull()
     cleanup()
-    const done = render(<Collection {...props} />)
+    const done = render(<SectionBar sections={sections()} onGo={vi.fn()} />)
     expect(done.container.querySelector('[data-el~="outline-overview"]')).toBeNull()   // loaded, no dataset: no pages
   })
 })
@@ -177,10 +177,10 @@ describe('nothing drawn later is lost: each is on the page once the page has loa
     const { container } = renderRig('#/rig/an:mini:outcomes')
     expect(container.querySelectorAll('.rg-an-trep').length).toBeGreaterThanOrEqual(2)
   })
-  it('the overview shows the findings summary lines once its answers are in, and no placeholder is left', () => {
+  it('the overview draws its figures, its source, its findings, its models and its tasks once loaded, and no placeholder is left', () => {
     const { container } = renderRig('#/rig/ds:mini')
     expect(container.querySelector('.rg-ds-find-wait, .rg-ds-more-wait')).toBeNull()
-    expect(container.querySelector('[data-el="findings"] [data-el="collapsed-line"] summary').textContent).toMatch(/^All findings \(\d\) · show \d more$/)
+    for (const id of ['overview-stats', 'overview-provenance', 'findings', 'model-performance-table', 'where-to-look-next']) expect(container.querySelector(`[data-el="${id}"]`), id).toBeTruthy()
   })
 })
 
@@ -206,7 +206,7 @@ describe('first paint', () => {
 })
 
 describe('a page asks for its own answer first', () => {
-  it('Comparison asks for the two-factor fit only once its comparisons are in', async () => {
+  it('the Against the baseline tab asks for its comparisons only: the two-factor fit is its own tab', async () => {
     const data = rigFixture()
     for (const k of Object.keys(data)) if (k.includes('/comparisons') || k.includes('/experiment')) delete data[k]
     const urls = []
@@ -222,7 +222,7 @@ describe('a page asks for its own answer first', () => {
     expect(urls.some((u) => u.includes('/experiment'))).toBe(false)
     await act(async () => { answer({ ok: true, status: 200, statusText: 'OK', headers: { get: () => 'application/json' }, json: async () => ({ baseline: 'baseline', comparisons: {} }) }) })
     await act(async () => {})
-    expect(urls.some((u) => u.includes('/experiment'))).toBe(true)
+    expect(urls.some((u) => u.includes('/experiment'))).toBe(false)
   })
 })
 

@@ -39,6 +39,7 @@ from pydantic import BaseModel
 from traceharness.core.analysis import (aggregate, bootstrap_ci, filter_rows, flip_rate, load_index,
                                paired_bootstrap, summarize)
 from traceharness.core.harness import HarnessConfig, content_hash
+from traceharness.core.tokens import run_total_tokens
 
 from .results_scope import list_results_dirs
 
@@ -373,7 +374,7 @@ METRICS = [
     ("flip_rate", "flip rate (mixed outcome across repeats)", None, False, "rate"),
     ("cost_per_run", "cost per run", lambda r: _known(r, "cost_usd", lambda r: float(r.get("cost_usd") or 0.0)), False, "usd"),
     ("steps", "model calls per run", lambda r: _model_calls(r), None, "count"),
-    ("tokens", "tokens per run", lambda r: _known(r, "input_tokens", lambda r: float((r.get("input_tokens") or 0) + (r.get("output_tokens") or 0))), False, "count"),
+    ("tokens", "tokens per run", lambda r: _known(r, "input_tokens", lambda r: float(run_total_tokens(r) or 0)), False, "count"),
 ]
 
 

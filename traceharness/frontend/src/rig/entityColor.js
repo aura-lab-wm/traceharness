@@ -6,7 +6,7 @@
    first and names in alphabetical order, so the same library gives the same tones whatever order it arrives in.
    A model is named without its provider (acme/alpha-1 and alpha-1 are one model); a harness by its whole name. */
 
-export const MODEL_TONES = 8
+export const MODEL_TONES = 12
 export const HARNESS_TONES = 9
 const SIZE = { model: MODEL_TONES, harness: HARNESS_TONES }
 

@@ -20,3 +20,12 @@ data/harness-library/
 data/console.json
 data/agent/
 traceharness/frontend/private-words.txt
+
+# Saved workspaces (backend/workspaces_api.py): local state, never committed
+data/workspaces/
+# Hugging Face downloads and loads: datasets saved on this computer, the content index of loaded trials,
+# and a load's resume state
+data/downloads/
+data/runs/.hf_trials.sqlite
+data/runs/*/.load_state.json
+data/runs/*/.load.lock

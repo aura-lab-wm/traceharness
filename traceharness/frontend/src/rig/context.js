@@ -35,7 +35,8 @@
      openCondition(anchor)      opens the model × harness menu under `anchor`
      toast(message)             transient status line
    useTabState(spec, key, init) per-tab UI state (search boxes, filters, pages) that survives
-                                switching tabs but is NOT deep-linked.
+                                switching tabs but is NOT deep-linked; a saved workspace keeps it
+                                (exportTabState / importTabState).
    usePane()                  { pi, focused, el } of the pane a view is drawn in (el: the pane node,
                                 where the inspector slides over)
    ==================================================================================== */
@@ -57,24 +58,54 @@ const FALLBACK = {
 export function useRig() { return useContext(RigContext) || FALLBACK }
 
 const tabStore = new Map()
+const tabListeners = new Set()
+// bumped when a saved workspace puts its own entries back: a page drawn again reads them, not what it held
+let tabGen = 0
+const tellTabs = () => { const pending = [...tabListeners]; for (const l of pending) l() }
 export function useTabState(spec, key, init) {
   const k = spec + '\u0000' + key
   const read = () => (tabStore.has(k) ? tabStore.get(k) : typeof init === 'function' ? init() : init)
-  const [st, setSt] = useState(() => ({ k, v: read() }))
+  const [st, setSt] = useState(() => ({ k, g: tabGen, v: read() }))
   // a page that stays mounted while its key changes (another event of a ledger, another run of a task) shows
   // the state kept under the new key, not the old one's
   let v = st.v
-  if (st.k !== k) { v = read(); setSt({ k, v }) }
+  if (st.k !== k || st.g !== tabGen) { v = read(); setSt({ k, g: tabGen, v }) }
   const set = useCallback((next) => {
-    setSt((prev) => {
-      const cur = prev.k === k ? prev.v : (tabStore.has(k) ? tabStore.get(k) : typeof init === 'function' ? init() : init)
-      const val = typeof next === 'function' ? next(cur) : next
-      tabStore.set(k, val)
-      return { k, v: val }
-    })
+    // kept at once, not in a state updater: a value set just before its page leaves (a step that moves on) stays
+    const cur = tabStore.has(k) ? tabStore.get(k) : typeof init === 'function' ? init() : init
+    const val = typeof next === 'function' ? next(cur) : next
+    tabStore.set(k, val)
+    setSt({ k, g: tabGen, v: val })
+    tellTabs()
   }, [k]) // eslint-disable-line react-hooks/exhaustive-deps
   return [v, set]
 }
-export function resetTabState() { tabStore.clear() }
+export function resetTabState() { tabStore.clear(); tabGen++ }
 /** A tab's state outside React (a view's crumbs read whether its step panel is open). */
 export const peekTabState = (spec, key) => tabStore.get(spec + '\u0000' + key)
+
+/* A saved workspace keeps the tab state as plain JSON (workspaces.js). A value JSON cannot hold, or one bigger
+   than TAB_VALUE_MAX once written, stays in memory for this visit only. */
+export const TAB_VALUE_MAX = 64 * 1024
+const asJson = (v) => { try { const s = JSON.stringify(v); return s !== undefined && s.length <= TAB_VALUE_MAX ? JSON.parse(s) : undefined } catch { return undefined } }
+/** Every entry as [{ spec, key, value }]. */
+export function exportTabState() {
+  const out = []
+  for (const [k, v] of tabStore) {
+    const i = k.indexOf('\u0000')
+    if (v instanceof Set || v instanceof Map) continue
+    const value = asJson(v)
+    if (value !== undefined) out.push({ spec: k.slice(0, i), key: k.slice(i + 1), value })
+  }
+  return out
+}
+/** Replace the whole store with saved entries; anything malformed is skipped. */
+export function importTabState(entries) {
+  tabStore.clear()
+  for (const e of Array.isArray(entries) ? entries : []) {
+    if (e && typeof e.spec === 'string' && typeof e.key === 'string' && e.value !== undefined) tabStore.set(e.spec + '\u0000' + e.key, e.value)
+  }
+  tabGen++
+}
+/** Called after every change a page makes to its tab state. */
+export function subscribeTabState(fn) { tabListeners.add(fn); return () => tabListeners.delete(fn) }

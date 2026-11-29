@@ -1,0 +1,98 @@
+/* Rig · topbar.css — the top bar, the strip under the workspace tabs (a workspace's sections, the Harnesses pages)
+   and the quiet line of a workspace page opened with none (TopBar.jsx). Paper on the board; the place in view is ink
+   on a marker underline, a section in view an ink one. */
+
+/* ---------------------------------------------------------------- the bar */
+.rig .rg-top{grid-column:1/-1;grid-row:1;display:flex;align-items:center;gap:var(--rig-s4);min-width:0;min-height:56px;padding:0 var(--rig-s4);background:var(--rig-panel);border-bottom:1px solid var(--rig-line);z-index:var(--rig-z-rail)}
+.rig .rg-top-brand{display:inline-flex;align-items:center;flex:none;height:40px;padding:0 var(--rig-s2) 0 var(--rig-s1);border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-text)}
+.rig .rg-top-brand:hover{background:var(--rig-panel2)}
+.rig .rg-top-brand[data-here]{cursor:default}
+.rig .rg-top-brand[data-here]:hover{background:none}
+.rig .rg-top-brand .rg-mark{font-size:var(--rig-fs-lg)}
+.rig .rg-top-nav{display:flex;align-items:center;gap:2px;flex:0 1 auto;min-width:0}
+.rig .rg-top-it{display:inline-flex;align-items:center;flex:none;height:40px;padding:0 var(--rig-s3);border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-dim);font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
+.rig .rg-top-it:hover{background:var(--rig-panel2);color:var(--rig-text)}
+.rig .rg-top-it.on{color:var(--rig-text);font-weight:var(--rig-fw-semi);box-shadow:inset 0 -3px 0 var(--rig-mark);border-radius:var(--rig-r-sm) var(--rig-r-sm) 0 0}
+.rig .rg-top-it[data-here]{cursor:default}
+.rig .rg-top-it[data-here]:hover{background:none}
+/* New workspace and its ▾: one place, two targets */
+.rig .rg-top-new{display:inline-flex;align-items:center;flex:none;border-radius:var(--rig-r-sm)}
+.rig .rg-top-new>.rg-top-it{padding-right:var(--rig-s1)}
+.rig .rg-top-new .rg-menu{display:inline-flex}
+.rig .rg-top-caret{display:inline-grid;place-items:center;width:28px;height:40px;padding:0;border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-dim)}
+.rig .rg-top-caret:hover,.rig .rg-top-caret[aria-expanded="true"]{background:var(--rig-panel2);color:var(--rig-text)}
+.rig .rg-top-caret .rg-ico{width:12px;height:12px}
+.rig .rg-top-new .rg-menu-list{min-width:15rem}
+.rig .rg-top-end{display:flex;align-items:center;gap:var(--rig-s1);flex:none;min-width:0;margin-left:auto}
+.rig .rg-top-end .rg-gcl{gap:var(--rig-s1)}
+.rig .rg-top-set{margin-left:var(--rig-s1)}
+/* search: the field with its key on a wide bar, the magnifier alone on a narrower one */
+.rig .rg-top .rg-cmd{width:11rem;margin:0}
+.rig .rg-top .rg-cmd-ph{color:var(--rig-mute)}
+@media (max-width:1279px){
+  .rig .rg-top .rg-cmd{width:var(--rig-h-ctl);padding:0;justify-content:center;border-color:transparent;background:none;color:var(--rig-dim)}
+  .rig .rg-top .rg-cmd:hover{background:var(--rig-panel3);color:var(--rig-text)}
+  .rig .rg-top .rg-cmd-ph,.rig .rg-top .rg-cmd-k{display:none}
+}
+/* the status dot's words and actions need the room of a wide bar; the dot opens them */
+@media (max-width:1279px){.rig .rg-top .rg-pill-t,.rig .rg-top .rg-pill-a{display:none}}
+/* tablet: the logo's pins alone, Tour and Settings as icons, closer places */
+@media (max-width:1023px){
+  .rig .rg-top{gap:var(--rig-s3);padding:0 var(--rig-s3)}
+  .rig .rg-top-brand .rg-mark-w{display:none}
+  .rig .rg-top-it{padding:0 var(--rig-s2)}
+  .rig .rg-top .rg-tourbtn{width:var(--rig-h-ctl);padding:0;justify-content:center}
+  .rig .rg-top .rg-tourbtn-l{display:none}
+}
+/* Settings keeps its word down to 1024 px; under it, the gear, with the word as its name */
+.rig .rg-top-set .rg-ico{display:none;width:16px;height:16px}
+@media (max-width:1023px){
+  .rig .rg-top-set{width:var(--rig-h-ctl);justify-content:center;padding:0;margin-left:0}
+  .rig .rg-top-set .rg-ico{display:block}
+  .rig .rg-top-set .rg-top-lbl{display:none}
+}
+/* phone: the places fold into Menu */
+.rig .rg-top-menu{display:inline-flex;align-items:center;gap:var(--rig-s2);flex:none;height:var(--rig-h-ctl);padding:0 var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-sm);background:var(--rig-panel);color:var(--rig-text);font:var(--rig-fw-semi) var(--rig-fs-sm)/1 var(--rig-sans)}
+.rig .rg-top-menu:hover{border-color:var(--rig-line3)}
+.rig .rg-top-menu .rg-ico{width:16px;height:16px}
+@media (max-width:767px){
+  .rig .rg-top{gap:var(--rig-s2);min-height:52px;padding:0 var(--rig-s2) 0 var(--rig-s3)}
+  .rig .rg-top-brand{padding:0 var(--rig-s1) 0 0}
+  .rig .rg-top-brand .rg-mark{font-size:var(--rig-fs-md)}
+  .rig .rg-top-brand .rg-mark-w{display:inline}
+  .rig .rg-top-end,.rig .rg-top-end .rg-gcl{gap:2px}
+}
+@media (max-width:359px){.rig .rg-top-brand .rg-mark-w{display:none}}
+
+/* ---------------------------------------------------------------- the strip: a workspace's sections, or the Harnesses pages */
+.rig .rg-strip{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s5);flex:none;min-width:0;padding:var(--rig-s1) var(--rig-s4);background:var(--rig-panel);border-bottom:1px solid var(--rig-line)}
+.rig .rg-strip-g{display:flex;flex-wrap:wrap;align-items:center;gap:2px;min-width:0}
+.rig .rg-strip .rg-nav-it{display:inline-flex;align-items:center;flex:none;height:36px;padding:0 var(--rig-s2);border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-dim);font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
+.rig .rg-strip .rg-nav-it:hover{background:var(--rig-panel2);color:var(--rig-text)}
+.rig .rg-strip .rg-nav-it:disabled{cursor:progress;opacity:.6}
+.rig .rg-strip .rg-nav-it[data-here]{cursor:default}
+.rig .rg-strip .rg-nav-it[data-here]:hover{background:none}
+/* a section's own name: the group's head, ink-underlined while its page or one of its pages is in view */
+.rig .rg-strip .rg-strip-head{margin-right:var(--rig-s1);color:var(--rig-text);font-size:var(--rig-fs-md);font-weight:var(--rig-fw-bold)}
+.rig .rg-strip .rg-strip-head.on{box-shadow:inset 0 -3px 0 var(--rig-text);border-radius:var(--rig-r-sm) var(--rig-r-sm) 0 0}
+.rig .rg-strip-name{flex:none;margin-right:var(--rig-s1);padding:0 var(--rig-s1);color:var(--rig-dim);font:var(--rig-fw-semi) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
+.rig .rg-strip .rg-strip-it.on{color:var(--rig-text);font-weight:var(--rig-fw-semi);box-shadow:inset 0 -3px 0 var(--rig-mark);border-radius:var(--rig-r-sm) var(--rig-r-sm) 0 0}
+/* phone: the groups are tabs; the pages of one sit under them */
+.rig .rg-strip-m{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0 var(--rig-s2)}
+.rig .rg-strip-tabs{display:flex;min-width:0;border-bottom:1px solid var(--rig-line-soft)}
+.rig .rg-strip-m .rg-strip-tab{flex:1 1 0;justify-content:center;min-width:0;height:40px;margin:0;font-size:var(--rig-fs-sm)}
+.rig .rg-strip-m .rg-strip-tab.on{box-shadow:inset 0 -3px 0 var(--rig-text);border-radius:0}
+.rig .rg-strip-m .rg-strip-g{padding:var(--rig-s1) 0}
+.rig .rg-strip-m .rg-strip-it{height:34px}
+
+/* ---------------------------------------------------------------- a workspace's page with no workspace */
+.rig .rg-nows{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s2);flex:none;margin:0;padding:var(--rig-s2) var(--rig-s4);background:var(--rig-panel2);border-bottom:1px solid var(--rig-line-soft);color:var(--rig-dim);font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans)}
+.rig .rg-nows-b{padding:2px var(--rig-s1);border:0;border-radius:var(--rig-r-xs);background:none;color:var(--rig-text);font:var(--rig-fw-semi) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans);text-decoration:underline;text-underline-offset:2px}
+.rig .rg-nows-b:hover{background:var(--rig-panel3)}
+.rig .rg-nows-b:disabled{cursor:progress;opacity:.7}
+
+/* ---------------------------------------------------------------- the main sheet: tabs, strip, then the panes */
+.rig .rg-work{flex-direction:column}
+.rig .rg-panes{display:flex;flex:1 1 auto;min-width:0;min-height:0}
+
+@media print{.rig .rg-top,.rig .rg-strip,.rig .rg-nows{display:none}}

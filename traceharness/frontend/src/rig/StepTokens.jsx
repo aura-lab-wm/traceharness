@@ -55,7 +55,7 @@ export function stepRows(s, phases = []) {
   const rows = []
   if (s && s.span === 'chat') {
     const t = thinkingShare(s)
-    rows.push(['cached tokens', f.cached == null ? 'unknown' : cachedText(f.cached, s['gen_ai.usage.input_tokens'])])
+    rows.push(['cached tokens', f.cached == null ? 'unknown' : cachedText(f.cached, s.prompt_tokens ?? s['gen_ai.usage.input_tokens'])])
     rows.push(['thinking', !t ? 'unknown' : !t.chars ? 'none' : `${int(t.chars)} chars${t.share != null ? ` · ${t.capped ? '≤ ' : ''}${fmt.pct(t.share, 0)} of the reply` : ''}`])
   }
   rows.push(['phase', phases.length ? <span key="p" className="rg-cluster">{phases.map((p) => <PhaseChip key={p} phase={p} />)}</span> : 'unknown'])

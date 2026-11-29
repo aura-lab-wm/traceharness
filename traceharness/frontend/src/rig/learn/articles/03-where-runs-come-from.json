@@ -32,7 +32,7 @@
   {
    "heading": "Four ways in",
    "body": [
-    "Click Add data in the left list. Its four tabs are the four ways in.",
+    "Click New workspace in the top bar. Its three doors are the ways in.",
     {
      "list": [
       "Import files. Point at a session file or a folder of them. Pick an adapter, the converter for one tool's file format, or let TraceHarness detect one. Each session becomes one run. Inspect shows what it found before anything is written.",
@@ -149,9 +149,9 @@
    "credit": "Trofimova, Shevtsov, Badertdinov, Pyaev, Karasik, Golubev (Nebius), SWE-rebench-OpenHands-Trajectories, 2025, CC BY 4.0, https://huggingface.co/datasets/nebius/SWE-rebench-openhands-trajectories"
   },
   "open": [
-   "Click the dataset name at the top of the left list and choose swe_rebench_openhands_qwen3coder.",
-   "Click Runs in the left list and open any run. Read its header and step 1.",
-   "Click Add data, then the Results on disk tab, and find the dataset in the list."
+   "Open a workspace on swe_rebench_openhands_qwen3coder: My Workspaces, or New workspace › Load existing data.",
+   "Click Data › Runs under the workspace's tab and open any run. Read its header and step 1.",
+   "Click New workspace › Load existing data and find the dataset in the list."
   ],
   "body": [
    "The source holds 67,074 runs of 6,306 tasks. The import drew 200 tasks with a fixed seed, from the 6,264 tasks that have at least 3 runs. It took every run of those tasks: 2,181 runs.",
@@ -170,8 +170,8 @@
  },
  "try_it": {
   "clicks": [
-   "Click the dataset name at the top of the left list and choose swe_rebench_openhands_qwen3coder.",
-   "Click Tokens in the left list.",
+   "Open a workspace on swe_rebench_openhands_qwen3coder: My Workspaces, or New workspace › Load existing data.",
+   "Click Results › Tokens under the workspace's tab.",
    "Read the first row of boxes, then the table Tokens by phase."
   ],
   "question": "What do the token boxes show for this import, and why? What does the table Tokens by phase still count?",
@@ -293,12 +293,12 @@
   },
   {
    "kind": "page",
-   "label": "Add data: import files, a public sample, session capture",
+   "label": "New workspace: load data, import a dataset or record a session",
    "spec": "sources"
   },
   {
    "kind": "page",
-   "label": "Public sample: the Hugging Face catalog",
+   "label": "Import a dataset: the Hugging Face catalog",
    "spec": "sources:sample"
   }
  ],

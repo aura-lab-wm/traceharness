@@ -130,7 +130,14 @@ class HostileButHashedArchive(Base):
         for span in good:
             with self.subTest(span=span["span"]):
                 path = self.append_span(**span)
-                self.assertTrue(exchange.verify_archive(path)["runs"])
+                try:
+                    self.assertTrue(exchange.verify_archive(path)["runs"])
+                except exchange.ExchangeError as e:
+                    # an extra chat span is an extra step the summary does not show: refused for that,
+                    # never for the span's shape
+                    self.assertEqual(span["span"], "chat")
+                    self.assertIn("steps", str(e))
+                    self.assertNotIn("not a ledger span", str(e))
 
     def test_the_untouched_archive_still_imports(self):
         report = exchange.import_archive(self.dst_runs, self.out)

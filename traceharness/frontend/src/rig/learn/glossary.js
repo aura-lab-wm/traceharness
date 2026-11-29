@@ -39,7 +39,7 @@ export const APP_TERMS = [
   { term: 'native agent', meaning: 'the installed app itself (Claude Code, Codex and so on), run or recorded by TraceHarness; it shows what the real product did, but its insides cannot be changed; One run lists it under Native agents' },
   { term: 'grader', meaning: 'what decides whether a run passes: an oracle (a test suite: visible, hidden or strengthened) or an LLM judge checked against the suites; Analysis › Judge & integrity compares them' },
   { term: 'family', meaning: 'the model × harness cells of one dataset taken together; Analysis › Family matrix shows every cell\'s pass@1 side by side' },
-  { term: 'Session capture', meaning: 'recording your own coding-agent sessions (Claude Code, Codex, Cursor and others) on this computer and reading them back as runs; private and never exported; find it at Add data › Session capture' },
+  { term: 'Session capture', meaning: 'recording your own coding-agent sessions (Claude Code, Codex, Cursor and others) on this computer and reading them back as runs; private and never exported; find it at New workspace › Record a new session' },
 ]
 
 /** Words the articles and the pages use that the guide does not define: one plain sentence each (Learn's own). */
@@ -122,10 +122,10 @@ export const LEARN_TERMS = [
 /** Page names of TraceHarness 0.6.0 that HANDOUT.md and the guides still use: what each is called now and where it is. */
 export const OLD_SOURCE = '0.6.0 name, in the handout and guides'
 export const OLD_NAMES = [
-  { term: 'Trajectories', meaning: 'the 0.6.0 page of every run; it is now two pages, Tasks (one row per task, a box per run) and Runs (every run in one list); find it in the page list under Tasks or Runs' },
-  { term: 'Sources & capture', meaning: 'the 0.6.0 page that brings runs in; now called Add data; find it in the page list under Add data, with its tabs Import files, Public sample, Session capture and Results on disk' },
-  { term: 'Download a public sample', meaning: 'the 0.6.0 section of Sources & capture; now the Public sample tab; find it at Add data › Public sample' },
-  { term: 'Load trajectories', meaning: 'the 0.6.0 button on Datasets that opened Sources & capture; now called Add data; find it in the page list under Add data' },
+  { term: 'Trajectories', meaning: 'the 0.6.0 page of every run; it is now two pages, Tasks (one row per task, a box per run) and Runs (every run in one list); find it in a workspace, under Data › Tasks or Data › Runs' },
+  { term: 'Sources & capture', meaning: 'the 0.6.0 page that brings runs in; now the three doors of New workspace (load existing data, import a dataset, record a new session); find it in the top bar, under New workspace' },
+  { term: 'Download a public sample', meaning: 'the 0.6.0 section of Sources & capture; now the Hugging Face tab of Import a dataset; find it at New workspace › Import a dataset' },
+  { term: 'Load trajectories', meaning: 'the 0.6.0 button on Datasets that opened Sources & capture; now New workspace; find it in the top bar' },
   { term: 'status bar', meaning: 'the 0.6.0 bar along the bottom of the window; its parts now live elsewhere, so find it in three places: the Asking line under each page title (its Change menu sets the model, harness and oracle), More actions (⋯) for the panels Buddy, Event log, Capture watcher and Case file, and the dot at the top right for the connection' },
 ]
 

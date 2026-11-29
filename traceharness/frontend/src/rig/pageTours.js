@@ -21,36 +21,43 @@ import { RUN_TOURS } from './tours/runs'
 import { ANALYSIS_TOURS } from './tours/analysis'
 import { HARNESS_TOURS } from './tours/harnesses'
 import { FRAME_TOURS } from './tours/frame'
+import { NEW_TOURS, newTourKey } from './tours/new'
+import { redirectSpec } from './redirects'
 
-export const PAGE_TOURS = { ...PLACE_TOURS, ...RUN_TOURS, ...ANALYSIS_TOURS, ...HARNESS_TOURS, ...FRAME_TOURS }
+import { WORKSPACE_TOURS } from './tours/workspaces'
+
+export const PAGE_TOURS = { ...PLACE_TOURS, ...RUN_TOURS, ...ANALYSIS_TOURS, ...HARNESS_TOURS, ...FRAME_TOURS, ...NEW_TOURS, ...WORKSPACE_TOURS }
 
 /** A page with no tour of its own gets this one: the page, the page list and Help. */
 export const GENERAL_PAGE_TOUR = [
   { id: 'head', title: 'This page', spots: [[HEAD, '#rig-doc-main h1']], body: 'The title says what the page is for; the line under it says which data it reads.' },
-  { id: 'list', title: 'The page list', spots: [['[data-tour="sidebar"]']], body: 'Every place of the console; the one this page belongs to is marked, with its pages under it.' },
+  { id: 'list', title: 'The top bar', spots: [['[data-tour="topbar"]']], body: 'Every place of the console; the one this page belongs to is marked. Inside a workspace, the strip under its tab holds its pages.' },
   { id: 'help', title: 'Help', spots: [['[data-tour="help"]']], body: 'The site tour, the guides and the keyboard shortcuts are here.' },
 ]
 
 /** Which page tour fits a spec: every page type has its own; null only for an address no page answers (that page gets
  *  GENERAL_PAGE_TOUR). */
-const AN_VIEWS = ['family', 'delta', 'fit', 'outcomes', 'judge', 'tokens', 'features', 'report', 'setup']
+const AN_VIEWS = ['family', 'delta', 'fit', 'outcomes', 'judge', 'tokens', 'features', 'report']
 const HARNESS_KEYS = { setup: 'harnesses', experiments: 'hExperiments', runs: 'hRuns', file: 'hFile', versions: 'hVersions' }
-const ADD_KEYS = { sample: 'sample', disk: 'disk', capture: 'capture' }
 const LEARN_KEYS = { learn: 'learn', glossary: 'glossary' }
 export function pageTourKey(spec) {
+  // an old Add data address opens its door of New workspace, and gets that door's tour
+  const moved = redirectSpec(spec)
+  if (moved && parseSpec(moved.spec).kind === 'new') return pageTourKey(moved.spec)
   const { kind, args } = parseSpec(spec)
-  if (['start', 'home', 'canvas', 'ds', 'task', 'run', 'span', 'fork', 'paused', 'lanes', 'tasks', 'field', 'sentinel', 'recommend', 'package', 'settings'].includes(kind)) return kind
+  if (kind === 'workspaces' || kind === 'ws') return kind
+  if (['start', 'home', 'canvas', 'ds', 'task', 'run', 'span', 'fork', 'paused', 'lanes', 'tasks', 'field', 'sentinel', 'package', 'settings'].includes(kind)) return kind
   if (kind === 'harnesses') return HARNESS_KEYS[harnessView(args)] || 'harnesses'
   if (kind === 'shallowWizard') return 'minimal'
   if (kind === 'shallowCards') return 'fixed'
   if (kind === 'shallowApply') return 'six'
   if (kind === 'blocks') return args[0] === 'customize' ? 'customize' : 'build'
-  if (kind === 'sources') return ADD_KEYS[args[0]] || 'import'
-  if (kind === 'capture') return 'capture'
+  if (kind === 'new') return newTourKey(args)
   if (kind === 'guide') return !args[0] ? 'readingGuide' : LEARN_KEYS[args[0]] || 'article'
   if (kind === 'cmp') return args[0] && args[1] ? 'cmp' : 'cmpPick'
   if (kind === 'q') return !args[1] ? 'questions' : args[2] === 'runs' ? 'answerRuns' : 'question'
-  if (kind === 'an') { const v = args[1] || 'family'; return AN_VIEWS.includes(v) ? v : null }
+  // Run setup lives in Harnesses › Experiments, where its old address opens
+  if (kind === 'an') { const v = args[1] || 'family'; return v === 'setup' ? 'hExperiments' : AN_VIEWS.includes(v) ? v : null }
   return null
 }
 

@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 /* Old links keep working: every registered route kind, and
-   every legacy address App.jsx rewrites, opens a real page, and the left list marks that page's home. */
+   every legacy address App.jsx rewrites, opens a real page (a retired one its new home, redirects.js), and the
+   top bar marks that page's home (with no workspace open, a workspace's own page marks its section and page in the strip
+   of the dataset in focus). */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import App, { legacyToRig } from '../App'
 import { renderRig, resetRig } from '../../test/rig-testing'
-import { listViews } from './registry'
+import { listViews, getView } from './registry'
+import { doorsOf } from './redirects'
 import { homeOf, NAV_BY_ID } from './navTree'
 import { parseSpec } from './route'
 
@@ -22,21 +25,37 @@ const SAMPLES = {
   field: ['field:mini'], run: ['run:a00003'], span: ['span:a00003:1'], cmp: ['cmp:a00000:a00001', 'cmp'], fork: ['fork:a00000'], paused: ['paused'],
   harnesses: ['harnesses', 'harnesses:view:experiments', 'harnesses:view:versions', 'harnesses:view:file', 'harnesses:view:runs'],
   shallowWizard: ['shallowWizard'], shallowCards: ['shallowCards'], blocks: ['blocks', 'blocks:customize'], shallowApply: ['shallowApply'],
-  sources: ['sources', 'sources:sample', 'sources:disk'], capture: ['capture'], recommend: ['recommend'],
+  sources: ['sources', 'sources:sample', 'sources:disk', 'sources:import', 'sources:capture'], capture: ['capture'], recommend: ['recommend'],
   sentinel: ['sentinel'], canvas: ['canvas'], settings: ['settings'], guide: ['guide', 'guide:learn', 'guide:glossary'], package: ['package'],
+  workspaces: ['workspaces'], new: ['new', 'new:load', 'new:import', 'new:import:file', 'new:import:benchmark', 'new:record', 'new:record:manage', 'new:name:mini:load'], ws: ['ws:w-000000000001'],
 }
 
-/** The label of the row the left list marks for a page, or 'Help' / null for frame pages. */
+/** The retired addresses and the page each opens now: the Add data pages are the doors of New workspace, Run setup
+ *  is part of Harnesses › Experiments (with its dataset as c=). */
+const MOVED_TO = {
+  sources: 'new:import:file', 'sources:import': 'new:import:file', 'sources:sample': 'new:import', recommend: 'new:import:benchmark',
+  capture: 'new:record:manage', 'sources:capture': 'new:record:manage', 'sources:disk': 'new:load',
+  'an:mini:setup': 'harnesses:view:experiments', home: 'new:load',
+}
+const HASH_NOW = { 'an:mini:setup': '#/rig/harnesses:view:experiments?c=mini' }
+// an Add data page goes to its door once New workspace draws it; the stand-in page (views/workspaces.jsx) draws none
+const DOORS = doorsOf(getView('new'))
+const DOOR_OF = { 'new:import': 'import', 'new:import:file': 'import', 'new:record:manage': 'record', 'new:load': 'load' }
+const now = (spec) => { const to = MOVED_TO[spec]; return to && (!DOOR_OF[to] || DOORS.includes(DOOR_OF[to])) ? to : spec }
+const hashNow = (spec) => (now(spec) !== spec && HASH_NOW[spec]) || '#/rig/' + now(spec)
+
+/** The labels the top bar and the strip under it mark for a page: its place, and its page in the strip (Harnesses, and a
+ *  workspace's own sections, drawn for the dataset in focus with no workspace open); 'Help' for a frame page. */
 function expectedMark(spec) {
   const { kind, args } = parseSpec(spec)
   const h = homeOf(kind, args)
   if (!h) return undefined
-  if (h.frame) return h.frame.startsWith('Help') ? 'Help' : null
+  if (h.frame) return h.frame.startsWith('Help') ? ['Help'] : []
   const s = NAV_BY_ID[h.section]
   const c = h.child && s.children.find((x) => x.id === h.child)
-  return c ? c.label : s.label
+  return c ? [s.label, c.label] : [s.label]
 }
-const marked = () => [...document.querySelectorAll('.rg-rail .rg-nav-it[aria-current], .rg-gcl [aria-current="page"]')].map((b) => b.getAttribute('aria-label'))
+const marked = () => [...document.querySelectorAll('[data-el="topbar"] [aria-current], .rg-strip [aria-current]')].map((b) => b.getAttribute('aria-label'))
 
 function expectOpens(container, spec) {
   const doc = container.querySelector('.rg-doc')
@@ -51,19 +70,20 @@ describe('every registered kind still opens at its address', () => {
     expect(Object.keys(SAMPLES).sort()).toEqual(listViews().map((v) => v.kind).sort())
   })
   const all = Object.values(SAMPLES).flat()
-  it.each(all)('%s opens and the left list marks its home', (spec) => {
-    const { container } = renderRig('#/rig/' + spec, { storage: { 'rig.nav': 'open' } })
+  it.each(all)('%s opens and the top bar marks its home', (spec) => {
+    const { container } = renderRig('#/rig/' + spec)
     const doc = expectOpens(container, spec)
-    expect(doc.dataset.spec).toBe(spec)
-    const want = expectedMark(spec)
+    expect(doc.dataset.spec).toBe(now(spec))
+    expect(location.hash).toBe(hashNow(spec))
+    const want = expectedMark(now(spec))
     expect(want, spec).not.toBeUndefined()
-    expect(marked(), spec).toEqual(want ? [want] : [])
+    expect(marked(), spec).toEqual(want)
   })
 })
 
 /* Every `case` label of legacyToRig, with one hash that reaches it. The list is checked against App.jsx. */
 const LEGACY = [
-  ['', 'home'], ['#/home', 'home'], ['#/studies', 'home'], ['#/new', 'home'],
+  ['', 'workspaces'], ['#/home', 'home'], ['#/studies', 'home'], ['#/new', 'home'],
   ['#/workspace?dataset=mini', 'ds:mini'], ['#/designs/x?dataset=mini', 'ds:mini'], ['#/workspace', 'home'],
   ['#/s/mini', 'ds:mini'], ['#/s/mini/family', 'an:mini:family'], ['#/s/mini/overview', 'ds:mini'], ['#/s/mini/run', 'an:mini:setup'],
   ['#/s/mini/new', 'an:mini:setup'], ['#/s/mini/measure', 'an:mini:outcomes'], ['#/s/mini/attribute', 'an:mini:delta'],
@@ -90,10 +110,9 @@ describe('every App.jsx rewrite still lands on a page', () => {
   })
   it.each(LEGACY)('%s opens %s', (from, spec) => {
     expect(legacyToRig(from)).toBe('#/rig/' + spec)
-    const { container } = renderRig(from || '#/', { Root: App, storage: { 'rig.nav': 'open' } })
-    expect(location.hash).toBe('#/rig/' + spec)
-    expectOpens(container, spec)
-    const want = expectedMark(spec)
-    expect(marked(), from).toEqual(want ? [want] : [])
+    const { container } = renderRig(from || '#/', { Root: App })
+    expect(location.hash).toBe(hashNow(spec))
+    expectOpens(container, now(spec))
+    expect(marked(), from).toEqual(expectedMark(now(spec)))
   })
 })

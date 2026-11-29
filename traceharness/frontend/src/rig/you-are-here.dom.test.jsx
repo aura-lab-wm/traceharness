@@ -5,13 +5,23 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { renderRig, resetRig, rigFixture } from '../../test/rig-testing'
+import { workspaceServer, workspaceFetch } from '../../test/workspace-server'
+import { resetWorkspaces } from './workspaces'
 
-afterEach(resetRig)
+afterEach(() => { resetWorkspaces(); resetRig() })
 const tabsOf = () => decodeURIComponent(location.hash.replace(/^#\/rig\//, '').split('?')[0]).split('|').map((p) => p.split('+').map((t) => t.replace(/^!/, '')))
 const nTabs = () => tabsOf().flat().length
 const doc = () => document.getElementById('rig-doc-main')
 const tick = (ms = 30) => act(() => new Promise((r) => setTimeout(r, ms)))
-const nav = () => within(screen.getByRole('navigation', { name: 'Activity' }))
+const nav = () => within(screen.getByRole('navigation', { name: 'Workspace sections' }))
+/** Render `spec` inside a workspace on `dir`, once its sections are drawn. */
+async function inWorkspace(spec, dir = 'mini', opts = {}) {
+  const srv = workspaceServer({ [dir]: { runs: 2 } })
+  const w = srv.add(dir, 'Study')
+  renderRig(`#/rig/${spec}${spec.includes('?') ? '&' : '?'}w=${w.id}`, { ...opts, fetchImpl: workspaceFetch(srv) })
+  await screen.findByRole('navigation', { name: 'Workspace sections' })
+  return w
+}
 const ID = (i) => '20260101-000000-' + (0xa00000 + i).toString(16)
 const ledger = () => ({ spans: [
   { seq: 0, span: 'invoke_agent', status: 'start' },
@@ -24,51 +34,11 @@ const ledger = () => ({ spans: [
 ], summary: {} })
 const withLedgers = (ids) => { const d = rigFixture(); for (const i of ids) d['/results/mini/runs/' + ID(i)] = ledger(); return d }
 
-describe('Overview › Model performance: the model in focus', () => {
-  it('"Focus <model>" on the model already in focus is inert and says "in focus": no history, the selection and the scroll stay', async () => {
-    renderRig('#/rig/ds:mock_ctl:mock:baseline?sel=cell:mock:baseline')
-    await tick()
-    const table = document.querySelector('[data-el="model-performance-table"]')
-    const go = within(table).getByRole('button', { name: 'mock in focus' })
-    expect(go.getAttribute('aria-current')).toBe('page')
-    expect(go.getAttribute('aria-disabled')).toBe('true')
-    // the words sit under the model name; the narrow last column keeps a check mark (laptop widths)
-    expect(go.textContent).toBe('')
-    expect(table.querySelector('tr.sel .rg-ds-mname').textContent).toMatch(/in focus/)
-    expect(go.getAttribute('data-hint')).toBe('mock is in focus')
-    const name = within(table).getByRole('button', { name: 'mock' })
-    expect(name.getAttribute('aria-current')).toBe('page')
-    expect(name.textContent).toBe('mock')
-    doc().scrollTop = 640
-    const h0 = location.hash, n0 = history.length
-    act(() => { fireEvent.click(go) }); act(() => { fireEvent.click(name) })
-    await tick()
-    expect(location.hash).toBe(h0)                       // the inspector's sel= is kept
-    expect(history.length).toBe(n0)
-    expect(doc().scrollTop).toBe(640)
-  })
-  it('a bare ds:<dir> is the same page: its row is "in focus" too, and no second tab opens', async () => {
-    renderRig('#/rig/ds:mock_ctl')
-    await tick()
-    const go = within(document.querySelector('[data-el="model-performance-table"]')).getByRole('button', { name: 'mock in focus' })
-    act(() => { fireEvent.click(go) })
-    expect(nTabs()).toBe(1)
-    expect(location.hash).toBe('#/rig/ds:mock_ctl')
-  })
-  it('another model takes this tab in place, as Change does (no second tab)', async () => {
-    renderRig('#/rig/ds:mini:alpha-1:baseline')
-    await tick()
-    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Open beta-2 under baseline' })) })
-    expect(tabsOf()).toEqual([['ds:mini:beta-2:baseline']])
-  })
-})
-
-describe('the left list', () => {
+describe('the workspace sections', () => {
   it('the row of the page in view is inert and says "You are here"; it never remounts the page', async () => {
-    renderRig('#/rig/ds:mock_ctl', { storage: { 'rig.nav': 'open' } })
+    await inWorkspace('ds:mock_ctl', 'mock_ctl')
     await tick()
-    const det = document.querySelector('[data-el="failure-mode-summary"]')
-    det.open = true
+    const det = document.querySelector('[data-el="overview-provenance"]')
     doc().scrollTop = 300
     const row = nav().getByRole('button', { name: 'Overview' })
     expect(row.getAttribute('aria-current')).toBe('page')
@@ -77,13 +47,12 @@ describe('the left list', () => {
     const n0 = history.length
     act(() => { fireEvent.click(row) })
     await tick()
-    expect(document.querySelector('[data-el="failure-mode-summary"]')).toBe(det)
-    expect(det.open).toBe(true)
+    expect(document.querySelector('[data-el="overview-provenance"]')).toBe(det)   // the same node: not drawn again
     expect(doc().scrollTop).toBe(300)
     expect(history.length).toBe(n0)
   })
-  it('any way of asking for the page in view (here ⌘K › Datasets) changes nothing but closing the palette', async () => {
-    renderRig('#/rig/home:sort.runs?sel=cell:x:y', { storage: { 'rig.nav': 'open' } })
+  it('any way of asking for the page in view (here ⌘K › Datasets, which went to the load door) changes nothing but closing the palette', async () => {
+    renderRig('#/rig/new:load?sel=cell:x:y')
     await tick()
     doc().scrollTop = 210
     act(() => { fireEvent.keyDown(window, { key: 'k', ctrlKey: true }) })
@@ -92,7 +61,7 @@ describe('the left list', () => {
     fireEvent.change(input, { target: { value: 'Datasets' } })
     act(() => { fireEvent.keyDown(input, { key: 'Enter' }) })
     await tick()
-    expect(location.hash).toBe('#/rig/home:sort.runs?sel=cell:x:y')
+    expect(location.hash).toBe('#/rig/new:load?sel=cell:x:y')
     expect(history.length).toBe(n0)
     expect(doc().scrollTop).toBe(210)
   })
@@ -105,16 +74,16 @@ describe('the left list', () => {
     act(() => { fireEvent.keyDown(input, { key: 'Enter' }) })
     expect(document.querySelector('.rg-doc').dataset.spec).toBe('ds:mini:alpha-1:baseline')
   })
-  it('Datasets on a sorted Datasets page adds no history entry', async () => {
-    renderRig('#/rig/home:sort.runs', { storage: { 'rig.nav': 'open' } })
+  it('Model × harness on a Model × harness page with its own selection adds no history entry', async () => {
+    await inWorkspace('an:mini:family:alpha-1:baseline:mf.acme/alpha-1')
     await tick()
     const h0 = location.hash, n0 = history.length
-    act(() => { fireEvent.click(nav().getByRole('button', { name: 'Datasets' })) })
+    act(() => { fireEvent.click(nav().getByRole('button', { name: 'Model × harness' })) })
     expect(location.hash).toBe(h0)
     expect(history.length).toBe(n0)
   })
   it('a row that only holds the page (Runs, on a run) is marked as the location and still opens its own page', async () => {
-    renderRig('#/rig/run:' + ID(0), { storage: { 'rig.nav': 'open' } })
+    await inWorkspace('run:' + ID(0))
     await tick()
     const runs = nav().getByRole('button', { name: 'Runs' })
     expect(runs.getAttribute('aria-current')).toBe('location')
@@ -123,7 +92,7 @@ describe('the left list', () => {
     expect(tabsOf()[0][0]).toMatch(/^field:mini/)
   })
   it('Ctrl/⌘-click on the inert row still opens the page to the side', async () => {
-    renderRig('#/rig/ds:mock_ctl', { storage: { 'rig.nav': 'open' } })
+    await inWorkspace('ds:mock_ctl', 'mock_ctl')
     await tick()
     fireEvent.click(nav().getByRole('button', { name: 'Overview' }), { metaKey: true })
     expect(tabsOf()).toHaveLength(2)
@@ -132,14 +101,14 @@ describe('the left list', () => {
 
 describe('the phone "Go to" sheet', () => {
   it('the page you are on is inert and marked; another row replaces the page instead of adding a tab', async () => {
-    renderRig('#/rig/ds:mock_ctl?sheet=tabs')
+    const w = await inWorkspace('ds:mock_ctl?sheet=tabs', 'mock_ctl')
     await tick()
     const sheet = document.querySelector('.rg-sheet')
     const row = (t) => [...sheet.querySelectorAll('button.it')].find((b) => b.textContent === t)
     expect(row('Overview').getAttribute('aria-current')).toBe('page')
     act(() => { fireEvent.click(row('Overview')) })
     expect(tabsOf()).toEqual([['ds:mock_ctl']])
-    act(() => { fireEvent.click(screen.getAllByRole('button', { name: /Switch document/ })[0]) })
+    act(() => { history.replaceState(null, '', `#/rig/ds:mock_ctl?sheet=tabs&w=${w.id}`); window.dispatchEvent(new PopStateEvent('popstate')) })
     act(() => { fireEvent.click([...document.querySelector('.rg-sheet').querySelectorAll('button.it')].find((b) => b.textContent === 'Tasks')) })
     expect(nTabs()).toBe(1)
     expect(tabsOf()[0][0]).toMatch(/^tasks:mock_ctl/)
@@ -169,7 +138,7 @@ describe('a link to a page already open', () => {
     await tick()
     const tr = document.querySelector('tr[data-row="mini"]')
     act(() => { fireEvent.click(tr.querySelector('td:nth-child(3)')) })
-    expect(tabsOf()).toEqual([['ds:mini:beta-2:terse', 'home']])
+    expect(tabsOf()).toEqual([['ds:mini:beta-2:terse', 'new:load']])
     expect(document.querySelector('.rg-doc').dataset.spec).toBe('ds:mini:beta-2:terse')
   })
   it('with two tabs of one run, a link inside the one in view stays in that tab', async () => {
@@ -217,15 +186,17 @@ describe('the question evidence chain', () => {
 })
 
 describe('split view', () => {
-  it('a sort in one pane does not rewrite the same page in the other pane', async () => {
-    renderRig('#/rig/home|home')
+  it('a sort in one pane does not sort the same page in the other pane', async () => {
+    renderRig('#/rig/new:load|new:load')
     await tick()
     const panes = document.querySelectorAll('.rg-pane')
+    const sorted = (p) => p.querySelector('thead th[aria-sort="descending"]').textContent
     act(() => { fireEvent.click(within(panes[0]).getAllByRole('button', { name: /^Runs/ })[0]) })
     await tick()
-    const specs = [...document.querySelectorAll('.rg-doc')].map((d) => d.dataset.spec)
-    expect(specs[0]).toMatch(/^home:sort/)
-    expect(specs[1]).toBe('home')
+    expect(sorted(panes[0])).toBe('Runs')
+    expect(sorted(panes[1])).toBe('Updated')
+    // the sort is in the address of its own pane only
+    expect([...document.querySelectorAll('.rg-doc')].map((d) => d.dataset.spec)).toEqual(['new:load:sort.runs', 'new:load'])
   })
   it('a press in the unfocused pane focuses it first, even where a click does not focus a button (Safari)', async () => {
     renderRig('#/rig/an:mini:family:alpha-1:baseline|ds:mini?f=1')
@@ -272,12 +243,14 @@ describe('Help and the frame', () => {
     act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Ask Buddy' })) })
     expect(location.hash).toContain('dock=buddy')
   })
-  it('More › Settings on Settings says "you are here" and does nothing', async () => {
+  it('Settings in the top bar, on Settings, says "you are here" and does nothing', async () => {
     renderRig('#/rig/settings')
     await tick()
-    act(() => { fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0]) })
-    const it2 = screen.getByRole('menuitem', { name: 'Settings' })
-    expect(it2.disabled).toBe(true)
+    const it2 = document.querySelector('[data-el="topbar"] [data-el="nav-settings"]')
+    expect(it2.getAttribute('aria-disabled')).toBe('true')
     expect(it2.getAttribute('data-hint')).toBe('Settings · you are here')
+    const n0 = history.length
+    act(() => { fireEvent.click(it2) })
+    expect(history.length).toBe(n0)
   })
 })

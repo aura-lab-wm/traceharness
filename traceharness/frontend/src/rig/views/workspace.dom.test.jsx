@@ -52,13 +52,16 @@ const IMPORT = {
 }
 
 describe('sources', () => {
-  it('Add data: one H1, four tabs in order, and the import form first on the page', () => {
+  it('Add data (the doors of New workspace): one H1, the ways in order, and the import form first on the page', () => {
     const { container } = renderRig('#/rig/sources', { data: { ...rigFixture(), ...IMPORT } })
-    const page = el(container, 'add-data')
-    expect(within(page).getByRole('heading', { level: 1 }).textContent).toBe('Add data › Import files')
-    const tabs = within(within(page).getByRole('tablist', { name: 'Ways to add data' })).getAllByRole('tab')
-    expect(tabs.map((t) => t.textContent)).toEqual(['Import files', 'Public sample', 'Session capture', 'Results on disk2'])
-    expect(tabs[0].getAttribute('aria-selected')).toBe('true')
+    const page = el(container, 'new-workspace')
+    expect(within(page).getByRole('heading', { level: 1 }).textContent).toBe('New workspace')
+    const doors = within(within(page).getByRole('group', { name: 'Where is your data?' })).getAllByRole('button')
+    expect(doors.map((d) => d.querySelector('strong').textContent)).toEqual(['Load existing data', 'Import a dataset', 'Record a new session'])
+    expect(doors[1].getAttribute('aria-pressed')).toBe('true')
+    const tabs = within(within(page).getByRole('tablist', { name: 'Import from' })).getAllByRole('tab')
+    expect(tabs.map((t) => t.textContent)).toEqual(['Hugging Face', 'A file or folder', 'Which benchmark?'])
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true')
     const panel = within(page).getByRole('tabpanel')
     expect(panel.firstElementChild.getAttribute('data-el')).toBe('import-trace')          // the form leads the page
     expect(within(panel).getByLabelText(/Path to a session file/)).toBeTruthy()
@@ -66,45 +69,52 @@ describe('sources', () => {
   })
   it('a tab opens in place and deep-links; the capture route opens Session capture', () => {
     const { container } = renderRig('#/rig/sources', { data: { ...rigFixture(), ...IMPORT } })
-    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Public sample' })) })
-    expect(container.querySelector('.rg-doc').dataset.spec).toBe('sources:sample')
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: /^Hugging\s*Face$/ })) })
+    expect(container.querySelector('.rg-doc').dataset.spec).toBe('new:import')
     expect(location.hash).not.toContain('+')                                              // replaced, not a second tab
-    expect(screen.getByRole('tab', { name: 'Public sample' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('tab', { name: /^Hugging\s*Face$/ }).getAttribute('aria-selected')).toBe('true')
     expect(el(container, 'swe-agent-import')).toBeTruthy()
-    expect(el(container, 'hugging-face')).toBeTruthy()
+    expect(el(container, 'hf-import-door')).toBeTruthy()
     resetRig()
     renderRig('#/rig/capture', { data: capData() })
-    expect(screen.getByRole('tab', { name: 'Session capture' }).getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Add data › Session capture')
+    expect(screen.getByRole('tab', { name: 'Manage capture' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('New workspace')
   })
   it('lists results on disk with descriptions, runs, models, updated, and the harness versions', () => {
-    const { container, requests } = renderRig('#/rig/sources:disk', { data: { ...rigFixture(), ...IMPORT } })
-    const disk = el(container, 'results-on-disk')
-    const rows = within(disk).getAllByRole('row').slice(1)
+    // the load door also offers the private captured store, as one line
+    const captured = { 'private:/capture/status': { runs_indexed: 0, open_runs: 0, open: [] }, 'private:/capture/runs?limit=25': { rows: [], total: 0 } }
+    const { container, requests } = renderRig('#/rig/sources:disk', { data: { ...rigFixture(), ...IMPORT, ...captured } })
+    const disk = el(container, 'dataset-list')
+    const rows = [...disk.querySelectorAll('[data-el="new-load-row"]')]
     expect(rows.map((r) => r.querySelector('b').textContent)).toEqual(['mini', 'mock_ctl'])
-    expect(rows[0].textContent).toContain('16')
-    expect(rows[0].textContent).toContain('2 models')
-    expect(rows[1].textContent).toContain('No description ships with this dataset.')
-    expect(container.textContent).toContain('/lab/data/runs · 18 runs in 2 datasets')
+    expect(rows[0].querySelector('[data-el="dataset-stats"]').textContent).toBe('16')
+    expect(rows[0].querySelector('[data-el="dataset-models"]').textContent).toContain('alpha-1')
+    expect(rows[0].querySelector('[data-el="dataset-card"]')).toBeTruthy()   // what a dataset is: the card on its name
+    expect(el(container, 'new-load-count').textContent).toContain('2 datasets · 18 runs on this computer, in /lab/data/runs')
+    // a card shows its harness versions when asked
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Harness versions of mini' })) })
     expect(el(container, 'harness-versions').querySelector('h2').textContent).toBe('Harness versions · mini')
     expect(container.textContent).toContain('× drifted')
-    expect(requests).toEqual([])
+    expect(requests.filter((r) => !r.url.includes('/capture/'))).toEqual([])
   })
-  it('harness versions follow the dataset in focus, and each row can show its own', () => {
+  it('harness versions: each card shows its own when asked, one at a time, and asking does not open the dataset', () => {
     const data = { ...rigFixture(), ...IMPORT, '/harness/versions?dir=mock_ctl': { dir: 'mock_ctl', versions: [{ harness_id: 'baseline', hash: 'ccc333', runs: 2, pass1: 0.5, matches_current: true, has_file: true }] } }
     const { container } = renderRig('#/rig/sources:disk?c=mock_ctl:mock:baseline', { data })
+    // the load door picks a dataset for a new workspace: nothing is open before a card asks, whatever is in focus
+    expect(el(container, 'harness-versions')).toBeNull()
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Harness versions of mock_ctl' })) })
     expect(el(container, 'harness-versions').querySelector('h2').textContent).toBe('Harness versions · mock_ctl')
-    expect(screen.getByRole('button', { name: 'Harness versions of mock_ctl' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Harness versions of mock_ctl' }).getAttribute('aria-expanded')).toBe('true')
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Harness versions of mini' })) })
     expect(el(container, 'harness-versions').querySelector('h2').textContent).toBe('Harness versions · mini')
     expect(el(container, 'harness-versions').textContent).toContain('bbb222')
-    expect(container.querySelector('.rg-doc').dataset.spec).toBe('sources:disk')          // choosing a row does not open it
+    expect(container.querySelector('.rg-doc').dataset.spec).toBe('new:load')             // choosing a row does not open it
   })
   it('carries a Hugging Face panel that lists the catalog\'s recorded-run datasets', () => {
     const { container } = renderRig('#/rig/sources:sample', { data: { ...rigFixture(), ...IMPORT } })
-    const hf = el(container, 'hugging-face')
-    expect(hf.querySelector('h2').textContent).toBe('Hugging Face catalog')
-    expect(within(hf).getByRole('button', { name: 'Preview nebius/SWE-agent-trajectories' })).not.toBeNull()
+    const hf = el(container, 'hf-suggested')
+    expect(hf.querySelector('h5').textContent).toBe('Suggested')
+    expect(within(hf).getByRole('button', { name: /^nebius\/SWE-agent-trajectories/ })).not.toBeNull()
   })
   it('"status: idle · 0 past imports" is gone; earlier imports are listed, each with a way to open it', () => {
     const { container } = renderRig('#/rig/sources', { data: { ...rigFixture(), ...IMPORT } })
@@ -144,6 +154,14 @@ describe('sources', () => {
       { source: 'cursor', path: '~/.cursor/projects/' }, { source: 'agy', path: '~/.gemini/antigravity-cli/conversations/' },
     ])
   })
+  it('a parquet file is not a session log: the page says where parquet loads and what it needs', async () => {
+    const { container } = renderRig('#/rig/sources', { data: { ...rigFixture(), ...IMPORT } })
+    stubFetch((u) => (u.startsWith('/api/import/detect') ? { exists: true, path: '/tmp/t.parquet', is_dir: false, source: '', candidates: [], sessions: null, error: '' } : undefined))
+    const box = el(container, 'import-trace')
+    fireEvent.change(within(box).getByLabelText(/Path to a session file/), { target: { value: '/tmp/t.parquet' } })
+    await waitFor(() => expect(el(box, 'import-parquet')).toBeTruthy())
+    expect(el(box, 'import-parquet').textContent).toMatch(/Hugging Face tab.*pip install pyarrow/s)
+  })
   it('disabled Inspect and Import say why; an unrecognised path asks for an adapter, then Import opens', async () => {
     const { container } = renderRig('#/rig/sources', { data: { ...rigFixture(), ...IMPORT } })
     stubFetch((u) => (u.startsWith('/api/import/detect') ? { exists: true, path: '/tmp/y.json', is_dir: false, source: '', candidates: [{ source: 'inspect', confidence: 0.2, files: 1 }], sessions: null, error: '' } : undefined))
@@ -176,13 +194,13 @@ describe('sources', () => {
   })
   it('the import and download actions have distinct labels; there is no bare "Import" button', () => {
     const { container } = renderRig('#/rig/sources', { data: { ...rigFixture(), ...IMPORT } })
-    const imp = el(container, 'add-data-import')
+    const imp = el(container, 'new-import-file')
     expect(within(imp).getByRole('button', { name: 'Import this path' })).toBeTruthy()
     expect(within(imp).queryByRole('button', { name: 'Import' })).toBeNull()
     expect(el(container, 'import-about').tagName).toBe('DETAILS')          // the explanation sits behind a disclosure
     resetRig()
     const { container: c2 } = renderRig('#/rig/sources:sample', { data: { ...rigFixture(), ...IMPORT } })
-    const sample = el(c2, 'add-data-sample')
+    const sample = el(c2, 'new-import-hf')
     expect(within(sample).getByRole('button', { name: 'Download SWE-agent sample' })).toBeTruthy()
     expect(within(sample).queryByRole('button', { name: 'Import' })).toBeNull()
   })
@@ -403,6 +421,24 @@ describe('capture', () => {
     expect(el(cap, 'capture-kpis')).toBeNull()                                            // no row of zeros
     expect(cap.textContent).not.toMatch(/Nothing in flight|never_started/)
     delete navigator.clipboard
+  })
+  it('a fresh install with nothing allow-listed: the copyable commands add the usual folders first', async () => {
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    const data = { ...capNone(), 'private:/capture/status': { ...CAPTURE_NONE, allowlist: { file: '~/.traceharness/capture.json', paths: [] } } }
+    const { container } = renderRig('#/rig/capture', { data })
+    const cap = el(container, 'capture')
+    expect(el(cap, 'capture-start').textContent).toContain('python -m traceharness.capture --allow-defaults --watch')
+    await act(async () => { fireEvent.click(within(el(cap, 'capture-backfill')).getByRole('button', { name: /Copy/ })) })
+    expect(writeText).toHaveBeenCalledWith('python -m traceharness.capture --allow-defaults --backfill')
+    delete navigator.clipboard
+  })
+  it('with folders allow-listed the commands stay bare, so a removed folder is not added back', () => {
+    const data = { ...capNone(), 'private:/capture/status': { ...CAPTURE_NONE, allowlist: { paths: [{ path: '/w', exists: true, default: false }] } } }
+    const { container } = renderRig('#/rig/capture', { data })
+    const start = el(el(container, 'capture'), 'capture-start').textContent
+    expect(start).toContain('python -m traceharness.capture --watch')
+    expect(start).not.toContain('--allow-defaults')
   })
   it('the dock, with nothing watching, gives the start command instead of a dead button', () => {
     const { container } = renderRig('#/rig/home?dock=capture', { data: capNone() })
@@ -635,7 +671,7 @@ describe('settings', () => {
     expect(el(container, 'narrator-key')).toBeTruthy()
     expect(el(container, 'buddy-settings').textContent).toContain('no key in this browser')
     act(() => { fireEvent.click(el(container, 'return-to-work')) })
-    expect(container.querySelector('.rg-doc').dataset.spec).toBe('home')
+    expect(container.querySelector('.rg-doc').dataset.spec).toBe('new:load')
   })
   it('the key panels say their sentences in the word font and keep the key hint in mono', () => {
     const { container } = renderRig('#/rig/settings', { data: { ...rigFixture(), ...IMPORT, '/settings': { ...IMPORT['/settings'], key_present: false } } })

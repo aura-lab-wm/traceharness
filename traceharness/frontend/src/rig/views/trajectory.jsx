@@ -32,6 +32,7 @@ import { StatusIcon } from '../StatusIcon'
 import { statusOf } from '../status'
 import { downloadText, useCaseFile } from '../caseFile'
 import { reviewKey, reviewReport } from '../../workspace/workspaceFacts'
+import { readReview, writeReview } from '../workspaces'
 import { RecordingProvenance } from '../RecordingProvenance'
 import { isSweRun, oracleLabel, ownTestVisible, tokenCoverage, visibleWord } from '../provenance'
 import { findings as checkpoints } from '../../directions/investigationFacts'
@@ -464,7 +465,8 @@ const FACETS = [['findings', 'Findings'], ['timeline', 'Timeline'], ['patch', 'P
 
 export function readReviewNote(dir, id) {
   try {
-    const p = JSON.parse(localStorage.getItem(reviewKey(dir, id)) || 'null')
+    // a workspace in focus on this dataset keeps its own note; before one is written there, the browser's shows
+    const p = readReview(dir, id) || JSON.parse(localStorage.getItem(reviewKey(dir, id)) || 'null')
     return { text: p && typeof p.text === 'string' ? p.text : '', status: p && p.status === 'reviewed' ? 'reviewed' : 'unreviewed', saved: (p && p.saved) || null }
   } catch { return { text: '', status: 'unreviewed', saved: null } }
 }
@@ -475,6 +477,7 @@ function Notes({ dir, run, onExport }) {
   const { toast } = useRig()
   const save = (next = note) => {
     const v = { ...next, saved: new Date().toISOString().slice(0, 16).replace('T', ' ') }
+    if (writeReview(dir, run.id, v)) { setNote(v); setMsg('Saved in this workspace.'); toast('Note saved in this workspace'); return }
     try { localStorage.setItem(reviewKey(dir, run.id), JSON.stringify(v)); setNote(v); setMsg('Saved in this browser.'); toast('Note saved in this browser') } catch { setMsg('Could not save — browser storage is blocked. Copy or export your note before leaving.') }
   }
   const hint = 'rg-traj-note-hint-' + run.id

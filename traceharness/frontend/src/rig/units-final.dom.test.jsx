@@ -10,9 +10,9 @@ const el = (c, id) => c.querySelector(`[data-el~="${id}"]`)
 const OLD = `/results/${MINI}/tokens?model=${encodeURIComponent('acme/alpha-1')}&harness=baseline`
 
 describe('a number says what it is of', () => {
-  it('Overview: visible ≠ hidden is out of the runs with both grades', () => {
+  it('Overview: a count says what it is out of', () => {
     const { container } = renderRig('#/rig/ds:mini:alpha-1:baseline', { data: rigFixture() })
-    expect(el(container, 'visible-hidden-disagreements').querySelector('.rg-ds-statv small').textContent).toMatch(/^\/ \d+ runs with both grades$/)
+    expect(el(container, 'overview-graded').querySelector('.rg-ds-statv small').textContent).toMatch(/^\/ \d+ runs$/)
   })
   it('Tasks: pass and fail are words, not "1 / 2"', () => {
     const { container } = renderRig('#/rig/tasks:mini:alpha-1:baseline', { data: rigFixture() })

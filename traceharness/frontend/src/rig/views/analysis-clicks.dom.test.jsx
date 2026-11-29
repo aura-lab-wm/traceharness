@@ -146,22 +146,24 @@ describe('the page title names the row that opened it', () => {
     expect(pagePath('capture', [])).toEqual(['Add data', 'Session capture'])
     expect(pagePath('tasks', [MINI])).toBeNull()
   })
-  it('the rail\'s Analysis opens the questions page under the title "Analysis › Questions"', () => {
-    renderRig('#/rig/ds:mini')
-    const nav = within(document.querySelector('.rg-rail'))
-    act(() => { fireEvent.click(nav.getByRole('button', { name: 'Analysis' })) })
+  it('the questions page says its place in its title: "Analysis › Questions"', () => {
+    renderRig('#/rig/q:mini')
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Analysis › Questions')
   })
   it('each Harnesses view names itself under Harnesses', () => {
     renderRig('#/rig/harnesses:view:experiments')
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Harnesses › Experiments')
   })
-  it('each Add data tab names itself under Add data', () => {
+  it('each Add data tab names itself under New workspace, as the door it became', () => {
     renderRig('#/rig/sources:disk')
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Add data › Results on disk')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('New workspace')
+    expect(document.title).toBe('Load existing data · TraceHarness')
+    expect(screen.getByRole('button', { name: /Load existing data/ }).getAttribute('aria-pressed')).toBe('true')
     resetRig()
     renderRig('#/rig/capture')
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Add data › Session capture')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('New workspace')
+    expect(document.title).toBe('Record a new session · TraceHarness')
+    expect(screen.getByRole('tab', { name: 'Manage capture' }).getAttribute('aria-selected')).toBe('true')
   })
 })
 

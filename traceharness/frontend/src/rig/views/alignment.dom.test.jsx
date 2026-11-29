@@ -35,10 +35,7 @@ describe('headers sit over their columns', () => {
     const heads = [...t.querySelectorAll('thead th')]
     for (const name of ['hidden', 'strengthened']) expect(heads.find((h) => h.textContent === name).classList.contains('rg-num'), name).toBe(true)
   })
-  it('the Overview model table and the report card k column', () => {
-    const a = renderRig('#/rig/ds:mini:alpha-1:baseline', { data: rigFixture() })
-    expect(mismatched(a.container.querySelector('.rg-ds-mtbl'))).toEqual([])
-    resetRig()
+  it('the report card k column', () => {
     const b = renderRig('#/rig/q:mini:report', { data: rigFixture() })
     const k = b.container.querySelector('.rg-q-metrics')
     expect(k).toBeTruthy()

@@ -3,8 +3,8 @@
 
      sources    Add data, four tabs: import files · public sample (Hugging Face, SWE-agent) ·
                 capture sessions · results on disk (+ harness versions of the selected dataset)
-     capture    the same page on its Session capture tab (PRIVATE: every request carries the
-                x-traceharness-private header)
+     capture    the same page on its Session capture tab (private: every request carries the opt-in,
+                api.optsIn)
      sentinel   early warning on a partial trajectory: AUC, operating points, weights, histogram,
                 trained-model leaderboard (+ EW-AUC@k replay), detector catalogue, rule check
      canvas     datasets → models → conditions (pass@1, CI, n) with paired-Δ wires and the condition detail
@@ -44,6 +44,7 @@ import { KEY_HAS_INNER_WHITESPACE, validateKey } from '../../mate/openrouter'
 import { buddySettings } from '../../workspace/buddyClient'
 import BuddyModelPicker from '../../workspace/BuddyModelPicker'
 import { makeSpec } from '../route'
+import { localStamp } from './new/flow'
 import {
   useApi, useOverview, useDatasets, useSettings, useSentinel, useMetrics, useComparisons, useHarnessVersions, useJobs, useRuns,
   invalidate, loadCaptured, short, fmt, verdict, conditionRuns, tally, repeatEvidence, paths,
@@ -58,6 +59,8 @@ import { LearnFrame, LearnPage, learnTitle, learnCrumbs, learnPalette } from '..
 import { NumberField } from '../NumberField'
 import './workspace.css'
 import { scopeWords } from '../scope'
+import { sourceDataset } from '../answers'
+import { DatasetId } from '../DatasetBadge'
 import { PagePath } from '../PagePath'
 import { BrandMark, BrandName } from '../brand/BrandMark'
 
@@ -65,18 +68,17 @@ const { pct, int, fx, usd, pp } = fmt
 /** "3,240 runs", "1 run": a count with thousands separators and the right plural. */
 const plural = (n, w, p) => `${int(n)} ${n === 1 ? w : p || w + 's'}`
 const NOTES = schoolPackage.dataset_notes || {}
-const PRIV = { private: true }
 const cx = (...a) => a.filter(Boolean).join(' ')
 const errText = (e) => String((e && e.message) || e || 'unknown error')
 /** A dataset date, or "not recorded" (SPEC 4.7): never "null", "Invalid Date" or 1970. */
 const day = (iso) => { const d = new Date(iso || NaN); return iso && Number.isFinite(d.getTime()) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'not recorded' }
-/** An epoch second as its own timestamp, never "2 hours ago" (method/Capture.jsx stamp()). */
-const stamp = (at) => { const d = new Date((at || 0) * 1000); return at && Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 19).replace('T', ' ') : '—' }
+/** An epoch second as its own timestamp, never "2 hours ago": the reader's clock, labelled, as the Record door says it. */
+const stamp = (at) => localStamp(at)
 
 /* ================================================================ local primitives */
 /** The document head: the shared PageHeader (title keeps a 20rem basis, actions wrap under it). */
-function Head({ sub, title, meta, children, actions, el }) {
-  return <PageHeader title={title} subtitle={sub} meta={meta} lede={children || null} actions={actions} el={el} />
+function Head({ sub, title, meta, children, actions, el, badge }) {
+  return <PageHeader title={title} subtitle={sub} meta={meta} lede={children || null} actions={actions} el={el} badge={badge} />
 }
 /** One figure of a KpiStrip with a muted line under it: an 11px label, a 14px mono value, the hint. */
 function Fig({ label, value, unit, hint, tone, el }) {
@@ -327,7 +329,7 @@ function useListCatchesUp(done, dir, sig, datasets) {
 /** Port of method/Sources.jsx ImportTrace on Rig primitives, same endpoints:
  *  GET /import/sources · GET /import/status (polled while running) · GET /import/detect ·
  *  POST /import {path, results_dir, source} behind a confirm. */
-function ImportTrace({ spec, datasets }) {
+export function ImportTrace({ spec, datasets, onUse }) {
   const srcs = useApi(can('data.import') ? '/import/sources' : null)
   const [path, setPath] = useTabState(spec, 'imp.path', '')
   const [source, setSource] = useTabState(spec, 'imp.src', '')
@@ -412,7 +414,8 @@ function ImportTrace({ spec, datasets }) {
   else if (sniffing) found = <p className="rg-ws-wait">Inspecting <span className="rg-hash">{p}</span>… a large folder takes a few seconds.</p>
   else if (fresh.error) found = <><p><b>Inspect did not answer.</b> {fresh.error}</p><NextSteps actions={[{ label: 'Inspect again', onClick: inspect }]} /></>
   else if (!det.exists) found = <p><b>Nothing at <span className="rg-hash">{det.path || p}</span>.</b> Check the spelling, or pick one of the folders above.</p>
-  else if (!d.source) found = <><p><b>No adapter recognises this path.</b> Choose one under Adapter to import it anyway, or point at a session file or a folder of them.</p>{others}</>
+  else if (!d.source) found = <><p><b>No adapter recognises this path.</b> Choose one under Adapter to import it anyway, or point at a session file or a folder of them.</p>{others}
+    {/\.parquet$/i.test(p) && <p className="rg-small" data-el="import-parquet">A parquet table is not a session log, so no adapter here reads it. A parquet dataset from Hugging Face loads on the Hugging Face tab, which reads parquet once the server has pyarrow (<span className="rg-mono">pip install pyarrow</span>, or <span className="rg-mono">pip install -e '.[hf]'</span> in a checkout); without it, its jsonl and json files still load.</p>}</>
   else {
     found = <>
       <p>{det.source
@@ -490,7 +493,7 @@ function ImportTrace({ spec, datasets }) {
           </div>
         )}
         {st.error && <Failed what="Could not read the import status." error={st.error} onRetry={st.reload} />}
-        {s.status === 'done' && s.result && !running && <ImportResult r={s.result} onAgain={again} />}
+        {s.status === 'done' && s.result && !running && <ImportResult r={s.result} onAgain={again} onUse={onUse} />}
         {earlier.length > 0 && (
           <div className="rg-col" data-el="import-history">
             <h4 className="rg-ws-h4">Earlier imports since the server started</h4>
@@ -504,13 +507,24 @@ function ImportTrace({ spec, datasets }) {
   )
 }
 
-function ImportResult({ r, onAgain }) {
+/** What an import did, in one sentence: an import into a dataset that already holds every session adds nothing,
+ *  and says so rather than looking like a success or a failure. */
+export function importVerdict(r) {
+  const n = r.imported || 0, had = r.skipped || 0, dir = r.results_dir
+  if (!n && !had) return null
+  if (!n) return `0 new runs: ${had === 1 ? 'the 1 run was' : `all ${int(had)} were`} already in ${dir}.`
+  return had ? `${plural(n, 'new run')} added to ${dir}; ${int(had)} ${had === 1 ? 'was' : 'were'} already there.` : `${plural(n, 'new run')} in ${dir}.`
+}
+
+function ImportResult({ r, onAgain, onUse }) {
   const v = verdictTile(r)
   const unknown = Number.isFinite(r.outcomes_unknown) ? r.outcomes_unknown : 0
   const any = r.imported > 0 || r.skipped > 0
+  const said = importVerdict(r)
   return (
     <div className="rg-ws-result" data-el="import-result">
       <h4 className="rg-ws-h4">Last import · {tool(r.source)} → data/runs/{r.results_dir}</h4>
+      {said && <p className="rg-ws-lead" role="status" data-el="import-verdict">{said}</p>}
       <KpiStrip label="Last import" className="rg-ws-strip">
         <Fig label="imported" value={int(r.imported)} hint="new runs" />
         <Fig label="already there" value={int(r.skipped)} hint="re-importing adds nothing" />
@@ -521,7 +535,8 @@ function ImportResult({ r, onAgain }) {
       {(r.harnesses || []).map((h) => <div key={h.harness_id} className="rg-mono rg-tiny rg-dim">{h.harness_id} · {plural(h.runs, 'run')} · hash {h.hash}</div>)}
       {(r.errors || []).slice(0, 4).map((e, i) => <div key={i} className="rg-mono rg-tiny rg-red">{e}</div>)}
       {!any && <p className="rg-small rg-dim">Nothing was imported from this path.</p>}
-      <NextSteps actions={[any && r.results_dir && { label: openLabelOf(r.results_dir), spec: openSpecOf(r.results_dir), primary: true }, { label: 'Import another path', onClick: onAgain }]} />
+      <NextSteps actions={[any && r.results_dir && onUse && { label: <>Use <DatasetId dir={r.results_dir} /> in a workspace</>, onClick: () => onUse(r.results_dir), primary: true },
+        any && r.results_dir && { label: openLabelOf(r.results_dir), spec: openSpecOf(r.results_dir), primary: !onUse }, { label: 'Import another path', onClick: onAgain }]} />
     </div>
   )
 }
@@ -529,7 +544,7 @@ function ImportResult({ r, onAgain }) {
 /** Port of method/Sources.jsx SweAgentImport: POST /real/import {n, model, out} behind a confirm.
  *  The server names the directory real_swe_agent_<n>[_<model>] when `out` is blank, and REWRITES the
  *  index of a directory that already exists (backend/real_import.py opens index.jsonl with "w"). */
-function SweAgentImport({ spec, datasets }) {
+export function SweAgentImport({ spec, datasets, onUse }) {
   const [pollOn, setPollOn] = useState(false)
   const st = useApi(can('data.import') ? '/real/status' : null, { poll: pollOn ? 1500 : 0 })
   // Tab state, not useState: a finished download refreshes the dataset list, Sources shows its
@@ -567,8 +582,11 @@ function SweAgentImport({ spec, datasets }) {
     <Sec title="Download the SWE-agent sample" el="swe-agent-import" brand={['agent', 'SWE-agent']}>
       <p className="rg-ws-lead">Downloads trajectories from the public nebius/SWE-agent-trajectories set on Hugging Face and writes them as a dataset. The server needs network access.</p>
       <About summary="About the SWE-agent sample">
-        <p>Imported runs have no cost ledger and no strengthened oracle; the views that need those say so instead of showing $0. The server also needs the <span className="rg-mono">datasets</span> package (<span className="rg-mono">pip install datasets</span>). The model filter matches a model name exactly.</p>
+        <p>Imported runs have no cost ledger and no strengthened oracle; the views that need those say so instead of showing $0. The sample's files are parquet, so the server also needs the <span className="rg-mono">pyarrow</span> package (<span className="rg-mono">pip install pyarrow</span>, or <span className="rg-mono">pip install -e '.[hf]'</span> in a checkout). The model filter matches a model name exactly.</p>
       </About>
+      {(s.needs || []).map((need) => (
+        <Note key={need} el="swe-agent-needs"><div><p><b>This computer lacks something:</b> {need}.</p>
+          {/pip install pyarrow/.test(need) && <CopyCmd cmd="pip install pyarrow" label="Install it, then download" />}</div></Note>))}
       <div className="rg-ws-form">
         <div className="rg-ws-trip">
           <NumberField label="Runs" min={10} max={5000} noun="runs" value={n} onChange={setN} />
@@ -582,7 +600,8 @@ function SweAgentImport({ spec, datasets }) {
         <p className="rg-small rg-dim">Writes <span className="rg-mono">data/runs/{name}</span>{out ? '' : auto === auto0 ? ', named from the run count and the model' : <>, because <span className="rg-mono">data/runs/{auto0}</span> already exists</>}.</p>
         {taken && <Note el="swe-dir-taken"><div><b>data/runs/{name} already exists.</b> This download would rewrite its index. Keep it by naming a new dataset. <button type="button" className="rg-tlink" onClick={() => setOut(free)}>Use {free}</button></div></Note>}
         <div className="rg-row rg-wrap rg-ws-acts rg-ws-quiet">
-          <ConfirmAction busy={running} label={running ? 'Downloading…' : failed ? 'Retry the download' : 'Download SWE-agent sample'} confirmLabel="Download & import" disabled={running} why="A download is already running" el="swe-agent-download"
+          <ConfirmAction busy={running} label={running ? 'Downloading…' : failed ? 'Retry the download' : 'Download SWE-agent sample'} confirmLabel="Download & import" disabled={running || !!(s.needs || []).length}
+            why={running ? 'A download is already running' : 'This computer lacks pyarrow: see above'} el="swe-agent-download"
             detail={`Streams ${int(n)} trajectories and ${taken ? 'rewrites the index of' : 'writes'} data/runs/${name}.`} onConfirm={go} />
         </div>
         {running && <p className="rg-mono rg-small rg-dim" role="status" data-el="swe-agent-progress">{s.phase === 'write' ? 'Writing runs' : 'Downloading from Hugging Face'}: {Array.isArray(s.progress) ? `${int(s.progress[0])}${s.progress[1] ? ` of ${int(s.progress[1])}` : ''} ${s.unit || (s.phase === 'write' ? 'runs' : 'trajectories')}` : 'starting'}</p>}
@@ -596,7 +615,8 @@ function SweAgentImport({ spec, datasets }) {
         {s.status === 'done' && s.result && !running && (
           <div className="rg-ws-result" data-el="swe-agent-result">
             <p className="rg-small">Downloaded {int(s.result.n)} {s.result.n === 1 ? 'trajectory' : 'trajectories'}{Number.isFinite(s.result.resolved) ? ` (${int(s.result.resolved)} resolved)` : ''} into <span className="rg-mono">data/runs/{s.result.out}</span>.</p>
-            <NextSteps actions={[{ label: openLabelOf(s.result.out), spec: openSpecOf(s.result.out), primary: true }]} />
+            <NextSteps actions={[onUse && { label: <>Use <DatasetId dir={s.result.out} /> in a workspace</>, onClick: () => onUse(s.result.out), primary: true },
+              { label: openLabelOf(s.result.out), spec: openSpecOf(s.result.out), primary: !onUse }]} />
           </div>
         )}
       </div>
@@ -604,7 +624,7 @@ function SweAgentImport({ spec, datasets }) {
   )
 }
 
-function HarnessVersions({ dir }) {
+export function HarnessVersions({ dir }) {
   const v = useHarnessVersions(dir)
   const list = (v.data && v.data.versions) || []
   const drift = list.some((x) => !x.matches_current)
@@ -626,8 +646,13 @@ function HarnessVersions({ dir }) {
 }
 
 /* ================================================================ CAPTURE (private) */
-const WATCH_CMD = 'python -m traceharness.capture --watch'
-const BACKFILL_CMD = 'python -m traceharness.capture --backfill'
+/** The copyable start commands. With nothing allow-listed a bare --watch or --backfill exits 2, so a
+ *  fresh install gets --allow-defaults first; once folders are listed it is left out, so a folder the
+ *  person removed is not added back. */
+const captureCmd = (mode, s) => {
+  const paths = s && s.allowlist && s.allowlist.paths
+  return `python -m traceharness.capture${Array.isArray(paths) && paths.length === 0 ? ' --allow-defaults' : ''} --${mode}`
+}
 /** Watcher states in which a watcher process is up (it can be paused or nudged). */
 const LIVE = ['idle', 'scanning', 'capturing', 'paused', 'locked']
 const isWatching = (sn) => LIVE.includes((sn || {}).state)
@@ -635,7 +660,7 @@ const STATE_WORD = { never_started: 'Not running', idle: 'Watching', scanning: '
 const stateWord = (sn) => { const k = (sn || {}).state; return STATE_WORD[k] || (k ? String(k).replace(/_/g, ' ') : 'Not running') }
 
 function useCapture(poll = 0) {
-  return useApi(can('capture.local') ? '/capture/status' : null, { ...PRIV, poll })
+  return useApi(can('capture.local') ? '/capture/status' : null, { poll })
 }
 /** The watcher's state sentence (after method/Capture.jsx), in plain words. */
 function watcherSentence(sn) {
@@ -666,7 +691,7 @@ function WatcherControls({ st, compact }) {
   const detail = compact ? null : 'Writes captured/control.json; the watcher reads it between passes.'
   return (
     <div className="rg-col rg-ws-ctl" data-el="capture-controls">
-      {!watching && <CopyCmd label="Start a watcher from a terminal on this machine" cmd={WATCH_CMD} el="capture-start" />}
+      {!watching && <CopyCmd label="Start a watcher from a terminal on this machine" cmd={captureCmd('watch', s)} el="capture-start" />}
       {!watching && <p className="rg-small">That terminal asks before it reads your sessions. Type yes, or it reads nothing.</p>}
       <div className="rg-row rg-wrap rg-ws-acts">
         {watching && paused !== true && <ConfirmAction label="Pause capture" confirmLabel="Pause the watcher" detail={detail} onConfirm={ask('pause')} el="capture-pause" />}
@@ -684,11 +709,11 @@ function WatcherControls({ st, compact }) {
 }
 
 /** Add data › Session capture: your own sessions on this machine, read back as runs. */
-function CaptureBody() {
+export function CaptureBody() {
   const local = can('capture.local')
   const st = useCapture(local ? 5000 : 0)
-  const runs = useApi(local ? '/capture/runs?limit=25' : null, PRIV)
-  const rel = useApi(local ? '/capture/relations' : null, PRIV)
+  const runs = useApi(local ? '/capture/runs?limit=25' : null)
+  const rel = useApi(local ? '/capture/relations' : null)
   if (!local) return <div className="rg-stack rg-stack-md" data-el="capture"><p className="rg-ws-lead">Captured sessions are private and are excluded from every export.</p><LocalOnly capability="capture.local" what="Session capture" /></div>
   if (st.error && !st.data) return <ErrorState error={st.error} onRetry={st.reload} what="Session capture" />
   if (!st.data) return <Loading label="Reading /api/capture/status (private)…" />
@@ -718,7 +743,7 @@ function CaptureBody() {
       {none ? (
         <Empty title="Nothing captured yet." el="empty-state capture-empty" actions={[{ label: 'Import a session file instead', spec: 'sources' }]}>
           <p className="rg-ws-p">No session has been recorded on this machine. Record what is already here with one backfill, then start a watcher (below) to keep up as you work.</p>
-          <CopyCmd label="Record what is already here" cmd={BACKFILL_CMD} el="capture-backfill" />
+          <CopyCmd label="Record what is already here" cmd={captureCmd('backfill', s)} el="capture-backfill" />
         </Empty>
       ) : (
         <KpiStrip label="Captured sessions" el="capture-kpis" className="rg-ws-strip">
@@ -746,7 +771,7 @@ function CaptureBody() {
         <Sec title="Captured runs" el="capture-runs" meta={runs.data ? `${int(runs.data.total)} total` : ''}>
           <h3 className="rg-ws-h3">Most recently captured</h3>
           {runs.error ? <Failed what="Could not read the captured runs." error={runs.error} onRetry={runs.reload} />
-            : rows.length === 0 ? <Empty title="No finished run to list yet." actions={[{ label: 'Import a session file instead', spec: 'sources' }]}><p className="rg-ws-p">Sessions still open are listed below; a backfill records what is already on this machine.</p><CopyCmd cmd={BACKFILL_CMD} /></Empty>
+            : rows.length === 0 ? <Empty title="No finished run to list yet." actions={[{ label: 'Import a session file instead', spec: 'sources' }]}><p className="rg-ws-p">Sessions still open are listed below; a backfill records what is already on this machine.</p><CopyCmd cmd={captureCmd('backfill', s)} /></Empty>
               : <div className="rg-pnl"><ul className="rg-ws-list">{rows.map((r) => (
                 <li key={r.run_id}><CapturedRun r={r} /></li>))}</ul></div>}
           <h3 className="rg-ws-h3">Open right now <span className="rg-ws-meta">{open.length}</span></h3>
@@ -868,6 +893,13 @@ function OperatingPoint({ ops, index, onCommit, cal, buckets, nRuns }) {
   )
 }
 
+/** What the page badge says the Sentinel's numbers come from: the data its model was trained on. */
+function trainedOn(meta, name) {
+  const src = ((meta && meta.sources) || []).map(sourceDataset).filter(Boolean)
+  if (!src.length) return { note: `sentinel model ${name || ''}; the data it was trained on is not recorded` }
+  return { dir: src[0], note: `what sentinel model ${name || ''} was trained on${src.length > 1 ? `, with ${src.slice(1).join(', ')}` : ''}` }
+}
+
 function Sentinel({ spec }) {
   const sn = useSentinel()
   const { datasets } = useRig()
@@ -903,7 +935,7 @@ function Sentinel({ spec }) {
   const maxw = Math.max(1e-6, ...feats.map((f) => Math.abs(f.w)))
   return (
     <div className="rg-dpad rg-ws rg-ws-doc" data-el="sentinel">
-      <Head sub="Score the partial run at every step; block the submit when it crosses" title="Sentinel">
+      <Head sub="Score the partial run at every step; block the submit when it crosses" title="Sentinel" badge={trainedOn(M, sn.data.active || M.name)}>
         Model <span className="rg-mono">{sn.data.active || M.name || '—'}</span>, trained {String(M.trained_at || '').slice(0, 10) || '—'} on {plural(M.n_runs, 'run')} ({int(M.n_examples)} prefixes) · {M.folds}-fold{M.cv_grouping ? ` by ${M.cv_grouping}` : ''} · harness filter <span className="rg-mono">{M.harness_filter || 'none'}</span> · fail rate {pct(M.fail_rate)}.
       </Head>
       <p className="rg-scope" data-el="figure-scope">Sentinel model · {scopeWords({ kind: 'trained', n: M.n_runs })}, not one cell</p>
@@ -1147,7 +1179,7 @@ function Canvas({ spec }) {
   const cells = useMemo(() => ((mt.data && mt.data.cells) || []).filter((c) => c.model && c.harness), [mt.data])
   const models = useMemo(() => [...new Set(cells.map((c) => c.model))].sort(), [cells])
   if (!datasets.length) return <Loading label="Reading /api/overview…" />
-  if (!row) return <div className="rg-dpad"><Empty title="No dataset on disk." actions={[{ label: 'Add data', spec: 'sources', primary: true }]}>The canvas wires datasets to models to conditions, and there is no dataset in data/runs yet.</Empty></div>
+  if (!row) return <div className="rg-dpad"><Empty title="No dataset on disk." actions={[{ label: 'Add data', spec: 'new', primary: true }]}>The canvas wires datasets to models to conditions, and there is no dataset in data/runs yet.</Empty></div>
   if (mt.error) return <ErrorState error={mt.error} onRetry={mt.reload} what={`The metrics of ${dir}`} />
   if (!mt.data) return <Loading label={`Reading /api/results/${dir}/metrics…`} />
   const model = models.includes(mS) ? mS : models[0] || null
@@ -1394,7 +1426,7 @@ function SettingsActions() {
   // focus back and Settings closes; with none, Settings becomes the Datasets page
   const at = p ? p.tabs.indexOf('settings') : -1
   const back = (p && ((at > 0 && p.tabs[at - 1]) || p.tabs.find((t) => t !== 'settings'))) || 'home'
-  return <button type="button" className="rg-btn" data-el="return-to-work" data-hint={back === 'home' ? 'Back to Datasets' : undefined} onClick={() => leaveTo(back, (t) => t === back)}>Return to work</button>
+  return <button type="button" className="rg-btn" data-el="return-to-work" data-hint={back === 'home' ? 'Back to Load existing data' : undefined} onClick={() => leaveTo(back, (t) => t === back)}>Return to work</button>
 }
 
 /** Buddy's browser-held key + model: matekey.js / buddyClient.js exactly as workspace/BuddySettings.jsx. */
@@ -1637,18 +1669,13 @@ function PackageDoc() { return <LearnFrame current="package"><Package /></LearnF
 /* ================================================================ registration */
 export const views = {
   sources: { tag: 'src', title: () => 'Add data', render: SourcesDoc,
-    crumbs: (a) => [['Add data', addTabOf(a[0]) === 'import' ? null : 'sources'], [ADD_TABS.find(([k]) => k === addTabOf(a[0]))[1]]],
-    palette: () => [
-      { title: 'Add data', detail: 'import files · public sample · capture sessions · results on disk', spec: 'sources', keywords: 'import load trajectories sources files' },
-      { title: 'Results on disk', detail: 'Add data · every dataset in data/runs, harness versions', spec: addSpecOf('disk'), keywords: 'sources harness versions' },
-      { title: 'Public sample', detail: 'Add data · Hugging Face catalog, SWE-agent sample', spec: addSpecOf('sample'), keywords: 'download hugging face swe-agent' },
-    ] },
+    // its addresses open the doors of New workspace (redirects.js); ⌘K lists those doors, under their old names too
+    crumbs: (a) => [['Add data', addTabOf(a[0]) === 'import' ? null : 'sources'], [ADD_TABS.find(([k]) => k === addTabOf(a[0]))[1]]] },
   capture: { tag: 'cap', title: () => 'Add data', render: CaptureDoc,
-    crumbs: () => [['Add data', 'sources'], [LABELS.capture_local]],
-    palette: () => [{ title: LABELS.capture_local, detail: 'Add data · capture sessions: watcher, captured sessions', spec: 'capture', keywords: 'capture sessions watcher' }] },
+    crumbs: () => [['Add data', 'sources'], [LABELS.capture_local]] },
   sentinel: { tag: 'sent', title: () => 'Sentinel', render: Sentinel, crumbs: () => [['Analysis'], ['Sentinel']], outsideGuided: () => true,
     palette: () => [{ title: 'Sentinel', detail: 'early warning on a partial trajectory', spec: 'sentinel' }] },
-  canvas: { tag: 'cv', title: () => 'Map', render: Canvas, crumbs: () => [['Datasets', 'home'], ['Map']], outsideGuided: () => true,
+  canvas: { tag: 'cv', title: () => 'Map', render: Canvas, crumbs: () => [['New workspace', 'new:load'], ['Map']], outsideGuided: () => true,
     palette: () => [{ title: 'Map', detail: 'Datasets · node canvas of datasets, models, conditions', spec: 'canvas', keywords: 'canvas graph' }] },
   settings: { tag: 'set', title: () => 'Settings', render: Settings, Actions: SettingsActions, crumbs: () => [['Settings']],
     palette: () => [{ title: 'Settings', detail: 'appearance, theme, Student Lab, keys, paths', spec: 'settings', keywords: 'theme graphite paper high contrast colour blind' }] },

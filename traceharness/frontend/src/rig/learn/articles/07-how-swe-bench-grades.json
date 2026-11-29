@@ -210,7 +210,7 @@
    "credit": "Trofimova, Shevtsov, Badertdinov, Pyaev, Karasik, Golubev (Nebius), SWE-rebench-OpenHands-Trajectories, 2025, CC BY 4.0, https://huggingface.co/datasets/nebius/SWE-rebench-openhands-trajectories"
   },
   "open": [
-   "Click the dataset name at the top of the left list and choose swe_rebench_openhands_qwen3coder.",
+   "Open a workspace on swe_rebench_openhands_qwen3coder: My Workspaces, or New workspace › Load existing data.",
    "Click Tasks, type espdev__csaps-3 in Search tasks and open it.",
    "Click Run 2 of 5, then Open run."
   ],
@@ -230,7 +230,7 @@
  },
  "try_it": {
   "clicks": [
-   "Click the dataset name at the top of the left list and choose study_v04.",
+   "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
    "Click Tasks, type t17_json_pointer in Search tasks and open it.",
    "Check that the Asking line says gemini-2.5-flash-lite under baseline. If not, click Change and pick them.",
    "Read the run cards, then click Run 1 of 5 and read its Findings."

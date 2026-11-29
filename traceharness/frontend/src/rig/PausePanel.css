@@ -19,3 +19,4 @@
 .rg-pause-form .rg-fld{display:flex;flex-direction:column;gap:var(--rig-s1)}
 .rg-pause-form button{align-self:flex-start}
 .rg-pause-tok{gap:var(--rig-s2);margin-top:var(--rig-s2)}
+.rig .rg-pause-note textarea.rg-inp{font:var(--rig-fw-regular) var(--rig-fs-md)/var(--rig-lead-lg) var(--rig-note)}

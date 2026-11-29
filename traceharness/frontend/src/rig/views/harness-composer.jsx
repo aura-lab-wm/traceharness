@@ -31,6 +31,7 @@ import { HarnessJson } from '../HarnessJson'
 import { ConfigurationEditor } from '../ConfigurationEditor'
 import { PagePath } from '../PagePath'
 import { ExperimentWorkspace } from '../ExperimentWorkspace'
+import { RunSetupSection } from './analysis'
 import { createExperimentConnectionLease } from '../experiment-connection-lease'
 import { markRecordingForkApplied, safeRecordingSource, stagedRecordingFork } from '../RecordingFork'
 import { configurationFromManifest } from '../configuration-from-recording'
@@ -314,6 +315,28 @@ export function HarnessComposer({ args = [], spec }) {
     const end = setTimeout(stop, JSON_SETTLE_MS)
     return () => { clearTimeout(timer); clearTimeout(end); stop() }
   }, [args[0]])
+  // harnesses:plan (an old Run setup address, ⌘K's Run setup rows): Run setup in view, the focus on its heading. Kept in
+  // view while what loads above it moves it, until the reader moves the page.
+  const [planAsked, setPlanAsked] = useState(0)
+  useEffect(() => {
+    if (args[0] !== 'plan') return
+    setPlanAsked((n) => n + 1)
+    settleDirective('plan')
+  }, [args[0]]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const box = planAsked ? document.getElementById(instanceId + '-panel-experiments')?.querySelector('[data-el="run-setup-section"]') : null
+    if (!box) return undefined
+    const h = box.querySelector('h2')
+    if (h) { if (!h.hasAttribute('tabindex')) h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }) }
+    const put = () => box.scrollIntoView?.({ block: 'start' })
+    put()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(put) : null
+    if (ro) ro.observe(box.parentElement)
+    const stop = () => { if (ro) ro.disconnect(); for (const m of READER_MOVES) window.removeEventListener(m, stop, true) }
+    for (const m of READER_MOVES) window.addEventListener(m, stop, true)
+    const end = setTimeout(stop, JSON_SETTLE_MS)
+    return () => { clearTimeout(end); stop() }
+  }, [planAsked, instanceId])
   // harnesses:saved:<id> (the Minimal harness's "Run it in One run"): open on that saved harness, once per link
   const appliedSaved = useRef(null)
   useEffect(() => {
@@ -902,17 +925,17 @@ export function HarnessComposer({ args = [], spec }) {
     <div className="rg-split rg-split-end rg-composer-layout" data-panes>
       <section className="rg-split-main rg-composer-editor" aria-label="Configuration editor">
         <section className={`rg-pnl rg-composer-prompt${expandedPrompt ? ' is-expanded' : ''}`}><div className="rg-pnl-h"><h2>{native && configuration.prompt_mode === 'append' ? 'Additional instructions' : 'Standing prompt'}</h2><span className="meta">{native ? configuration.prompt_mode === 'append' ? 'Appended to native instructions' : 'Runtime prompt override' : fixed ? 'Fixed shell · prompt only' : 'TraceHarness instructions'}</span></div><div className="rg-pnl-b">
-          {/* the editor waits behind "Edit prompt", which shows the prompt's first line */}
-          <details className="rg-composer-promptbox" data-el="prompt-editor" open={promptOpen} onToggle={(event) => { if (event.currentTarget.open !== promptOpen) setPromptShown(event.currentTarget.open) }}>
-          <summary><span className="rg-composer-prompt-first" data-el="prompt-preview">{firstLine}</span><span className="rg-composer-prompt-edit">{promptOpen ? 'Close the editor' : 'Edit prompt'}</span></summary>
-          {/* one toolbar over the prompt: its size, Guide me, Advanced settings and keeping it across harnesses */}
-          <div className="rg-row rg-wrap rg-composer-prompt-actions" role="toolbar" aria-label="Prompt tools"><button className="rg-btn ghost" aria-expanded={expandedPrompt} onClick={() => setExpandedPrompt((value) => !value)}>{expandedPrompt ? 'Reduce editor' : 'Expand editor'}</button>{fixed && card && <button className="rg-btn" disabled={editLocked || prompt === card.prompt} onClick={resetFixedPrompt}>Reset prompt</button>}
+          {/* one toolbar over the prompt, on screen while the editor is folded: its size (Expand opens it), Guide me, Advanced settings and keeping it across harnesses */}
+          <div className="rg-row rg-wrap rg-composer-prompt-actions" role="toolbar" aria-label="Prompt tools"><button className="rg-btn ghost" aria-expanded={expandedPrompt} onClick={() => { if (!expandedPrompt) setPromptShown(true); setExpandedPrompt((value) => !value) }}>{expandedPrompt ? 'Reduce editor' : 'Expand editor'}</button>{fixed && card && <button className="rg-btn" disabled={editLocked || prompt === card.prompt} onClick={resetFixedPrompt}>Reset prompt</button>}
             {fixed && fixedDrafts[card?.id] && <button className="rg-btn" disabled={editLocked} onClick={discardFixedDraft}>Discard draft and reload saved prompt</button>}{fixed && <button className="rg-btn" disabled={editLocked || !card || !accountLoaded} onClick={customizeCurrent}>Customize tools and limits</button>}
             {!fixed && !native && <><button className="rg-btn" disabled={editLocked} aria-expanded={state.edit_mode === 'guided'} aria-controls={instanceId + '-guided'} aria-label="Guide me" data-el="guide-me-questions" data-hint="Guide me: six questions that change 4 settings of this harness. Minimal harness builds a new one." onClick={() => showEditor('guided')}>Answer 6 questions</button><button className="rg-btn" disabled={editLocked} aria-expanded={state.edit_mode === 'advanced'} aria-controls={instanceId + '-advanced'} onClick={() => showEditor('advanced')}>Advanced settings</button></>}
             <span className="rg-composer-switch-policy" data-el="switch-policy"><label><input type="checkbox" checked={!!state.preserve_prompt} disabled={editLocked} onChange={(event) => setState((s) => ({ ...s, preserve_prompt: event.target.checked }))} />Keep prompt when switching harnesses</label>
               <InfoTip label="What keeping the prompt does"><p>Each harness keeps its own draft. Tools and permissions stay with the selected engine.</p></InfoTip></span>
           </div>
           {notice('prompt')}
+          {/* the editor waits behind "Edit prompt", which shows the prompt's first line */}
+          <details className="rg-composer-promptbox" data-el="prompt-editor" open={promptOpen} onToggle={(event) => { if (event.currentTarget.open !== promptOpen) setPromptShown(event.currentTarget.open) }}>
+          <summary><span className="rg-composer-prompt-first" data-el="prompt-preview" data-hint={firstLine}>{firstLine}</span><span className="rg-composer-prompt-edit">{promptOpen ? 'Close the editor' : 'Edit prompt'}</span></summary>
           <label className="rg-fld"><span className="rg-composer-sr">Prompt</span><textarea ref={promptInput} className="rg-inp" aria-label="Prompt" value={prompt} rows={12} spellCheck={false} disabled={editLocked || fixed && (!card || !accountLoaded)} onChange={(e) => editPrompt(e.target.value)} placeholder={native ? configuration.version === 2 ? 'Optional additional instructions, separate from the native prompt profile below.' : 'Add the instructions this task needs. Native built-in instructions remain in place.' : 'Describe how the agent should inspect, edit and verify the repository.'} /></label>
           {fixed && card ? <ByteMeter used={new TextEncoder().encode(prompt).length} cap={card.cap_bytes} name={card.name} /> : <span className="rg-small rg-mute">{new TextEncoder().encode(prompt).length.toLocaleString()} UTF-8 bytes · {native ? 'runtime validates the prompt limit' : 'compiled with the harness'}</span>}
           </details>
@@ -945,14 +968,14 @@ export function HarnessComposer({ args = [], spec }) {
         placeholder={defaultHarnessName({ max_steps: (state.blocks.find((block) => block.type === 'stop') || {}).max_steps })} onChange={(event) => setHarnessName(event.target.value)} /></label>
         <small className="rg-small rg-mute">Used when you save. Kept on this computer with the harness, so any browser lists it by this name.</small></div>}
       <div className="rg-composer-actions" role="toolbar" aria-label="Save, review and run"><button className="rg-btn" onClick={reviewRun} disabled={reviewDisabled} aria-busy={checking || undefined} aria-describedby={reviewDisabled ? runWhy : undefined}>{checking ? 'Reviewing…' : 'Review run'}</button><button className="rg-btn pri" onClick={run} disabled={runDisabled} aria-busy={launching || undefined} aria-describedby={runDisabled ? runWhy : undefined}>{launching ? 'Starting…' : job && terminal.has(job.status) ? 'Run again' : 'Run'}</button>{saveButton}</div>
-      <div className="rg-composer-readiness" id={runWhy} aria-live="polite" data-el="run-why"><strong>{reviewed ? (verifiedNote === 'Not verified on this machine' ? 'Configuration reviewed' : 'Configuration verified') : 'Before this can run'}</strong>{editLocked && <p>Wait for the current save, import or launch to finish.</p>}{readyIssues.length ? <ul>{[...new Set(readyIssues)].map((issue) => <li key={issue}>{issue}</li>)}</ul> : !reviewed ? <p>Review the configuration with the runner before launching.</p> : <p>The server validated this exact configuration.{needsCredential ? ' Running may spend your OpenRouter credits.' : ''}</p>}{needsCredential && !credential && credentialsAvailable && <p>Connect your OpenRouter key to run.</p>}{jobActive && <p>Run {job.id} is still going. Follow or cancel it in Recent runs.</p>}{currentReview && preflight.result.issues.map((issue) => <p key={issue} role="alert">{issue}</p>)}{verifiedNote && <p data-el="runner-review-verified">{verifiedNote}</p>}{showUnverified && <label className="rg-composer-unverified" data-el="unverified-consent"><input type="checkbox" checked={state.unverified_ok === true} disabled={editLocked} onChange={(event) => { setState((s) => ({ ...s, unverified_ok: event.target.checked })); if (event.target.checked) setRereview((n) => n + 1) }} />{UNVERIFIED_LABEL}</label>}</div>
+      <div className="rg-composer-readiness" id={runWhy} aria-live="polite" data-el="run-why"><strong>{reviewed ? (verifiedNote === 'Not verified on this machine' ? 'Configuration reviewed' : 'Configuration verified') : 'Before this can run'}</strong>{editLocked && <p>Wait for the current save, import or launch to finish.</p>}{readyIssues.length ? <ul>{[...new Set(readyIssues)].map((issue) => <li key={issue}>{issue}</li>)}</ul> : !reviewed ? <p>Review the configuration with the runner before launching.</p> : <p>The server validated this exact configuration.{needsCredential ? ' Running may spend your OpenRouter credits.' : ''}</p>}{needsCredential && !credential && credentialsAvailable && <p>Connect your OpenRouter key to run.</p>}{jobActive && <p>Run {job.id} is still going. Follow or cancel it in Runner jobs.</p>}{currentReview && preflight.result.issues.map((issue) => <p key={issue} role="alert">{issue}</p>)}{verifiedNote && <p data-el="runner-review-verified">{verifiedNote}</p>}{showUnverified && <label className="rg-composer-unverified" data-el="unverified-consent"><input type="checkbox" checked={state.unverified_ok === true} disabled={editLocked} onChange={(event) => { setState((s) => ({ ...s, unverified_ok: event.target.checked })); if (event.target.checked) setRereview((n) => n + 1) }} />{UNVERIFIED_LABEL}</label>}</div>
       <dl data-el="run-facts" data-data="">
         <div><dt>Engine</dt><dd>{native ? runtime?.name || 'Native agent' : 'TraceHarness'}<small>{native ? 'Your installed app' : fixed ? standInName(card?.name || 'Selected') : 'Configurable engine'}</small></dd></div>
         <div><dt>Model</dt><dd>{state.model_id || 'Choose a model'}</dd></div><div><dt>Task</dt><dd>{task?.title || state.task_id || 'Choose a task'}{task?.revision && <small>{task.revision}</small>}</dd></div>
         <div><dt>Prompt</dt><dd>{new TextEncoder().encode(prompt).length.toLocaleString()} bytes · {configuration.prompt_mode}</dd></div>
         {nativeDraft?.enabled && <div><dt>Native profile</dt><dd>{nativeCounts ? `${nativeCounts.included} / ${nativeCounts.patchable} patchable included` : 'Exact inventory required'}<small>{nativeCounts ? `${nativeCounts.baseline} baseline · ${nativeCounts.replaced} replacement · ${nativeCounts.disabled} disabled` : 'Draft preserved; execution unavailable'}</small><small className="rg-mono">{nativeDraft.profile.inventory_sha256}</small></dd></div>}
       </dl><fieldset className="rg-composer-limits" disabled={editLocked}><legend>Run limits</legend>{limitsSentence ? <p className="rg-small rg-composer-limits-note" data-el="runner-enforced-limits">{limitsSentence}</p> : limitsBefore && <p className="rg-small rg-composer-limits-note" data-el="limits-local">{limitsBefore}</p>}{LIMIT_FIELDS.filter((field) => native || field.key !== 'max_steps').map((field) => <NumericField key={field.key} field={native && field.key === 'max_steps' ? { ...field, label: 'Model request cap', noun: 'model requests' } : field.key === 'max_output_tokens' && configuration.runtime_id === 'native-claude-code' ? { ...field, min: 2049 } : field} value={state.limits[field.key]} onChange={(value) => setState((s) => ({ ...s, limits: { ...s.limits, [field.key]: value } }))} />)}{native ? <p className="rg-small rg-mute">The request cap counts model calls; native tool actions are controlled by the runtime. The output cap clamps each provider request and its cost reservation. A low output cap can truncate a reply. Claude requires at least 2049 output tokens to retain its fixed 2048-token thinking budget.</p> : <p className="rg-small rg-mute">{configuration.limits.max_steps} steps · set by this harness</p>}</fieldset>
-      {job && <div className="rg-small rg-composer-started" role="status" data-el="run-started"><p>Run <b>{runNames.current.get(job.id) || [harnessLabel, model?.name || state.model_id, task?.title || state.task_id].filter(Boolean).join(' · ')}</b>: {job.status.replaceAll('_', ' ')}. <button type="button" className="rg-tlink" onClick={() => goView('runs')}>Follow it in Recent runs</button></p>
+      {job && <div className="rg-small rg-composer-started" role="status" data-el="run-started"><p>Run <b>{runNames.current.get(job.id) || [harnessLabel, model?.name || state.model_id, task?.title || state.task_id].filter(Boolean).join(' · ')}</b>: {job.status.replaceAll('_', ' ')}. <button type="button" className="rg-tlink" onClick={() => goView('runs')}>Follow it in Runner jobs</button></p>
         <details className="rg-composer-details"><summary>Run details</summary><dl><div><dt>Job ID</dt><dd><span className="rg-hash">{job.id}</span></dd></div></dl></details></div>}
       {!needsCredential && <p className="rg-small rg-mute" data-el="runner-settings-key">Models other than mock use the key set in Settings on this computer.</p>}
       <p className="rg-small rg-mute">Selections stay in this tab. Saving a harness does not run a model.</p>
@@ -971,6 +994,8 @@ export function HarnessComposer({ args = [], spec }) {
 
     <section {...panel('experiments')}>
     {currentSetup}
+    {/* many runs of a recorded dataset, launched by the console's own job runner: first, as it needs no local runner */}
+    {view === 'experiments' && <RunSetupSection />}
     <section aria-label="Experiment dispatch"><ExperimentWorkspace configuration={configuration} catalog={catalog} credential={credential} credentialRequired={needsCredential} available={can('run.experiments') && catalog.execution_available && catalog.experiments_available !== false} historyServed={experimentsServed} disabled={editLocked || jsonPending || !!forkError} lease={experimentLease} onOpenJob={openJob} defaultOpen /></section>
     <PairedExperiments configuration={configuration} credential={credential} credentialRequired={needsCredential} available={can('run.experiments') && catalog.execution_available && catalog.experiments_available !== false} historyServed={experimentsServed} disabled={editLocked || !!readyIssues.length} lease={experimentLease} defaultOpen />
     <footer className="rg-composer-footer"><Go spec="shallowApply" className="rg-tlink">Preview one prompt across six shells</Go><span>Native runtimes and lab stand-ins are distinct engines.</span></footer>
@@ -1015,9 +1040,9 @@ export function HarnessComposer({ args = [], spec }) {
     </section>
 
     <section {...panel('runs')}>
-    <section className="rg-pnl rg-composer-history" aria-label="Recent runs" data-tour="recent-runs">
-      <div className="rg-pnl-h"><h2>Recent runs</h2>{catalog.runner.available && <button type="button" className="rg-btn" disabled={jobsLoading} aria-busy={jobsLoading || undefined} onClick={() => { runsRefresh.begin(jobsKey(recentJobs)); setJobsRevision((value) => value + 1) }}>{jobsLoading ? 'Refreshing runs…' : 'Refresh runs'}</button>}<RefreshNote note={runsNote} el="runs-refresh-note" /></div>
-      <div className="rg-pnl-b"><p className="rg-small rg-mute">Runs retained for {LIBRARY.label || 'this runner'}.{catalog.scope === 'local' ? ' This list covers this server session; every run also stays in Datasets.' : ''} Opening a result leaves your editor configuration unchanged.</p>
+    <section className="rg-pnl rg-composer-history" aria-label="Runner jobs" data-tour="recent-runs">
+      <div className="rg-pnl-h"><h2>Runner jobs</h2>{catalog.runner.available && <button type="button" className="rg-btn" disabled={jobsLoading} aria-busy={jobsLoading || undefined} onClick={() => { runsRefresh.begin(jobsKey(recentJobs)); setJobsRevision((value) => value + 1) }}>{jobsLoading ? 'Refreshing runs…' : 'Refresh runs'}</button>}<RefreshNote note={runsNote} el="runs-refresh-note" /></div>
+      <div className="rg-pnl-b"><p className="rg-small rg-mute">Runs retained for {LIBRARY.label || 'this runner'}.{catalog.scope === 'local' ? ' This list covers this server session; every run also stays in its dataset, under New workspace › Load existing data.' : ''} Opening a result leaves your editor configuration unchanged.</p>
         {jobsError && <p role="alert">{jobsError}</p>}{!jobsLoading && !recentJobs.length && !jobsError && <p>{catalog.runner.available ? `No submitted runs for ${LIBRARY.label || 'this runner'}.` : 'The runner is not connected, so no runs are listed.'}</p>}
         {!!recentJobs.length && <ul className="rg-composer-run-list">{recentJobs.slice(0, jobsVisible).map((row) => <li key={row.id} aria-current={job?.id === row.id ? 'true' : undefined}>
           <div><strong className="rg-hash">{row.id}</strong><span>{row.status.replaceAll('_', ' ')} · {gradeLabels[row.grade] || 'Not graded'}</span><time>{runTime(row.created_at)}</time></div>
@@ -1029,7 +1054,7 @@ export function HarnessComposer({ args = [], spec }) {
     {job && <section id={instanceId + '-job'} tabIndex={-1} className="rg-pnl rg-composer-job" aria-label="Current job">
       <div className="rg-pnl-h"><h2>Run {job.id}</h2><span className="meta">{job.status.replaceAll('_', ' ')}</span></div>
       <div className="rg-pnl-b"><p>{job.cancellation_requested && !terminal.has(job.status) ? 'Cancellation requested; waiting for confirmed termination.' : job.status === 'succeeded' ? 'Execution completed. The task grade is reported separately below.' : terminal.has(job.status) ? 'The runner reported a final state.' : 'Showing status reported by the execution service.'}</p>
-        {!terminal.has(job.status) && <p className="rg-small">This run continues on the runner while its connection remains valid. You can return through Recent runs after reloading.</p>}
+        {!terminal.has(job.status) && <p className="rg-small">This run continues on the runner while its connection remains valid. You can return through Runner jobs after reloading.</p>}
         <p data-el="runner-job-grade"><strong>Task grade:</strong> {gradeLabels[job.grade] || 'Not reported'}</p>
         {isolationLabel(job.manifest) && <p className="rg-small" data-el="runner-job-isolation">{isolationLabel(job.manifest)}</p>}
         {verificationLabel(job.manifest) && <p className="rg-small" data-el="runner-job-verified">{verificationLabel(job.manifest)}</p>}
@@ -1037,7 +1062,7 @@ export function HarnessComposer({ args = [], spec }) {
         <HarnessJson key={job.id} source="Recorded run manifest" identity={`Run ${job.id}${job.manifest_sha256 ? ' · manifest SHA-256 ' + job.manifest_sha256 : ''}`}
           description="The complete manifest returned for this run: harness, prompts, runtime pins, model, task, limits and native interventions when recorded. Your editor draft is separate. The manifest artifact below provides the SHA-256-verified original file."
           documents={[{ id: 'manifest', label: 'Run manifest', value: job.manifest, filename: `manifest-${job.id}.json` }]} />
-        {terminal.has(job.status) && SAFE_NAME.test(job.results_dir || '') && SAFE_NAME.test(job.run_id || '') && <div className="rg-row rg-wrap" data-el="runner-local-run"><Go spec={makeSpec('ds', job.results_dir)} className="rg-btn" label={'Open ' + job.results_dir + ' in Datasets'}>Open in Datasets</Go><Go spec={makeSpec('run', job.run_id)} className="rg-btn" label={'Open run ' + job.run_id}>Open the run</Go></div>}
+        {terminal.has(job.status) && SAFE_NAME.test(job.results_dir || '') && SAFE_NAME.test(job.run_id || '') && <div className="rg-row rg-wrap" data-el="runner-local-run"><Go spec={makeSpec('ds', job.results_dir)} className="rg-btn" label={'Open the dataset ' + job.results_dir}>Open the dataset</Go><Go spec={makeSpec('run', job.run_id)} className="rg-btn" label={'Open run ' + job.run_id}>Open the run</Go></div>}
         {job.manifest && <button className="rg-btn" disabled={editLocked || jsonPending} onClick={forkRunConfiguration}>Fork this run configuration</button>}
         {job.manifest_sha256 && <p className="rg-small rg-hash">Configuration {job.manifest_sha256}</p>}{(job.issues || []).map((issue) => <p key={issue} role="alert">{issue}</p>)}{jobError && <p role="alert">{jobError}</p>}
         <div className="rg-row rg-wrap"><button className="rg-btn" disabled={launching || !!openingJob} onClick={() => refreshJob()}>Refresh status</button>{!terminal.has(job.status) && <button className="rg-btn" disabled={cancelling || job.cancellation_requested || !!openingJob} onClick={() => refreshJob(true)}>{cancelling ? 'Requesting cancellation…' : 'Cancel run'}</button>}</div>
@@ -1061,7 +1086,7 @@ function SavedMinimal({ library, query, onQuery, selected, onSelect, onOpen, bus
       <input type="search" className="rg-inp" value={query} disabled={busy} onChange={(event) => onQuery(event.target.value)} placeholder="Prompt, content ID, tool, or policy" />
     </label>
     <label className="rg-fld">Saved minimal harnesses
-      <select className="rg-selc" value={selected} onChange={(event) => onSelect(event.target.value)} disabled={busy}>
+      <select className="rg-selc" value={selected} onChange={(event) => onSelect(event.target.value)} disabled={busy || !shown.length}>
         <option value="">{shown.length ? 'Choose a saved harness' : library.length ? 'No saved harness matches this search' : 'No minimal harnesses saved yet'}</option>
         {shown.map((row) => <option key={row.id} value={row.id}>{(row.prompt || '').replace(/\s+/g, ' ').slice(0, 80)} · {row.policy} · {row.max_steps} steps · {row.id}</option>)}
       </select>
@@ -1075,6 +1100,10 @@ function SavedMinimal({ library, query, onQuery, selected, onSelect, onOpen, bus
 export const views = {
   // the crumb is One run of this same page: on One run it says "you are here"; on another view it switches back in place
   harnesses: { tag: 'cfg', title: () => 'Harnesses', crumbs: (args = []) => [['Harnesses', harnessSpec(withoutDirective(args), 'setup')], [HARNESS_VIEWS.find((v) => v.id === harnessView(args)).label]], render: HarnessComposer,
+    // another model or harness in Change keeps this page (Run setup under Experiments plans for it): only c= changes
+    retarget: (args = []) => harnessSpec(args, harnessView(args)),
+    // Run setup (Experiments) is outside the Student Lab guide, as it was at an:<dir>:setup
+    outsideGuided: (args = []) => harnessView(args) === 'experiments',
     palette: () => [{ title: 'Harnesses', detail: 'Choose a harness, model, task and prompt', spec: 'harnesses', keywords: 'native claude codex openrouter fixed minimal flexible run configuration' },
       // found by typing; it takes no place in the empty list's suggestions
       { title: 'Edit configuration JSON', detail: 'Harnesses · One run · the configuration as JSON, with Apply JSON', spec: 'harnesses:json', keywords: 'expand json configuration editor apply', pick: false }] },

@@ -74,6 +74,10 @@ describe('pieces', () => {
     expect(rows({ span: 'execute_tool' }, [])).toEqual({ phase: 'unknown' })
     expect(cachedText(null, 10)).toBe('unknown')
   })
+  it('takes the cached share of the whole prompt when the source keeps the cache out of input', () => {
+    const s = { span: 'chat', 'gen_ai.usage.input_tokens': 400, 'gen_ai.usage.cache_read_input_tokens': 1600, prompt_tokens: 2000 }
+    expect(stepRows(s, [])[0][1]).toBe('1,600 (80% of read)')
+  })
 })
 
 /* the value of one figure in the run header */

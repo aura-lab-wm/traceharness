@@ -265,12 +265,13 @@ def _card(c: dict, entry: dict, advice: dict | None = None) -> dict:
             "reasons": [{"rule": r["rule"], "text": r["text"], "weight": r["weight"], "method": r["method"]} for r in c["rules"]],
             "estimate": d["estimate"], "size_advice": advice}
     if entry.get("kind") == "trajectories" and (entry.get("importer") or entry.get("hf_adapter")):
-        # an analyse card for a dataset the console can import: the command, and where to watch it. One import is
-        # capped (hf_fetch.MAX_ROWS), so --n never exceeds it; when the study needs more, the card says so.
+        # an analyse card for a dataset the console can import: the command, and where to preview and load it (the
+        # import door of New workspace). One import is capped (hf_fetch.MAX_ROWS), so --n never exceeds it; when the
+        # study needs more, the card says so.
         from . import hf_fetch
         cap = hf_fetch.MAX_ROWS
         card["command"] = f"traceharness hf import {entry['id']} --n {min(d['tasks'], cap)}"
-        card["sources_view"] = "#/rig/sources"
+        card["sources_view"] = "#/rig/new:import"
         if d["tasks"] > cap:
             card["import_note"] = (f"The study needs {d['tasks']:,} rows to detect {advice['detect_points']:g} points, but an import is "
                                    f"capped at {cap:,} rows per run: this command reads {cap:,}, and the other {d['tasks'] - cap:,} "

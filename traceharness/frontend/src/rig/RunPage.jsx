@@ -21,7 +21,8 @@ import { makeSpec, parseSpec } from './route'
 import { withEvidenceOrigin } from './shallowEvidence'
 import { useOverview, useOutcomes, short, sfx, verdict, fmt } from './data'
 import { useRig, useTabState, usePane } from './context'
-import { ErrorState, LedgerError, Go, HumanChip, Icon, KpiStat, KpiStrip, Loading, Menu, Note, OutcomePill, outcomeWord, PageHelp, EntityName } from './ui'
+import { WorkspaceBadge } from './WorkspaceBadge'
+import { ErrorState, LedgerError, Go, HumanChip, Icon, KpiStat, KpiStrip, Loading, Menu, Note, OutcomePill, outcomeWord, PageHelp, EntityName, usePinToast } from './ui'
 import { isPinned, togglePin } from './caseFile'
 import { RecordingProvenance } from './RecordingProvenance'
 import { DemoBanner } from './DemoBanner'
@@ -191,6 +192,7 @@ const RunSide = memo(function RunSide({ run, att, oracle, detail, spans, cfg, ti
 
 export function RunDoc({ spec, args }) {
   const { oracle, replaceTab, leaveTo, toast, selection, select, setDock, bumpCrumbs } = useRig()
+  const pinToast = usePinToast()
   const { focused } = usePane()
   // the run's facts and Sentinel are the inspector: closed until asked for (Run facts, or i); the link keeps it
   const factsOpen = focused && !!selection && selection.kind === 'facts'
@@ -345,6 +347,7 @@ export function RunDoc({ spec, args }) {
       <div className="rg-run">
         <DemoBanner dir={run.ds} />
         <header className="rg-run-head" data-el="run-heading" data-tour="page-header">
+          <WorkspaceBadge />
           <div className="rg-run-top">
             <div className="rg-run-title">
               <h1 className="rg-run-h1" data-hint={title || undefined}>{run.task}</h1>
@@ -359,7 +362,7 @@ export function RunDoc({ spec, args }) {
                 spans.length > 0 && { label: replay ? 'Stop replay as live' : 'Replay as live', onClick: () => setReplay(!replay), pressed: replay },
                 spans.length > 0 && !replay && { label: 'Replay run', onClick: () => setReplayReq((x) => x + 1), title: 'Move the playhead through the steps' },
                 { label: 'Design a harness', spec: withEvidenceOrigin('shallowWizard', spec), el: 'design-harness-from-evidence' },
-                { label: `${pinned ? 'Unpin' : 'Pin'} ${pin.label}`, onClick: () => { togglePin(pin); toast(pinned ? `Unpinned ${pin.label}` : `Pinned ${pin.label} to the case file`, pinned ? null : { label: 'Open case file', onClick: () => setDock('case') }) }, pressed: pinned },
+                { label: `${pinned ? 'Unpin' : 'Pin'} ${pin.label}`, onClick: () => { togglePin(pin); pinToast(pin, pinned) }, pressed: pinned },
                 { label: 'Event log', onClick: () => setDock('log') },
                 { label: 'Sentinel replay', spec: 'sentinel', title: 'Replay trained sentinels on a dataset' },
                 forkSeq != null && { label: 'Fork at a step', spec: makeSpec('fork', run.id, forkSeq), title: `Fork at step ${curStep}` },

@@ -5,6 +5,8 @@
                               when it does not, None when no patch is recorded
     with_patch_tests_modified(results_dir, rows)
                               the index rows, each IMPORTED run's tests_modified read from its patch.diff (new dicts)
+    page_tests_modified(results_dir, rows)
+                              the same for a page of rows, without the whole-directory cache
 
 An importer stores tests_modified as "some edit touched a test-named path", scratch scripts included; the value is
 read from the final patch instead, at load time, so no re-import is needed. A lab run's value comes from its sandbox
@@ -117,3 +119,16 @@ def with_patch_tests_modified(results_dir: str, rows: list) -> list:
                 _cache[key] = (stamp, derived)
     return [{**r, "tests_modified": derived[r["run_id"]]} if _imported(r) and r.get("run_id") in derived else r
             for r in rows]
+
+
+def page_tests_modified(results_dir: str, rows: list) -> list:
+    """with_patch_tests_modified for a few rows (a page of a large index): the same values, read for these rows
+    only and kept out of the whole-directory cache."""
+    out = []
+    for r in rows:
+        if _imported(r) and r.get("run_id"):
+            v = tests_modified_of(_read_patch(results_dir, r["run_id"]))
+            if v is not None:
+                r = {**r, "tests_modified": v}
+        out.append(r)
+    return out

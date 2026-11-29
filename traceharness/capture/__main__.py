@@ -25,6 +25,11 @@ import os
 import sys
 
 
+NOTHING_TO_CAPTURE = ("nothing to capture: pass --path DIR, or add folders to the allow-list: "
+                      "--allow DIR, or --allow-defaults for every agent's usual folder "
+                      "(python -m traceharness.capture --allow-defaults --backfill)")
+
+
 def build_parser() -> argparse.ArgumentParser:
     # 3.14's argparse colorizes --help by default. Deciding whether to do so touches
     # os.isatty(sys.stdout.fileno()) the moment the first argument (its own -h/--help) is added --
@@ -91,9 +96,19 @@ def build_parser() -> argparse.ArgumentParser:
                    help="the menubar app bundle, for --print-menubar-agent")
     p.add_argument("--print-launchd", action="store_true",
                    help="print a LaunchAgent plist that runs --watch under launchd; installs nothing")
+    p.add_argument("--allow", action="append", default=[], metavar="DIR",
+                   help="add a folder to the capture allow-list (repeatable); on its own, or before "
+                        "--backfill or --watch")
+    p.add_argument("--allow-defaults", action="store_true",
+                   help="add every agent's usual session folder that is on this computer to the "
+                        "allow-list (~/.claude/projects, ~/.codex/sessions, ...)")
+    p.add_argument("--disallow", action="append", default=[], metavar="DIR",
+                   help="remove a folder from the allow-list (repeatable)")
+    p.add_argument("--allowed", action="store_true", help="print the allow-list and exit")
     p.add_argument("--yes", action="store_true",
-                   help="start --watch or --backfill without the terminal prompt "
-                        "(a person already typed yes)")
+                   help="start --watch or --backfill without the terminal prompt, for this start only. "
+                        "Without a terminal (a script, cron, launchd) capture needs this, or a yes "
+                        "typed at a terminal earlier")
     return p
 
 
@@ -110,12 +125,42 @@ def main(argv: list[str] | None = None) -> int:
         signal.signal(signal.SIGTERM, lambda *_: stopping.set())
     p = build_parser()
     args = p.parse_args(argv)
+    if args.lab:
+        # before anything imports the lab's paths: an allow-list write loads the adapters, and they
+        # resolve RUNS_ROOT on import
+        os.environ["TRACEHARNESS_LAB"] = os.path.abspath(os.path.expanduser(args.lab))
+
+    # A --path is a request to read that folder. One that is not there would capture nothing and look
+    # exactly like a folder with no sessions, so the modes that read sources refuse it (below).
+    gone = [x for x in args.path if not os.path.lexists(os.path.expanduser(x))]
 
     if args.watch and stopping is None:          # belt and braces: never run the loop without it
         import signal
         import threading
         stopping = threading.Event()
         signal.signal(signal.SIGTERM, lambda *_: stopping.set())
+
+    edits = bool(args.allow or args.disallow or args.allow_defaults)
+    if edits or args.allowed:
+        # Writing the allow-list reads no session, so it needs no consent. It may lead a --backfill or
+        # --watch (so the Capture page's first command works on a fresh install), and nothing else.
+        if (args.pause or args.resume or args.nudge or args.print_launchd or args.print_menubar_agent
+                or args.sweep or args.prune_orphans or args.seed_cursors or args.path):
+            print("--allow, --allow-defaults, --disallow and --allowed go on their own, or before "
+                  "--backfill or --watch", file=sys.stderr)
+            return 2
+        from . import allowlist
+        if edits:
+            try:
+                allowlist.update(add=[os.path.abspath(os.path.expanduser(x)) for x in args.allow],
+                                 remove=[os.path.abspath(os.path.expanduser(x)) for x in args.disallow],
+                                 defaults=args.allow_defaults)
+            except (ValueError, OSError) as e:
+                print(f"the allow-list was not changed: {e}", file=sys.stderr)
+                return 2
+        if not (args.backfill or args.watch):
+            print(json.dumps(allowlist.describe(), indent=2))
+            return 0
 
     # What this run asks of a watcher, rather than does itself. Counted here so every mode below can
     # refuse to silently drop one: `--print-launchd --pause` printed a plist and paused nothing.
@@ -171,8 +216,11 @@ def main(argv: list[str] | None = None) -> int:
         if not paths and not allowlist.load_paths():
             # Its watcher would print "nothing to capture" and exit 2 on every start, and KeepAlive
             # would relaunch it every minute forever.
-            print("nothing to capture: pass --path, or add paths to the capture allow-list", file=sys.stderr)
+            print(NOTHING_TO_CAPTURE, file=sys.stderr)
             return 2
+        for x in gone:
+            print(f"warning: --path {x} does not exist; the watcher will refuse to start until it does",
+                  file=sys.stderr)
         doc = launchd.render(lab=lab, paths=paths,
                              interval_s=args.interval, gap_minutes=args.gap_minutes,
                              archive=not args.no_archive)
@@ -188,8 +236,6 @@ def main(argv: list[str] | None = None) -> int:
             print("choose one of --pause, --resume, --nudge, on its own", file=sys.stderr)
             return 2
         import time
-        if args.lab:
-            os.environ["TRACEHARNESS_LAB"] = os.path.abspath(os.path.expanduser(args.lab))
         from traceharness.backend.paths import RUNS_ROOT   # after TRACEHARNESS_LAB, as everywhere here
         from . import presence
         if control[0] == "nudge":
@@ -230,9 +276,6 @@ def main(argv: list[str] | None = None) -> int:
     if args.watch and args.interval <= 0:
         print("--interval must be positive", file=sys.stderr)
         return 2
-    if args.lab:
-        os.environ["TRACEHARNESS_LAB"] = os.path.abspath(os.path.expanduser(args.lab))
-
     from traceharness.backend.paths import RUNS_ROOT   # after TRACEHARNESS_LAB: paths resolves at import
     from . import allowlist, archive, backfill
 
@@ -249,9 +292,14 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 1 if report["locked"] else 0
 
+    if gone:
+        for x in gone:
+            print(f"--path {x} does not exist", file=sys.stderr)
+        print("Nothing was read. Check the path, or leave --path out to use the allow-list.", file=sys.stderr)
+        return 2
     roots = [os.path.realpath(os.path.expanduser(x)) for x in args.path] or allowlist.load_paths()
     if not roots:
-        print("nothing to capture: pass --path, or add paths to the capture allow-list", file=sys.stderr)
+        print(NOTHING_TO_CAPTURE, file=sys.stderr)
         return 2
     gap_s = args.gap_minutes * 60
     archive_root = None if args.no_archive else archive.default_root()
@@ -288,8 +336,13 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, indent=2, sort_keys=True))
         return 1 if report["errors"] else 0
 
-    from .consent import confirm_live_capture
-    if not confirm_live_capture(assume_yes=args.yes, isatty=sys.stdin.isatty(), ask=input):
+    from . import consent
+    tty = sys.stdin.isatty()
+    if not consent.confirm_live_capture(assume_yes=args.yes, isatty=tty, ask=input,
+                                        recorded=consent.recorded(), record=consent.record,
+                                        roots=roots, dest=os.path.join(RUNS_ROOT, "captured")):
+        if not tty:
+            print(consent.NO_TERMINAL, file=sys.stderr)
         print("Live capture did not start. Nothing was read.", file=sys.stderr)
         return 2
 
@@ -314,7 +367,13 @@ def main(argv: list[str] | None = None) -> int:
             return 130
         return 0
 
-    report = backfill.run(roots, RUNS_ROOT, gap_s=gap_s, archive_root=archive_root)
+    from .lock import CaptureLocked
+    try:
+        report = backfill.run(roots, RUNS_ROOT, gap_s=gap_s, archive_root=archive_root)
+    except CaptureLocked as e:
+        print(f"{e}: a watcher or an import is writing this lab. Wait for it, or pause the watcher "
+              f"(python -m traceharness.capture --pause) and run --backfill again", file=sys.stderr)
+        return 2
     # `sources` is per-file detail kept for the sniffer. Printed, it is every session path on the
     # machine with its run ids -- the content the presence document is built to keep out.
     report.pop("sources", None)

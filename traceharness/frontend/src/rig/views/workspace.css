@@ -298,6 +298,8 @@
 .rg-ws-slotsec .rg-ws-rest{display:flex;flex-direction:column;align-items:flex-start;gap:var(--rig-s3)}
 .rg-ws-prefs{display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0}
 .rg-ws-prow{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s3);min-width:0}
+/* a row's choices wrap rather than scroll out of sight (the segmented control hides its scrollbar) */
+.rg-ws-prow .rg-seg{flex-wrap:wrap;overflow-x:visible}
 .rg-ws-pl{flex:0 0 6rem;font-size:var(--rig-fs-sm);color:var(--rig-dim)}
 @container (max-width:480px){.rg-ws-prow{flex-direction:column;align-items:flex-start}.rg-ws-pl{flex-basis:auto}}
 .rg-ws-buddy .rg-kv dd{overflow-wrap:normal}

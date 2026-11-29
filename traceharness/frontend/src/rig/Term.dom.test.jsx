@@ -90,10 +90,10 @@ describe('where the terms first appear', () => {
     expect(container.querySelector('[data-el="tok-computed"] .rg-lbl a.rg-term').getAttribute('href')).toBe('#/rig/guide:glossary:computed-tokens')
     expect(container.querySelector('[data-el="tok-cached"] .rg-lbl').textContent).toBe('cached')
   })
-  it('the Overview: oracle in the scope line and pass@1 on the first figure', () => {
+  it('the Overview: oracle in the scope line and token counts on its counts (its rates are in Results)', () => {
     const { container } = renderRig('#/rig/ds:mini:alpha-1:baseline', { data: rigFixture() })
     expect(container.querySelector('[data-el~="asking-sentence"] a.rg-term').textContent).toBe('hidden oracle')
-    expect(container.querySelector('[data-el="success-rate"] .rg-ds-statk a.rg-term').textContent).toBe('pass@1')
+    expect(container.querySelector('[data-el="overview-tokens"] .rg-ds-statk a.rg-term').textContent).toBe('Token counts')
   })
   it('the task page: oracle in the scope line and cached in the token comparison', () => {
     const { container } = renderRig('#/rig/task:tok3:acme%2Fcoder-9b:agentic:proj__proj-101', { data: tok3Data() })

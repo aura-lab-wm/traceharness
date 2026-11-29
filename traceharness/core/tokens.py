@@ -26,7 +26,21 @@ DIVERGE_RATIO = 1.25                # the costliest run is this much above the c
 ESTIMATED_USAGE = frozenset({"nebius/SWE-agent-trajectories"})
 #: import sources whose input_tokens leave the cached prefix out (the Anthropic convention). Everywhere
 #: else the cache counts are a part of input_tokens (OpenAI, Gemini, the lab's own providers).
-CACHE_OUTSIDE_INPUT = frozenset({"claude_code", "kimi_code"})
+CACHE_OUTSIDE_INPUT = frozenset({"claude_code", "kimi_code", "codex", "qwen_code"})
+
+
+def run_total_tokens(row: dict) -> Optional[int]:
+    """Prompt + output tokens of one run (an index row), each prompt token once; None when input is not
+    recorded. A source in CACHE_OUTSIDE_INPUT (named by the row's "capture:" or "import:" provider) gets its
+    cache counts added back."""
+    if row.get("input_tokens", 0) is None or row.get("output_tokens", 0) is None:
+        return None
+    total = (row.get("input_tokens") or 0) + (row.get("output_tokens") or 0)
+    kind, _, name = str(row.get("provider") or "").partition(":")
+    source = row.get("import_source") or (name if kind in ("capture", "import") else "")
+    if source in CACHE_OUTSIDE_INPUT:
+        total += (row.get("cache_read_tokens") or 0) + (row.get("cache_write_tokens") or 0)
+    return total
 
 
 def verdict_field(oracle: str) -> str:
@@ -341,6 +355,15 @@ def gap_by_phase(lo: dict, hi: dict) -> dict:
 
 
 # ------------------------------------------------------------------ steps of one run (run detail)
+def _step_prompt(s: dict, outside: bool) -> Optional[float]:
+    """The whole prompt of one chat span, cache included (run_profile's rule for one call)."""
+    inp = _num(s.get("gen_ai.usage.input_tokens"))
+    if inp is None or not outside:
+        return inp
+    cr = _num(s.get("gen_ai.usage.cache_read_input_tokens"))
+    return None if cr is None else inp + cr + (_num(s.get("gen_ai.usage.cache_creation_input_tokens")) or 0)
+
+
 def step_fields(spans: list, task_id: str = "") -> list:
     """`spans` with each chat span carrying phase, cache_read_tokens, reasoning, reasoning_chars and
     duration_ms, and each execute_tool span its phase; null when the ledger does not record it. A chat
@@ -350,6 +373,7 @@ def step_fields(spans: list, task_id: str = "") -> list:
     placeholder 0 in duration_ms, which is reported as unknown."""
     start = next((s for s in spans if s.get("span") == "invoke_agent" and s.get("status") == "start"), {})
     imported = bool(start.get("import_source"))
+    outside = start.get("import_source") in CACHE_OUTSIDE_INPUT
     phases = span_phases(spans, task_id)
     out, legacy = [], False
     untimed = not any(s.get("ts") for s in spans)      # nothing could have been timed
@@ -363,6 +387,7 @@ def step_fields(spans: list, task_id: str = "") -> list:
         if kind == "chat":
             legacy = "reasoning_chars" not in s
             out.append({**s, "phase": s.get("phase"), "cache_read_tokens": s.get("gen_ai.usage.cache_read_input_tokens"),
+                        "prompt_tokens": _step_prompt(s, outside),
                         "reasoning": s.get("reasoning"), "reasoning_chars": s.get("reasoning_chars"),
                         "duration_ms": duration(s)})
         elif kind == "execute_tool":

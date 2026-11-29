@@ -1,5 +1,6 @@
 /* ====================================================================================
-   Rig · views/start.jsx — `start`: Home, the page the app opens on, in TraceHarness's own look:
+   Rig · views/start.jsx — `start`: About TraceHarness (the old Home; the app opens on My Workspaces now, and this
+   page is in Help and on the empty My Workspaces), in TraceHarness's own look:
    * the hero band (start/hero.jsx): what TraceHarness shows and is for, the counts on this machine (each opening the
      datasets sorted by it), Open a dataset and Learn, the search with three questions, the facts of the dataset in
      focus;
@@ -69,9 +70,9 @@ function Start() {
 export const views = {
   start: {
     tag: 'home',
-    title: () => 'Home',
-    crumbs: () => [['Home']],
+    title: () => 'About TraceHarness',
+    crumbs: () => [['About TraceHarness']],
     render: Start,
-    palette: () => [{ title: 'Home', detail: 'What TraceHarness is for, and where to start', spec: 'start' }],
+    palette: () => [{ title: 'About TraceHarness', detail: 'What TraceHarness is for, and where to start (the old Home)', spec: 'start', keywords: 'home start about' }],
   },
 }

@@ -15,12 +15,12 @@
    characters stripped (cleanText) so what a reviewer reads is what will run.
    ==================================================================================== */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api, IS_STATIC } from '../api'
-import { ConfirmAction, Empty, Note, Tag } from './ui'
+import { api, IS_STATIC, PAUSE_TOKEN_KEY, readPauseToken, savePauseToken } from '../api'
+import { ConfirmAction, Empty, ErrorState, Loading, Note, Tag } from './ui'
 import './PausePanel.css'
 
 const cx = (...a) => a.filter(Boolean).join(' ')
-export const TOKEN_KEY = 'traceharness.pauseToken'
+export const TOKEN_KEY = PAUSE_TOKEN_KEY
 export const POLL_MS = 2000
 
 // C0/C1 controls (ESC of an ANSI sequence included) and the bidi formatting set, but not LF or TAB.
@@ -57,8 +57,8 @@ export function decisionBody(kind, { note = '', call = 0, argsText = '', message
   return { body }
 }
 
-const readToken = () => { try { return sessionStorage.getItem(TOKEN_KEY) || '' } catch { return '' } }
-const saveToken = (t) => { try { if (t) sessionStorage.setItem(TOKEN_KEY, t); else sessionStorage.removeItem(TOKEN_KEY) } catch { /* private mode: the token stays in memory */ } }
+const readToken = readPauseToken
+const saveToken = savePauseToken
 
 /** The waiting runs, polled. { runs, config, error, reload, token, setToken }. Nothing is requested on a static export. */
 export function usePausedRuns(enabled = true, poll = POLL_MS) {
@@ -151,7 +151,7 @@ export function PausePanel({ run, config, token, onDecided, now: nowProp }) {
           <ConfirmAction label="Abort run" confirmLabel="Abort the run" danger el="pause-abort" detail="Ends the run now (exit human_abort)." onConfirm={() => send('abort')} />
         </div>
         {mode === 'deny' && <div className="rg-pause-form">
-          <label className="rg-fld">Note for the agent and the record<textarea className="rg-inp" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why not?" data-el="pause-note" /></label>
+          <label className="rg-fld rg-pause-note">Note for the agent and the record<textarea className="rg-inp" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why not?" data-el="pause-note" /></label>
           {calls.length > 1 && <label className="rg-fld">Which call<select className="rg-selc" value={denyCall} onChange={(e) => setDenyCall(e.target.value === 'all' ? 'all' : Number(e.target.value))}><option value="all">all of them</option>{calls.map((c, i) => <option key={i} value={i}>[{i}] {cleanText(c.name)}</option>)}</select></label>}
           <button type="button" className="rg-btn pri" disabled={busy} onClick={() => send('deny')} data-el="pause-deny-send">Deny and tell the agent</button>
         </div>}
@@ -172,6 +172,16 @@ export function PausePanel({ run, config, token, onDecided, now: nowProp }) {
   )
 }
 
+/** The box the pause token is typed into, once per tab. */
+export function TokenForm({ draft, setDraft, onToken }) {
+  return (
+    <form className="rg-row rg-wrap rg-pause-tok" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) onToken(draft.trim()) }}>
+      <input className="rg-inp rg-mono" type="password" autoComplete="off" aria-label="Pause token" value={draft} onChange={(e) => setDraft(e.target.value)} />
+      <button type="submit" className="rg-btn pri">Use token</button>
+    </form>
+  )
+}
+
 /** Every waiting run, or nothing when none waits. `quiet` renders nothing at all when there is none (a banner use). */
 export function PausedRuns({ quiet = false }) {
   const p = usePausedRuns()
@@ -182,10 +192,7 @@ export function PausedRuns({ quiet = false }) {
     return (
       <Note tone="amb" el="pause-token"><div>
         <b>This server answers on a non-loopback host, so decisions need its pause token.</b> It was printed when the server started.
-        <form className="rg-row rg-wrap rg-pause-tok" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) p.setToken(draft.trim()) }}>
-          <input className="rg-inp rg-mono" type="password" autoComplete="off" aria-label="Pause token" value={draft} onChange={(e) => setDraft(e.target.value)} />
-          <button type="submit" className="rg-btn pri">Use token</button>
-        </form></div></Note>
+        <TokenForm draft={draft} setDraft={setDraft} onToken={p.setToken} /></div></Note>
     )
   }
   // a token the server refused (403) is said, with a way to type it again, never as "nothing is waiting"
@@ -198,6 +205,9 @@ export function PausedRuns({ quiet = false }) {
       </div></Note>
     )
   }
+  // "nothing waits" only once the server said so: not while it is being asked, not when asking failed
+  if (!p.runs.length && !p.loaded) return quiet ? null : <div data-el="paused-loading"><Loading label="Reading the runs that wait for you (/api/paused)…" /></div>
+  if (!p.runs.length && p.error) return quiet ? null : <div data-el="paused-error"><ErrorState error={p.error} onRetry={p.reload} what="The list of runs that wait for you" /></div>
   if (!p.runs.length) {
     if (quiet) return null
     return <Empty title="No run is waiting for you." el="paused-empty">A harness with <span className="rg-mono">pause</span> set stops before a tool call and waits here, and for <span className="rg-mono">traceharness decide</span> in a terminal.</Empty>

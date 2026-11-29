@@ -10,13 +10,14 @@
 .rig .rg-sl-tile.tint{background:color-mix(in srgb,var(--rig-tok-c) 24%,var(--rig-panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rig-tok-c) 60%,transparent)}
 .rig .rg-sl-what{display:flex;align-items:baseline;gap:6px;flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap}
 .rig .rg-sl-what .t{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;font-weight:var(--rig-fw-medium)}
-.rig .rg-sl-what .t.rg-mono{font-size:var(--rig-fs-xs)}
-.rig .rg-sl-what .a{min-width:0;overflow:hidden;text-overflow:ellipsis;font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-md) var(--rig-mono);color:var(--rig-mute)}
+.rig .rg-sl-what .t.rg-mono{font-size:var(--rig-fs-2xs)}
+/* the mono face is wider than the old one: tool and path one step smaller, so a row keeps as many letters */
+.rig .rg-sl-what .a{min-width:0;overflow:hidden;text-overflow:ellipsis;font:var(--rig-fw-regular) var(--rig-fs-2xs)/var(--rig-lead-md) var(--rig-mono);color:var(--rig-mute);letter-spacing:-.02em}
 .rig .rg-sl-row>.rg-cx-chip,.rig .rg-sl-row>.rg-cx-ph,.rig .rg-sl-row>.rg-cx-rk{flex:none}
 .rig .rg-sl-row .rg-cx-stm{display:block;flex:none;margin:0;white-space:nowrap;font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-md) var(--rig-num);color:var(--rig-mute);font-variant-numeric:tabular-nums}
 
 /* badges: each says what it marks in words, so none relies on its tint */
-.rig .rg-sl-badge{display:inline-flex;align-items:center;flex:none;height:18px;padding:0 6px;border-radius:var(--rig-r-full);font:var(--rig-fw-medium) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap;background:var(--rig-panel3);color:var(--rig-dim)}
+.rig .rg-sl-badge{display:inline-flex;align-items:center;flex:none;height:18px;padding:0 5px;border-radius:var(--rig-r-full);font:var(--rig-fw-medium) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap;background:var(--rig-panel3);color:var(--rig-dim)}
 .rig .rg-sl-badge.fix{background:var(--rig-panel);box-shadow:inset 0 0 0 1px var(--rig-text);color:var(--rig-text)}
 .rig .rg-sl-badge.cut{background:var(--rig-amb-bg);color:var(--rig-amb-t)}
 .rig .rg-sl-badge.rep{background:var(--rig-panel);box-shadow:inset 0 0 0 1px var(--rig-line2);color:var(--rig-text)}

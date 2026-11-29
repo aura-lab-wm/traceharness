@@ -23,14 +23,13 @@
   {
    "heading": "Which Harnesses page for which job",
    "body": [
-    "Harnesses has ten pages in the left list, in two groups. Pick by what you want to do.",
+    "Harnesses has nine pages in the strip under the top bar, in two groups. Pick by what you want to do.",
     "The Run group starts and plans runs:",
     {
      "list": [
       "One run: choose a harness, a model and a task, review them and run.",
-      "Run setup: plan many runs at once, models x harnesses x tasks, and see their cost and what they can detect.",
-      "Experiments: capture harness snapshots and run them across models and tasks as one experiment. It needs the local runner.",
-      "Recent runs: the runs started on this computer in this server session."
+      "Experiments: run harness snapshots across models and tasks as one experiment, on the local runner. Its Run setup plans many runs of a dataset, with their cost and power.",
+      "Runner jobs: the runs started on this computer in this server session."
      ]
     },
     "The Make a harness group makes or changes a harness:",
@@ -76,7 +75,7 @@
       "Click Review run, read what will happen, then click Run."
      ]
     },
-    "When it ends, the panel says the run succeeded and links to Recent runs. Succeeded means the run finished, not that it passed. The run is saved in a dataset, harness_runs, which opens like any other. A mock run proves the harness works, not that it is good. To measure it, run a real model on the same tasks under it and under a baseline, the harness you compare against."
+    "When it ends, the panel says the run succeeded and links to Runner jobs. Succeeded means the run finished, not that it passed. The run is saved in a dataset, harness_runs, which opens like any other. A mock run proves the harness works, not that it is good. To measure it, run a real model on the same tasks under it and under a baseline, the harness you compare against."
    ]
   },
   {
@@ -143,7 +142,7 @@
    "credit": "TraceHarness bundled data (AURA lab, William & Mary)."
   },
   "open": [
-   "Click the dataset name at the top of the left list and choose study_v04.",
+   "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
    "Click Analysis, then Family matrix, and compare the baseline and tight_budget columns.",
    "Click Runs, and choose gemini-2.5-flash-lite and baseline in the model and harness menus. The line above the table gives the passes and the mean tokens per run.",
    "Type max_steps in the search box: the line now counts the runs that ended at the step limit.",
@@ -168,7 +167,7 @@
  },
  "try_it": {
   "clicks": [
-   "Click Harnesses in the left list, then Minimal harness.",
+   "Click Harnesses in the top bar, then Minimal harness.",
    "Keep the recommended answers, but answer When does it stop? with 6 steps.",
    "Click Review configuration and read Your configuration."
   ],
@@ -187,7 +186,7 @@
    "options": [
     "Minimal harness",
     "Configuration file",
-    "Recent runs",
+    "Runner jobs",
     "One prompt, six shells"
    ],
    "answer": 3,

@@ -152,8 +152,8 @@
    "credit": "TraceHarness bundled data (AURA lab, William & Mary)."
   },
   "open": [
-   "Click the dataset name at the top of the left list and choose study_v04.",
-   "Click Runs in the left list.",
+   "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
+   "Click Data › Runs under the workspace's tab.",
    "Open the first row: run 20261114-131327-9624e4 (t01_slugify, gemini-2.5-flash-lite under baseline, Pass, 4 steps)."
   ],
   "body": [
@@ -171,8 +171,8 @@
  },
  "try_it": {
   "clicks": [
-   "Click the dataset name at the top of the left list and choose study_v04.",
-   "Click Tasks in the left list.",
+   "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
+   "Click Data › Tasks under the workspace's tab.",
    "Type t24_ini_parser in Search tasks, then click the task name.",
    "Check that the Asking line says gemini-2.5-flash-lite under baseline. If not, click Change and pick them.",
    "Click Run 1 of 5, then Open run."

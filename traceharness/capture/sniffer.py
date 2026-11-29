@@ -63,6 +63,10 @@ def _open_until(last_ts: str, gap_s: float, now: float) -> float:
     return closes if closes > now else 0.0
 
 
+#: the index's sums while it stands still (see backfill._INDEXED)
+_TOTALS: dict = {}
+
+
 def _corpus_totals(runs_root: str, cs: dict) -> dict:
     """How much is CAPTURED, counted off disk -- not how much the last pass happened to do.
 
@@ -73,27 +77,36 @@ def _corpus_totals(runs_root: str, cs: dict) -> dict:
     the report, not here.
     """
     import json as _json
+    from .backfill import index_stamp
     cap = os.path.join(runs_root, "captured")
-    indexed = cost = tin = tout = unmeasured = 0
-    cost = 0.0
-    try:
-        with open(os.path.join(cap, "index.jsonl"), encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    row = _json.loads(line)
-                except ValueError:
-                    continue
-                indexed += 1
-                # a null is a run whose source records no usage: not $0, and counted as such
-                unmeasured += int("cost_usd" in row and row["cost_usd"] is None)
-                cost += float(row.get("cost_usd") or 0.0)
-                tin += int(row.get("input_tokens") or 0)
-                tout += int(row.get("output_tokens") or 0)
-    except OSError:
-        pass
+    index = os.path.join(cap, "index.jsonl")
+    stamp = index_stamp(index)
+    hit = _TOTALS.get(index)
+    if stamp is not None and hit is not None and hit[0] == stamp:
+        indexed, unmeasured, cost, tin, tout = hit[1]
+    else:
+        indexed = cost = tin = tout = unmeasured = 0
+        cost = 0.0
+        try:
+            with open(index, encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        row = _json.loads(line)
+                    except ValueError:
+                        continue
+                    indexed += 1
+                    # a null is a run whose source records no usage: not $0, and counted as such
+                    unmeasured += int("cost_usd" in row and row["cost_usd"] is None)
+                    cost += float(row.get("cost_usd") or 0.0)
+                    tin += int(row.get("input_tokens") or 0)
+                    tout += int(row.get("output_tokens") or 0)
+            if stamp is not None:
+                _TOTALS[index] = (stamp, (indexed, unmeasured, cost, tin, tout))
+        except OSError:
+            pass
     open_runs = 0
     try:
         with open(os.path.join(cap, "inflight.json"), encoding="utf-8") as f:
@@ -239,7 +252,8 @@ def tick(roots: list, runs_root: str, gap_s: float, now: Optional[float] = None,
     # ONE write. This used to be two: record_capture() put the pass's own counts into `totals`,
     # and the line after it corrected them to the corpus. A reader landing between the two saw a
     # corpus of 20,538 reported as 27 -- and the readers poll, so one did.
-    presence.record_capture(runs_root, report, at=now, totals=_corpus_totals(runs_root, cs))
+    t = _corpus_totals(runs_root, cs)
+    presence.record_capture(runs_root, report, at=now, totals=t)
     # `last_tick_at` is when a SCAN completed, which is not when a capture happened: a pass that
     # found nothing is still a pass, and that difference is how "alive but the lab is quiet" is told
     # apart from "stuck". Nothing in the repo wrote it, so the menu's "Last scan" row said "not yet"
@@ -250,12 +264,24 @@ def tick(roots: list, runs_root: str, gap_s: float, now: Optional[float] = None,
     # minute ago. presence.json is a snapshot; no reader of it can say "how many today" or "what
     # happened while I was not looking", and a reader keeping its own record would be a second
     # source of truth free to drift from this one.
-    t = _corpus_totals(runs_root, cs)
     activity_log.record(runs_root, at=float(now), runs=int(t.get("runs_indexed") or 0),
                     open_runs=int(t.get("open_runs") or 0), files=int(t.get("files_seen") or 0),
                     cost_usd=float(t.get("cost_usd") or 0.0))
     report["state"] = "idle"
     return report
+
+
+def _log_new_errors(report: dict, logged: set) -> set:
+    """Print each source error once, when it first appears, and return what is now failing.
+
+    presence.json only carries the count (no paths, see _said); this watcher's stderr is its log, and
+    the place that says which folder or file it was. Printed every pass, a folder that stays locked
+    would fill that log once a minute."""
+    now = {(str(e.get("path", "")), str(e.get("error", ""))) for e in (report or {}).get("errors") or []
+           if isinstance(e, dict)}
+    for path, error in sorted(now - logged):
+        print(f"capture: {path}: {error}", file=sys.stderr, flush=True)
+    return now
 
 
 def _hold_sniffer_lock(runs_root: str, attempts: int = 6, pause_s: float = 0.05) -> CaptureLock:
@@ -300,8 +326,9 @@ def _wait(runs_root: str, interval_s: float, last_nudge: float, sleep, stop, pau
     step = min(2.0, interval_s) if interval_s > 0 else 0.0
     waited = 0.0
     while waited < interval_s:
-        sleep(step)
-        waited += step
+        nap = min(step, interval_s - waited)          # the last nap is short: 5 s means 5, not 6
+        sleep(nap)
+        waited += nap
         if stop():
             return
         control = presence.read_control(runs_root)
@@ -361,6 +388,7 @@ def loop(roots: list, runs_root: str, gap_s: float, interval_s: float,
 
     with _hold_sniffer_lock(runs_root):
         clean = False
+        logged: set = set()
         try:
             # Inside the guard: anything that fails once this process owns the watcher must leave
             # a final state behind, or the page reads the last "idle" forever.
@@ -382,6 +410,7 @@ def loop(roots: list, runs_root: str, gap_s: float, interval_s: float,
                 rep = None
                 try:
                     rep = tick(roots, runs_root, gap_s, now=t, archive_root=archive_root, full=full, stop=stop)
+                    logged = _log_new_errors(rep, logged)
                     # A sweep stopped part-way did not read everything, so it does not count. Recording
                     # it skipped the next real one for a day.
                     # tick() absorbs CaptureLocked and RETURNS "locked", so a sweep that read nothing
@@ -547,11 +576,20 @@ def _seed_locked(roots: list, runs_root: str, gap_s: float, now: Optional[float]
 
     except OSError:
         pass
+    try:
+        with open(os.path.join(runs_root, "captured", "identity.json"), encoding="utf-8") as f:
+            relations = (_json.load(f) or {}).get("relations") or {}
+    except (OSError, ValueError):
+        relations = {}
 
     def current(run_id: str, summary: dict) -> bool:
         """Recorded, and recorded AS IT IS NOW. An open run is listed in inflight.json and rechecked on
-        the clock; a closed one must have an index row that still agrees with its folder's summary."""
+        the clock; a closed one must have an index row that still agrees with its folder's summary. A
+        superseded run and a subagent run have no row by design: identity.json is their record."""
         if run_id in last_ts:
+            return True
+        rel = relations.get(run_id) or {}
+        if rel.get("superseded_by") or rel.get("parent_session_id"):
             return True
         row = rows.get(run_id)
         return row is not None and all(row.get(k) == summary.get(k) for k in _AGREE)

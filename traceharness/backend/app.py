@@ -294,10 +294,27 @@ def results():
     return M.results_dirs()
 
 
-@app.get("/api/results/{name}/runs")
-def runs(name: str, harness: Optional[str] = None, task: Optional[str] = None, model: Optional[str] = None):
+@app.get("/api/results/{name}")
+def result_row(name: str):
+    """One dataset's row, as /api/results gives it. A workspace on the captured store reads its row here:
+    no list names that store, and the private guard answers this path only to a request that opts in."""
     _dir(name)
-    return M.rows_for(name, harness_id=harness, task_id=task, model=model)
+    return M.result_card(name)
+
+
+@app.get("/api/results/{name}/runs")
+def runs(name: str, harness: Optional[str] = None, task: Optional[str] = None, model: Optional[str] = None,
+         offset: Optional[int] = None, limit: Optional[int] = None):
+    """Every run, as before; with offset and/or limit one page of them, the matching total in X-Total-Count."""
+    _dir(name)
+    if offset is None and limit is None:
+        return M.rows_for(name, harness_id=harness, task_id=task, model=model)
+    offset = 0 if offset is None else offset
+    limit = M.DEFAULT_PAGE if limit is None else limit
+    if offset < 0 or not 1 <= limit <= M.MAX_PAGE:
+        raise HTTPException(400, f"offset must be 0 or more and limit 1 to {M.MAX_PAGE}")
+    page, total = M.rows_page(name, offset, limit, harness_id=harness, task_id=task, model=model)
+    return JSONResponse(page, headers={"X-Total-Count": str(total)})
 
 
 @app.get("/api/results/{name}/runs/{run_id}")
@@ -898,10 +915,24 @@ class RealImportIn(BaseModel):
 REAL_STATE = {"status": "idle", "progress": None, "phase": None, "unit": None, "error": None, "result": None}
 
 
+def _real_needs() -> list:
+    """What this computer lacks to download the sample (its shards are parquet), and what works without it."""
+    from traceharness.catalog import hf_rows
+    if hf_rows.pyarrow_available():
+        return []
+    have = os.path.isdir(os.path.join(M.RUNS_ROOT, "real_swe_agent_500"))
+    return [hf_rows.PARQUET_NEEDS + ": the sample's files are parquet. Without it, "
+            + ("the bundled real_swe_agent_500 is already here, and " if have else "")
+            + "Hugging Face › nebius/SWE-agent-trajectories › Rows to use › A random sample reads up to 2,000 of these runs"]
+
+
 @app.post("/api/real/import")
 def real_import(r: RealImportIn):
     if REAL_STATE["status"] == "running":
         raise HTTPException(409, "import already running")
+    needs = _real_needs()
+    if needs:
+        raise HTTPException(400, needs[0])
     out = r.out or f"real_swe_agent_{r.n}" + (f"_{r.model.split('/')[-1]}" if r.model else "") + (f"_s{r.seed}" if r.seed else "")
     if "/" in out or out.startswith("."):
         raise HTTPException(400, "bad results dir name")
@@ -925,7 +956,7 @@ def real_import(r: RealImportIn):
 
 @app.get("/api/real/status")
 def real_status():
-    return REAL_STATE
+    return {**REAL_STATE, "needs": _real_needs()}
 
 
 @app.get("/api/real/{name}/analysis")
@@ -1110,6 +1141,8 @@ app.include_router(shallow_router)
 app.include_router(local_runner_router)
 from traceharness.backend.hf_api import router as hf_router
 app.include_router(hf_router)
+from traceharness.backend.hf_workspace_api import router as hf_workspace_router
+app.include_router(hf_workspace_router)
 from traceharness.backend.recommend_api import router as recommend_router
 app.include_router(recommend_router)
 app.router.routes.sort(key=lambda r: 1 if getattr(r, "path", "") == "/{path:path}" else 0)
@@ -1127,4 +1160,9 @@ RUNNER = _activate_runner(LocalRunner(lambda: LAB_ROOT, lambda: SETTINGS["openro
 # guards as every route. Records go to <lab>/data/agent/ and out on /api/events.
 from traceharness.backend.agent_api import agent_router   # noqa: E402
 app.include_router(agent_router(lambda: os.path.join(LAB_ROOT, "data"), BUS.publish))
+app.router.routes.sort(key=lambda r: 1 if getattr(r, "path", "") == "/{path:path}" else 0)
+
+# --- saved workspaces: one dataset and the reader's state, one file each under <lab>/data/workspaces ---
+from traceharness.backend.workspaces_api import workspaces_router   # noqa: E402
+app.include_router(workspaces_router(lambda: os.path.join(LAB_ROOT, "data"), lambda: M.RUNS_ROOT))
 app.router.routes.sort(key=lambda r: 1 if getattr(r, "path", "") == "/{path:path}" else 0)

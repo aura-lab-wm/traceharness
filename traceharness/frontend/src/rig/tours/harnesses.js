@@ -1,14 +1,14 @@
-/* Rig · tours/harnesses.js — the page tours of Harnesses: One run, Experiments, Recent runs, Configuration file,
+/* Rig · tours/harnesses.js — the page tours of Harnesses: One run, Experiments, Runner jobs, Configuration file,
    Saved versions, One run with Advanced settings, Minimal harness, Fixed harnesses, Build a harness and One prompt,
    six shells. PURE. Each walks its page top to bottom (pageTours.js says how a step is written). */
 import { HEAD, when } from './words'
 
-const VIEWS = { id: 'views', title: 'Views', spots: [['[data-el="harness-views"]']], body: 'One run, Experiments, Saved versions, Configuration file and Recent runs: one job each.' }
+const VIEWS = { id: 'views', title: 'Views', spots: [['[data-el="harness-views"]']], body: 'One run, Experiments, Saved versions, Configuration file and Runner jobs: one job each.' }
 // on a phone the three lists fold into a summary with Edit selections
 const PICK = { id: 'pick', title: 'Harness, model, task', spots: [['.rg-composer-selectors, .rg-composer-setup-summary']],
   body: ({ q }) => (q.has('.rg-composer-setup-summary') ? 'Three choices make a run. After the tour, Edit selections opens their lists.' : 'Three choices make a run. After the tour, pick each from its list.') }
 const PROMPT = { id: 'prompt', title: 'Standing prompt', spots: [['[data-el="prompt-editor"]']],
-  body: ({ q }) => `What the agent is told first. Edit prompt opens it${q.exists('[data-el="guide-me-questions"]') ? ', with Answer 6 questions and Advanced settings' : ''}.` }
+  body: ({ q }) => `What the agent is told first. Edit prompt opens it${q.exists('[data-el="guide-me-questions"]') ? '; Answer 6 questions and Advanced settings sit above it' : ''}.` }
 const REVIEW = { id: 'review', title: 'Run configuration', spots: [['.rg-composer-review']],
   body: ({ q }) => `What will run. Review run checks it before anything starts.${q.has('[data-el="run-why"]') ? ' Before this can run lists what is missing.' : ''}` }
 const CURRENT = { id: 'current', title: 'Current setup', spots: [['[data-el="current-setup"]']], body: 'The harness, model and task open now; Change it in One run goes back to them.' }
@@ -23,12 +23,14 @@ export const HARNESS_TOURS = {
   hExperiments: [
     { id: 'head', title: 'Experiments', spots: [[HEAD]], body: 'Many runs at once: harnesses × models × tasks, or prompt variants paired task by task.' },
     VIEWS, CURRENT,
+    { id: 'setup', title: 'Run setup', reveal: '[data-el="setup-plan"]', spots: [['[data-el="run-setup-section"]']],
+      body: ({ q }) => `Many runs of the dataset in focus: cost, time and the difference they detect, then what they cross.${q.has('[data-el="launch-runs"]') ? ' Launch asks for a second click.' : ''}` },
     { id: 'matrix', title: 'Experiment matrix', spots: [['[data-tour="experiment-matrix"]']],
       body: ({ q }) => `The harnesses, models and tasks to cross, 1 to 64 arms, reviewed before anything starts.${when(q, `[data-tour="experiment-matrix"] ${RUNNER}`, ' It needs the local runner, not set up here.')}` },
-    { id: 'paired', title: 'Paired experiments', spots: [['[data-tour="paired-experiments"]']], body: 'Prompt variants of one native harness: arms, schedule, review and freeze, run and results, and saved experiments.' },
+    { id: 'paired', title: 'Paired experiments', spots: [['[data-tour="paired-experiments"]']], body: 'Prompt variants of one native harness: arms, schedule, review, run, results and saved experiments.' },
   ],
   hRuns: [
-    { id: 'head', title: 'Recent runs', spots: [[HEAD]], body: 'The runs started from this workspace.' },
+    { id: 'head', title: 'Runner jobs', spots: [[HEAD]], body: 'The jobs this computer’s runner was given. A dataset’s own runs are under Data › Runs.' },
     VIEWS,
     { id: 'list', title: 'The list', spots: [['[data-tour="recent-runs"]']], body: 'The runs started here in this server session, each also kept in Datasets; Refresh runs reads the list again.' },
   ],

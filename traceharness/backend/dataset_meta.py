@@ -149,6 +149,50 @@ def _provenance(dirpath: str) -> Optional[dict]:
     return doc if isinstance(doc, dict) and doc.get("source") == "huggingface" else None
 
 
+#: how the data got onto this computer, the badge a workspace shows: the lab's runner (mock runs included), an
+#: import (a file or Hugging Face), or the capture of agent sessions on this machine
+SOURCE_KINDS = ("recorded", "imported", "captured")
+#: the folder the capture pipeline writes (capture/__init__.py)
+CAPTURED_STORE = "captured"
+
+
+def _is_hf_id(p: str) -> bool:
+    return "/" in p and ":" not in p
+
+
+def source_of(runs_root: str, name: str, rows: list[dict], described: Optional[dict] = None) -> dict:
+    """{kind: one of SOURCE_KINDS, via, ...where it came from}, from the runs' providers, the folder's
+    provenance.json and whether it is the captured store. `described` (describe()'s output) adds the
+    adapter and file it already read from the first span."""
+    providers = sorted({str(r.get("provider")) for r in rows if r.get("provider")})
+    models = [str(r.get("model")) for r in rows if r.get("model")]
+    known = ((described or {}).get("source") or {}) if isinstance((described or {}).get("source"), dict) else {}
+    extra = {k: _text(known.get(k)) for k in ("adapter", "file") if _text(known.get(k))}
+    captures = sorted({p.split(":", 1)[1] for p in providers if p.startswith("capture:") and p.split(":", 1)[1]})
+    if name == CAPTURED_STORE or captures:
+        out = {"kind": "captured", "via": "capture", **extra}
+        if captures:
+            out["agent"] = _text(", ".join(captures))
+        return out
+    prov = _provenance(os.path.join(runs_root, name))
+    if prov:
+        return {"kind": "imported", "via": "huggingface",
+                **{k: _text(prov.get(k)) for k in _PROVENANCE_KEYS if _text(prov.get(k))}}
+    hf = [p for p in providers if _is_hf_id(p)]
+    if hf or "import:huggingface" in providers:
+        out = {"kind": "imported", "via": "huggingface", **extra}
+        if hf:
+            out["dataset"] = _text(hf[0])
+        return out
+    imports = [p.split(":", 1)[1] for p in providers if p.startswith("import:") and p.split(":", 1)[1]]
+    if imports:
+        return {"kind": "imported", "via": "file", **{"adapter": _text(imports[0]), **extra}}
+    out = {"kind": "recorded", "via": "runner"}
+    if (providers and all(p == "mock" for p in providers)) or (models and all(m.startswith("mock") for m in models)):
+        out["mock"] = True
+    return out
+
+
 def _front_matter(text: str) -> dict:
     """`key: value` lines between a leading `---` and the next `---` (simple YAML front matter; quotes stripped)."""
     lines = text.splitlines()

@@ -13,7 +13,7 @@ export function DemoBanner({ dir, row }) {
     <aside className="rg-demo" data-el="demo-banner" aria-label="Demo data">
       <b>Demo data</b>
       <span>Scripted mock agents with designed failure rates. They test the measurement, not a model: all Pass or all Fail here means the grading broke.</span>
-      <Go spec="sources" className="rg-tlink rg-demo-go">Add your own data</Go>
+      <Go spec="new" className="rg-tlink rg-demo-go">Add your own data</Go>
     </aside>
   )
 }

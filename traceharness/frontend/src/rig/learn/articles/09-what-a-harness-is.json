@@ -183,7 +183,7 @@
    "credit": "TraceHarness bundled data (AURA lab, William & Mary)."
   },
   "open": [
-   "Click the dataset name at the top of the left list and choose study_v04.",
+   "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
    "Click Outcomes. The Asking line should say gemini-2.5-flash-lite under baseline.",
    "Read the line under Per task, runs in order (45 failed: 20 wrong patch, 15 cut off, 10 no patch). Then click Change, pick the harness reprompt and read the same line again."
   ],
@@ -200,8 +200,8 @@
  },
  "try_it": {
   "clicks": [
-   "Click the dataset name at the top of the left list and choose study_v04.",
-   "Click Comparison in the left list.",
+   "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
+   "Click Results › Model × harness, then Against the baseline under the workspace's tab.",
    "Find the reprompt column."
   ],
   "question": "In the reprompt column, what change against baseline does gemini-2.5-flash-lite show, and what does gpt-5.6-luna show? Does either interval cover zero?",

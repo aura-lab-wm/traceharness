@@ -65,13 +65,13 @@ describe('DemoBanner', () => {
 })
 
 describe('NoDataYet', () => {
-  it('says what to do next, with Add data as the primary way forward, then any other step', () => {
+  it('says what to do next, with New workspace as the primary way forward, then any other step', () => {
     const { container } = render(<NoDataYet title="No runs in this dataset." actions={[{ label: 'Datasets', spec: 'home' }]} />)
     const empty = container.querySelector('[data-el="empty-state"]')
     expect(empty.textContent).toContain('No runs in this dataset.')
     expect(empty.textContent).toContain('Import a results folder')
     const buttons = within(empty).getAllByRole('button')
-    expect(buttons.map((b) => b.textContent)).toEqual(['Add data', 'Datasets'])
+    expect(buttons.map((b) => b.textContent)).toEqual(['New workspace', 'Datasets'])
     expect(buttons[0].classList.contains('pri')).toBe(true)
   })
 })

@@ -4,10 +4,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { renderRig, resetRig, rigFixture, MINI } from '../../../test/rig-testing'
+import { workspaceServer, workspaceFetch } from '../../../test/workspace-server'
+import { resetWorkspaces } from '../workspaces'
 import { views, taskShift, proposeOut } from './analysis.jsx'
 import { normRuns, prime } from '../data'
 
-afterEach(resetRig)
+afterEach(() => { resetWorkspaces(); resetRig() })
 
 const M1 = 'acme/alpha-1', M2 = 'acme/beta-2'
 function data() {
@@ -48,15 +50,20 @@ const el = (c, id) => c.querySelector(`[data-el~="${id}"]`)
 const mine = (requests) => requests.filter((r) => /\/(results|outcomes|jobs|judge)/.test(r.url))
 
 describe('an: shell', () => {
-  it('every analysis tab shows the Asking line and its question; the page list moves between them', () => {
-    const { container } = renderRig('#/rig/an:mini:fit', { data: data() })
+  it('every analysis tab shows the Asking line and its question; the page list moves between them', async () => {
+    const srv = workspaceServer({ mini: { runs: 16 } })
+    const w = srv.add('mini', 'Study')
+    const { container } = renderRig(`#/rig/an:mini:fit?w=${w.id}`, { data: data(), fetchImpl: workspaceFetch(srv) })
+    await screen.findByRole('navigation', { name: 'Workspace sections' })
     expect(el(container, 'asking-sentence').textContent).toContain('Asking')
-    expect(container.querySelector('.rg-ph-sub').textContent).toBe('How much is the model, how much the harness?')
+    expect(container.querySelector('.rg-ph-sub').textContent).toBe('Which setup passes most, and what does the harness change?')
     expect(container.querySelector('#rig-doc-main [data-el~="analysis-nav"]')).toBeNull()      // no step strip in the page
-    const nav = container.querySelector('.rg-rail [data-el~="analysis-nav"]')
-    expect(within(nav).getByRole('button', { name: 'Experiment' }).getAttribute('aria-current')).toBe('page')
+    // the fit is a tab of the one Model × harness page
+    expect(within(el(container, 'grid-tabs')).getByRole('tab', { name: 'Variance and holds' }).getAttribute('aria-selected')).toBe('true')
+    const nav = container.querySelector('[data-el="workspace-sections"]')
+    expect(within(nav).getByRole('button', { name: 'Model × harness' }).getAttribute('aria-current')).toBe('location')
     act(() => { fireEvent.click(within(nav).getByRole('button', { name: 'Judge & integrity' })) })
-    expect(location.hash).toBe('#/rig/an:mini:judge:alpha-1:baseline')     // replaces the tab in place
+    expect(location.hash).toBe(`#/rig/an:mini:judge:alpha-1:baseline?w=${w.id}`)     // replaces the tab in place
   })
   it('an unknown view or dataset is a not-found document, not a crash', () => {
     const a = renderRig('#/rig/an:mini:nope', { data: data() })
@@ -118,6 +125,8 @@ describe('an: family matrix', () => {
     fireEvent.click(within(el(container, 'family-matrix')).getByRole('button', { name: /^beta-2 under baseline/ }))   // the pin is in the inspector
     fireEvent.click(screen.getByRole('button', { name: 'Pin beta-2 · baseline · mini' }))
     expect(JSON.parse(localStorage.getItem('rig.case')).map((x) => x.id)).toContain(`cell:mini:${M2}:baseline`)
+    // the pin opens the cell on this page, not the Overview
+    expect(JSON.parse(localStorage.getItem('rig.case')).find((x) => x.id === `cell:mini:${M2}:baseline`).spec).toBe('an:mini:family:beta-2:baseline')
   })
 })
 
@@ -158,7 +167,12 @@ describe('an: comparison', () => {
     // the selected cell is in the address too (one URL state per page)
     expect(location.hash).toBe('#/rig/an:mini:delta:::ch.terse,cm.beta-2|tasks:mini:beta-2:terse?f=1')
     expect(el(container, 'delta-detail').textContent).toContain('+100pp')
-    expect(el(container, 'variance-decomposition').textContent).toContain('residual (runs)')
+    // the variance split is drawn once, on the fit's tab: this tab points there
+    expect(el(container, 'variance-decomposition')).toBeNull()
+    expect(within(el(container, 'variance-elsewhere')).getByRole('button', { name: 'Variance and holds' })).toBeTruthy()
+    resetRig()
+    const fit = renderRig('#/rig/an:mini:fit', { data: data() })
+    expect(el(fit.container, 'variance-decomposition').textContent).toContain('residual (runs)')
   })
 })
 
@@ -234,11 +248,48 @@ describe('an: experiment', () => {
     const { container } = renderRig('#/rig/an:mini:fit', { data: data() })
     expect(el(container, 'two-factor-fit').textContent).toContain('model (A)')
     expect(el(container, 'two-factor-fit').textContent).toContain('30.0pp')
-    expect(el(container, 'cell-grid-ci').textContent).toContain('n=3')
+    // every condition with its interval printed, with no hold and no hover
+    const g = el(container, 'cell-grid-ci')
+    expect(g.textContent).toContain('n=3')
+    expect(g.textContent).toContain('75.0%[50, 100] · n=4')
+    expect(g.textContent).toContain('33.3%[0, 50] · n=3')
+    expect(g.querySelectorAll('tbody td .rg-an-mc')).toHaveLength(4)
     const pc = el(container, 'pairwise-contrasts')
     expect(pc.querySelectorAll('tbody tr')).toHaveLength(2)
     fireEvent.click(within(pc).getByRole('button', { name: 'separating 1' }))
     expect(pc.querySelectorAll('tbody tr')).toHaveLength(1)
+  })
+})
+
+describe('an: variance and holds · pins', () => {
+  it('pins the variance decomposition and the two-factor fit, each on its own button', () => {
+    const { container } = renderRig('#/rig/an:mini:fit', { data: data() })
+    const v = el(container, 'variance-decomposition')
+    const pin = within(v).getByRole('button', { name: 'Pin Variance decomposition · mini' })
+    expect(within(v).getByRole('button', { name: 'Pin Two-factor fit · mini' })).toBeTruthy()
+    act(() => { fireEvent.click(pin) })
+    const kept = JSON.parse(localStorage.getItem('rig.case') || '[]')
+    const item = kept.find((x) => x.id === 'figure:mini:variance')
+    expect(item, 'the variance pin in the case file').toBeTruthy()
+    expect(item.value).toBe('model (A) 20% · harness (B) 5% · residual (runs) 75%')
+    expect(item.spec).toBe('an:mini:fit')
+    expect(within(v).getByRole('button', { name: 'Unpin Variance decomposition · mini' }).getAttribute('aria-pressed')).toBe('true')
+  })
+})
+
+describe('an: experiment holds', () => {
+  it('a hold draws the condition grid of the runs it keeps, and says what is held', async () => {
+    const f = data()
+    const X = { ...f[`/results/${MINI}/experiment`], columns: [{ key: 'task_id', levels: [{ value: 't1' }, { value: 't2' }] }] }
+    f[`/results/${MINI}/experiment`] = X
+    f[`/results/${MINI}/experiment?hold=task_id%3Dt1`] = { ...X, held: [{ key: 'task_id', value: 't1' }], n_before: 15, n_after: 8,
+      cells: [{ a: M1, b: 'baseline', n: 2, pass1: 1, ci95: [1, 1] }] }
+    const { container } = renderRig('#/rig/an:mini:fit', { data: f })
+    expect(el(container, 'cell-grid-ci').textContent).not.toContain('held:')
+    await act(async () => { fireEvent.change(screen.getByRole('combobox', { name: 'Hold task' }), { target: { value: 't1' } }) })
+    const g = el(container, 'cell-grid-ci')
+    expect(g.textContent).toContain('held: task t1')
+    expect(g.textContent).toContain('n=2')
   })
 })
 
@@ -251,6 +302,33 @@ describe('an: report card', () => {
     expect(el(container, 'report-claims').textContent).toContain('4 paired runs')
     expect(el(container, 'report-card').textContent).toContain('75.0%')
     expect(screen.getByRole('button', { name: 'Export .md' })).toBeTruthy()
+  })
+  it('draws the numbers it reports, each with a link to the Results page that draws it in full', () => {
+    const { container } = renderRig('#/rig/an:mini:report', { data: data() })
+    expect(el(container, 'report-answer').textContent).toBe('Across 2 models and 2 harnesses, the model is what moves this dataset: model levels span 30.0 points against the harness\'s 10.0.')
+    // the dataset around the card: one figure per tile, and the page it comes from
+    const ctx = container.querySelector('[data-tour="report-context"]')
+    const tile = (label) => [...ctx.querySelectorAll('.rg-kpi')].find((k) => k.querySelector('.rg-lbl').textContent === label)
+    expect(tile('dataset runs').querySelector('.rg-kpi-v').textContent).toBe('16')
+    expect(tile('dataset best condition').querySelector('.rg-kpi-v').textContent).toBe('100.0%')
+    expect(tile('dataset model spread').querySelector('.rg-kpi-v').textContent).toBe('30.0pp')
+    expect(tile('dataset oracle net Δ').querySelector('.rg-kpi-v').textContent).toBe('−6.7pp')
+    expect(tile('dataset boundary events').querySelector('.rg-kpi-v').textContent).toBe('0')
+    expect([...ctx.querySelectorAll('[data-spec]')].map((a) => a.getAttribute('data-spec'))).toEqual(
+      ['field:mini', 'an:mini:family:alpha-1:baseline', 'an:mini:fit:alpha-1:baseline', 'an:mini:judge:alpha-1:baseline', 'an:mini:judge:alpha-1:baseline'])
+    // the claims carry their shares and spreads, and still link the split
+    const claims = el(container, 'report-claims')
+    expect(claims.textContent).toContain('the model carries 20% of the variance against the harness\'s 5%, and its levels span 30.0pp against 10.0pp')
+    expect(claims.textContent).toContain('Claim · II')
+    expect(claims.textContent).toContain('interaction term carries 1% of the variance')
+    expect(claims.textContent).toContain('t2 is the contamination probe and scores 50.0%')
+    expect([...claims.querySelectorAll('[data-spec]')].map((a) => a.getAttribute('data-spec'))).toContain('an:mini:fit:alpha-1:baseline')
+    // one model under one harness still draws its ladder, and links Outcomes for the rest
+    const lad = el(container, 'report-ladder')
+    expect(lad.querySelector('.rg-an-lad').textContent).toContain('pass@1')
+    expect(lad.querySelector('.rg-an-lad').textContent).toContain('75.0%')
+    expect(lad.textContent).toContain('95% CI [25.0%, 100.0%]')
+    expect(lad.querySelector('[data-spec]').getAttribute('data-spec')).toBe('an:mini:outcomes:alpha-1:baseline')
   })
 })
 
@@ -387,8 +465,8 @@ describe('round 3 · dead ends: one harness, no strengthened grades (solo)', () 
     expect(e.textContent).toContain('solo has 2 models under a single harness (swe)')
     expect(el(container, 'variance-decomposition')).toBeNull()                   // one message, not two
     expect(everyEmptyHasAWay(container)).toBe(1)
-    act(() => { fireEvent.click(within(e).getByRole('button', { name: 'See its 2 models side by side in the Family matrix' })) })
-    expect(location.hash).toBe('#/rig/an:solo:delta+!an:solo:family:big:swe')
+    act(() => { fireEvent.click(within(e).getByRole('button', { name: 'See its 2 models side by side on the pass@1 grid' })) })
+    expect(location.hash).toBe('#/rig/an:solo:family:big:swe')                  // another tab of the same page, in place
   })
   it('the other dataset offered is one that can answer (several harnesses, recorded first)', () => {
     const { container } = renderRig('#/rig/an:solo:delta', { data: shapes() })
@@ -399,8 +477,9 @@ describe('round 3 · dead ends: one harness, no strengthened grades (solo)', () 
     const { container } = renderRig('#/rig/an:solo:fit', { data: shapes() })
     const e = el(el(container, 'two-factor-fit'), 'empty-state')
     expect(e.textContent).toContain('fewer than two balanced harnesses')
-    expect(within(e).getByRole('button', { name: 'See its 2 models side by side in the Family matrix' })).toBeTruthy()
+    expect(within(e).getByRole('button', { name: 'See its 2 models side by side on the pass@1 grid' })).toBeTruthy()
     expect(within(e).getByRole('button', { name: /Open the fit for mini/ })).toBeTruthy()
+    // the grid of every observed condition still answers, intervals printed
     expect(el(container, 'cell-grid-ci').textContent).toContain('n=4')
     expect(el(container, 'pairwise-contrasts')).toBeNull()
     everyEmptyHasAWay(container)
@@ -416,6 +495,8 @@ describe('round 3 · dead ends: one harness, no strengthened grades (solo)', () 
     expect(el(container, 'report-cell-label').textContent).toBe('big · swe · 4 runs')
     expect(el(container, 'report-card').textContent).toContain('not graded')         // strengthened 0.0 from the backend is not a grade
     expect(el(container, 'report-card').textContent).toContain('no strengthened grades')
+    // one harness: the card's one estimate is on the card, with its interval and scope
+    expect(el(container, 'report-answer').textContent).toBe('pass@1 25.0% [0.0%, 67.0%] over 4 swe runs — big · swe.')
   })
   it('judge: no oracle pair → names the shape, links a dataset that has one, and drops the invented weak-test flag', () => {
     const { container, requests } = renderRig('#/rig/an:solo:judge', { data: shapes() })
@@ -451,18 +532,17 @@ describe('round 3 · dead ends: one model, no baseline harness (duo)', () => {
   it('comparison has its one contrast; the empty variance split points to what can answer', () => {
     const { container } = renderRig('#/rig/an:duo:delta', { data: shapes() })
     expect(el(container, 'delta-count').textContent).toBe('0 of 1 separate')
-    const v = el(container, 'variance-decomposition')
-    expect(v.textContent).toContain('duo has one model (mock) under 2 harnesses, so there is no model factor')
-    expect(within(v).getByRole('button', { name: 'Condition grid with intervals' })).toBeTruthy()
-    expect(within(v).getByRole('button', { name: 'Open the variance split in mini' })).toBeTruthy()
+    // the variance split is the fit's tab, which says why there is none here and what can answer
+    expect(el(container, 'variance-decomposition')).toBeNull()
+    expect(within(el(container, 'variance-elsewhere')).getByRole('button', { name: 'Variance and holds' })).toBeTruthy()
     everyEmptyHasAWay(container)
   })
   it('experiment: offers the harness comparison it can make instead', () => {
     const { container } = renderRig('#/rig/an:duo:fit', { data: shapes() })
     const e = el(el(container, 'two-factor-fit'), 'empty-state')
     expect(el(container, 'pairwise-contrasts')).toBeTruthy()                   // its one contrast still shows
-    act(() => { fireEvent.click(within(e).getByRole('button', { name: 'See its 2 harnesses vs baseline in Comparison' })) })
-    expect(location.hash).toBe('#/rig/an:duo:fit+!an:duo:delta:mock:permissive')
+    act(() => { fireEvent.click(within(e).getByRole('button', { name: 'See its 2 harnesses against the baseline' })) })
+    expect(location.hash).toBe('#/rig/an:duo:delta:mock:permissive')            // another tab of the same page, in place
   })
 })
 
@@ -539,7 +619,8 @@ describe('round 3 · dead ends: run setup', () => {
     const b = screen.getByRole('button', { name: 'Launch 0 runs' })
     expect(b.disabled).toBe(true)
     expect(document.getElementById(b.getAttribute('aria-describedby')).textContent).toBe('Select a model to launch.')
-    everyDisabledSaysWhy(container)
+    // Run setup is a section of Harnesses › Experiments now: its own controls say why
+    everyDisabledSaysWhy(el(container, 'run-setup-section'))
   })
   it('a launched run ends in a next step: watch it on the canvas', async () => {
     const { container } = renderRig('#/rig/an:mini:setup', { data: data() })
@@ -549,7 +630,7 @@ describe('round 3 · dead ends: run setup', () => {
     const r = el(container, 'launch-result')
     expect(r.textContent).toContain('Launched job job-7 — 6 runs → data/runs/mini_new.')
     act(() => { fireEvent.click(within(r).getByRole('button', { name: 'Watch the run on the canvas' })) })
-    expect(location.hash).toBe('#/rig/an:mini:setup+!canvas')
+    expect(location.hash).toBe('#/rig/harnesses:view:experiments+!canvas?c=mini')
   })
 })
 
@@ -785,19 +866,22 @@ describe('mixed outcomes require repeat evidence', () => {
     fixture['/results/mini/runs'] = [{ ...fixture['/results/mini/runs'][0], hidden_pass: grade }]
     const task = renderRig('#/rig/tasks:mini:alpha-1:baseline', { data: fixture })
     expect(el(task.container, 'task-quick-filters').textContent).toContain('Mixed outcomes unavailable')
-    expect(el(task.container, 'repeat-coverage').textContent).toContain('0 of 1 tasks eligible')
     fireEvent.click(screen.getByRole('button', { name: 'Mixed outcomes unavailable' }))
     expect(screen.getByText(/Run comparison unavailable/)).toBeTruthy()
     resetRig()
     const outcomes = renderRig('#/rig/an:mini:outcomes:alpha-1:baseline', { data: fixture })
     expect(el(outcomes.container, 'flip-rate').textContent).toContain('Unavailable')
     expect(el(outcomes.container, 'flip-rate').textContent).not.toContain('50%')
+    expect(el(outcomes.container, 'flip-coverage').textContent).toContain('0 of 1 tasks eligible')
   })
   it('keeps the task filter count scoped to eligible selected-suite evidence', () => {
     const { container } = renderRig('#/rig/tasks:mini:beta-2:baseline', { data: data() })
-    expect(el(container, 'repeat-coverage').textContent).toContain('1 of 2 tasks eligible')
-    expect(el(container, 'repeat-coverage').textContent).toContain('1 excluded')
-    expect(el(container, 'repeat-coverage').textContent).toContain('1 ungraded run')
+    expect(el(container, 'task-quick-filters').textContent).toContain('Mixed outcomes 0')
+    resetRig()
+    const outcomes = renderRig('#/rig/an:mini:outcomes:beta-2:baseline', { data: data() })
+    expect(el(outcomes.container, 'flip-coverage').textContent).toContain('1 of 2 tasks eligible')
+    expect(el(outcomes.container, 'flip-coverage').textContent).toContain('1 excluded')
+    expect(el(outcomes.container, 'flip-coverage').textContent).toContain('1 ungraded run')
   })
 })
 

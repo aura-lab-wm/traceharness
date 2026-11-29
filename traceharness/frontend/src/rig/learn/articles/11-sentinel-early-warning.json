@@ -145,8 +145,8 @@
    "credit": "TraceHarness bundled data (AURA lab, William & Mary)."
   },
   "open": [
-   "Click the dataset name at the top of the left list and choose study_v04.",
-   "Click Runs in the left list. Each run opens on its step list.",
+   "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
+   "Click Data › Runs under the workspace's tab. Each run opens on its step list.",
    "Open this run of t01_slugify under baseline. Its steps go read_file, edit_file, run_tests, submit: it ran the tests after its last edit.",
    "Open this run of the same task under no_test_tool. Its steps go read_file, edit_file, submit: it did not."
   ],
@@ -167,7 +167,7 @@
  },
  "try_it": {
   "clicks": [
-   "Click Analysis in the left list, then Sentinel.",
+   "Click Analysis › Sentinel under the workspace's tab.",
    "Scroll to Detectors and find the rule from the worked example."
   ],
   "links": [

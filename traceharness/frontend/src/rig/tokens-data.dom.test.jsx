@@ -44,4 +44,12 @@ describe('normRun', () => {
     expect(normRun({ run_id: 'y' }, 'd').cached).toBeNull()
     expect(normRun({ run_id: 'z', cache_read_tokens: 0 }, 'd').cached).toBe(0)
   })
+  it('reads in as the whole prompt when the source keeps the cache out of input', () => {
+    const usage = { input_tokens: 760, output_tokens: 280, cache_read_tokens: 7940, cache_write_tokens: 240 }
+    expect(normRun({ run_id: 'c', provider: 'import:codex', ...usage }, 'd').in).toBe(8940)
+    expect(normRun({ run_id: 'q', provider: 'capture:qwen_code', ...usage }, 'd').in).toBe(8940)
+    expect(normRun({ run_id: 'k', provider: 'capture:claude_code', input_tokens: 13, output_tokens: 2, cache_read_tokens: 500 }, 'd').in).toBe(513)
+    expect(normRun({ run_id: 'o', provider: 'openrouter', ...usage }, 'd').in).toBe(760)
+    expect(normRun({ run_id: 'n', provider: 'import:codex', input_tokens: null, output_tokens: null }, 'd').in).toBeNull()
+  })
 })

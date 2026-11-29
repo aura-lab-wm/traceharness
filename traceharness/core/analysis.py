@@ -31,6 +31,7 @@ from math import comb
 from typing import Callable, Iterable, Optional
 
 from .safe_paths import PathRefused, confine
+from .tokens import run_total_tokens
 
 
 # ---------------------------------------------------------------- human-intervened runs
@@ -230,7 +231,7 @@ def comparisons_for(rows: list[dict], baseline, outcome: str = "hidden_pass", B:
 def tokens_of(r: dict):
     """A run's total tokens, or None when its source recorded no usage (see UNMEASURED_FIELDS)."""
     i, o = r.get("input_tokens"), r.get("output_tokens")
-    return None if i is None or o is None else i + o
+    return None if i is None or o is None else run_total_tokens(r)
 
 
 def flag_of(r: dict, key: str):

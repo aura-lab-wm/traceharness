@@ -27,13 +27,11 @@ export { PAGE_TOURS, GENERAL_PAGE_TOUR, pageTourKey, tourPageId }
 
 const HEAD = '[data-tour="page-header"]'
 const words = (w) => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`)
-/** The page list in words, from the list itself (navTree NAV), so the step names every row it shows. */
+/** The top bar and the strip under it in words, from navTree's NAV, so the step names every place it shows. */
 const listWords = () => {
-  // Home first, then Datasets with the dataset in focus under it, then that dataset's places, then the shared ones
-  const [first, ...more] = NAV
-  const lib = more.find((s) => s.id === 'datasets')
-  const rest = more.filter((s) => s !== lib)
-  return `The page list: ${first.label}, then ${lib.label}${lib.children.length ? ` with its ${words(lib.children.map((c) => c.label))}` : ''}, then the dataset in focus (click its name to switch), then its ${words(rest.filter((s) => s.dataset).map((s) => s.label))}, then ${words(rest.filter((s) => !s.dataset).map((s) => s.label))}.`
+  const places = NAV.filter((s) => !s.dataset).map((s) => s.label)
+  const groups = NAV.filter((s) => s.dataset).map((s) => `${s.label} (${words(s.children.map((c) => c.label))})`)
+  return `The top bar: ${words(places)}. Inside a workspace, the strip under its tab holds ${words(groups)}.`
 }
 
 /** The run the tour opens: a failed run of the dataset in focus when there is one, else its first. */
@@ -46,24 +44,25 @@ export function tourRun(dir) {
 /** Each spot is a list of alternatives; the first that matches something shown is drawn (a
  *  comma list draws one box around all its matches). */
 export const TOUR_STEPS = [
-  { id: 'datasets', title: 'Datasets', go: () => 'home', spots: [[HEAD], ['[data-el="dataset-list"]']],
-    body: () => 'Every dataset on this computer is listed here, recorded runs and the bundled demo data alike. After the tour, open one to read its runs.' },
-  { id: 'sidebar', title: 'The page list', spots: [['[data-tour="sidebar"]']],
-    body: () => `${listWords()} The place you are in shows its pages under it; the arrow beside a place opens them without leaving the page.` },
-  { id: 'context', title: 'What every page is about', spots: [['[data-el~="asking-sentence"]', '[data-tour="status-context"]']],
+  { id: 'datasets', title: 'My Workspaces', go: () => 'workspaces', spots: [[HEAD, '#rig-doc-main h1', '#rig-doc-main'], ['[data-el="workspaces-list"]', '#rig-doc-main']],
+    body: () => 'Each workspace is one dataset and what you did with it: the questions you asked, what you pinned, your notes. After the tour, open one, or start a new one.' },
+  { id: 'sidebar', title: 'The top bar', spots: [['[data-tour="topbar"]']],
+    body: () => `${listWords()} The place you are in is marked; on a Harnesses page the strip holds the Harnesses pages.` },
+  { id: 'context', title: 'What every page is about', go: (c) => (c.dir ? makeSpec('ds', c.dir, c.model ? short(c.model) : null, c.harness) : null),
+    spots: [['[data-el~="asking-sentence"]', HEAD]],
     body: () => 'Under each page title, the Asking line names the model, the harness and the oracle that grades each run. Change switches any of them on every page.' },
-  { id: 'tasks-runs', title: 'Tasks and Runs', spots: [['[data-tour="nav-tasks"],[data-tour="nav-runs"]']],
-    body: () => 'Tasks lists every task with the outcome of each of its runs. Runs lists every run, with filters for model, harness and outcome.' },
+  { id: 'tasks-runs', title: 'Data: tasks and runs', spots: [['[data-tour="nav-tasks"],[data-tour="nav-runs"]']],
+    body: () => 'Data says what happened. Tasks lists every task with the outcome of each of its runs; Runs lists every run, with filters for model, harness and outcome.' },
   { id: 'run', title: 'A run', go: (c) => (c.run ? makeSpec('run', c.run) : null), spots: (c) => (c.run ? [[HEAD], ['.rg-cx-stepcol']] : [['[data-tour="nav-runs"]']]),
     body: (c) => (c.run ? 'A run page shows the outcome, tokens, cost and time in its header, the steps the model took, and the detail of the step you select.'
       : 'Any run opens from Runs: its page shows the outcome, tokens, cost and time in its header, the steps the model took, and the detail of the step you select.') },
-  { id: 'analysis', title: 'Analysis', go: (c) => (c.dir ? makeSpec('an', c.dir, 'family', c.model ? short(c.model) : null, c.harness) : null),
+  { id: 'analysis', title: 'Results and Analysis', go: (c) => (c.dir ? makeSpec('an', c.dir, 'family', c.model ? short(c.model) : null, c.harness) : null),
     // the matrix itself is lit, brought to the top so all of it fits with the card under it; the page title is not
     // lit, or the card would sit on the matrix
-    top: true, spots: (c) => (c.dir ? [['[data-el="family-matrix"]', '[data-el="analysis-nav"]'], ['[data-kids="analysis"]', '[data-el="analysis-nav"]']] : [['[data-tour="nav-analysis"]']]),
-    body: () => 'Analysis opens on Questions; its pages sit under it in four groups: which setup wins, can I trust it, how runs behave, and write it up (Run setup is there). In the Family matrix, a selected cell shows its evidence in the inspector.' },
-  { id: 'find', title: 'Find, get help, add data', go: () => 'sources', spots: [['[data-tour="palette"]'], ['[data-el="tour-this-page"], [data-tour="help"]'], ['[data-tour="add-data"]']],
-    body: () => `After the tour, press ${MOD} K to find any dataset, task, run or page, by its name now or an old one. Tour, beside it, plays a tour of the page you are on; Help (?) replays this one and opens Learn. Add data imports files, public samples and captured sessions.` },
+    top: true, spots: (c) => (c.dir ? [['[data-el="family-matrix"]', '[data-el="workspace-sections"]'], ['[data-kids="results"]']] : [['[data-tour="nav-results"]']]),
+    body: () => 'Results holds the numbers, each on one page: Model × harness (each harness against the baseline, and the fit), Outcomes, Tokens, Judge & integrity. Analysis says what they mean: questions, the canvas, the report. A selected cell shows its evidence in the inspector.' },
+  { id: 'find', title: 'Find, get help, add data', go: () => 'new', spots: [['[data-tour="palette"]'], ['[data-el="tour-this-page"], [data-tour="help"]'], ['[data-tour="add-data"]']],
+    body: () => `After the tour, press ${MOD} K to find any dataset, task, run or page, by its name now or an old one. Tour, beside it, plays a tour of the page you are on; Help (?) replays this one and opens Learn. New workspace loads data on this computer, imports a dataset or records a session.` },
 ]
 
 /** Is an element drawn where the reader can see it? checkVisibility() where the browser has it (display:none, a

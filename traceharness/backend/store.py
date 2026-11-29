@@ -41,15 +41,16 @@ import time
 from typing import Iterable, Optional
 
 from traceharness.core.patterns import pooled_wilson
+from traceharness.core.tokens import run_total_tokens
 from traceharness.shared.contract import availability
 
 from .dataset_dates import dataset_updated
-from .dataset_meta import describe as describe_dataset
+from .dataset_meta import describe as describe_dataset, source_of
 from .paths import INDEX_DB, RUNS_ROOT
 from .results_scope import is_private, list_results_dirs
 from .safe_paths import PathRefused, confine
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 # Columns promoted out of the JSON blob so they can be filtered/aggregated in SQL.
 _DDL = """
@@ -252,8 +253,7 @@ def _ingest(cx: sqlite3.Connection, name: str, runs_root: Optional[str] = None) 
                 _b(r.get("hidden_pass")), _b(r.get("strong_pass")), r.get("exit_reason"),
                 r.get("steps"),
                 # NULL when the source recorded no usage (importers.common.UNMEASURED_FIELDS), never 0
-                None if ("input_tokens" in r and r["input_tokens"] is None)
-                else (r.get("input_tokens") or 0) + (r.get("output_tokens") or 0),
+                run_total_tokens(r),
                 r.get("cost_usd"), *f_, line,
             ))
     with cx:
@@ -413,6 +413,11 @@ def overview(runs_root: Optional[str] = None, db_path: Optional[str] = None) -> 
             " CASE WHEN json_type(row_json, '$.started_at') = 'text' THEN json_extract(row_json, '$.started_at') END"
             " FROM runs WHERE dir = ?", (name,))
         updated, updated_source = dataset_updated({"finished_at": f, "started_at": s} for f, s in times)
+        # what the dataset is, from its own files: the same function and the same inputs as metrics.results_dirs
+        lite = [{"run_id": r[0], "harness_id": r[1], "model": r[2], "provider": r[3]} for r in cx.execute(
+            "SELECT run_id, harness_id, model, json_extract(row_json, '$.provider') FROM runs WHERE dir = ?", (name,))]
+        described = describe_dataset(root, name, lite)
+        src = source_of(root, name, lite, described)
         out.append({
             "name": name, "runs": agg["n"],
             "harnesses": distinct("harness_id"), "models": distinct("model"), "model_runs": model_runs, "tasks": distinct("task_id"),
@@ -420,10 +425,8 @@ def overview(runs_root: Optional[str] = None, db_path: Optional[str] = None) -> 
             "graded": sum(n for _, n in per_task), "pass_ci95": list(ci) if ci else None,
             "updated": updated, "updated_source": updated_source,
             "availability": availability(name),
-            # what the dataset is, from its own files: the same function and the same inputs as metrics.results_dirs
-            **describe_dataset(root, name, [
-                {"run_id": r[0], "harness_id": r[1], "model": r[2], "provider": r[3]} for r in cx.execute(
-                    "SELECT run_id, harness_id, model, json_extract(row_json, '$.provider') FROM runs WHERE dir = ?", (name,))]),
+            **described,
+            "source_kind": src["kind"], "source_origin": {k: v for k, v in src.items() if k != "kind"},
         })
     return _clean(out)
 

@@ -2,11 +2,17 @@
 
 /* ============================================================================
    traceharness — shared analysis primitives and dashboard shell.
-   IBM Plex Mono (400, 500) is vendored (src/fonts) and inlined by the build, so the
-   faces the tokens name are the faces that render, with no network request.
+   Every face is vendored (src/fonts, SIL OFL) and inlined by the build, so the faces the tokens name are the
+   faces that render, with no network request: IBM Plex Mono for the classic app; Atkinson Hyperlegible Next
+   (words), Atkinson Hyperlegible Mono (ids and table figures) and Literata (notes) for the Rig.
    ============================================================================ */
 @font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/ibm-plex-mono.woff2) format('woff2')}
 @font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:500;font-display:swap;src:url(./fonts/ibm-plex-mono-500.woff2) format('woff2')}
+@font-face{font-family:'Atkinson Hyperlegible Next';font-style:normal;font-weight:200 800;font-display:swap;src:url(./fonts/atkinson-hyperlegible-next-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Atkinson Hyperlegible Next';font-style:normal;font-weight:200 800;font-display:swap;src:url(./fonts/atkinson-hyperlegible-next-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Atkinson Hyperlegible Mono';font-style:normal;font-weight:200 800;font-display:swap;src:url(./fonts/atkinson-hyperlegible-mono-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Atkinson Hyperlegible Mono';font-style:normal;font-weight:200 800;font-display:swap;src:url(./fonts/atkinson-hyperlegible-mono-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Literata';font-style:normal;font-weight:400 500;font-display:swap;src:url(./fonts/literata-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 
 :root{
   /* Experiment workspace: ivory / cobalt with restrained paper elevation. */
@@ -208,22 +214,23 @@
   --gate-closed:#4d8dff;
   --gate-off:rgba(216,228,245,.18);
   --grid-dot:rgba(216,228,245,.06);
-  /* Typeface is a design token like any other, named ONCE here. The Rig sets words and figures in the
-     system grotesk (--rig-font-sans): it has a real semibold, where Arial draws 500 as 400. IBM Plex Mono
-     is for code, commands, hashes and paths; it is vendored as woff2 (src/fonts, SIL OFL) and inlined
-     into the CSS bundle, so an --export snapshot opened from file:// renders with no network request. */
+  /* Typeface is a design token like any other, named ONCE here. The Rig sets words and figures in
+     Atkinson Hyperlegible Next (--rig-font-sans), ids, table figures and code in Atkinson Hyperlegible Mono
+     (--rig-font-mono) and what a person writes (notes) in Literata (--rig-font-note). All are vendored as
+     woff2 (src/fonts, SIL OFL) and inlined into the CSS bundle, so an --export snapshot opened from
+     file:// renders with no network request. The classic app keeps IBM Plex Mono. */
   --font-sans:Arial,Helvetica,sans-serif;
   --font-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
   /* ==========================================================================
-     Rig workbench (#/rig), Studio palette. Four themes are defined here as primitives: -l Paper (light,
-     the default), -d Graphite (dark), -hc High contrast dark (white on black) and -hcl High contrast
-     light (black on white). src/rig/rig.css maps them onto the theme-neutral --rig-<name> tokens under
+     Rig workbench (#/rig), Pinboard palette. Four themes are defined here as primitives: -l Paper (light,
+     the default: ink on paper cards pinned to a grey-blue board), -d Graphite (dark: the same board at
+     night), -hc High contrast dark (white on black) and -hcl High contrast light (black on white). src/rig/rig.css maps them onto the theme-neutral --rig-<name> tokens under
      [data-rig-theme].
      Surfaces: bg (the app ground), panel (the document), panel2 (inset: inputs), panel3 (hover), code,
-     wash (anything selected; a cool blue, clear of fail and pass). Lines: line-soft, line, line2, line3
+     wash (anything selected: the soft marker yellow, clear of fail and pass). Lines: line-soft, line, line2, line3
      (strong marks and input borders, >= 3:1). Ink: text, dim, mute (and unk, Ungraded); faint is
-     decoration only, never text. One oxide accent (sel) for selection, focus and links, ink in both
-     High contrast themes; sky = passed (green despite the name), red = failed, amb = caution.
+     decoration only, never text. The accent (sel) is ink in every theme: focus, the switch, a text
+     selection; the marker yellow (mark) is for what is in focus or pinned, always with ink on it; sky = passed (green despite the name), red = failed, amb = caution.
      On Paper and Graphite pass and fail also differ in lightness, so they stay >= 20 ΔE00 apart under
      deuteranopia and protanopia: fail is darker on Paper, lighter on Graphite. qty = a quantity that is
      not a verdict; ser1-3 = factors, ser4-6 = nuisance terms (grey). Every text accent is >= 4.5:1 on
@@ -232,28 +239,29 @@
      yellow, accent ink. cx-k-* are the run console's event-kind badges. ph-<phase> is the one phase
      palette (six hues; env and other are grey), every pair >= 13 ΔE00 apart in full colour,
      deuteranopia and protanopia, clear of the accent and of pass and fail.
-     Shadows are a 1px ring; the dot token stays but nothing paints it.
+     Shadows are a 1px ring; cards lift with --rig-lift. The board dot grid is board-dot; the old dot
+     token stays but nothing paints it.
      ========================================================================== */
-  --rig-bg-l:#ededea; --rig-panel-l:#ffffff; --rig-panel2-l:#f2f2ef; --rig-panel3-l:#e9e9e6; --rig-code-l:#f3f3f1; --rig-wash-l:#d0e6fa;
-  --rig-line-soft-l:#e5e5e2; --rig-line-l:#cdcecb; --rig-line2-l:#a5a7a4; --rig-line3-l:#5e615e;
-  --rig-text-l:#161718; --rig-dim-l:#383a3d; --rig-mute-l:#55585c; --rig-unk-l:#55585c; --rig-faint-l:#a0a2a5;
-  --rig-sel-l:#b74924; --rig-sel-h-l:#9e3d1c; --rig-sel-t-l:#a3401d; --rig-sel-ink-l:#ffffff;
-  --rig-sky-l:#12895a; --rig-sky-t-l:#177446; --rig-red-l:#861158; --rig-red-t-l:#6f0549; --rig-amb-l:#8a7300; --rig-amb-t-l:#6e5c00;
-  --rig-qty-l:#6f7369; --rig-ser1-l:#245d95; --rig-ser2-l:#5b84b1; --rig-ser3-l:#9db7d3; --rig-ser4-l:#383a3d; --rig-ser5-l:#8a8d85; --rig-ser6-l:#c4c5bf;
-  --rig-on-accent-l:#ffffff; --rig-brand-l:#b74924; --rig-brand2-l:#9e3d1c;
-  --rig-cx-k-i-bg-l:#f0f0ed; --rig-cx-k-i-l:#383a3d; --rig-cx-k-e-bg-l:#e6edf4; --rig-cx-k-e-l:#245d95; --rig-cx-k-t-bg-l:#e3f0e8; --rig-cx-k-t-l:#0b6a44; --rig-cx-k-b-bg-l:#efe9d2; --rig-cx-k-b-l:#6e5c00; --rig-cx-k-s-bg-l:#242623; --rig-cx-k-s-l:#ffffff;
-  --rig-ph-explore-l:#3fa9e5; --rig-ph-reproduce-l:#b98a14; --rig-ph-edit-l:#623877; --rig-ph-test-l:#2f969e; --rig-ph-lookup-l:#cc4b7e; --rig-ph-env-l:#5d6058; --rig-ph-submit-l:#5b6acb; --rig-ph-other-l:#b4b6af;
-  --rig-shadow-l:0 0 0 1px #cdcecb; --rig-scrim-l:rgba(22,23,24,.28); --rig-dot-l:rgba(0,0,0,.075); --rig-lift-l:rgba(0,0,0,0);
-  --rig-bg-d:#121414; --rig-panel-d:#202323; --rig-panel2-d:#272b2a; --rig-panel3-d:#2e3231; --rig-code-d:#1c1f1f; --rig-wash-d:#2c3a48;
-  --rig-line-soft-d:#353838; --rig-line-d:#464948; --rig-line2-d:#5b5e5c; --rig-line3-d:#8e938d;
-  --rig-text-d:#f1f2ef; --rig-dim-d:#d2d5cf; --rig-mute-d:#b0b5af; --rig-unk-d:#b0b5af; --rig-faint-d:#5d625d;
-  --rig-sel-d:#f08a4b; --rig-sel-h-d:#f6a26d; --rig-sel-t-d:#f39a62; --rig-sel-ink-d:#202323;
-  --rig-sky-d:#26ab77; --rig-sky-t-d:#3cb67e; --rig-red-d:#ff72c4; --rig-red-t-d:#fd97cf; --rig-amb-d:#d9c25a; --rig-amb-t-d:#e0cb66;
-  --rig-qty-d:#9a9f99; --rig-ser1-d:#a9cbe6; --rig-ser2-d:#7daecc; --rig-ser3-d:#4f7f9e; --rig-ser4-d:#d2d5cf; --rig-ser5-d:#8e938d; --rig-ser6-d:#5d625d;
-  --rig-on-accent-d:#1a1c1c; --rig-brand-d:#f08a4b; --rig-brand2-d:#f6a26d;
-  --rig-cx-k-i-bg-d:#2e3231; --rig-cx-k-i-d:#d2d5cf; --rig-cx-k-e-bg-d:#1e2a35; --rig-cx-k-e-d:#a9cbe6; --rig-cx-k-t-bg-d:#14291f; --rig-cx-k-t-d:#5fd0a2; --rig-cx-k-b-bg-d:#2e2a17; --rig-cx-k-b-d:#e0cb66; --rig-cx-k-s-bg-d:#f1f2ef; --rig-cx-k-s-d:#1a1c1c;
-  --rig-ph-explore-d:#24a1fe; --rig-ph-reproduce-d:#d1c36b; --rig-ph-edit-d:#e9c3ff; --rig-ph-test-d:#4dabb8; --rig-ph-lookup-d:#98578b; --rig-ph-env-d:#b3b8b1; --rig-ph-submit-d:#4570da; --rig-ph-other-d:#646964;
-  --rig-shadow-d:0 0 0 1px #464948; --rig-scrim-d:rgba(0,0,0,.6); --rig-dot-d:rgba(255,255,255,.07); --rig-lift-d:rgba(0,0,0,0);
+  --rig-bg-l:#e7ecef; --rig-panel-l:#ffffff; --rig-panel2-l:#f3f5f7; --rig-panel3-l:#e9edf1; --rig-code-l:#f3f5f7; --rig-wash-l:#fff0b3;
+  --rig-line-soft-l:#e2e7eb; --rig-line-l:#c8d1d9; --rig-line2-l:#98a3b0; --rig-line3-l:#5b6880;
+  --rig-text-l:#15213a; --rig-dim-l:#47546b; --rig-mute-l:#586377; --rig-unk-l:#586377; --rig-faint-l:#a3aeba;
+  --rig-sel-l:#15213a; --rig-sel-h-l:#22314f; --rig-sel-t-l:#15213a; --rig-sel-ink-l:#ffffff;
+  --rig-sky-l:#46a485; --rig-sky-t-l:#30725f; --rig-red-l:#c2362b; --rig-red-t-l:#6a1b11; --rig-amb-l:#a35a00; --rig-amb-t-l:#8a4b00;
+  --rig-qty-l:#6e7787; --rig-ser1-l:#2463d1; --rig-ser2-l:#6e93d6; --rig-ser3-l:#a9c0e8; --rig-ser4-l:#4b5361; --rig-ser5-l:#8a919c; --rig-ser6-l:#c3c8cf;
+  --rig-on-accent-l:#ffffff; --rig-brand-l:#15213a; --rig-brand2-l:#ffd23f;
+  --rig-cx-k-i-bg-l:#eef1f4; --rig-cx-k-i-l:#47546b; --rig-cx-k-e-bg-l:#e6edf9; --rig-cx-k-e-l:#1f4fa8; --rig-cx-k-t-bg-l:#e2f1e8; --rig-cx-k-t-l:#12633a; --rig-cx-k-b-bg-l:#f6ecd9; --rig-cx-k-b-l:#7a4300; --rig-cx-k-s-bg-l:#15213a; --rig-cx-k-s-l:#ffffff;
+  --rig-ph-explore-l:#3fa9e5; --rig-ph-reproduce-l:#b98a14; --rig-ph-edit-l:#623877; --rig-ph-test-l:#2f969e; --rig-ph-lookup-l:#cc4b7e; --rig-ph-env-l:#4d5158; --rig-ph-submit-l:#5b6acb; --rig-ph-other-l:#b3bac4;
+  --rig-shadow-l:0 0 0 1px #c8d1d9,0 18px 30px -18px rgba(21,33,58,.45); --rig-scrim-l:rgba(21,33,58,.32); --rig-dot-l:rgba(0,0,0,.075); --rig-lift-l:rgba(21,33,58,.42);
+  --rig-bg-d:#0c121d; --rig-panel-d:#182233; --rig-panel2-d:#1e293b; --rig-panel3-d:#253247; --rig-code-d:#141d2c; --rig-wash-d:#44391a;
+  --rig-line-soft-d:#253144; --rig-line-d:#314058; --rig-line2-d:#46566f; --rig-line3-d:#8f9cb2;
+  --rig-text-d:#e9eef5; --rig-dim-d:#c5cedb; --rig-mute-d:#a3afc2; --rig-unk-d:#a3afc2; --rig-faint-d:#4a5870;
+  --rig-sel-d:#e9eef5; --rig-sel-h-d:#ffffff; --rig-sel-t-d:#e9eef5; --rig-sel-ink-d:#15213a;
+  --rig-sky-d:#1da534; --rig-sky-t-d:#2fbc46; --rig-red-d:#e9a5ac; --rig-red-t-d:#f5b8c2; --rig-amb-d:#e8a33d; --rig-amb-t-d:#f0b55a;
+  --rig-qty-d:#8f9cb2; --rig-ser1-d:#8fb4f2; --rig-ser2-d:#6386c4; --rig-ser3-d:#3f5c8f; --rig-ser4-d:#c9ced6; --rig-ser5-d:#8b929d; --rig-ser6-d:#555c68;
+  --rig-on-accent-d:#0f1724; --rig-brand-d:#e9eef5; --rig-brand2-d:#ffd23f;
+  --rig-cx-k-i-bg-d:#253247; --rig-cx-k-i-d:#c5cedb; --rig-cx-k-e-bg-d:#1c2c47; --rig-cx-k-e-d:#a7c4f5; --rig-cx-k-t-bg-d:#14301f; --rig-cx-k-t-d:#6fd9a3; --rig-cx-k-b-bg-d:#33291a; --rig-cx-k-b-d:#f0b55a; --rig-cx-k-s-bg-d:#e9eef5; --rig-cx-k-s-d:#15213a;
+  --rig-ph-explore-d:#24a1fe; --rig-ph-reproduce-d:#d1c36b; --rig-ph-edit-d:#e9c3ff; --rig-ph-test-d:#4dabb8; --rig-ph-lookup-d:#98578b; --rig-ph-env-d:#b3b8b1; --rig-ph-submit-d:#4570da; --rig-ph-other-d:#4f5560;
+  --rig-shadow-d:0 0 0 1px #314058,0 18px 30px -18px rgba(0,0,0,.6); --rig-scrim-d:rgba(0,0,0,.6); --rig-dot-d:rgba(255,255,255,.07); --rig-lift-d:rgba(0,0,0,.5);
   --rig-bg-hc:#000000; --rig-panel-hc:#0a0a0a; --rig-panel2-hc:#141414; --rig-panel3-hc:#1f1f1f; --rig-code-hc:#050505; --rig-wash-hc:#2a2a2a;
   --rig-line-soft-hc:#6b6b75; --rig-line-hc:#8a8a94; --rig-line2-hc:#b4b4bc; --rig-line3-hc:#ffffff;
   --rig-text-hc:#ffffff; --rig-dim-hc:#ebebeb; --rig-mute-hc:#d6d6d6; --rig-unk-hc:#d6d6d6; --rig-faint-hc:#8a8a94;
@@ -262,7 +270,7 @@
   --rig-qty-hc:#b8b8c2; --rig-ser1-hc:#e0efff; --rig-ser2-hc:#a8cdf0; --rig-ser3-hc:#6fa3d6; --rig-ser4-hc:#d4d4d8; --rig-ser5-hc:#a0a0a8; --rig-ser6-hc:#70707a;
   --rig-on-accent-hc:#000000; --rig-brand-hc:#ffffff; --rig-brand2-hc:#d6d6d6;
   --rig-cx-k-i-bg-hc:#1f1f1f; --rig-cx-k-i-hc:#ebebeb; --rig-cx-k-e-bg-hc:#0f2236; --rig-cx-k-e-hc:#a8cdf0; --rig-cx-k-t-bg-hc:#0f2e22; --rig-cx-k-t-hc:#8ff5ca; --rig-cx-k-b-bg-hc:#2e2a08; --rig-cx-k-b-hc:#f5e36e; --rig-cx-k-s-bg-hc:#ffffff; --rig-cx-k-s-hc:#000000;
-  --rig-ph-explore-hc:#24a1fe; --rig-ph-reproduce-hc:#d1c36b; --rig-ph-edit-hc:#e9c3ff; --rig-ph-test-hc:#4dabb8; --rig-ph-lookup-hc:#98578b; --rig-ph-env-hc:#b3b8b1; --rig-ph-submit-hc:#4570da; --rig-ph-other-hc:#646964;
+  --rig-ph-explore-hc:#24a1fe; --rig-ph-reproduce-hc:#d1c36b; --rig-ph-edit-hc:#e9c3ff; --rig-ph-test-hc:#4dabb8; --rig-ph-lookup-hc:#98578b; --rig-ph-env-hc:#b3b8b1; --rig-ph-submit-hc:#4570da; --rig-ph-other-hc:#4f5560;
   --rig-shadow-hc:0 0 0 1px #ffffff; --rig-scrim-hc:rgba(0,0,0,.8); --rig-dot-hc:rgba(255,255,255,.14); --rig-lift-hc:rgba(0,0,0,0);
   --rig-bg-hcl:#ffffff; --rig-panel-hcl:#ffffff; --rig-panel2-hcl:#f5f5f5; --rig-panel3-hcl:#ebebeb; --rig-code-hcl:#fafafa; --rig-wash-hcl:#e6e6e6;
   --rig-line-soft-hcl:#6b6b75; --rig-line-hcl:#5a5a63; --rig-line2-hcl:#3a3a40; --rig-line3-hcl:#000000;
@@ -272,8 +280,14 @@
   --rig-qty-hcl:#4a4a52; --rig-ser1-hcl:#0f2f57; --rig-ser2-hcl:#2f5f99; --rig-ser3-hcl:#7a9fcc; --rig-ser4-hcl:#1c1c1f; --rig-ser5-hcl:#5a5a63; --rig-ser6-hcl:#9a9aa2;
   --rig-on-accent-hcl:#ffffff; --rig-brand-hcl:#000000; --rig-brand2-hcl:#2e2e33;
   --rig-cx-k-i-bg-hcl:#ebebeb; --rig-cx-k-i-hcl:#1c1c1f; --rig-cx-k-e-bg-hcl:#e3ebf5; --rig-cx-k-e-hcl:#0f2f57; --rig-cx-k-t-bg-hcl:#dcefe6; --rig-cx-k-t-hcl:#044a2a; --rig-cx-k-b-bg-hcl:#f1ebcc; --rig-cx-k-b-hcl:#4d4000; --rig-cx-k-s-bg-hcl:#000000; --rig-cx-k-s-hcl:#ffffff;
-  --rig-ph-explore-hcl:#3fa9e5; --rig-ph-reproduce-hcl:#b98a14; --rig-ph-edit-hcl:#623877; --rig-ph-test-hcl:#2f969e; --rig-ph-lookup-hcl:#cc4b7e; --rig-ph-env-hcl:#5d6058; --rig-ph-submit-hcl:#5b6acb; --rig-ph-other-hcl:#b4b6af;
+  --rig-ph-explore-hcl:#3fa9e5; --rig-ph-reproduce-hcl:#b98a14; --rig-ph-edit-hcl:#623877; --rig-ph-test-hcl:#2f969e; --rig-ph-lookup-hcl:#cc4b7e; --rig-ph-env-hcl:#4d5158; --rig-ph-submit-hcl:#5b6acb; --rig-ph-other-hcl:#b3bac4;
   --rig-shadow-hcl:0 0 0 1px #000000; --rig-scrim-hcl:rgba(0,0,0,.45); --rig-dot-hcl:rgba(0,0,0,.14); --rig-lift-hcl:rgba(0,0,0,0);
+  /* Pinboard: the board (canvas ground) and its dot grid, the marker (what is in focus or selected; ink on it),
+     and the model palette m1-m12 (entityColor.js slots; every one >= 3:1 on paper and board, none green, none red). */
+  --rig-board-l:#e7ecef; --rig-board-dot-l:#b3bec8; --rig-mark-l:#ffd23f; --rig-mark-soft-l:#fff0b3; --rig-mark-line-l:#e7c52f; --rig-mark-ink-l:#15213a; --rig-m1-l:#2463d1; --rig-m2-l:#0b7c88; --rig-m3-l:#b4307f; --rig-m4-l:#9a5b00; --rig-m5-l:#641fdb; --rig-m6-l:#4d4d19; --rig-m7-l:#958811; --rig-m8-l:#178ecf; --rig-m9-l:#7b198d; --rig-m10-l:#17515c; --rig-m11-l:#c95cbe; --rig-m12-l:#e93c8a;
+  --rig-board-d:#0c121d; --rig-board-dot-d:#2c394d; --rig-mark-d:#ffd23f; --rig-mark-soft-d:#44391a; --rig-mark-line-d:#8a7424; --rig-mark-ink-d:#15213a; --rig-m1-d:#6c97e8; --rig-m2-d:#2bb0bc; --rig-m3-d:#eb4ca6; --rig-m4-d:#d8963a; --rig-m5-d:#b2a7ec; --rig-m6-d:#7e7e12; --rig-m7-d:#d7e963; --rig-m8-d:#3a859a; --rig-m9-d:#ce20df; --rig-m10-d:#9ef1eb; --rig-m11-d:#be71c9; --rig-m12-d:#e2365c;
+  --rig-board-hc:#000000; --rig-board-dot-hc:#3a3a40; --rig-mark-hc:#ffd23f; --rig-mark-soft-hc:#3a3000; --rig-mark-line-hc:#ffd23f; --rig-mark-ink-hc:#000000; --rig-m1-hc:#6c97e8; --rig-m2-hc:#2bb0bc; --rig-m3-hc:#eb4ca6; --rig-m4-hc:#d8963a; --rig-m5-hc:#b2a7ec; --rig-m6-hc:#7e7e12; --rig-m7-hc:#d7e963; --rig-m8-hc:#3a859a; --rig-m9-hc:#ce20df; --rig-m10-hc:#9ef1eb; --rig-m11-hc:#be71c9; --rig-m12-hc:#e2365c;
+  --rig-board-hcl:#ffffff; --rig-board-dot-hcl:#c4c4ca; --rig-mark-hcl:#ffd23f; --rig-mark-soft-hcl:#fff0b3; --rig-mark-line-hcl:#000000; --rig-mark-ink-hcl:#000000; --rig-m1-hcl:#2463d1; --rig-m2-hcl:#0b7c88; --rig-m3-hcl:#b4307f; --rig-m4-hcl:#9a5b00; --rig-m5-hcl:#641fdb; --rig-m6-hcl:#4d4d19; --rig-m7-hcl:#958811; --rig-m8-hcl:#178ecf; --rig-m9-hcl:#7b198d; --rig-m10-hcl:#17515c; --rig-m11-hcl:#c95cbe; --rig-m12-hcl:#e93c8a;
   --rig-sky-cvd-l:#0072b2; --rig-sky-t-cvd-l:#005a8c; --rig-red-cvd-l:#d55e00; --rig-red-t-cvd-l:#a84800; --rig-amb-cvd-l:#c9ad00; --rig-amb-t-cvd-l:#6e5f00;
   --rig-sel-cvd-l:#242623; --rig-sel-h-cvd-l:#45483f; --rig-sel-t-cvd-l:#242623; --rig-wash-cvd-l:#e3e3dc;
   --rig-sky-cvd-d:#3d8fd9; --rig-sky-t-cvd-d:#62b4f2; --rig-red-cvd-d:#e5671a; --rig-red-t-cvd-d:#ff8a3d; --rig-amb-cvd-d:#e8d44d; --rig-amb-t-cvd-d:#f0dc5a;
@@ -282,8 +296,9 @@
   --rig-sel-cvd-hc:#ffffff; --rig-sel-h-cvd-hc:#d6d6d6; --rig-sel-t-cvd-hc:#ffffff; --rig-wash-cvd-hc:#2a2a2a;
   --rig-sky-cvd-hcl:#005a8c; --rig-sky-t-cvd-hcl:#004a73; --rig-red-cvd-hcl:#a84800; --rig-red-t-cvd-hcl:#7a3300; --rig-amb-cvd-hcl:#7a6800; --rig-amb-t-cvd-hcl:#544700;
   --rig-sel-cvd-hcl:#000000; --rig-sel-h-cvd-hcl:#2e2e33; --rig-sel-t-cvd-hcl:#000000; --rig-wash-cvd-hcl:#e6e6e6;
-  --rig-font-sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
-  --rig-font-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  --rig-font-sans:'Atkinson Hyperlegible Next',system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --rig-font-mono:'Atkinson Hyperlegible Mono',ui-monospace,Menlo,monospace;
+  --rig-font-note:'Literata',Georgia,'Times New Roman',serif;
   color-scheme:light;
 }
 

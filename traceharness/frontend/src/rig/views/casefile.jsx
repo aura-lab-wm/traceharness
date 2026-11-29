@@ -12,7 +12,7 @@ import { makeSpec, parseSpec } from '../route'
 import { useCaseFile, unpin, setNote, clearCase, caseMarkdown, downloadText, storageOk, togglePin } from '../caseFile'
 import { useRig } from '../context'
 import { useRuns, verdict, short, sfx } from '../data'
-import { Icon, Tag, ConfirmAction, Btn, Empty } from '../ui'
+import { Icon, Tag, ConfirmAction, Btn, Empty, usePinWords } from '../ui'
 import './dock.css'
 import './casefile.css'
 
@@ -22,6 +22,7 @@ const vWord = (v) => (v === true ? 'Pass' : v === false ? 'Fail' : 'Ungraded')
 /** Ways to put the first thing in the case file, from what the focused tab is about. */
 function useFirstPins(ctx) {
   const { oracle, toast, setDock, condition } = useRig()
+  const pinWords = usePinWords()
   const dir = ctx.dir || (condition && condition.dir) || null
   const R = useRuns(ctx.run && ctx.dir ? ctx.dir : null)
   const run = ctx.run && R.data ? R.data.find((r) => r.id === ctx.run || sfx(r.id) === ctx.run) : null
@@ -29,7 +30,7 @@ function useFirstPins(ctx) {
   if (run) {
     const item = { id: `run:${run.id}`, kind: 'run', label: `run ${sfx(run.id)} · ${run.task}`, spec: makeSpec('run', run.id),
       value: `${short(run.model)} · ${run.harness} · ${vWord(verdict(run, oracle))} (${oracle} oracle)`, dir: run.ds, run: run.id, model: run.model, harness: run.harness, task: run.task }
-    acts.push({ label: `Pin run ${sfx(run.id)} (in focus)`, primary: true, onClick: () => { togglePin(item); toast(`Pinned ${item.label} to the case file`, { label: 'Ask Buddy about it', onClick: () => setDock('buddy') }) } })
+    acts.push({ label: `Pin run ${sfx(run.id)} (in focus)`, primary: true, onClick: () => { togglePin(item); toast(`Pinned ${item.label} to ${pinWords.place}`, { label: 'Ask Buddy about it', onClick: () => setDock('buddy') }) } })
   }
   if (dir) {
     acts.push({ label: `Answer questions about ${dir}`, spec: makeSpec('q', dir), primary: !run })

@@ -10,24 +10,13 @@ afterEach(resetRig)
 const terms = (root) => [...root.querySelectorAll('a.rg-term')].map((a) => `${a.dataset.term}:${a.textContent}`)
 
 describe('glossary words on the Overview', () => {
-  it('the "known · unknown" header keeps its words and becomes a term', () => {
-    const { container } = renderRig('#/rig/ds:mini:alpha-1:baseline', { data: rigFixture() })
-    const th = [...container.querySelectorAll('[data-el="model-performance-table"] thead th')].map((x) => x.textContent)
-    expect(th).toContain('known · unknown')
-    expect(terms(container.querySelector('[data-el="model-performance-table"] thead'))).toEqual(['known-unknown:known · unknown'])
-  })
   it('token counts in words, the 0.6.0 words in the hint', () => {
     const { container } = renderRig('#/rig/ds:mini:alpha-1:baseline', { data: rigFixture() })
-    const sub = container.querySelector('[data-el="model-performance-table"] tbody tr .rg-num .rg-ds-sub[data-hint]')
-    expect(sub.textContent).toBe('token counts for 3 of 4 runs')
+    const t = container.querySelector('[data-el="overview-tokens"]')
+    const sub = t.querySelector('[data-hint]')
+    expect(sub.textContent).toBe('recorded for 3 of 4 runs')
     expect(sub.getAttribute('data-hint')).toBe('usage recorded 3/4')
-    expect(terms(sub)).toEqual(['usage-recorded:token counts'])
-  })
-  it('eligible, pooled and condition are terms where the page says them', () => {
-    const { container } = renderRig('#/rig/ds:mini:alpha-1:baseline', { data: rigFixture() })
-    const all = terms(container.querySelector('.rg-ds'))
-    expect(all).toContain('eligible:eligible')
-    expect(all).toContain('condition:condition')
+    expect(terms(t)).toEqual(['usage-recorded:Token counts'])
   })
 })
 

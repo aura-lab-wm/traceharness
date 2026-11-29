@@ -10,7 +10,7 @@ import { QUESTIONS } from './answers'
 import { THEME_NAMES } from './prefs'
 import { makeSpec, SUITES, THEMES } from './route'
 import { paletteGroups, dedupeBySpec, groupCounts, paletteSuggestions, kindWord, GROUPS } from './palette'
-import { KINDS, datasetName, harnessNote, harnessFacts } from './datasetInfo'
+import { HOW, howOf, kindNote, datasetName, harnessNote, harnessFacts } from './datasetInfo'
 import { buildGlossary } from './learn/glossary'
 import { ARTICLES } from './learn/articles'
 import { glossarySpec } from './learn/routes'
@@ -38,9 +38,15 @@ function paletteOutcome(r, outs, oracle) {
 /** The Reading guide and Reference materials: listed only with Student Lab on (docs/student-lab.md:7). */
 const TEACHING_SPECS = new Set(['guide', 'package'])
 const GO_DETAIL = {
+  'My Workspaces': ['every saved workspace: its dataset and what you did with it', 'home start workspaces saved open'],
+  'New workspace': ['load data on this computer, import a dataset or record a session', 'add data import load trajectories sources capture record hugging face results on disk benchmark'],
+  'Model × harness': ['Results · every model under every harness, each against the baseline, and the two-factor fit', 'family matrix comparison experiment delta fit grid'],
+  Canvas: ['Analysis · this workspace’s pinned answers, figures and notes', 'workspace board pins notes'],
+  'Runner jobs': ['Harnesses · the jobs this computer’s runner was given', 'jobs runner recent runs'],
+  Learn: ['the articles, the glossary and the guides', 'help docs articles glossary reading'],
   Datasets: ['every dataset on this computer', 'library home all datasets'],
   Map: ['Datasets · node map of datasets, models and conditions', 'graph canvas'],
-  Overview: ['this dataset at a glance', 'dataset summary findings'],
+  Overview: ['Data · where the runs came from, and their counts', 'dataset summary provenance source'],
   Tasks: ['every task and the outcome of its runs', 'trajectory explorer trajectories'],
   Runs: ['every run, with filters', 'trajectories run list field every run span'],
   Analysis: ['one page per question about this dataset', 'questions analysis steps'],
@@ -49,7 +55,6 @@ const GO_DETAIL = {
   Harnesses: ['One run: design a harness and run it', 'harness workspace'],
   'One run': ['Harnesses · choose a harness, model and task, then run', 'set up a run composer guide me advanced settings customize'],
   Experiments: ['Harnesses · frozen matrix and paired-arm plans', 'matrix paired arms prompt variants'],
-  'Recent runs': ['Harnesses · what ran lately from this computer', 'jobs runner'],
   'Configuration file': ['Harnesses · the exact JSON that will run', 'json import export'],
   'Saved versions': ['Harnesses · where harnesses are kept: tab, file, this computer, by hash', 'checkpoints library save'],
   'Add data': ['import files, public samples, captured sessions', 'import load trajectories sources capture results on disk hugging face'],
@@ -79,8 +84,10 @@ function usePaletteItems(datasets, condition, { onKeys, onTour, onVoice, env, ra
     // a page's old and other names find it (no name is retired); an old name of a page with
     // no row of its own (Customize) is an entry of its own
     const aliases = NAV_ALIASES.map((a) => ({ ...a, to: aliasSpec(a, dir, condition) })).filter((a) => a.to)
-    // the seven places and Settings first, then the pages under them, so an empty search lists the places
-    for (const r of [...rail.items.filter((x) => !x.parent), ...rail.bottom, ...rail.items.filter((x) => x.parent)]) {
+    // the places first, then the pages under them, so an empty search lists the places; a place whose row opens one
+    // of its own pages (Data opens Overview) is listed once, by the page's name
+    const kidSpecs = new Set(rail.items.filter((x) => x.parent).map((x) => x.spec))
+    for (const r of [...rail.items.filter((x) => !x.parent && !kidSpecs.has(x.spec)), ...rail.bottom, ...rail.items.filter((x) => x.parent)]) {
       const [d, kw] = GO_DETAIL[r.label] || [r.parent ? r.parent : '', '']
       const olds = aliases.filter((a) => a.to === r.spec).map((a) => a.old.toLowerCase())
       add('go', r.label, ['Overview', 'Tasks', 'Runs', 'Analysis'].includes(r.label) && dir ? `${dir} · ${d}` : d, open(r.spec), `${kw} ${olds.join(' ')}`, { pick: !r.parent, spec: r.spec, aliases: olds })
@@ -90,6 +97,9 @@ function usePaletteItems(datasets, condition, { onKeys, onTour, onVoice, env, ra
     for (const r of datasets) {
       add('view', `Tasks · ${r.name}`, 'every task and the outcome of its runs', open(makeSpec('tasks', r.name)), 'trajectory explorer', { spec: makeSpec('tasks', r.name) })
       add('view', `Runs · ${r.name}`, 'every run, with filters', open(makeSpec('field', r.name)), 'trajectories run list', { spec: makeSpec('field', r.name) })
+      // Run setup with this dataset in focus (Harnesses › Experiments); a workspace on another dataset is left for it
+      add('view', 'Run setup · plan new runs', r.name, (side) => rig.switchDataset(r.name, makeSpec('an', r.name, 'setup'), { side }), 'launch run setup compose plan many runs harnesses experiments',
+        { spec: makeSpec('an', r.name, 'setup') })
     }
     // views (each registered kind may contribute entries)
     const E = env()
@@ -107,7 +117,7 @@ function usePaletteItems(datasets, condition, { onKeys, onTour, onVoice, env, ra
       const here = r.name === dir
       // the plain name and the folder; what it is in one line (the picker's words)
       const nm = datasetName(r)
-      add('dataset', nm === r.name ? r.name : `${nm} · ${r.name}`, `${(KINDS[r.origin] || KINDS.recorded).label} · ${r.summary || 'no description yet'} · ${fmt.int(r.runs)} ${r.runs === 1 ? 'run' : 'runs'}`,
+      add('dataset', nm === r.name ? r.name : `${nm} · ${r.name}`, `${HOW[howOf(r)].label}${kindNote(r) ? ` · ${kindNote(r)}` : ''} · ${r.summary || 'no description yet'} · ${fmt.int(r.runs)} ${r.runs === 1 ? 'run' : 'runs'}`,
         open(makeSpec('ds', r.name)), `open ${r.name} ${r.models.join(' ')} ${r.description || ''}`, { pick: true, spec: makeSpec('ds', r.name), ids: [r.name.toLowerCase()] })
       const c = here ? condition : resolveCondition(r, null, null)
       for (const q of QUESTIONS) {

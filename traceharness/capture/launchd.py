@@ -56,7 +56,8 @@ def _working_directory(lab: str) -> str:
 
 def render(lab: str, paths: list, interval_s: float, gap_minutes: float, archive: bool,
            python: str = sys.executable, env: dict = None) -> dict:
-    argv = [python, "-m", "traceharness.capture", "--watch", "--lab", os.path.abspath(os.path.expanduser(lab)),
+    # --yes: launchd has no terminal to ask, and installing this agent is the person's yes
+    argv = [python, "-m", "traceharness.capture", "--watch", "--yes", "--lab", os.path.abspath(os.path.expanduser(lab)),
             # repr, not %g: %g keeps six significant digits, so the watcher ran on a different
             # interval than the one typed (90.1234567 -> 90.1235, 1234567 -> 1.23457e+06).
             "--interval", repr(float(interval_s)), "--gap-minutes", repr(float(gap_minutes))]

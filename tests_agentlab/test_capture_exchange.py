@@ -101,7 +101,7 @@ class TestRoundTrip(Base):
             m = json.loads(z.read("manifest.json"))
             self.assertEqual((m["format"], m["version"]), ("traceharness-capture-export", 1))
             self.assertRegex(m["created_at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
-            self.assertEqual(m["redaction_version"], 1)
+            self.assertEqual(m["redaction_version"], 2)
             self.assertTrue(set(m["sources"]) <= {"claude_code", "codex", "agy", "qwen_code", "cursor"})
             for f in m["files"]:
                 data = z.read(f["path"])
@@ -280,9 +280,9 @@ class TestRefusals(Base):
 
     def test_unknown_manifest_version_is_refused(self):
         def mutate(entries):
-            return [(n, json.dumps({**json.loads(d), "version": 2}).encode() if n == "manifest.json" else d)
+            return [(n, json.dumps({**json.loads(d), "version": 3}).encode() if n == "manifest.json" else d)
                     for n, d in entries]
-        self.assertRefused(self.rewrite(mutate), "unknown manifest version 2")
+        self.assertRefused(self.rewrite(mutate), "unknown manifest version 3")
 
     def test_not_an_export_and_not_a_zip_are_refused(self):
         self.assertRefused(self.rewrite(lambda e: [x for x in e if x[0] != "manifest.json"]), "no manifest.json")

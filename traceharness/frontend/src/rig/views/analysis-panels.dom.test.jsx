@@ -160,7 +160,10 @@ describe('Comparison', () => {
     expect(el(container, 'delta-kpis')).not.toBeNull()
     expect(el(container, 'delta-paired').textContent).toBe('tasks paired per contrast2the tasks run under both the harness and baseline')
     expect(infoOf(container, 'delta-matrix')).toContain('percentile bootstrap over those tasks (5,000 draws), paired by task')
-    expect(infoOf(container, 'variance-decomposition')).toContain('a term’s sum of squares ÷ the total')
+    // the variance split has its formula on the fit's tab, where it is drawn
+    resetRig()
+    const fit = renderRig('#/rig/an:mini:fit', { data: compared() })
+    expect(infoOf(fit.container, 'variance-decomposition')).toContain('a term’s sum of squares ÷ the total')
   })
   it('a cell picked in the address opens with its per-task detail', () => {
     const { container } = renderRig('#/rig/an:mini:delta:::ch.terse,cm.beta-2', { data: compared() })
