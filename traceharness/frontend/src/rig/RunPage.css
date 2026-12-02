@@ -69,6 +69,20 @@
 .rig .rg-run-facts dd{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-md) var(--rig-num);color:var(--rig-text);font-variant-numeric:tabular-nums}
 .rig .rg-cx-facts .rg-prov{margin:var(--rig-s3) 0 0}
 
+/* the step screenshot fits the columns under its Before/After switch (head about 250px, step lines about 170px) */
+@container rgdoc (min-width:821px){
+  .rig .rg-run-page{container-type:size;container-name:rgrun}
+}
+@container rgrun (min-height:661px){
+  .rig .rg-run-body .rg-ss-svg:not(.close),.rig .rg-run-body .rg-ss-img{max-height:calc(100cqh - 420px);width:auto;max-width:100%}
+}
+/* short window: head plus 420px of columns does not fit, so the columns take the full height and snap to it */
+@container rgrun (max-height:660px){
+  .rig .rg-run-body{min-height:100cqh;scroll-snap-align:start}
+  .rig .rg-run-body .rg-ss-svg:not(.close),.rig .rg-run-body .rg-ss-img{max-height:calc(100cqh - 170px);width:auto;max-width:100%}
+}
+.rig .rg-doc:has(.rg-run-body){scroll-snap-type:y proximity}
+
 @container rgdoc (max-width:820px){
   .rig .rg-run-page,.rig .rg-run{height:auto;min-height:0}
   .rig .rg-run-body,.rig .rg-run-gate{flex:none;min-height:0}
