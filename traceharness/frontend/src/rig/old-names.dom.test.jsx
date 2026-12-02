@@ -37,7 +37,7 @@ describe('the handout and guide names find their place', () => {
   it.each([
     ['Trajectories', 'Runs', `field:${MINI}`],
     ['Sources & capture', 'New workspace', 'new'],
-    ['Download a public sample', 'New workspace › Import a dataset', 'new:import'],
+    ['Download a public sample', 'New workspace › Hugging Face', 'new:hf'],
     ['Load trajectories', 'New workspace', 'new'],
     ['Session capture', 'New workspace › Record a new session', 'new:record'],
     ['stand-in', 'Fixed harnesses', 'shallowCards'],
@@ -88,7 +88,7 @@ describe('a renamed page says its old name', () => {
     [`field:${MINI}`, 'Trajectories'],
     [`tasks:${MINI}`, 'Trajectories'],
     ['new', 'Sources & capture'],
-    ['new:import', 'Public sample'],
+    ['new:hf', 'Public sample'],
     ['new:record', 'Session capture'],
     ['new:load', 'Results on disk'],
     [`an:${MINI}:family`, 'Family matrix'],

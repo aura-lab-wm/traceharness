@@ -21,7 +21,7 @@ afterEach(() => { resetWorkspaces(); resetRig() })
 
 describe('Enter in the Hugging Face box', () => {
   it('previews a typed owner/name, as the Preview button does', async () => {
-    renderRig('#/rig/new:import', { data: data() })
+    renderRig('#/rig/new:hf', { data: data() })
     await waitFor(() => expect(box()).toBeTruthy())
     fireEvent.change(box(), { target: { value: HF } })
     expect(screen.getByRole('button', { name: `Preview ${HF}` })).toBeTruthy()
@@ -30,7 +30,7 @@ describe('Enter in the Hugging Face box', () => {
     await waitFor(() => expect(preview()).toBeTruthy())
   })
   it('does nothing more for search words, which search on their own', async () => {
-    renderRig('#/rig/new:import', { data: data() })
+    renderRig('#/rig/new:hf', { data: data() })
     await waitFor(() => expect(box()).toBeTruthy())
     fireEvent.change(box(), { target: { value: 'swe agent' } })
     fireEvent.keyDown(box(), { key: 'Enter' })

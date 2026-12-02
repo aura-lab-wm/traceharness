@@ -19,6 +19,8 @@ NAME = "terminus"
 CLUSTER = "F2"
 TITLE = "terminus / ReAct text actions"
 MESSAGE_COLUMNS = ("conversations", "messages")
+#: where a column map (hf_colmap) puts each column; these rows carry no outcome column
+MAP_TO = {"steps": MESSAGE_COLUMNS[0], "task": "task", "run": "run_id"}
 LOST = (
     "token counts, cost, timestamps and wall time: not in these rows",
     "the outcome: these rows carry no verdict, so pass or fail is unknown",

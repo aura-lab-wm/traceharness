@@ -29,6 +29,7 @@ import { makeSpec } from '../route'
 import { useApi, useSentinel, fmt } from '../data'
 import { useRig, useTabState } from '../context'
 import { Wb, Go, Icon, Kbd, PinButton, SearchBox, Seg } from '../ui'
+import { StepScreen, screenUrl, usePreload } from '../StepScreen'
 import { isSweRun, providerOf, visibleWord } from '../provenance'
 import { replyNumbers, spanDesc, spanKind, finishOf, harnessOf, eventPin, TOOLCODE, KIND_WORD } from './trajectory'
 import { isTestRun, ledgerSteps, modelCallsOf, shellPrefix, sliceMessages, stepAction, stepArg, stepOfSeq } from './steps'
@@ -84,6 +85,20 @@ function deltaOf(ed) {
   return a == null || r == null || (a === 0 && r === 0) ? '' : ` +${a} −${r}`
 }
 
+/** A computer-use call (an importer put a `screen` on it) reads as its action and target, e.g. "click  OK button" or
+    "scroll  at (960, 600)", not as the shell line it was imported under. Null for every other call. */
+export function screenRow(s) {
+  const sc = s && s.screen
+  if (!sc || typeof sc !== 'object') return null
+  const native = String(s.native_tool || '').replace(/^computer\./, '').replace(/_desktop$/, '')
+  const c = sc.click
+  const where = c && Number.isFinite(c.x) && Number.isFinite(c.y) ? `at (${Math.round(c.x)}, ${Math.round(c.y)})` : ''
+  // importers write a native call as "<tool>: <arguments>"; the row already names the tool
+  const raw = String((s.args && s.args.command) || ''), lead = `${s.native_tool || ''}:`
+  const command = s.native_tool && raw.startsWith(lead) ? raw.slice(lead.length).trim() : raw
+  return { name: (c && sc.action) || native || 'action', arg: sc.target || where || command }
+}
+
 /** The rows, grouped replies and risk series of one run. Pure: (spans, replay) in, plain data out. */
 export function consoleModel(spans, replay, verdict) {
   const nos = replyNumbers(spans)
@@ -134,8 +149,10 @@ export function consoleModel(spans, replay, verdict) {
       if (name === 'run_tests') chip = testResult(s)
       else if (name === 'submit' && verdict != null) chip = verdict ? { tone: 'ok', text: 'Pass' } : { tone: 'bad', text: 'Fail' }
       else if (s.status && s.status !== 'ok') chip = { tone: 'bad', text: s.status === 'error' ? 'error' : String(s.status) }
+      const shown = screenRow(s)
       const row = { seq: s.seq, span: s, chat, edit: null, reply: chat ? nos.get(chat.seq) : null, rIdx: rIdxOf(chat),
-        kind, letter, name, path: a.path, rawArg, arg: name === 'submit' ? '' : flat(rawArg, 90), chip, human: humans }
+        kind, letter, name: shown ? shown.name : name, path: a.path, rawArg,
+        arg: shown ? flat(shown.arg, 90) : name === 'submit' ? '' : flat(rawArg, 90), chip, human: humans }
       humans = []
       if (kind === 'e' && pend && fits(pend, { ...row, chat })) attach(row, pend)
       pend = null
@@ -369,8 +386,14 @@ export function rowScroll(row, box, head = 0) {
 }
 /** What a step did, as the row's two parts: the tool (or what the reply asked for) and its argument. */
 export function stepHead(s, dir = null) {
-  const label = stepAction(s, dir)
   const first = s.tools[0]
+  const shown = screenRow(first)
+  if (shown) {
+    // a computer-use step reads as its action and target; more calls in the step are counted, not listed
+    const more = s.tools.length > 1 ? ` (+${s.tools.length - 1} more)` : ''
+    return { label: `${shown.name} ${shown.arg}${more}`.trim(), head: shown.name, rest: `${shown.arg}${more}`.trim() }
+  }
+  const label = stepAction(s, dir)
   const head = first ? toolOf(first) : s.calls.length ? s.calls.map((c) => (isObj(c) && (c.name || (isObj(c.function) && c.function.name))) || 'tool').join(', ') : 'No tool call'
   const rest = first ? label.slice(head.length).trim() : s.calls.length ? 'no result recorded' : ''
   return { label, head, rest }
@@ -449,7 +472,11 @@ export function RunConsole({ run, spans, replay, sel, onSel, verdictOf, messages
   }, [sent.data, plug.data])
   const cfg = harnessOf(spans)
   const thr = num(cfg && cfg.sentinel && cfg.sentinel.threshold) ?? num(sent.data && sent.data.default_config && sent.data.default_config.threshold) ?? 0.6
-  const model = useMemo(() => consoleModel(spans, replay, verdictOf), [spans, replay, verdictOf])
+  // a computer-use run (its calls carry step screenshots): Sentinel's risk and its detectors were built on coding runs
+  // (edits, tests), so their numbers and nudges are left off here rather than shown as if they meant something
+  const shotRun = useMemo(() => (spans || []).some((x) => x && x.span === 'execute_tool' && x.screen && typeof x.screen === 'object'), [spans])
+  const sentinelReplay = shotRun ? null : replay
+  const model = useMemo(() => consoleModel(spans, sentinelReplay, verdictOf), [spans, sentinelReplay, verdictOf])
   const steps = useMemo(() => ledgerSteps(spans), [spans])
   const leads = useMemo(() => callLeads(steps), [steps])
   const conv = useMemo(() => sliceMessages(messages, steps.length), [messages, steps.length])
@@ -485,6 +512,10 @@ export function RunConsole({ run, spans, replay, sel, onSel, verdictOf, messages
   // the playhead: replay overrides the selection; no selection = step 1
   const selIdx = Math.max(0, (stepOfSeq(steps, sel) || 1) - 1)
   const cur = rp ? Math.min(rp.i, N - 1) : selIdx
+  // the next and previous steps' pictures, fetched while this one is read, so stepping through a run does not wait
+  const ahead = useMemo(() => (shotRun ? [cur + 1, cur - 1, cur + 2].flatMap((k) => rowsBy[k] || [])
+    .flatMap((r) => (r.span && r.span.screen ? [r.span.screen.before, r.span.screen.after] : []))
+    .filter(Boolean).map((f) => screenUrl(run.ds, run.id, f)) : []), [shotRun, cur, rowsBy, run.ds, run.id])
   const st = steps[cur] || null
   // long groups start folded, except the one the page opened on; a step reached later opens its group
   const opened = useRef(st ? st.n : null)
@@ -610,7 +641,7 @@ export function RunConsole({ run, spans, replay, sel, onSel, verdictOf, messages
   const headRow = st && rowsBy[cur] ? rowsBy[cur].find((x) => x.chat === st.chat) : null
   const headStep = headRow && headRow.rIdx >= 0 ? headRow.rIdx : null
   const prevRisk = headStep != null && headStep > 0 && model.steps[headStep - 1] ? model.steps[headStep - 1].risk : null
-  const rawReplay = Array.isArray(replay) ? replay : []
+  const rawReplay = Array.isArray(sentinelReplay) ? sentinelReplay : []
   const at = headStep != null ? rawReplay[headStep] : null
   const scale = useMemo(() => Math.max(1e-9, ...rawReplay.flatMap((r) => (Array.isArray(r && r.explain) ? r.explain : []).map((e) => Math.abs(+e.contribution || 0)))), [rawReplay])
   const hotSteps = useMemo(() => new Set(ivs.map((v) => v.k)), [ivs])
@@ -675,7 +706,7 @@ export function RunConsole({ run, spans, replay, sel, onSel, verdictOf, messages
 
   return (
     <div className="rg-cx-stage" ref={root}>
-    <div className={cx('rg-cx-cols', replaying && 'playing', !facts && 'rg-cx-nofacts', !panel && 'rg-cx-nopanel')} data-el="run-console" role="group" aria-label={`Steps of run ${run.id}`}>
+    <div className={cx('rg-cx-cols', replaying && 'playing', !facts && 'rg-cx-nofacts', !panel && 'rg-cx-nopanel', shotRun && 'rg-cx-screens')} data-el="run-console" role="group" aria-label={`Steps of run ${run.id}`}>
       <section className="rg-cx-col rg-cx-stepcol" aria-label="Steps" onScroll={saveTop} ref={listRef}>
         <div className="rg-cx-colh">
           <h2 className="rg-cx-colt">Steps <span className="rg-cx-ct">{N}</span></h2>
@@ -720,7 +751,7 @@ export function RunConsole({ run, spans, replay, sel, onSel, verdictOf, messages
           </div>
         )}
       </section>
-      {!panel ? null : st ? <StepDetail run={run} st={st} N={N} rows={rowsBy[cur]} conv={conv} hasConv={Array.isArray(messages) && messages.length > 0} raw={raw} setRaw={setRaw} priced={priced} timing={stepTimed} limit={cfg && cfg.max_tokens_per_call} focusSeq={focusSeq}
+      {!panel ? null : st ? <StepDetail run={run} st={st} N={N} rows={rowsBy[cur]} ahead={ahead} conv={conv} hasConv={Array.isArray(messages) && messages.length > 0} raw={raw} setRaw={setRaw} priced={priced} timing={stepTimed} limit={cfg && cfg.max_tokens_per_call} focusSeq={focusSeq}
           onPrev={cur > 0 ? () => pick(cur - 1) : null} onNext={cur < N - 1 ? () => pick(cur + 1) : null} onClose={onPanel ? () => onPanel(false) : null} />
         : <NoSteps run={run} spans={spans} />}
       {/* the run's inspector: a column beside the step detail, closed until the page opens it */}
@@ -819,7 +850,7 @@ function Msgs({ list, el }) {
 
 const REPLY_CLAMP = 18   // lines shown before "Show full reply"
 /** The selected step: what the model was sent, what it replied, the tool calls it made, its events. */
-export function StepDetail({ run, st, N, rows, conv, hasConv, raw, setRaw, priced, timing, limit, focusSeq, onPrev, onNext, onClose, prefix }) {
+export function StepDetail({ run, st, N, rows, conv, hasConv, raw, setRaw, priced, timing, limit, focusSeq, onPrev, onNext, onClose, prefix, ahead }) {
   const { toast } = useRig()
   const [open, setOpen] = useState(false)
   const slice = conv ? conv.steps[st.n - 1] : null
@@ -827,6 +858,8 @@ export function StepDetail({ run, st, N, rows, conv, hasConv, raw, setRaw, price
   const reply = ledgerText || (slice && slice.reply ? msgText(slice.reply).trim() : '')
   const lines = reply ? reply.split('\n').length : 0
   const calls = rows.filter((r) => r.kind !== 'x')
+  const shots = calls.filter((r) => r.span && r.span.screen && typeof r.span.screen === 'object')
+  usePreload(ahead)
   const unrun = rows.find((r) => r.kind === 'x' && r.name === 'no result recorded')
   const fr = finishOf(st.chat)
   const last = st.n === N
@@ -860,6 +893,7 @@ export function StepDetail({ run, st, N, rows, conv, hasConv, raw, setRaw, price
           <div className="rg-cx-h"><span className="t">Ledger events of this step</span></div>
           <pre className="rg-cx-pre rg-cx-raw" tabIndex={0} aria-label="Ledger events of this step">{asText(st.events)}</pre>
         </>) : (<>
+          {shots.map((r) => <StepScreen key={r.seq} dir={run.ds} runId={run.id} screen={r.span.screen} label={shots.length > 1 ? `${r.name} ${r.arg}` : ''} />)}
           <div className="rg-cx-h"><span className="t">Reply</span>
             <span className="mt">{st.tokensOut != null ? `${int(st.tokensOut)} tokens out` : 'output tokens not recorded'} · {msText(st.ms, timing)} · {priced ? usdSig(st.cost) : 'cost —'}</span>
             <span className={cx('rg-tag', st.cut ? 'red' : 'dash')} data-el="step-finish">finish: {fr.join(', ') || '—'}</span></div>

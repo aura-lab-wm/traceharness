@@ -25,8 +25,9 @@ describe('the load door', () => {
     expect(b.textContent).toContain('Imported')
     expect(b.textContent).not.toMatch(/^Badged Recorded$/)
     // the other two doors make one kind each
-    expect(container.querySelector('[data-el="door-import"] .rg-new-badge').textContent).toBe('Badged Imported')
-    expect(container.querySelector('[data-el="door-record"] .rg-new-badge').textContent).toBe('Badged Captured')
+    expect(container.querySelector('[data-el="door-files"] .rg-new-badge').textContent).toBe('Badged Imported')
+    expect(container.querySelector('[data-el="door-hf"] .rg-new-badge').textContent).toBe('Badged Imported')
+    expect(container.querySelector('[data-el="door-record"] .rg-new-badge').textContent).toBe('Badged Captured or Recorded')
   })
   it('counts the kinds as Datasets does: the same chips, the same numbers', () => {
     const home = renderRig('#/rig/home', { data: data() })

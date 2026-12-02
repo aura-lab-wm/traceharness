@@ -9,24 +9,26 @@ Both answer a checked-in constant and make no network request; the Host allow-li
 
 Package H2 adds the two routes that reach the Hub (local console only, never exported):
   GET  /preview?dataset=          size, splits, columns, the first rows, license, gated, revision
-  POST /import                    {dataset, config?, split?, n, seed, name?}: sample rows and write
+  POST /import                    {dataset, config?, split?, n, seed, name?, columns?}: sample rows and write
                                   data/runs/<name>/, as a background job on the shared import status
                                   (GET /api/import/status shows its progress, result and error)
-Both validate everything (dataset id, name, n) before any request or write, and the unsafe method
-sits behind the same Host / Origin / Sec-Fetch-Site / Content-Type guard as every other write.
+`columns` is a column map for a table in an unfamiliar shape (catalog/hf_colmap), e.g. {"steps": "chat",
+"outcome": "is_correct"}; a column the sampled rows do not have fails the import before anything is written.
+Both validate everything (dataset id, name, n, the map's keys and values) before any request or write, and the
+unsafe method sits behind the same Host / Origin / Sec-Fetch-Site / Content-Type guard as every other write.
 """
 from __future__ import annotations
 
 import os
 import threading
 import time
-from typing import Optional
+from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, StrictInt
 
 from traceharness.catalog import hf
-from traceharness.catalog import hf_fetch, hf_import
+from traceharness.catalog import hf_colmap, hf_fetch, hf_import
 
 router = APIRouter(prefix="/api/hf")
 
@@ -105,6 +107,7 @@ class ImportIn(BaseModel):
     n: StrictInt = 200
     seed: StrictInt = 0
     name: Optional[str] = None
+    columns: Optional[Any] = None
 
 
 def _said(e: BaseException) -> str:
@@ -127,6 +130,7 @@ def start_import(body: ImportIn):
         if not 1 <= body.n <= hf_fetch.MAX_ROWS:
             raise hf_fetch.HFError(f"n must be between 1 and {hf_fetch.MAX_ROWS}")
         name = hf_import.check_name(body.name or hf_import.default_name(body.dataset), paths.RUNS_ROOT)
+        colmap = None if body.columns is None else hf_colmap.check(body.columns)
     except hf_fetch.HFError as e:
         _refuse(e)
     root = paths.RUNS_ROOT
@@ -142,7 +146,7 @@ def start_import(body: ImportIn):
 
     def work(progress):
         return hf_import.import_dataset(dataset, config, split, n, seed, name=name, force=False, runs_root=root,
-                                        progress=progress)
+                                        progress=progress, columns=colmap)
 
     routes.launch(f"hf:{dataset}", name, "huggingface", work, say=_said)
     return {"status": "running", "results_dir": name, "source": "huggingface"}

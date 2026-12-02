@@ -1,0 +1,93 @@
+{
+ "id": "chrome-7-aaaa1111",
+ "model": "Toy Model 1B",
+ "benchmark": "OSWorld",
+ "run": 1,
+ "runs": 2,
+ "task": "chrome_7",
+ "instruction": "Turn on dark mode in the browser settings.",
+ "success": true,
+ "score": 1.0,
+ "duration_s": 42.5,
+ "usage": {
+  "prompt_tokens": 3600,
+  "completion_tokens": 65,
+  "reasoning_tokens": 0,
+  "cached_tokens": 2200
+ },
+ "verifier": {
+  "execution_time_s": 3.0,
+  "exception": null,
+  "details": {}
+ },
+ "system": "You are a toy computer-use agent.",
+ "steps": [
+  {
+   "image": "img/x/0.webp",
+   "observation": "",
+   "thought": "Open the settings page.",
+   "note": "Opening settings.",
+   "calls": [
+    {
+     "name": "click_desktop",
+     "args": {
+      "element": "Settings menu",
+      "x": 10,
+      "y": 20
+     }
+    }
+   ],
+   "results": [],
+   "usage": {
+    "prompt_tokens": 1000,
+    "completion_tokens": 30,
+    "reasoning_tokens": 0,
+    "cached_tokens": 0
+   }
+  },
+  {
+   "image": "img/x/0.webp",
+   "observation": "",
+   "thought": "Switch the theme.",
+   "note": "",
+   "calls": [
+    {
+     "name": "click_desktop",
+     "args": {
+      "element": "Dark theme toggle",
+      "x": 30,
+      "y": 40
+     }
+    }
+   ],
+   "results": [],
+   "usage": {
+    "prompt_tokens": 1200,
+    "completion_tokens": 20,
+    "reasoning_tokens": 0,
+    "cached_tokens": 1000
+   }
+  },
+  {
+   "image": "img/x/0.webp",
+   "observation": "",
+   "thought": "Done.",
+   "note": "",
+   "calls": [
+    {
+     "name": "answer",
+     "args": {
+      "content": "Dark mode is on."
+     }
+    }
+   ],
+   "results": [],
+   "usage": {
+    "prompt_tokens": 1400,
+    "completion_tokens": 15,
+    "reasoning_tokens": 0,
+    "cached_tokens": 1200
+   }
+  }
+ ]
+}

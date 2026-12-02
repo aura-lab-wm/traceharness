@@ -37,10 +37,10 @@ THRESHOLD = 0.5
 content_key = _base.content_key
 
 
-def choose_rows(columns, row=None):
+def choose_rows(columns, row=None, adapters=ROW_ADAPTERS):
     """The row adapter that reads a table with these columns (and this first row, when given), else None."""
     best, top = None, 0.0
-    for m in ROW_ADAPTERS:
+    for m in adapters:
         try:
             s = float(m.score(columns, row))
         except Exception:
@@ -50,15 +50,15 @@ def choose_rows(columns, row=None):
     return best if top >= THRESHOLD else None
 
 
-def choose_table(columns, rows, look: int = 20):
+def choose_table(columns, rows, look: int = 20, adapters=ROW_ADAPTERS):
     """The row adapter for a table, judged by the first of its rows (up to `look`) that some adapter reads;
     by the column names alone when none does."""
     for row in itertools.islice(rows, look):
         if isinstance(row, dict):
-            m = choose_rows(columns, row)
+            m = choose_rows(columns, row, adapters)
             if m is not None:
                 return m
-    return choose_rows(columns)
+    return choose_rows(columns, adapters=adapters)
 
 
 def choose_files(paths):

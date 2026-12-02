@@ -147,7 +147,7 @@ describe('home · dataset library', () => {
     renderRig('#/rig/home')
     document.activeElement.blur()
     act(() => { fireEvent.keyDown(window, { key: 'a' }) })
-    expect(location.hash).toBe('#/rig/new:import')
+    expect(location.hash).toBe('#/rig/new:hf')
     expect(container).toBeTruthy()
   })
   it('marks the dataset in focus as open', () => {

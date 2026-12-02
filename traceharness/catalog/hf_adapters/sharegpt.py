@@ -18,6 +18,8 @@ CLUSTER = "F4"
 TITLE = "ShareGPT from/value"
 MESSAGE_COLUMNS = ("conversations", "conversation", "messages")
 RESULT_FROM = ("tool", "observation", "function_response", "ipython")
+#: where a column map (hf_colmap) puts each column; these rows carry no outcome column
+MAP_TO = {"steps": MESSAGE_COLUMNS[0], "task": "instance_id", "run": "id"}
 LOST = (
     "token counts, cost, timestamps and wall time: not in these rows",
     "the outcome: these rows carry no verdict, so pass or fail is unknown",

@@ -161,9 +161,9 @@ describe('Add data', () => {
     decorative(container)
   })
 
-  it('Public sample: the Hugging Face tab has its logo once; a catalogue row has the agent or source its id names', () => {
+  it('Public sample: the Hub tab has the Hugging Face logo once; a catalogue row has the agent or source its id names', () => {
     const { container } = renderRig('#/rig/sources:sample', { data: add() })
-    const tab = within(el(container, 'new-import-tabs')).getAllByRole('tab').find((t) => t.textContent === 'Hugging Face')
+    const tab = within(el(container, 'new-hf-tabs')).getAllByRole('tab').find((t) => t.textContent === 'The Hub')
     expect(brands(tab)).toEqual(['huggingface'])
     const rows = [...el(container, 'hf-suggested').querySelectorAll('[data-el~="hf-suggested-pick"]')]
     expect(rows.map((r) => brands(r.querySelector('.rg-new-pick-id'))).flat()).toEqual(['sweagent', 'swebench'])

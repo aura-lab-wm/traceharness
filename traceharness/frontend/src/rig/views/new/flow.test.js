@@ -1,16 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import {
   DOORS, STEPS, parseFlow, flowSpec, suggestName, captureCommand, loadLimit, bytesText, jobWords, licenceWords, stepIndex,
-  agentWords, MAX_ROWS, capturedCount,
+  agentWords, MAX_ROWS, capturedCount, fromHub,
 } from './flow'
 
 describe('the flow address', () => {
   it('reads every step and door from the spec args, and anything else as step 1 with no door', () => {
     expect(parseFlow([])).toEqual({ step: 'where', door: null, tab: null, dir: null })
     expect(parseFlow(['load'])).toEqual({ step: 'where', door: 'load', tab: null, dir: null })
-    expect(parseFlow(['import'])).toEqual({ step: 'where', door: 'import', tab: 'hf', dir: null })
-    expect(parseFlow(['import', 'file'])).toEqual({ step: 'where', door: 'import', tab: 'file', dir: null })
-    expect(parseFlow(['import', 'nonsense'])).toEqual({ step: 'where', door: 'import', tab: 'hf', dir: null })
+    expect(parseFlow(['files'])).toEqual({ step: 'where', door: 'files', tab: null, dir: null })
+    expect(parseFlow(['hf'])).toEqual({ step: 'where', door: 'hf', tab: 'hub', dir: null })
+    expect(parseFlow(['hf', 'benchmark'])).toEqual({ step: 'where', door: 'hf', tab: 'benchmark', dir: null })
+    expect(parseFlow(['hf', 'nonsense'])).toEqual({ step: 'where', door: 'hf', tab: 'hub', dir: null })
+    // the import door before Hugging Face got its own: each of its tabs is read as its new home
+    expect(parseFlow(['import'])).toEqual({ step: 'where', door: 'hf', tab: 'hub', dir: null })
+    expect(parseFlow(['import', 'file'])).toEqual({ step: 'where', door: 'files', tab: null, dir: null })
+    expect(parseFlow(['import', 'benchmark'])).toEqual({ step: 'where', door: 'hf', tab: 'benchmark', dir: null })
+    expect(parseFlow(['import', 'nonsense'])).toEqual({ step: 'where', door: 'hf', tab: 'hub', dir: null })
+    expect(parseFlow(['name', 'hf_a_b', 'import'])).toEqual({ step: 'name', door: 'hf', tab: null, dir: 'hf_a_b' })
+    expect(parseFlow(['name', 'claude_sessions', 'import'])).toEqual({ step: 'name', door: 'files', tab: null, dir: 'claude_sessions' })
     expect(parseFlow(['record'])).toEqual({ step: 'where', door: 'record', tab: 'now', dir: null })
     expect(parseFlow(['record', 'manage'])).toEqual({ step: 'where', door: 'record', tab: 'manage', dir: null })
     expect(parseFlow(['name', 'study_v04', 'load'])).toEqual({ step: 'name', door: 'load', tab: null, dir: 'study_v04' })
@@ -21,9 +29,9 @@ describe('the flow address', () => {
 
   it('writes the shortest spec for each place, and parseFlow reads it back', () => {
     const cases = [
-      [{}, 'new'], [{ door: 'load' }, 'new:load'], [{ door: 'import' }, 'new:import'], [{ door: 'import', tab: 'hf' }, 'new:import'],
-      [{ door: 'import', tab: 'file' }, 'new:import:file'], [{ door: 'record' }, 'new:record'], [{ door: 'record', tab: 'manage' }, 'new:record:manage'],
-      [{ step: 'name', dir: 'hf_a_b', door: 'import' }, 'new:name:hf_a_b:import'],
+      [{}, 'new'], [{ door: 'load' }, 'new:load'], [{ door: 'files' }, 'new:files'], [{ door: 'hf' }, 'new:hf'], [{ door: 'hf', tab: 'hub' }, 'new:hf'],
+      [{ door: 'hf', tab: 'benchmark' }, 'new:hf:benchmark'], [{ door: 'record' }, 'new:record'], [{ door: 'record', tab: 'manage' }, 'new:record:manage'],
+      [{ step: 'name', dir: 'hf_a_b', door: 'hf' }, 'new:name:hf_a_b:hf'], [{ step: 'name', dir: 'claude', door: 'files' }, 'new:name:claude:files'],
     ]
     for (const [f, spec] of cases) {
       expect(flowSpec(f)).toBe(spec)
@@ -45,7 +53,7 @@ describe('the flow address', () => {
   })
 
   it('gives each door the badge its data gets', () => {
-    expect(DOORS.map((d) => [d.id, d.kind])).toEqual([['load', 'recorded'], ['import', 'imported'], ['record', 'captured']])
+    expect(DOORS.map((d) => [d.id, d.kind])).toEqual([['load', 'recorded'], ['files', 'imported'], ['hf', 'imported'], ['record', 'captured']])
   })
 })
 
@@ -122,5 +130,19 @@ describe('how many captured runs there are', () => {
     expect(capturedCount({ runs_indexed: 1, open_runs: 1 }, [{ run_id: 'b' }])).toBe(2)
     expect(capturedCount({ runs_indexed: 0, open_runs: 0 }, [])).toBe(0)
     expect(capturedCount(null, null)).toBe(0)
+  })
+})
+
+describe('which datasets here came from Hugging Face', () => {
+  const row = (name, o) => ({ name, sourceOrigin: o })
+  const sources = [{ name: 'hcompany', hub: 'Hcompany/trajectories' }, { name: 'osworld' }, { name: 'odd', hub: 7 }]
+  it('a Hub load, or an import by an adapter made for one Hub dataset; nothing else', () => {
+    const rows = [row('a', { via: 'huggingface', dataset: 'x/y' }), row('b', { via: 'file', adapter: 'hcompany' }), row('c', { via: 'file', adapter: 'osworld' }),
+      row('d', { via: 'runner' }), row('e', { via: 'huggingface' }), row('f', { via: 'file', adapter: 'odd' }), row('g', null), null]
+    expect(fromHub(rows, sources).map((x) => [x.row.name, x.hub, x.adapter])).toEqual([['a', 'x/y', null], ['b', 'Hcompany/trajectories', 'hcompany'], ['e', null, null]])
+  })
+  it('without the adapter list only Hub loads count', () => {
+    expect(fromHub([row('b', { via: 'file', adapter: 'hcompany' })], null)).toEqual([])
+    expect(fromHub(null, sources)).toEqual([])
   })
 })

@@ -5,11 +5,12 @@ columns then name a row format (OpenAI messages) that no file holds, and a load,
 Inspect and a load without a chosen format therefore look at the files themselves: a file's first record is
 tried as a row of a row format; when it is not one, the sample is sniffed whole by the file adapters (their own
 content sniffers, which use the local session importers) and then by the local importers alone, so a format only
-Import files reads is named with the way to import it.
+a local importer reads is named, and a load reads it with that importer (local:<NAME>, catalog/hf_local).
 
     judge(rel, data, complete, rm=None) -> {"path", "as": "rows" | "files" | None, "adapter", "local", "first"}
     verdict(judged)                     -> the format most sampled files read as, with how many read it
     refusal(judged)                     -> the sentence that says why nothing here reads the files
+    local_of(judged)                    -> (the local importer most sampled files read as, how many), or (None, 0)
     sample_hub(dataset_id, revision, files, rm=None) -> judge() of the first files of a Hub dataset
     sample_copy(copy_dir, rels, rm=None)             -> the same for a downloaded copy
 """
@@ -27,6 +28,8 @@ from . import hf_fetch as F
 #: bytes read from the start of each sampled file, and how many files are sampled
 SAMPLE_BYTES = 64 * 1024
 SAMPLE_FILES = 4
+#: a .json file is one document, which no head of it parses: one listed at most this big is read whole
+WHOLE_JSON = 4 * 1024 * 1024
 #: files a load reads line by line (or as one JSON list) and whose first record can be judged here
 PLAIN = (".jsonl", ".json")
 
@@ -149,14 +152,30 @@ def refusal(judged: list) -> str:
     return words
 
 
-def _head(url: str) -> tuple:
-    """(the first SAMPLE_BYTES of a file on the Hub, whether that is the whole file)."""
+def local_of(judged: list) -> tuple:
+    """(the local importer most sampled files read as, how many files), or (None, 0). A load reads them with it
+    as local:<NAME>."""
+    names = [j["local"] for j in judged if j["local"]]
+    if not names:
+        return None, 0
+    name = max(sorted(set(names)), key=names.count)
+    return name, names.count(name)
+
+
+def _limit(rel: str, size) -> int:
+    """Bytes to read of one file: a small enough .json whole, anything else its first SAMPLE_BYTES."""
+    whole = rel.lower().endswith(".json") and isinstance(size, int) and not isinstance(size, bool) and 0 < size <= WHOLE_JSON
+    return max(SAMPLE_BYTES, size) if whole else SAMPLE_BYTES
+
+
+def _head(url: str, limit: int = SAMPLE_BYTES) -> tuple:
+    """(the first `limit` bytes of a file on the Hub, whether that is the whole file)."""
     r = F.http_open(url)
     try:
-        data = r.read(SAMPLE_BYTES + 1)
+        data = r.read(limit + 1)
     finally:
         r.close()
-    return data[:SAMPLE_BYTES], len(data) <= SAMPLE_BYTES
+    return data[:limit], len(data) <= limit
 
 
 def sample_hub(dataset_id: str, revision: str, files: Iterable[dict], rm=None) -> list:
@@ -166,7 +185,7 @@ def sample_hub(dataset_id: str, revision: str, files: Iterable[dict], rm=None) -
     for f in [f for f in files if is_plain(f["path"])][:SAMPLE_FILES]:
         url = f"{F.HUB}/datasets/{dataset_id}/resolve/{revision}/{urllib.parse.quote(f['path'])}"
         try:
-            data, whole = _head(url)
+            data, whole = _head(url, _limit(f["path"], f.get("size")))
         except (F.HFError, OSError):
             continue                            # a file that cannot be sampled is not judged
         out.append(judge(f["path"], data, whole, rm))
@@ -179,10 +198,12 @@ def sample_copy(copy_dir: str, rels: Iterable[str], rm=None) -> list:
     """judge() the first SAMPLE_FILES plain files of a downloaded copy."""
     out = []
     for rel in [r for r in rels if is_plain(r)][:SAMPLE_FILES]:
+        p = os.path.join(copy_dir, rel)
         try:
-            with open(os.path.join(copy_dir, rel), "rb") as fh:
-                data = fh.read(SAMPLE_BYTES + 1)
+            limit = _limit(rel, os.path.getsize(p))
+            with open(p, "rb") as fh:
+                data = fh.read(limit + 1)
         except OSError:
             continue
-        out.append(judge(rel, data[:SAMPLE_BYTES], len(data) <= SAMPLE_BYTES, rm))
+        out.append(judge(rel, data[:limit], len(data) <= limit, rm))
     return out

@@ -49,6 +49,8 @@ EXCLUDED_FROM_EXPORT = {
         "one entry of the catalog: /api/hf/catalog is exported whole and carries every entry",
     "/api/hf/search":
         "a live search of the Hugging Face Hub for the new-workspace flow: an export has no network to ask",
+    "/api/hf/latest":
+        "a live list of the Hub's trajectory datasets for the new-workspace flow: an export has no network to ask",
     "/api/hf/inspect":
         "a live read of one Hub dataset before a download: an export cannot download or load",
     "/api/hf/adapters":
@@ -120,6 +122,8 @@ EXCLUDED_FROM_EXPORT = {
         "a downloadable per-run file behind a save-to-disk button, not a page read",
     "/api/export/{name}/runs/{run_id}.trajectory.jsonl":
         "a downloadable file (jsonl), not a JSON payload",
+    "/api/results/{name}/runs/{run_id}/screens/{file}":
+        "a step screenshot (png/webp), not a JSON payload; the step panel says screenshots are not part of an export",
     # Split as two ADJACENT literals (no `+`, just juxtaposition -- Python concatenates them at
     # compile time) rather than one contiguous string: written whole, this exact substring is what
     # test_no_dead_surface.py's `_call_pattern` matches -- the same mechanism that (correctly)

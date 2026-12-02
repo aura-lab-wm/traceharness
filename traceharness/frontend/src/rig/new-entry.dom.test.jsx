@@ -45,11 +45,12 @@ describe('every New workspace button opens the three doors in place', () => {
     press('[data-el="topbar"] [data-el~="nav-new"]')
     expect(pane()).toEqual(ONE_NEW)
   })
-  it('each shows the three doors with none picked', async () => {
+  it('each shows the four doors, open on Load existing data so the page is never empty', async () => {
     start('workspaces')
     await waitFor(() => expect(document.querySelector('[data-el="workspaces-new"]')).toBeTruthy())
     press('[data-el="workspaces-new"]')
     const doors = await waitFor(() => { const d = document.querySelector('[data-el="new-doors"]'); expect(d).toBeTruthy(); return d })
-    expect([...doors.querySelectorAll('button')].map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false'])
+    expect([...doors.querySelectorAll('button')].map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false'])
+    expect(document.querySelector('[data-el="new-load"]')).toBeTruthy()
   })
 })

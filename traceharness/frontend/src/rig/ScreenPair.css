@@ -1,0 +1,27 @@
+/* ScreenPair.jsx: two runs' screenshots side by side on the Compare page. */
+.rig .rg-sp{display:flex;flex-direction:column;gap:var(--rig-s2);outline:none}
+.rig .rg-sp:focus-visible{box-shadow:0 0 0 2px var(--rig-sel);border-radius:var(--rig-r-xs)}
+.rig .rg-sp-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s2)}
+.rig .rg-sp-row{font:var(--rig-fw-bold) var(--rig-fs-sm)/var(--rig-lead-md) var(--rig-sans);font-variant-numeric:tabular-nums;color:var(--rig-text)}
+.rig .rg-sp-state{font-size:var(--rig-fs-xs);line-height:var(--rig-lead-xs);color:var(--rig-mute)}
+.rig .rg-sp-state.differs{color:var(--rig-amb-t);font-weight:var(--rig-fw-bold)}
+.rig .rg-sp-what{font-size:var(--rig-fs-xs);line-height:var(--rig-lead-xs);color:var(--rig-mute)}
+.rig .rg-sp-strip{display:flex;gap:2px;height:12px}
+.rig .rg-sp-cell{all:unset;box-sizing:border-box;flex:1 1 0;min-width:3px;border-radius:2px;background:var(--rig-panel3);box-shadow:inset 0 0 0 1px var(--rig-line-soft);cursor:pointer}
+.rig .rg-sp-cell.differs{background:color-mix(in srgb,var(--rig-amb) 55%,transparent)}
+.rig .rg-sp-cell.on{box-shadow:inset 0 0 0 2px var(--rig-sel-mark)}
+.rig .rg-sp-cell:focus-visible{outline:2px solid var(--rig-sel);outline-offset:1px}
+.rig .rg-sp-sides{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto;column-gap:var(--rig-s3);align-items:start}
+/* both sides share the head row, so a head that wraps does not push only its own picture down */
+.rig .rg-sp-side{min-width:0;display:grid;grid-row:span 2;grid-template-rows:subgrid;align-content:start}
+.rig .rg-sp-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--rig-s1) var(--rig-s2);min-height:24px;font-size:var(--rig-fs-sm);line-height:var(--rig-lead-md)}
+.rig .rg-sp-tag{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:5px;background:var(--rig-panel3);box-shadow:inset 0 0 0 1px var(--rig-line);font:var(--rig-fw-bold) var(--rig-fs-xs)/1 var(--rig-sans);color:var(--rig-text)}
+.rig .rg-sp-act{min-width:0;color:var(--rig-dim);overflow-wrap:anywhere}
+.rig .rg-sp-act b{color:var(--rig-text)}
+.rig .rg-sp-more{font-size:var(--rig-fs-xs);color:var(--rig-mute)}
+.rig .rg-sp-side .rg-ss{margin-top:0}
+.rig .rg-sp-side .rg-ss-what{margin:6px 0 0}
+@media (max-width:767px){
+  .rig .rg-sp-sides{grid-template-columns:minmax(0,1fr);grid-template-rows:none;row-gap:var(--rig-s3)}
+  .rig .rg-sp-side{display:block;grid-row:auto}
+}

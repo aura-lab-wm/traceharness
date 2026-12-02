@@ -28,11 +28,12 @@ export async function startDownload({ dataset, confirmBytes, replace = false }) 
   return job
 }
 
-export async function startLoad({ dataset, name, limit, adapter }) {
+export async function startLoad({ dataset, name, limit, adapter, columns }) {
   const body = { dataset }
   if (name) body.name = name
   if (limit != null) body.limit = limit
   if (adapter) body.adapter = adapter
+  if (columns && columns.steps) body.columns = columns
   const job = await api('/hf/load', { method: 'POST', body })
   startedHere.add(job.id)
   return job

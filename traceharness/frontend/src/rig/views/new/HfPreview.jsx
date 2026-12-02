@@ -3,13 +3,14 @@
    loses, what this computer lacks, the columns and first rows. Then "Rows to use" and two actions: Download (a
    copy on this computer) and Load into workspace (downloads first when there is no copy, then loads; resumable).
    A finished load moves the flow to step 2. Every value from the Hub is shown as text. */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTabState } from '../../context'
 import { useApi, invalidate, fmt } from '../../data'
 import { Loading, Note, CopyCmd, Icon, Tag, Seg } from '../../ui'
 import { NumberField } from '../../NumberField'
 import { ImportForm } from '../../HuggingFaceSource'
 import { FLOW, bytesText, jobWords, jobPct, licenceWords, loadLimit } from './flow'
+import { inspectPath } from '../../../hf-api'
 import { useHfJobs, startDownload, startLoad, cancelJob, startedHere, handled } from './hfJobs'
 
 const errText = (e) => String((e && e.message) || e || 'unknown error')
@@ -44,19 +45,46 @@ function Override({ d, value, onChange }) {
   )
 }
 
+const ROLES = [['steps', 'Steps or messages', true], ['task', 'Task id'], ['run', 'Run id'], ['outcome', 'Outcome (pass or fail)']]
+
+/** Columns named differently from the row formats: which column holds the steps, the task, the run, the outcome.
+ *  The format is then judged on those columns, and a load or a sample reads them. */
+function ColumnMap({ d, value, onChange, rereading }) {
+  const cols = ((d.rows && d.rows.columns) || []).map((c) => c.name)
+  if (!cols.length) return null
+  const set = (k, v) => { const next = { ...value }; if (v) next[k] = v; else delete next[k]; onChange(next) }
+  const on = Object.entries(value)
+  return (
+    <details className="rg-about rg-new-colmap" data-el="hf-colmap" open={!d.detected || !!value.steps || undefined}>
+      <summary>Columns named differently? Map them</summary>
+      <p className="rg-small rg-dim">Say which column holds what; the format is then read from those columns. Any table of runs works once its steps column is named.</p>
+      <div className="rg-new-colmap-grid">{ROLES.map(([k, label, req]) => (
+        <label key={k} className="rg-fld">{label}{req ? '' : ' (optional)'}
+          <select className="rg-selc" data-el={`hf-col-${k}`} value={value[k] || ''} onChange={(e) => set(k, e.target.value)}>
+            <option value="">{req ? 'choose a column' : 'none'}</option>
+            {cols.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select></label>))}</div>
+      {rereading && <p className="rg-small rg-dim" role="status" data-el="hf-colmap-reading">Reading the table with this map…</p>}
+      {on.length > 0 && <p className="rg-small" data-el="hf-colmap-on">Read with {on.map(([k, v]) => `${k} = ${v}`).join(', ')}. <button type="button" className="rg-tlink" onClick={() => onChange({})}>Clear the map</button></p>}
+    </details>
+  )
+}
+
 /** The row viewer's format, when the files are not one this console reads: the random sample reads those rows. */
 function ViewerRows({ v }) {
   if (!v || !v.sample || !v.sample.readable) return null
   return <p className="rg-small" data-el="hf-viewer">The Hub's row viewer shows them as <b>{v.title}</b> rows, which this console reads: Rows to use › A random sample reads those rows instead of the files.</p>
 }
 
-function ReadAs({ d, override }) {
+function ReadAs({ d, override, colmap }) {
   const det = d.detected
-  if (!det) return <div className="rg-new-warn" role="alert" data-el="hf-refused"><b>TraceHarness cannot read this dataset's files.</b> {d.refused} <ViewerRows v={d.viewer} />{override}</div>
+  if (!det) return <div className="rg-new-warn" role="alert" data-el="hf-refused"><b>TraceHarness cannot read this dataset's files.</b> {d.refused} <ViewerRows v={d.viewer} />{override}{colmap}</div>
   const s = det.sample
   return (
     <div className="rg-new-readas" data-el="hf-detected">
-      <p>TraceHarness reads it as <b>{det.title}</b> <span className="rg-mono rg-small">({det.adapter} · {det.cluster})</span>: {det.kind === 'files' ? `${fmt.plural(det.units || 0, 'file')}, each one run` : 'each row is one run'}.
+      <p>TraceHarness reads it as <b>{det.title}</b> <span className="rg-mono rg-small">({det.adapter} · {det.cluster})</span>: {det.cluster === 'local'
+        ? 'one of the session importers reads the downloaded files, each session one run (how many shows after the load; Rows to use does not cut it)'
+        : det.kind === 'files' ? `${fmt.plural(det.units || 0, 'file')}, each one run` : 'each row is one run'}.
         {s && s.readable && <> The first row reads as {fmt.plural(s.steps || 0, 'step')} with {fmt.plural(s.tool_calls || 0, 'tool call')}{s.model ? `, model ${s.model}` : ''}; its outcome is {s.outcome_known ? 'recorded' : 'unknown'}.</>}
         {s && !s.readable && <> The first row could not be read: {s.reason}.</>}</p>
       {det.sampled && <p className="rg-small rg-dim" data-el="hf-sampled">Judged from the files themselves: {det.sampled.read} of the {fmt.plural(det.sampled.of, 'file')} sampled read this way{det.sampled.read < det.sampled.of ? '; a file that does not is skipped, with its reason, when loading' : ''}.</p>}
@@ -65,6 +93,7 @@ function ReadAs({ d, override }) {
         {s && s.unknown_fields && s.unknown_fields.length > 0 && <p className="rg-small">Unknown in each run, never shown as 0: <span className="rg-mono">{s.unknown_fields.join(', ')}</span>.</p>}
       </details>}
       {override}
+      {colmap}
     </div>
   )
 }
@@ -116,7 +145,8 @@ function Job({ job, what, onCancel, children }) {
 }
 
 export function HfPreview({ id, catalogEntry, onLoaded }) {
-  const p = useApi(`/hf/inspect?dataset=${encodeURIComponent(id)}`)
+  const [columns, setColumns] = useTabState(FLOW, `hf.columns:${id}`, {})
+  const p = useApi(inspectPath(id, columns))
   const jobs = useHfJobs(id)
   const [rows, setRows] = useTabState(FLOW, 'hf.rows', 'all')
   // the first-N count of a load; the random sample's own count is the import form's hf.n
@@ -128,13 +158,17 @@ export function HfPreview({ id, catalogEntry, onLoaded }) {
   // one Hub read at a time on the server: a busy answer is asked again shortly
   const busy = p.error && p.error.status === 429
   useEffect(() => { if (!busy) return undefined; const t = setTimeout(p.reload, 1500); return () => clearTimeout(t) }, [busy]) // eslint-disable-line react-hooks/exhaustive-deps
-  const d = p.data
+  // a new column map reads the preview again: the last answer stays on screen meanwhile, so the map stays usable
+  const last = useRef(null)
+  if (p.data) last.current = p.data
+  const d = p.data || (last.current && last.current.dataset === id ? last.current : null)
+  const rereading = !p.data && !!d
   const dl = jobs.download, ld = jobs.load
   const limit = loadLimit(rows, n)
   const name = folder.trim() || (d && d.default_name) || ''
   const load = async () => {
     setMsg('')
-    try { await startLoad({ dataset: id, name, limit, adapter }); jobs.reload() } catch (e) { setMsg(errText(e)) }
+    try { await startLoad({ dataset: id, name, limit, adapter, columns }); jobs.reload() } catch (e) { setMsg(errText(e)) }
   }
   // the side list's copies on this computer (the preview itself counts a finished download as a copy)
   useEffect(() => { if (dl && dl.status === 'done') invalidate('/hf/downloads') }, [dl && dl.id, dl && dl.status]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -179,7 +213,7 @@ export function HfPreview({ id, catalogEntry, onLoaded }) {
         <a href={d.url} target="_blank" rel="noopener noreferrer" className="rg-tlink" data-el="hf-open-hub">Open on Hugging Face <Icon name="ext" size={12} /></a>
       </div>
       <Facts d={d} />
-      <ReadAs d={d} override={<Override d={d} value={adapter} onChange={setAdapter} />} />
+      <ReadAs d={d} override={<Override d={d} value={adapter} onChange={setAdapter} />} colmap={<ColumnMap d={d} value={columns} onChange={setColumns} rereading={rereading} />} />
       <Needs d={d} />
       <FirstRows d={d} />
       <div className="rg-new-act" data-el="hf-actions">
@@ -194,7 +228,7 @@ export function HfPreview({ id, catalogEntry, onLoaded }) {
         {rows === 'sample'
           ? <div className="rg-new-sampler"><ImportForm spec={FLOW} dataset={id} defaults={catalogEntry && catalogEntry.hf_adapter ? catalogEntry.hf_import : null}
             download={downloadCol} blocked={!(d.rows && d.rows.available) ? 'The Hub shows no rows of this dataset to sample' : running ? 'A download or load of it is running' : ''}
-            onUse={(dir, facts) => onLoaded({ results_dir: dir, dataset: id, ...facts })} /></div>
+            columns={columns} onUse={(dir, facts) => onLoaded({ results_dir: dir, dataset: id, ...facts })} /></div>
           : <>
             {downloadCol}
             <div className="rg-new-actcol">

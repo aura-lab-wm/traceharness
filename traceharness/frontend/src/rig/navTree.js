@@ -186,10 +186,11 @@ export function navModel({ kind, args = [], dir, condition, expanded = {}, waiti
 /** The ways into a new workspace, under the top bar's New workspace ▾ (the doors and the tabs they hold). */
 export const NEW_MENU = [
   { label: 'Load existing data', spec: makeSpec('new', 'load'), el: 'nav-new-load' },
-  { label: 'Import from Hugging Face', spec: makeSpec('new', 'import'), el: 'nav-new-import' },
-  { label: 'Import a file or folder', spec: makeSpec('new', 'import', 'file'), el: 'nav-new-file' },
-  { label: 'Which benchmark?', spec: makeSpec('new', 'import', 'benchmark'), el: 'nav-new-benchmark' },
+  { label: 'Import files', spec: makeSpec('new', 'files'), el: 'nav-new-file' },
+  { label: 'Hugging Face', spec: makeSpec('new', 'hf'), el: 'nav-new-import' },
+  { label: 'Which benchmark?', spec: makeSpec('new', 'hf', 'benchmark'), el: 'nav-new-benchmark' },
   { label: 'Record a new session', spec: makeSpec('new', 'record'), el: 'nav-new-record' },
+  { label: 'Run a model', spec: makeSpec('new', 'record', 'run'), el: 'nav-new-run' },
   { label: 'Datasets on the Map', spec: 'canvas', el: 'nav-new-map' },
 ]
 /** Where every New workspace button opens (the top bar, the + on the tab row, My Workspaces): the three doors. */
@@ -246,10 +247,11 @@ export const NAV_ALIASES = [
   { old: 'Compare one prompt across the six TraceHarness shells', now: 'One prompt, six shells', spec: 'shallowApply', why: 'preview one prompt in each of the six fixed harnesses' },
   { old: 'Add data', now: 'New workspace', spec: 'new', why: 'bring runs in: load data on this computer, import a dataset or record a session' },
   { old: 'Sources & capture', now: 'New workspace', spec: 'new', why: '0.6.0\'s page, as the handout and guide name it: import files, a public sample, session capture, results on disk' },
-  { old: 'Import files', now: 'New workspace › Import a dataset', spec: makeSpec('new', 'import', 'file'), why: 'session files from another agent harness' },
-  { old: 'Public sample', now: 'New workspace › Import a dataset', spec: makeSpec('new', 'import'), why: 'the Hugging Face catalog and the SWE-agent sample' },
-  { old: 'Download a public sample', now: 'New workspace › Import a dataset', spec: makeSpec('new', 'import'), why: 'the handout\'s Sources & capture → Download a public sample: the Hugging Face catalog and the SWE-agent sample' },
-  { old: 'Which benchmark?', now: 'New workspace › Import a dataset', spec: makeSpec('new', 'import'), why: 'picking a public benchmark from the same catalog' },
+  { old: 'Import files', now: 'New workspace › Import files', spec: makeSpec('new', 'files'), why: 'session files from another agent harness' },
+  { old: 'Public sample', now: 'New workspace › Hugging Face', spec: makeSpec('new', 'hf'), why: 'the Hub\'s trajectory datasets, the catalog and the SWE-agent sample' },
+  { old: 'Download a public sample', now: 'New workspace › Hugging Face', spec: makeSpec('new', 'hf'), why: 'the handout\'s Sources & capture → Download a public sample: the Hub\'s trajectory datasets, the catalog and the SWE-agent sample' },
+  { old: 'Which benchmark?', now: 'New workspace › Hugging Face', spec: makeSpec('new', 'hf', 'benchmark'), why: 'picking a public benchmark from the same catalog' },
+  { old: 'Import a dataset', now: 'New workspace › Hugging Face, or Import files', spec: makeSpec('new', 'hf'), why: 'the import door became two: Hugging Face, and Import files for session files on this computer' },
   { old: 'Results on disk', now: 'New workspace › Load existing data', spec: makeSpec('new', 'load'), why: 'the datasets already on this computer' },
   { old: 'Load trajectories', now: 'New workspace', spec: 'new', why: '0.6.0\'s button on Datasets, which opened Sources & capture' },
   { old: LABELS.capture_local, now: 'New workspace › Record a new session', spec: makeSpec('new', 'record', 'manage'), why: 'your own coding-agent sessions on this computer: the watcher, the captured sessions' },
@@ -265,7 +267,7 @@ export const NAV_ALIASES = [
  *  use them. The Map (0.6.0's Canvas) has no page header: it says so in its toolbar. */
 const ALSO_CALLED = { field: ['Trajectories'], tasks: ['Trajectories'], sources: ['Sources & capture'], capture: ['Sources & capture'] }
 /** The doors of New workspace, by the names of the pages they took in. */
-const NEW_DOORS = { import: ['Import files', 'Public sample', 'Which benchmark?'], record: [LABELS.capture_local, 'Sources & capture'], load: ['Results on disk', 'Datasets'] }
+const NEW_DOORS = { files: ['Import files', 'Import a dataset'], hf: ['Public sample', 'Which benchmark?', 'Import a dataset'], record: [LABELS.capture_local, 'Sources & capture'], load: ['Results on disk', 'Datasets'] }
 export function alsoCalled(kind, args = []) {
   if (kind === 'an' && GRID_VIEWS.includes(anView(args))) return ['Family matrix', 'Comparison', 'Experiment']
   if (kind === 'new') return NEW_DOORS[args[0]] || ['Add data', 'Sources & capture']

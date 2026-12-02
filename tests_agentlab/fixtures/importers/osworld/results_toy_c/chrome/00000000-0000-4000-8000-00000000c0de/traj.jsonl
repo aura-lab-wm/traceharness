@@ -1,0 +1,2 @@
+{"step_num": 1, "action_timestamp": "20260103@090000000000", "action": "pyautogui.click(10, 20)", "response": "click settings", "reward": 0, "done": false, "info": {}, "screenshot_file": "step_1_20260103@090000000000.png"}
+{"step_num": 2, "action_timestamp": "20260103@090002000000", "action": "FAIL", "response": "cannot find it", "reward": 0, "done": false, "info": {}, "screenshot_file": "step_2_20260103@090002000000.png"}

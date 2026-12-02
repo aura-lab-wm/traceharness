@@ -62,7 +62,7 @@ export function sampleFacts(r) {
 /** The random sample. In the new-workspace flow (`download` is that flow's Download button) its action is the same
  *  pair as every other choice of rows: Download, and Load into workspace, which reads the sample and then hands its
  *  folder to `onUse` at once; `blocked` says why it cannot. Elsewhere it is "Import a sample" behind a confirm. */
-export function ImportForm({ spec, dataset, defaults, onUse, download, blocked }) {
+export function ImportForm({ spec, dataset, defaults, onUse, download, blocked, columns }) {
   const [n, setN] = useTabState(spec, 'hf.n', DEFAULT_ROWS)
   const [seed, setSeed] = useTabState(spec, 'hf.seed', 0)
   const [name, setName] = useTabState(spec, 'hf.name', '')
@@ -88,7 +88,7 @@ export function ImportForm({ spec, dataset, defaults, onUse, download, blocked }
   const go = async () => {
     setMsg('')
     try {
-      const r = await hfImport({ dataset, config: defaults && defaults.config, split: defaults && defaults.split, n, seed, name: name || (pair ? base : undefined) })
+      const r = await hfImport({ dataset, config: defaults && defaults.config, split: defaults && defaults.split, n, seed, name: name || (pair ? base : undefined), columns })
       started.current = { dirs: [target, r && r.results_dir], before: JSON.stringify(s.result || null) }
       setPollOn(true); st.reload()
     } catch (e) { setMsg(errText(e)) }

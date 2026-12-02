@@ -133,7 +133,10 @@ describe('the dataset list keeps its sort and kind in the address', () => {
     expect(names(container)).toHaveLength(3)
   })
   it('the other doors of New workspace keep no list state in their address', () => {
-    renderRig('#/rig/new:import:file', { data: data() })
-    expect(location.hash).toBe('#/rig/new:import:file')
+    renderRig('#/rig/new:files', { data: data() })
+    expect(location.hash).toBe('#/rig/new:files')
+    resetRig()
+    renderRig('#/rig/new:hf:benchmark', { data: data() })
+    expect(location.hash).toBe('#/rig/new:hf:benchmark')
   })
 })

@@ -1,25 +1,29 @@
-/* Rig · views/new/ImportDoor.jsx — "Import a dataset", three tabs:
-     Hugging Face   search the Hub (GET /api/hf/search) or type owner/name; Suggested (the catalog's recorded-run
-                    datasets, what Public sample listed), copies already on this computer and the ready SWE-agent
-                    sample; the preview and its Download / Load into workspace (HfPreview)
-     A file or folder   the import of session files from another agent harness, with adapter detection
-     Which benchmark?   the benchmark recommender (what Which benchmark? showed); a pick's Preview opens it on the
-                    Hugging Face tab. It asks the server only while its tab is open.
-   A finished import goes to step 2 with its dataset. A read-only export lists the catalog and says why it cannot import. */
+/* Rig · views/new/HfDoor.jsx — the Hugging Face door, two tabs:
+     The Hub            Latest on the Hub (every trajectory dataset the Hub lists, newest first: HfLatest), a name
+                        or words to narrow it, the whole Hub's matches for those words (GET /api/hf/search), copies
+                        already on this computer, Suggested (the catalog's recorded-run datasets) and the ready
+                        SWE-agent sample; the preview and its Download / Load into workspace (HfPreview). Before a
+                        pick, the datasets here that came from Hugging Face (HfHere), or the first suggested one
+     Which benchmark?   the benchmark recommender; a pick's Preview opens it on The Hub. It asks the server only
+                        while its tab is open.
+   A finished load goes to step 2 with its dataset. A read-only export lists the catalog and says why it cannot import.
+   Session files on this computer are the Import files door (FilesDoor). */
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTabState } from '../../context'
 import { useApi, useDatasets, fmt } from '../../data'
 import { can } from '../../../environment'
-import { Tabs, Loading, Tag, About, SearchBox, Icon } from '../../ui'
+import { Tabs, Loading, Tag, About, SearchBox } from '../../ui'
 import { Unavailable } from '../../unavailable'
 import { isDatasetId, trajectoryDatasets, licenseText } from '../../../hf-api'
-import { ImportTrace, SweAgentImport } from '../workspace'
+import { SweAgentImport } from '../workspace'
 import { RecommendBody } from '../recommend'
 import { BrandName } from '../../brand/BrandMark'
-import { FLOW, bytesText } from './flow'
+import { FLOW, bytesText, fromHub } from './flow'
 import { HfPreview } from './HfPreview'
+import { HfLatest } from './HfLatest'
+import { HfHere } from './HfHere'
 
-const TABS = [['hf', <BrandName key="hf" kind="source" name="Hugging Face" />], ['file', 'A file or folder'], ['benchmark', 'Which benchmark?']]
+const TABS = [['hub', <BrandName key="hf" kind="source" name="Hugging Face">The Hub</BrandName>], ['benchmark', 'Which benchmark?']]
 const errText = (e) => String((e && e.message) || e || 'unknown error')
 
 function useDebounced(value, ms) {
@@ -29,7 +33,7 @@ function useDebounced(value, ms) {
 }
 
 /** One dataset of a list; without onPick (a read-only export) it is shown, not offered. */
-function Pick({ id, on, onPick, children, disabled, why, el = 'hf-pick' }) {
+export function Pick({ id, on, onPick, children, disabled, why, el = 'hf-pick' }) {
   const body = <><span className="rg-mono rg-new-pick-id"><BrandName kind="dataset" name={id} /></span>{children}</>
   if (!onPick) return <li className="rg-new-pick" data-el={el} data-id={id}>{body}</li>
   return (
@@ -44,7 +48,7 @@ function SearchResults({ q, pick, onPick }) {
   const busy = r.error && r.error.status === 429
   return (
     <section className="rg-new-sidesec" aria-label={`Results for ${q}`} data-el="hf-results">
-      <h5>Results for “{q}”</h5>
+      <h5>The whole Hub for “{q}”</h5>
       {r.error && !busy ? <p className="rg-small rg-new-warn">{errText(r.error)} <button type="button" className="rg-tlink" onClick={r.reload}>Search again</button></p>
         : !r.data ? <Loading label="Searching the Hub…" />
           : !r.data.datasets.length ? <p className="rg-small rg-dim">No public dataset matches.</p>
@@ -105,10 +109,16 @@ function HuggingFace({ onUse, datasets }) {
   const [pick, setPick] = useTabState(FLOW, 'hf.pick', '')
   const [, setLoaded] = useTabState(FLOW, 'loaded', null)
   const catalog = useApi('/hf/catalog')
+  const sources = useApi('/import/sources')
   const typed = q.trim()
   const asId = isDatasetId(typed)
   const search = useDebounced(asId ? '' : typed, 400)
-  const entry = trajectoryDatasets(catalog.data).find((d) => d.id === pick) || null
+  const here = fromHub(datasets, sources.data && sources.data.sources)
+  const ready = !!datasets && !!(sources.data || sources.error) && !!(catalog.data || catalog.error)
+  // nothing here came from the Hub: show the first suggested dataset rather than an empty pane
+  const first = trajectoryDatasets(catalog.data).find((d) => !d.gated)
+  const shown = pick || (ready && !here.length && first ? first.id : '')
+  const entry = trajectoryDatasets(catalog.data).find((d) => d.id === shown) || null
   const main = useRef(null)
   // on a phone the preview sits under the whole list: bring it up when a dataset is picked
   const onPick = (id) => {
@@ -124,19 +134,22 @@ function HuggingFace({ onUse, datasets }) {
           <SearchBox value={q} onChange={setQ} placeholder="owner/name, or search words" el="hf-search" onEnter={asId ? () => onPick(typed) : undefined} />
         </div>
         {asId && <p><button type="button" className="rg-btn rg-new-wrapb" data-el="hf-preview-typed" onClick={() => onPick(typed)}>Preview {typed}</button></p>}
-        {!asId && !typed && <p className="rg-small rg-dim">Type owner/name, or words to search the Hub. Nothing is saved until you choose Download or Load.</p>}
-        <SearchResults q={search} pick={pick} onPick={onPick} />
-        <OnThisComputer pick={pick} onPick={onPick} />
-        <Suggested pick={pick} onPick={onPick} catalog={catalog} />
+        {!asId && !typed && <p className="rg-small rg-dim">Pick one below, type owner/name, or words to narrow the list. Nothing is saved until you choose Download or Load.</p>}
+        <HfLatest q={search} pick={shown} onPick={onPick} Pick={Pick} />
+        <SearchResults q={search} pick={shown} onPick={onPick} />
+        <OnThisComputer pick={shown} onPick={onPick} />
+        <Suggested pick={shown} onPick={onPick} catalog={catalog} />
         <Formats />
       </div>
-      <div className="rg-new-main" ref={main}>
-        {pick ? <HfPreview key={pick} id={pick} catalogEntry={entry} onLoaded={onLoaded} />
-          : <div className="rg-new-none" data-el="hf-pick-one"><Icon name="down" size={22} /><p>Pick a dataset on the left to see its rows, licence, size and format before anything is saved.</p></div>}
+      <div className="rg-new-main" ref={main} data-el="hf-main">
+        {shown ? <>
+          {!pick && <p className="rg-small rg-dim" data-el="hf-first-shown">No dataset on this computer came from Hugging Face yet, so this is the first suggested one. Pick another in the list.</p>}
+          <HfPreview key={shown} id={shown} catalogEntry={entry} onLoaded={onLoaded} />
+        </> : ready ? <HfHere here={here} onUse={onUse} /> : <Loading label="Reading the datasets on this computer…" />}
       </div>
       <div className="rg-new-more2">
         <About summary="A ready sample: public SWE-agent runs" el="hf-swe-sample">
-          <SweAgentImport spec={FLOW} datasets={datasets} onUse={onUse} />
+          <SweAgentImport spec={FLOW} datasets={datasets || []} onUse={onUse} />
         </About>
       </div>
     </div>
@@ -168,22 +181,20 @@ function Benchmark({ onPreview }) {
   )
 }
 
-export function ImportDoor({ tab, onTab, onUse }) {
+export function HfDoor({ tab, onTab, onUse }) {
   const ds = useDatasets()
   const idBase = useId()
-  const all = ds.data || []
   const [, setQ] = useTabState(FLOW, 'hf.q', '')
   const [, setPick] = useTabState(FLOW, 'hf.pick', '')
-  const preview = (id) => { setPick(id); setQ(id); onTab('hf') }
+  const preview = (id) => { setPick(id); setQ(id); onTab('hub') }
   return (
-    <section className="rg-new-importd" aria-labelledby="rg-new-import-h">
-      <div className="rg-new-head"><h3 className="sr-only" id="rg-new-import-h">Import a dataset</h3>
+    <section className="rg-new-importd" aria-labelledby="rg-new-hf-h">
+      <div className="rg-new-head"><h3 className="sr-only" id="rg-new-hf-h">Hugging Face</h3>
         <p className="rg-small rg-dim">Imported data is badged Imported, with its source and licence written beside it.</p></div>
-      <Tabs tabs={TABS} value={tab} onChange={onTab} label="Import from" idBase={idBase} el="new-import-tabs" />
-      <div role="tabpanel" aria-labelledby={`${idBase}-${tab}`} className="rg-new-tabp" data-el={`new-import-${tab}`}>
+      <Tabs tabs={TABS} value={tab} onChange={onTab} label="Hugging Face" idBase={idBase} el="new-hf-tabs" />
+      <div role="tabpanel" aria-labelledby={`${idBase}-${tab}`} className="rg-new-tabp" data-el={tab === 'benchmark' ? 'new-import-benchmark' : 'new-import-hf'}>
         {tab === 'benchmark' ? <Benchmark onPreview={preview} />
-          : tab === 'file' ? (can('data.import') ? <ImportTrace spec={FLOW} datasets={all} onUse={onUse} /> : <Unavailable capability="data.import" what="Importing" />)
-            : can('data.import') ? <HuggingFace onUse={onUse} datasets={all} /> : <HuggingFaceReadOnly />}
+          : can('data.import') ? <HuggingFace onUse={onUse} datasets={ds.data} /> : <HuggingFaceReadOnly />}
       </div>
     </section>
   )

@@ -1,6 +1,6 @@
 /* Rig · redirects.js — retired addresses and the page that holds each now. PURE.
 
-   The Add data pages became the doors of New workspace (load, import, record) and Run setup became part of
+   The Add data pages became the doors of New workspace (load, files, Hugging Face, record) and Run setup became part of
    Harnesses › Experiments. A link, a bookmark or a reload that names one of them is rewritten once, in place,
    to its new home; every other address opens as it always did (the merged Model × harness page answers to
    an:<dir>:family, :delta and :fit, so those keep their own addresses).
@@ -11,10 +11,13 @@ import { harnessSpec } from './harnessViews'
 
 /** Old address → new address, said once for the map in the docs and the test that walks it. */
 export const MOVED = Object.freeze([
-  ['sources', 'new:import:file', 'Add data › Import files is the file tab of the import door'],
-  ['sources:import', 'new:import:file', 'the same page, by its older spelling'],
-  ['sources:sample', 'new:import', 'Public sample (the Hugging Face catalog) is the import door'],
-  ['recommend', 'new:import:benchmark', 'Which benchmark? is a tab of the import door, over the same catalog'],
+  ['sources', 'new:files', 'Add data › Import files is the Import files door'],
+  ['sources:import', 'new:files', 'the same page, by its older spelling'],
+  ['sources:sample', 'new:hf', 'Public sample (the Hugging Face catalog) is the Hugging Face door'],
+  ['recommend', 'new:hf:benchmark', 'Which benchmark? is a tab of the Hugging Face door, over the same catalog'],
+  ['new:import', 'new:hf', 'the import door\'s Hugging Face tab became the Hugging Face door'],
+  ['new:import:file', 'new:files', 'its file tab became the Import files door'],
+  ['new:import:benchmark', 'new:hf:benchmark', 'its Which benchmark? tab moved with the Hugging Face catalog'],
   ['capture', 'new:record:manage', 'the whole Session capture page, under the record door'],
   ['sources:capture', 'new:record:manage', 'the same page, by its older spelling'],
   ['sources:disk', 'new:load', 'Results on disk listed the datasets already here: the load door'],
@@ -29,16 +32,21 @@ function doorOf(kind, args) {
   if (kind === 'sources') {
     if (args[0] === 'disk') return ['load', makeSpec('new', 'load')]
     if (args[0] === 'capture') return ['record', makeSpec('new', 'record', 'manage')]
-    if (args[0] === 'sample') return ['import', makeSpec('new', 'import')]
-    return ['import', makeSpec('new', 'import', 'file')]
+    if (args[0] === 'sample') return ['hf', makeSpec('new', 'hf')]
+    return ['files', makeSpec('new', 'files')]
   }
   if (kind === 'capture') return ['record', makeSpec('new', 'record', 'manage')]
-  if (kind === 'recommend') return ['import', makeSpec('new', 'import', 'benchmark')]
+  if (kind === 'recommend') return ['hf', makeSpec('new', 'hf', 'benchmark')]
+  // the import door held Hugging Face (its first tab), files and Which benchmark? before each got its place
+  if (kind === 'new' && args[0] === 'import') {
+    if (args[1] === 'file') return ['files', makeSpec('new', 'files')]
+    return ['hf', args[1] === 'benchmark' ? makeSpec('new', 'hf', 'benchmark') : makeSpec('new', 'hf')]
+  }
   return null
 }
-const ALL_DOORS = ['load', 'import', 'record']
+const ALL_DOORS = ['load', 'files', 'hf', 'record']
 /** The doors a New workspace view draws: the ones it names (`doors`), none for the stand-in page of
- *  views/workspaces.jsx, else all three. */
+ *  views/workspaces.jsx, else all four. */
 export function doorsOf(view) {
   if (!view) return []
   if (Array.isArray(view.doors)) return view.doors

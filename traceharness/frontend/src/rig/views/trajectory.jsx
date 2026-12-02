@@ -38,6 +38,7 @@ import { isSweRun, oracleLabel, ownTestVisible, tokenCoverage, visibleWord } fro
 import { findings as checkpoints } from '../../directions/investigationFacts'
 import { compareLedgers } from '../lib/align'
 import { msText, stepsTimed, usdSig } from './console'
+import { ScreenPair, hasScreens } from '../ScreenPair'
 import { isCallIndexed, isTestRun, ledgerSteps, modelCallsOf, resolveStepArg, stepArg, stepOfSeq } from './steps'
 import { RunDoc } from '../RunPage'
 import { DemoBanner } from '../DemoBanner'
@@ -217,6 +218,14 @@ export function failureStory(run, detail, oracle, meta) {
   if (!spans.length) {
     t = meta && meta.meaning ? meta.meaning : `Failed under the ${oracle} oracle.`
     t += ' The ledger for this run is not available, so the finding comes from the run index only.'
+    return { mode, text: t, refs }
+  }
+  // a computer-use run (its calls carry step screenshots) makes no patch: its benchmark checks the machine's final
+  // state, so the patch-based failure modes would explain it wrongly
+  const computerUse = spans.some((x) => x && x.span === 'execute_tool' && x.screen && typeof x.screen === 'object')
+  if (computerUse && ['no_patch', 'cutoff_no_patch', 'step_limit_no_patch', 'wrong_patch'].includes(mode)) {
+    t = `The benchmark's checker scored this computer-use run as failed after ${plural(nCalls, 'step')} (it ended ${exit}). Such a run makes no patch: the checker looks at the state of the machine at the end, so the screenshots of the last steps are where to look.`
+    ref(last, `step ${chats.length}`); ref(end, `exit ${exit}`); ref(grade, 'grade')
     return { mode, text: t, refs }
   }
   if (mode === 'cutoff_no_patch' && last && isCutoff(last)) {
@@ -1296,7 +1305,7 @@ function CmpDoc({ spec, args }) {
   const { oracle, replaceTab, toast } = useRig()
   const a = useRunBundle(args[0] || null)
   const b = useRunBundle(args[1] || null)
-  const [view, setView] = useTabState(spec, 'cmpview', 'steps')
+  const [chosen, setView] = useTabState(spec, 'cmpview', null)
   if (!args[0] || !args[1]) return <PairPicker />
   if (a.f.error || b.f.error) return <ErrorState error={a.f.error || b.f.error} onRetry={a.f.reload} what="The run lookup" />
   if (a.f.loading || b.f.loading) return <Loading label="Looking up both runs…" />
@@ -1328,7 +1337,10 @@ function CmpDoc({ spec, args }) {
   }
   const cand = cls === 'other' ? [] : candidatesFor(A, a.runs, cls)
   const nx = cand.length ? cand[(cand.findIndex((r) => r.id === B.id) + 1) % cand.length] : null
-  let div = null
+  // a computer-use pair (both ledgers carry step screenshots) opens on its screens side by side and has no patch
+  const shotPair = !!(la && lb && hasScreens(la) && hasScreens(lb))
+  const view = shotPair ? (chosen === 'steps' ? 'steps' : 'screens') : chosen === 'screens' || !chosen ? 'steps' : chosen
+  let div = null, pair = null
   if (la && lb) {
     const c = compareLedgers(la, lb)
     const first = c.firstRow
@@ -1337,6 +1349,7 @@ function CmpDoc({ spec, args }) {
     const noA = replyNumbers(la), noB = replyNumbers(lb)
     const stepNo = (x, nos) => (x && x.seq != null && nos.has(x.seq) ? nos.get(x.seq) : x ? x.step + 1 : null)
     const forkNo = c.fork != null ? (stepNo(c.sa[c.fork], noA) ?? stepNo(c.sb[c.fork], noB) ?? c.fork + 1) : null
+    if (shotPair) pair = <ScreenPair A={A} B={B} la={la} lb={lb} cmp={c} stepNo={(x, side) => stepNo(x, side === 'a' ? noA : noB)} />
     const rows = c.rows.map((r, i) => {
       const st = ROW_STATE[r.state]
       const cell = (x, run, nos, gone) => (x ? <Go spec={makeSpec('span', run.id, x.seq ?? 0)} className="rg-tlink rg-traj-cell">step {stepNo(x, nos)} · {stepLabel(x)}</Go> : <span className="rg-mute">{gone}</span>)
@@ -1372,7 +1385,7 @@ function CmpDoc({ spec, args }) {
     <div className="rg-dpad rg-traj-doc rg-traj-stack">
       <div className="rg-traj-stack-s">
       <PageHeader el="cmp-heading" title={pairNames(A, B, a.runs).join(' ↔ ')}
-        subtitle="The first step where two runs differ, and both patches."
+        subtitle={shotPair ? 'The first step where two runs differ, and both runs\' screens side by side.' : 'The first step where two runs differ, and both patches.'}
         context={<span className="rg-traj-runline" data-el="run-line"><span>Runs <span className="rg-mono v" data-el="cmp-ids" data-hint={`${A.id} ↔ ${B.id}`}>{pairNames(A, B, a.runs).map((n) => n.split(' · ')[0]).join(' ↔ ')}</span></span><span>Dataset <span className="rg-mono v">{A.ds}</span></span><span>Task <span className="rg-mono v">{A.task}</span></span><span>Model <span className="rg-mono v"><EntityName kind="model" id={A.model} name={short(A.model)} />{B.model !== A.model && <> / <EntityName kind="model" id={B.model} name={short(B.model)} /></>}</span></span><span>Harness <span className="rg-mono v"><EntityName kind="harness" name={A.harness} />{B.harness !== A.harness && <> / <EntityName kind="harness" name={B.harness} /></>}</span></span><span>Oracle <OracleButton el="run-oracle" /></span></span>} />
       <div className="rg-cluster rg-traj-pairrow" data-el="pair-class"><span className="rg-lbl">pair class</span>
         <InfoTip label="What the pair classes mean" el="pair-class-info">
@@ -1401,12 +1414,14 @@ function CmpDoc({ spec, args }) {
       </div>
       <div className="rg-traj-heads" data-el="pair-headers"><CmpHead r={A} spans={la} tag="A" oracle={oracle} runs={a.runs} /><CmpHead r={B} spans={lb} tag="B" oracle={oracle} runs={b.runs} /></div>
       <section className="rg-traj-evsec" aria-label="Comparison">
-        <Tabs label="Comparison" el="cmp-tabs" idBase={`cmp-${A.id}`} value={view} onChange={setView} tabs={[['steps', 'Aligned steps'], ['patch', 'Patch diff']]} />
+        <Tabs label="Comparison" el="cmp-tabs" idBase={`cmp-${A.id}`} value={view} onChange={setView}
+          tabs={shotPair ? [['screens', 'Screens side by side'], ['steps', 'Aligned steps']] : [['steps', 'Aligned steps'], ['patch', 'Patch diff']]} />
         <div className="rg-traj-body" role="tabpanel" aria-labelledby={`cmp-${A.id}-${view}`}>
           {a.det.error || b.det.error ? (IS_STATIC
             ? <LedgerError det={unread.det} run={unread.run} what="A ledger" title={notInExportText(unread.run.ds).replace('This run', `Run ${sfx(unread.run.id)}`)} />
             : <ErrorState error={a.det.error || b.det.error} what="A ledger" onRetry={() => { a.det.reload(); b.det.reload() }} />)
             : !a.det.data || !b.det.data ? <Loading label="Reading both ledgers…" />
+              : view === 'screens' && pair ? pair
               : view === 'patch' ? <PatchPair A={A} B={B} a={a.det.data} b={b.det.data} />
                 : <div data-el="divergence">{div || <NoLedger run={la ? B : A} what="aligned step table" runs={a.runs} actions={[
                   (la || lb) && { label: `Open run ${sfx((la ? A : B).id)}, which has a ledger`, spec: makeSpec('run', (la ? A : B).id), primary: true },

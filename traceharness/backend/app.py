@@ -317,6 +317,29 @@ def runs(name: str, harness: Optional[str] = None, task: Optional[str] = None, m
     return JSONResponse(page, headers={"X-Total-Count": str(total)})
 
 
+@app.get("/api/results/{name}/runs/{run_id}/screens/{file}")
+def run_screen(name: str, run_id: str, file: str):
+    """One step image of a computer-use run, from <run>/screens/ (written by the importers)."""
+    from traceharness.backend.importers.screens import NAME_RE, SCREEN_DIR, image_size
+    d = _dir(name)
+    _safe_name(run_id, "run_id")
+    if not NAME_RE.match(file or ""):
+        raise HTTPException(404)
+    try:
+        # confined to this run's screens/ folder itself, so a link in it cannot reach the ledger or another run
+        folder = resolve_under(d, run_id, SCREEN_DIR)
+        if os.path.islink(os.path.join(d, run_id, SCREEN_DIR)):
+            raise ValueError("screens folder is a link")
+        p = resolve_under(folder, file)
+    except ValueError:
+        raise HTTPException(404) from None
+    if not os.path.isfile(p) or not image_size(p):
+        raise HTTPException(404)
+    kind = {".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
+    return FileResponse(p, media_type=kind.get(os.path.splitext(p)[1].lower(), "application/octet-stream"),
+                        headers={"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"})
+
+
 @app.get("/api/results/{name}/runs/{run_id}")
 def run_detail(name: str, run_id: str):
     d = _dir(name)

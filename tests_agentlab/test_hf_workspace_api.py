@@ -209,7 +209,17 @@ class Jobs(Case):
 
     def test_the_adapters_route_lists_every_cluster(self):
         got = self.client.get("/api/hf/adapters").json()["adapters"]
-        self.assertEqual(sorted(a["cluster"] for a in got), ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"])
+        self.assertEqual(sorted(a["cluster"] for a in got if a["cluster"] != "local"),
+                         ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"])
+
+    def test_the_adapters_route_lists_every_local_importer(self):
+        from traceharness.backend import importers
+        got = [a for a in self.client.get("/api/hf/adapters").json()["adapters"] if a["cluster"] == "local"]
+        self.assertEqual([a["adapter"] for a in got], ["local:" + m.NAME for m in importers.SOURCES])
+        osw = next(a for a in got if a["adapter"] == "local:osworld")
+        self.assertEqual((osw["kind"], osw["title"]), ("files", importers.osworld.DESCRIPTION))
+        self.assertEqual(len(osw["lost"]), 1)
+        self.assertIn("input_tokens", osw["lost"][0])
 
 
 if __name__ == "__main__":

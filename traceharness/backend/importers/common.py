@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import re
 from dataclasses import dataclass, field, asdict
 from typing import Any, Callable, Iterable, Optional
@@ -144,6 +145,7 @@ class Session:
     wall_seconds: Optional[float] = None       # the run's wall time when the source measured it
     usage_totals: Optional[dict] = None        # run totals {input_tokens, output_tokens, cache_*} when no per-call usage exists
     cost_usd: Optional[float] = None           # the run's cost when the source recorded one
+    media: dict = field(default_factory=dict)  # screenshots to copy into the run's screens/ folder: name -> source path
 
 
 # ------------------------------------------------------------------ facts a source may not record
@@ -888,6 +890,7 @@ def convert(sess: Session, out_root: str, task_id: str, harness: dict, model_ove
                 "status": status, "duration_ms": _gap_ms(prev_ts.get(id(res_ev)), res_ev.ts) if res_ev else None,
                 "result_preview": obs[:400], "output_chars": out_chars, "phase": phase,
                 "native_tool": e.name, "import_source": sess.source, **extra,
+                **({"screen": e.raw["screen"]} if isinstance((e.raw or {}).get("screen"), dict) else {}),
                 **({"output_truncated": True} if CUT_MARKER.search(obs) else {})})
             messages.append({"role": "tool", "tool_call_id": tc_id,
                              "content": ("exit=0\n" if tp else "exit=1\n" if tp is False else "") + obs[:1500]})
@@ -992,4 +995,24 @@ def convert(sess: Session, out_root: str, task_id: str, harness: dict, model_ove
         json.dump(messages, f, ensure_ascii=False)
     with open(os.path.join(run_dir, "summary.json"), "w", encoding="utf-8") as f:
         f.write(summary.to_json())
+    _copy_screens(sess.media, run_dir)
     return summary
+
+
+def _copy_screens(media: dict, run_dir: str) -> int:
+    """Copy a computer-use run's step images into <run>/screens/, by the names its spans use."""
+    from .screens import NAME_RE, SCREEN_DIR
+    if not media:
+        return 0
+    out = os.path.join(run_dir, SCREEN_DIR)
+    os.makedirs(out, exist_ok=True)
+    done = 0
+    for name, src in media.items():
+        if not NAME_RE.match(str(name)) or not os.path.isfile(src):
+            continue
+        try:
+            shutil.copyfile(src, os.path.join(out, name))
+            done += 1
+        except OSError:
+            continue
+    return done

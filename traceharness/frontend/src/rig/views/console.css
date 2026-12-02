@@ -202,6 +202,13 @@
 @container rgcx (max-width:1000px){
   .rig .rg-cx-cols:not(.rg-cx-nofacts):not(.rg-cx-nopanel){grid-template-columns:minmax(0,1fr) minmax(300px,42%) 252px}
 }
+/* a run with step screenshots: the step and its picture take the larger share; the stacked layouts stay as they are */
+@media (min-width:1024px){
+  @container rgcx (min-width:721px){
+    .rig .rg-cx-cols.rg-cx-screens:not(.rg-cx-nopanel):not(.rg-cx-nofacts){grid-template-columns:minmax(260px,32%) minmax(0,1fr) 252px}
+    .rig .rg-cx-cols.rg-cx-screens.rg-cx-nofacts:not(.rg-cx-nopanel){grid-template-columns:minmax(300px,38%) minmax(0,1fr)}
+  }
+}
 /* stacked: the list keeps a scroll of its own, the step and the facts follow it on the page */
 @container rgcx (max-width:720px){
   .rig .rg-cx-cols,.rig .rg-cx-cols.rg-cx-nofacts,.rig .rg-cx-cols.rg-cx-nopanel,.rig .rg-cx-cols.rg-cx-nopanel.rg-cx-nofacts{grid-template-columns:minmax(0,1fr);height:auto}

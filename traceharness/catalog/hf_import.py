@@ -1,18 +1,18 @@
 """Turn a sample of a Hugging Face dataset into a normal results directory (package H2).
 
-    import_dataset(dataset_id, config, split, n, seed, name, force, fetch=...)  -> report dict
-    choose_adapter(columns, row)                                                 -> an adapter name, or None
+    import_dataset(dataset_id, config, split, n, seed, name, force, fetch=..., columns=)  -> report dict
+    choose_adapter(columns, row)                                                          -> an adapter name, or None
 
 The rows are read by the row adapters in catalog/hf_adapters (one per format cluster: messages, terminus,
-sharegpt, swe_agent), chosen from the column names and the first row. Every run is written by the same
-converter the other importers use, and a row whose stored steps would differ from its source is skipped
-with the reason.
+sharegpt, swe_agent), chosen from the column names and the first row; a column map (catalog/hf_colmap) names
+the columns of a table in another shape. Every run is written by the same converter the other importers use,
+and a row whose stored steps would differ from its source is skipped with the reason.
 
 Any other shape is refused with the columns found, and nothing is written. Every import writes
 data/runs/<name>/provenance.json (source, dataset, revision, config, split, offsets, seed, n, license,
-redistributable, adapter, cluster, what the format loses, fetched_at). An existing directory is never replaced
-unless `force`, and then only when it is one this module wrote. Nothing read from a row is executed, and no row
-value is used as a path.
+redistributable, adapter, cluster, what the format loses, the column map if one was given, fetched_at). An
+existing directory is never replaced unless `force`, and then only when it is one this module wrote. Nothing read
+from a row is executed, and no row value is used as a path.
 """
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ import tempfile
 import time
 
 from . import hf_adapters as A
+from . import hf_colmap as C
 from . import hf_fetch as F
 
 PROVENANCE = "provenance.json"
@@ -107,12 +108,14 @@ def _now() -> str:
 
 
 def import_dataset(dataset_id: str, config=None, split=None, n: int = 200, seed: int = 0, name=None, force: bool = False,
-                   fetch=None, runs_root=None, progress=None, sleep=time.sleep, pause=None) -> dict:
+                   fetch=None, runs_root=None, progress=None, sleep=time.sleep, pause=None, columns=None) -> dict:
     """Sample `n` rows of a public dataset and write data/runs/<name>/ (see the module docstring).
-    Raises HFError for a refusal (bad id, gated, unknown shape, existing directory, too many rows)."""
+    Raises HFError for a refusal (bad id, gated, unknown shape, existing directory, too many rows, a column map
+    naming a column the rows do not have)."""
     from traceharness.backend import paths
     from traceharness.catalog import hf as catalog
     F.check_id(dataset_id)
+    colmap = None if columns is None else C.check(columns)
     if config is None and split is None:
         # a dataset the catalog has imported live names its own default split (SWE-smith: "tool", not the first split)
         entry = catalog.get(dataset_id)
@@ -131,10 +134,13 @@ def import_dataset(dataset_id: str, config=None, split=None, n: int = 200, seed:
     rows, offsets, meta = sample["rows"], sample["offsets"], sample["meta"]
     if not rows:
         raise F.HFError("the Hub returned no usable rows for this sample; nothing was written")
-    columns = sorted({c for r in rows for c in r})
-    adapter = A.choose_table(columns, rows)
+    seen = sorted({c for r in rows for c in r})
+    if colmap:
+        C.check_columns(colmap, seen)
+    adapter = C.choose(colmap, seen, rows) if colmap else A.choose_table(seen, rows)
     if adapter is None:
-        raise F.HFError("this dataset's rows are not a shape this console reads. Columns found: " + ", ".join(columns))
+        raise F.HFError(("with this column map no row format reads these rows" if colmap else
+                         "this dataset's rows are not a shape this console reads") + ". Columns found: " + ", ".join(seen))
     os.makedirs(root, exist_ok=True)
     # mkdtemp creates the directory 0o700 and it keeps that mode when moved into place: an imported dataset
     # is readable by the user who imported it, never world-readable.
@@ -153,6 +159,8 @@ def import_dataset(dataset_id: str, config=None, split=None, n: int = 200, seed:
                 "cluster": adapter.CLUSTER, "lost": list(adapter.LOST),
                 "total_rows": meta["total_rows"], "license": meta["license"],
                 "redistributable": F.is_redistributable(meta["license"]), "fetched_at": _now()}
+        if colmap:
+            prov["columns"] = colmap
         with open(os.path.join(tmp, PROVENANCE), "w", encoding="utf-8") as f:
             json.dump(prov, f, indent=1, sort_keys=True)
             f.write("\n")

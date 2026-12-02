@@ -1,0 +1,31 @@
+{
+ "benchmarks": [
+  "OSWorld"
+ ],
+ "trajectories": [
+  {
+   "id": "chrome-7-aaaa1111",
+   "model": "Toy Model 1B",
+   "benchmark": "OSWorld",
+   "run": 1,
+   "task": "chrome_7",
+   "instruction": "Turn on dark mode in the browser settings.",
+   "success": true,
+   "score": 1.0,
+   "duration_s": 42.5,
+   "steps": 3
+  },
+  {
+   "id": "chrome-7-bbbb2222",
+   "model": "Toy Model 1B",
+   "benchmark": "OSWorld",
+   "run": 2,
+   "task": "chrome_7",
+   "instruction": "Turn on dark mode in the browser settings.",
+   "success": true,
+   "score": 1.0,
+   "duration_s": 42.5,
+   "steps": 4
+  }
+ ]
+}

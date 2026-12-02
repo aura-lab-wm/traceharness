@@ -47,7 +47,7 @@ function stub(body = RESULT) {
 }
 
 describe('recommend view: an importable dataset', () => {
-  it('shows the import command with the recommended --n and previews the pick on the Hugging Face tab', async () => {
+  it('shows the import command with the recommended --n and previews the pick on the Hub tab of the Hugging Face door', async () => {
     const importable = { ...RESULT, pick: card('n/traj', 'Traj', { command: 'traceharness hf import n/traj --n 120', sources_view: '#/rig/sources',
       reasons: [{ rule: 'readable-by-importer', text: 'TraceHarness can import it: traceharness hf import n/traj', weight: 12, method: 'm' }] }) }
     const { fetchImpl } = stub(importable)
@@ -59,7 +59,7 @@ describe('recommend view: an importable dataset', () => {
     expect(el(el(container, 'rec-runner-up'), 'rec-import')).toBeNull()
     fireEvent.click(within(box).getByRole('button', { name: 'Preview n/traj' }))
     await waitFor(() => expect(el(container, 'hf-preview').getAttribute('data-dataset')).toBe('n/traj'))
-    expect(container.querySelector('.rg-doc').dataset.spec).toBe('new:import')
+    expect(container.querySelector('.rg-doc').dataset.spec).toBe('new:hf')
   })
 })
 

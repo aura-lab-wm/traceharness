@@ -47,7 +47,7 @@ const data = (inspect) => ({ ...rigFixture(), '/hf/catalog': CATALOG, [`/hf/insp
 const spec = () => { const h = parseHash(location.hash); return h.panes[h.focus].tabs[h.panes[h.focus].active] }
 async function preview(inspect, statuses) {
   const s = stub(inspect, statuses)
-  renderRig('#/rig/new:import', { data: data(inspect), fetchImpl: s.fetchImpl })
+  renderRig('#/rig/new:hf', { data: data(inspect), fetchImpl: s.fetchImpl })
   fireEvent.click(await waitFor(() => { const b = document.querySelector('[data-el="hf-suggested-pick"]'); expect(b).toBeTruthy(); return b }))
   const pv = await waitFor(() => { const p = document.querySelector('[data-el="hf-preview"]'); expect(p).toBeTruthy(); return p })
   return { ...s, pv }
@@ -89,7 +89,7 @@ describe('the random sample', () => {
     fireEvent.click(within(pv.querySelector('[data-el="hf-actions"]')).getByRole('button', { name: 'Load into workspace' }))
     await waitFor(() => expect(calls.some((c) => c.u === '/hf/import')).toBe(true))
     expect(calls.find((c) => c.u === '/hf/import').body).toEqual({ dataset: HF, n: 200, seed: 0, name: DIR })
-    await waitFor(() => expect(spec()).toBe(`new:name:${DIR}:import`), { timeout: 8000 })
+    await waitFor(() => expect(spec()).toBe(`new:name:${DIR}:hf`), { timeout: 8000 })
     const line = await waitFor(() => { const l = document.querySelector('[data-el="new-name-loaded"]'); expect(l, document.querySelector('[data-el="new-workspace"]')?.textContent).toBeTruthy(); return l })
     expect(line.textContent).toContain(`Loaded from ${HF}: 200 runs`)
     expect(line.textContent).toContain('a random sample of 200 of 1,000 rows, seed 0')

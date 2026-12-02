@@ -29,19 +29,24 @@ export const licenseText = (license) => (license ? String(license) : 'license no
 export const trajectoryDatasets = (catalog) => ((catalog && catalog.datasets) || []).filter((d) => d.kind === 'trajectories')
 
 export const previewPath = (id) => '/hf/preview?dataset=' + encodeURIComponent(id)
+/** The inspect address of a dataset, read with a column map when one is chosen. */
+export const inspectPath = (id, columns) => '/hf/inspect?dataset=' + encodeURIComponent(id)
+  + (columns && columns.steps ? '&columns=' + encodeURIComponent(JSON.stringify(columns)) : '')
 
 export function hfPreview(id) {
   if (!isDatasetId(id)) return Promise.reject(new Error('That is not a Hugging Face dataset id (owner/name).'))
   return api(previewPath(id))
 }
 
-/** Start an import. Resolves {status, results_dir, source}; rejects with the server's sentence. */
-export function hfImport({ dataset, config, split, n, seed, name }) {
+/** Start an import. Resolves {status, results_dir, source}; rejects with the server's sentence. `columns` maps a
+ *  table's own column names to steps, task, run and outcome, for a table the row formats do not name. */
+export function hfImport({ dataset, config, split, n, seed, name, columns }) {
   if (!isDatasetId(dataset)) return Promise.reject(new Error('That is not a Hugging Face dataset id (owner/name).'))
   if (name && !isResultsName(name)) return Promise.reject(new Error('The name may use letters, digits, ".", "_" and "-" only.'))
   const body = { dataset, n: clampRows(n), seed: Math.trunc(Number(seed)) || 0 }
   if (config) body.config = config
   if (split) body.split = split
   if (name) body.name = name
+  if (columns && columns.steps) body.columns = columns
   return api('/hf/import', { method: 'POST', body })
 }

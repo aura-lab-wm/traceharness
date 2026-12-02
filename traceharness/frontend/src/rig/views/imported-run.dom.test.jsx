@@ -61,6 +61,17 @@ describe('the failure story of an imported run', () => {
     expect(t).not.toContain('never ran the tests')
     expect(t).toContain('Its last own test run passed.')
   })
+  it('explains a failed computer-use run by its checker, not by a patch it could never make', () => {
+    const shot = { span: 'execute_tool', seq: 90, 'gen_ai.tool.name': 'bash', args: {}, screen: { before: null, after: 'step0001.png', click: null } }
+    for (const mode of ['no_patch', 'wrong_patch']) {
+      const story = failureStory({ ...run, mode }, { spans: [...spansWith(EXTRA), shot], summary: {} }, 'hidden', {})
+      expect(story.text).toMatch(/^The benchmark's checker scored this computer-use run as failed after \d+ steps? \(it ended submitted\)\./)
+      expect(story.text).not.toMatch(/patch, so|original code/)
+    }
+    const coding = failureStory({ ...run, mode: 'no_patch' }, { spans: spansWith(EXTRA), summary: {} }, 'hidden', {})
+    expect(coding.text).toMatch(/original code/)
+  })
+
   it('does not call the agent\'s own last test a visible oracle', () => {
     const t = failureStory(run, { spans: spansWith(EXTRA), summary: { files_touched: ['src/a.py'], lines_added: 1, lines_removed: 1 } }, 'hidden', {}).text
     expect(t).not.toContain('visible oracle')

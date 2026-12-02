@@ -20,7 +20,8 @@
 .rg-new-stepb:hover{text-decoration-color:currentColor}
 
 /* doors */
-.rg-new-doors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--rig-s4)}
+.rg-new-doors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--rig-s4)}
+@container rgnew (max-width:1240px){.rg-new-doors{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .rg-new-door{display:grid;grid-template-columns:52px minmax(0,1fr);gap:var(--rig-s1) var(--rig-s4);align-items:start;align-content:start;text-align:left;background:var(--rig-panel);color:var(--rig-text);border:1.5px solid var(--rig-line);border-radius:var(--rig-r-lg);padding:var(--rig-s5);box-shadow:var(--rig-card-shadow);cursor:pointer;font:inherit;min-width:0}
 .rg-new-door:hover{border-color:var(--rig-line3)}
 .rg-new-door[aria-pressed="true"]{border:2px solid var(--rig-text);padding:calc(var(--rig-s5) - .5px)}
@@ -83,7 +84,22 @@
 .rg-new-pick-id{font-size:var(--rig-fs-sm);overflow-wrap:anywhere}
 .rg-new-pick-d{color:var(--rig-dim);overflow-wrap:anywhere}
 .rg-new-main{padding:var(--rig-s5);min-width:0;display:flex;flex-direction:column;gap:var(--rig-s4)}
-.rg-new-none{display:flex;flex-direction:column;align-items:flex-start;gap:var(--rig-s2);color:var(--rig-dim);padding:var(--rig-s6) 0}
+/* datasets already here: the Hugging Face door before a pick, and beside the import form */
+.rg-new-herel{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:var(--rig-s3)}
+.rg-new-here{display:flex;flex-direction:column;gap:var(--rig-s6);min-width:0}
+/* wide enough for one row of cards: it stays in view while the Hub's long list beside it scrolls */
+@container rgnew (min-width:1350px){.rg-new-here{position:sticky;top:var(--rig-s4)}}
+.rg-new-here h4,.rg-new-imported h4{font-size:var(--rig-fs-md);line-height:var(--rig-lead-md);font-weight:var(--rig-fw-bold)}
+.rg-new-here p,.rg-new-imported p{margin:0}
+.rg-new-how{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:var(--rig-s3) var(--rig-s5)}
+.rg-new-how li{display:flex;align-items:flex-start;gap:var(--rig-s3);min-width:0}
+.rg-new-how li p{margin-top:var(--rig-s1)}
+/* one short row each beside the import form: badge and Use, then name, source and runs */
+.rg-new-herel.short{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:var(--rig-s2)}
+.rg-new-ds-short{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;align-content:start;gap:var(--rig-s1) var(--rig-s3);padding:var(--rig-s3)}
+.rg-new-ds-short>p{grid-column:1 / -1}
+.rg-new-files{display:grid;grid-template-columns:minmax(0,48rem) minmax(420px,1fr);gap:var(--rig-s5);align-items:start;min-width:0}
+.rg-new-imported{border:1px solid var(--rig-line-soft);border-radius:var(--rig-r-lg);background:var(--rig-panel2);padding:var(--rig-s4);display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0}
 .rg-new-more2{grid-column:1 / -1;border-top:1px solid var(--rig-line-soft);padding:var(--rig-s3) var(--rig-s4);display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0}
 .rg-new-rec{padding-top:var(--rig-s3)}
 .rg-new-rec .rg-seg{flex-wrap:wrap;overflow:visible;height:auto}
@@ -104,6 +120,10 @@
 .rg-new-readas b{color:var(--rig-text)}
 .rg-new-override{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2);font-size:var(--rig-fs-sm);color:var(--rig-text);font-weight:var(--rig-fw-semi)}
 .rg-new-override .rg-selc{max-width:100%;min-width:0}
+.rg-new-latest-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2)}
+.rg-new-latest-ctl .rg-selc{min-width:0}
+.rg-new-colmap-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:var(--rig-s2) var(--rig-s3);margin:var(--rig-s2) 0}
+.rg-new-colmap-grid .rg-selc{width:100%;min-width:0}
 .rg-new-needs{display:flex;flex-direction:column;gap:var(--rig-s2);border-left:3px solid var(--rig-amb);padding-left:var(--rig-s3)}
 .rg-new-needs p{margin:0;font-size:var(--rig-fs-sm)}
 .rg-new-rows{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0}
@@ -158,6 +178,13 @@
 .rg-new-live,.rg-new-fin{font-size:var(--rig-fs-2xs);font-weight:var(--rig-fw-semi);border-radius:var(--rig-r-sm);padding:1px var(--rig-s1);border:1px solid var(--rig-line3)}
 .rg-new-live{background:var(--rig-mark);color:var(--rig-mark-ink);border-color:var(--rig-text)}
 .rg-new-use{padding-top:var(--rig-s2)}
+/* run a model */
+.rg-new-run .rg-new-agents label{grid-template-areas:"box who state" "box note note"}
+.rg-new-run .rg-new-agents label>.rg-mono{grid-area:who}
+.rg-new-run .rg-new-agents label>span.rg-new-note{grid-area:note;text-align:left}
+.rg-new-run .rg-new-rsec[data-el="run-live"]{grid-column:1 / -1}
+.rg-new-run .rg-new-runs .rg-new-fin,.rg-new-run .rg-new-runs .rg-new-live{min-width:3.2em;text-align:center}
+.rg-new-run-knobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--rig-s3);align-items:end}
 .rg-new-manage{display:flex;flex-direction:column;gap:var(--rig-s4);min-width:0}
 /* a captured run's task id wraps whole instead of being cut */
 .rg-new-manage .rg-ws-capopen>.rg-ell:first-child,.rg-new-manage .rg-ws-caprun>.rg-ell:first-child{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
@@ -171,7 +198,7 @@
 .rg-new-namef .rg-inp{font-size:var(--rig-fs-lg);font-weight:var(--rig-fw-semi)}
 
 @container rgnew (max-width:1100px){
-  .rg-new-import{grid-template-columns:minmax(0,1fr)}
+  .rg-new-import,.rg-new-files{grid-template-columns:minmax(0,1fr)}
   .rg-new-side{border-right:0;border-bottom:1px solid var(--rig-line-soft);border-radius:var(--rig-r-lg) var(--rig-r-lg) 0 0}
   .rg-new-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
   .rg-new-facts div:nth-child(2n){border-right:0}

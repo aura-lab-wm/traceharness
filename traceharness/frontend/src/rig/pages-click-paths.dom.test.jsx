@@ -99,16 +99,16 @@ describe('Tasks and Family controls', () => {
 })
 
 describe('links that leave the tabs alone', () => {
-  it('a recommend card\'s "Preview" opens it on the Hugging Face tab, in place; the other tabs, the dock and the oracle stay', async () => {
+  it('a recommend card\'s "Preview" opens it on the Hub tab of the Hugging Face door, in place; the other tabs, the dock and the oracle stay', async () => {
     const body = { rules_version: 1, catalog_refreshed: 'x', method: 'm', params: {},
       pick: { id: 'n/t', title: 'T', score: 1, excluded: false, subset: { rows: 1, repeats: 1, of_rows: 1 }, estimate: { known: false, basis: 'unknown', text: 'u' }, reasons: [], command: 'traceharness hf import n/t', sources_view: '#/rig/sources:sample' },
       runner_up: null, not_this: null, considered: [], size_advice: { detect_points: 10, tasks: 1, repeats: 1, baseline_pass_rate: 0.5, baseline_basis: 'b', repeats_reason: 'r', arithmetic: 'a' } }
     const fetchImpl = async () => ({ ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => body })
     renderRig('#/rig/home+ds:mini+!recommend?o=visible&dock=case', { data: rigFixture(), fetchImpl })
     await waitFor(() => expect(document.querySelector('[data-el="rec-import"]')).not.toBeNull())
-    expect(tabs()).toEqual(['new:load', 'ds:mini', 'new:import:benchmark'])
+    expect(tabs()).toEqual(['new:load', 'ds:mini', 'new:hf:benchmark'])
     fireEvent.click(within(document.querySelector('[data-el="rec-import"]')).getByRole('button', { name: 'Preview n/t' }))
-    expect(tabs()).toEqual(['new:load', 'ds:mini', 'new:import'])
+    expect(tabs()).toEqual(['new:load', 'ds:mini', 'new:hf'])
     expect(H()).toContain('o=visible')
     expect(H()).toContain('dock=case')
   })

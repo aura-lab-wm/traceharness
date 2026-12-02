@@ -27,20 +27,21 @@ const SAMPLES = {
   shallowWizard: ['shallowWizard'], shallowCards: ['shallowCards'], blocks: ['blocks', 'blocks:customize'], shallowApply: ['shallowApply'],
   sources: ['sources', 'sources:sample', 'sources:disk', 'sources:import', 'sources:capture'], capture: ['capture'], recommend: ['recommend'],
   sentinel: ['sentinel'], canvas: ['canvas'], settings: ['settings'], guide: ['guide', 'guide:learn', 'guide:glossary'], package: ['package'],
-  workspaces: ['workspaces'], new: ['new', 'new:load', 'new:import', 'new:import:file', 'new:import:benchmark', 'new:record', 'new:record:manage', 'new:name:mini:load'], ws: ['ws:w-000000000001'],
+  workspaces: ['workspaces'], new: ['new', 'new:load', 'new:files', 'new:hf', 'new:hf:benchmark', 'new:import', 'new:import:file', 'new:import:benchmark', 'new:record', 'new:record:manage', 'new:name:mini:load'], ws: ['ws:w-000000000001'],
 }
 
 /** The retired addresses and the page each opens now: the Add data pages are the doors of New workspace, Run setup
  *  is part of Harnesses › Experiments (with its dataset as c=). */
 const MOVED_TO = {
-  sources: 'new:import:file', 'sources:import': 'new:import:file', 'sources:sample': 'new:import', recommend: 'new:import:benchmark',
+  sources: 'new:files', 'sources:import': 'new:files', 'sources:sample': 'new:hf', recommend: 'new:hf:benchmark',
+  'new:import': 'new:hf', 'new:import:file': 'new:files', 'new:import:benchmark': 'new:hf:benchmark',
   capture: 'new:record:manage', 'sources:capture': 'new:record:manage', 'sources:disk': 'new:load',
   'an:mini:setup': 'harnesses:view:experiments', home: 'new:load',
 }
 const HASH_NOW = { 'an:mini:setup': '#/rig/harnesses:view:experiments?c=mini' }
 // an Add data page goes to its door once New workspace draws it; the stand-in page (views/workspaces.jsx) draws none
 const DOORS = doorsOf(getView('new'))
-const DOOR_OF = { 'new:import': 'import', 'new:import:file': 'import', 'new:record:manage': 'record', 'new:load': 'load' }
+const DOOR_OF = { 'new:hf': 'hf', 'new:hf:benchmark': 'hf', 'new:files': 'files', 'new:record:manage': 'record', 'new:load': 'load' }
 const now = (spec) => { const to = MOVED_TO[spec]; return to && (!DOOR_OF[to] || DOORS.includes(DOOR_OF[to])) ? to : spec }
 const hashNow = (spec) => (now(spec) !== spec && HASH_NOW[spec]) || '#/rig/' + now(spec)
 

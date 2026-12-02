@@ -2,8 +2,10 @@
 
      new                      step 1: three doors
      new:load                 a dataset already on this computer
-     new:import[:file|:benchmark]  Hugging Face (default), a local file or folder, or the benchmark recommender
-     new:record[:manage]      record sessions now, or manage capture
+     new:files                session files or a folder from another agent harness
+     new:hf[:benchmark]       Hugging Face: the Hub's trajectory datasets (default), or the benchmark recommender
+     new:record[:run|:manage] record sessions now, run a model on the lab's tasks, or manage capture
+     new:import[:file|:benchmark|:hf]  the import door before Hugging Face got its own: read as its new home
      new:name:<dir>[:<door>]  step 2: name it; step 3 creates and opens it */
 import { makeSpec } from '../../route'
 import { fmt } from '../../data'
@@ -20,16 +22,25 @@ export const stepIndex = (id) => Math.max(0, STEPS.findIndex((s) => s.id === id)
 
 export const DOORS = Object.freeze([
   { id: 'load', title: 'Load existing data', lead: 'Pick a dataset that is already on this computer.', kind: 'recorded', icon: 'database', el: 'door-load' },
-  { id: 'import', title: 'Import a dataset', lead: 'From Hugging Face or a file. You see a preview before anything is saved.', kind: 'imported', icon: 'down', el: 'door-import' },
-  { id: 'record', title: 'Record a new session', lead: 'Pick your agents, agree to capture, and start. Runs appear as they are written.', kind: 'captured', icon: 'cap', el: 'door-record' },
+  { id: 'files', title: 'Import files', lead: 'Session files or a folder from another agent harness. You see what reads them before anything is saved.', kind: 'imported', icon: 'file', el: 'door-files' },
+  { id: 'hf', title: 'Hugging Face', lead: 'The latest trajectory datasets on the Hub, listed here: preview one, then download or load it.', kind: 'imported', icon: 'down', brand: 'Hugging Face', el: 'door-hf' },
+  { id: 'record', title: 'Record a new session', lead: 'Capture your own agent sessions, or run a model on the lab\'s tasks. Runs appear as they are written.', kind: 'captured', kinds: ['captured', 'recorded'], icon: 'cap', el: 'door-record' },
 ])
 const DOOR_IDS = DOORS.map((d) => d.id)
 /** A door's views; the first is the one its plain address opens. */
-export const DOOR_TABS = Object.freeze({ import: ['hf', 'file', 'benchmark'], record: ['now', 'manage'] })
+export const DOOR_TABS = Object.freeze({ hf: ['hub', 'benchmark'], record: ['now', 'run', 'manage'] })
+/** The import door's views before Hugging Face got its own door: where each one lives now. */
+const OLD_IMPORT = { file: ['files', null], benchmark: ['hf', 'benchmark'], hf: ['hf', null] }
+/** The door an old step-2 address named: `import` is read as the door the dataset came through. */
+const nameDoor = (c, dir) => (c === 'import' ? (String(dir).startsWith('hf_') ? 'hf' : 'files') : DOOR_IDS.includes(c) ? c : null)
 
 export function parseFlow(args = []) {
   const [a, b, c] = args
-  if (a === 'name' && b) return { step: 'name', door: DOOR_IDS.includes(c) ? c : null, tab: null, dir: b }
+  if (a === 'name' && b) return { step: 'name', door: nameDoor(c, b), tab: null, dir: b }
+  if (a === 'import') {
+    const [door, tab] = OLD_IMPORT[b] || OLD_IMPORT.hf
+    return parseFlow(tab ? [door, tab] : [door])
+  }
   if (DOOR_IDS.includes(a)) {
     const tabs = DOOR_TABS[a]
     return { step: 'where', door: a, tab: tabs ? (tabs.includes(b) ? b : tabs[0]) : null, dir: null }
@@ -112,6 +123,23 @@ export function capturedCount(status, rows) {
   return (s.runs_indexed || 0) + Math.max(0, (s.open_runs || 0) - openListed)
 }
 
+/* ---------------------------------------------------------------- run a model */
+const OUT_UNSAFE = /[^a-zA-Z0-9_-]/g
+/** A dataset folder name as the job route takes it: letters, digits, '_' and '-'. */
+export const cleanOut = (s) => String(s || '').replace(OUT_UNSAFE, '')
+/** Where a new model run is written: `<model>_runs`, then `<model>_runs2`, …, never a dataset already here. */
+export function runOutName(models = [], taken = []) {
+  const one = models.length === 1 ? String(models[0]).split('/').pop().replace(/\./g, '-') : models.length ? 'models' : 'model'
+  const base = (cleanOut(one) || 'model') + '_runs'
+  const names = new Set(taken)
+  if (!names.has(base)) return base
+  let n = 2
+  while (names.has(base + n)) n++
+  return base + n
+}
+/** The mock models run offline and bill nothing; every other model is a paid call. */
+export const isFree = (model) => String(model).startsWith('mock')
+
 /* ---------------------------------------------------------------- import */
 export const MAX_ROWS = 10_000_000          // the load route's limit (hf_workspace_api.MAX_LIMIT)
 /** The load's `limit`: null for every row, else a whole number from 1 to MAX_ROWS. */
@@ -148,6 +176,18 @@ export function jobWords(job) {
 export const jobPct = (job) => {
   const p = (job && job.progress) || {}
   return p.total ? Math.max(0, Math.min(100, (100 * (p.done || 0)) / p.total)) : null
+}
+
+/** The datasets here that came from a Hugging Face dataset, as their own record says: loaded from the Hub, or
+ *  imported from its files by an adapter made for that one dataset (`hub` in /import/sources).
+ *  [{ row, hub, adapter }]; hub is null when a Hub load did not name its dataset, adapter null for a Hub load. */
+export function fromHub(rows, sources) {
+  const hubOf = new Map((sources || []).filter((s) => s && typeof s.hub === 'string' && s.hub).map((s) => [s.name, s.hub]))
+  return (rows || []).flatMap((row) => {
+    const o = (row && row.sourceOrigin) || {}
+    if (o.via === 'huggingface') return [{ row, hub: o.dataset || null, adapter: null }]
+    return o.via === 'file' && hubOf.has(o.adapter) ? [{ row, hub: hubOf.get(o.adapter), adapter: o.adapter }] : []
+  })
 }
 
 /** Whether a licence lets the data travel, in a sentence. */

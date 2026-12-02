@@ -25,6 +25,8 @@ HARNESS_PATHS = ("harness", "scaffold", "metadata.agent_harness", "metadata.harn
 REPEAT_PATHS = ("run_index", "repeat_index", "attempt", "try_id", "metadata.try_id", "metadata.run_index")
 PATCH_COLUMNS = ("patch", "model_patch", "generated_patch")
 EXIT_COLUMNS = ("exit_status", "termination_reason")
+#: where a column map (hf_colmap) puts each column: the first name read for it
+MAP_TO = {"steps": MESSAGE_COLUMNS[0], "task": TASK_COLUMNS[0], "run": RUN_COLUMNS[0], "outcome": OUTCOME_COLUMNS[0]}
 LOST = (
     "token counts per call: none of these datasets records them; a run total is kept when metadata.usage states one",
     "timestamps and wall time",

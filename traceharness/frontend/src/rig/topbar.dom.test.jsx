@@ -42,7 +42,7 @@ describe('the top bar replaces the left list', () => {
     }
   })
   it('marks the place in view', () => {
-    const cases = [['workspaces', 'My Workspaces:page'], ['new:import', 'New workspace:location'], ['harnesses:view:experiments', 'Harnesses:location'],
+    const cases = [['workspaces', 'My Workspaces:page'], ['new:hf', 'New workspace:location'], ['new:files', 'New workspace:location'], ['harnesses:view:experiments', 'Harnesses:location'],
       ['blocks', 'Harnesses:location'], ['guide:learn', 'Learn:page'], ['settings', 'Settings:page']]
     for (const [spec, want] of cases) {
       renderRig(`#/rig/${spec}`)
@@ -59,15 +59,15 @@ describe('the top bar replaces the left list', () => {
     fireEvent.click(b.getByRole('button', { name: 'Open command palette' }))
     expect(parseHash(location.hash).pal).toBe(true)
   })
-  it('New workspace opens the three doors; its ▾ lists every way in, two clicks each', () => {
+  it('New workspace opens the four doors; its ▾ lists every way in, two clicks each', () => {
     renderRig('#/rig/workspaces')
     fireEvent.click(bar().querySelector('[data-el="nav-new"]'))
     expect(shown()).toBe('new')
     fireEvent.click(bar().querySelector('[data-el="nav-new-menu"] button'))
     const items = [...bar().querySelectorAll('[data-el="nav-new-menu"] [role="menuitem"]')].map((b) => b.textContent)
-    expect(items).toEqual(['Load existing data', 'Import from Hugging Face', 'Import a file or folder', 'Which benchmark?', 'Record a new session', 'Datasets on the Map'])
+    expect(items).toEqual(['Load existing data', 'Import files', 'Hugging Face', 'Which benchmark?', 'Record a new session', 'Run a model', 'Datasets on the Map'])
     fireEvent.click(bar().querySelector('[data-el="nav-new-file"]'))
-    expect(shown()).toBe('new:import:file')
+    expect(shown()).toBe('new:files')
   })
   it('the logo opens My Workspaces, and says so where it is', () => {
     renderRig('#/rig/settings')

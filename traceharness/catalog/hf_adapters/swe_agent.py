@@ -19,6 +19,8 @@ CLUSTER = "F5"
 TITLE = "SWE-agent role/text rows"
 COLUMNS = ("instance_id", "model_name", "target", "trajectory", "exit_status", "generated_patch")
 REPEAT_COLUMNS = ("run_index", "repeat_index", "attempt")
+#: where a column map (hf_colmap) puts each column; these rows carry no run id column
+MAP_TO = {"steps": "trajectory", "task": "instance_id", "outcome": "target"}
 LOST = (
     "token counts and cost: not recorded by this dataset, so unknown (never 0)",
     "timestamps and wall time",

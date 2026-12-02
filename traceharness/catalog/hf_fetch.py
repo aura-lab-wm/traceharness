@@ -356,19 +356,63 @@ def search(query: str, limit: int = 20, page=None) -> list:
     data, _ = page(f"{HUB}/api/datasets?" + _q(search=query.strip(), sort="downloads", direction=-1, limit=limit))
     if not isinstance(data, list):
         raise HubError("the Hub's search answer is not a list")
-    out = []
-    for d in data[:limit]:
-        if not isinstance(d, dict) or not isinstance(d.get("id"), str) or not ID_RE.fullmatch(d["id"]):
-            continue
-        tags = [t for t in d.get("tags") or [] if isinstance(t, str)]
-        lic = next((t.split(":", 1)[1] for t in tags if t.startswith("license:")), None)
-        out.append({"id": d["id"], "downloads": d.get("downloads") if isinstance(d.get("downloads"), int) else None,
-                    "likes": d.get("likes") if isinstance(d.get("likes"), int) else None, "license": lic,
-                    "redistributable": is_redistributable(lic), "gated": d.get("gated") not in (False, None),
-                    "private": bool(d.get("private")), "modified": str(d.get("lastModified") or "")[:20] or None,
-                    "formats": [t.split(":", 1)[1] for t in tags if t.startswith("format:")][:5],
-                    "size": next((t.split(":", 1)[1] for t in tags if t.startswith("size_categories:")), None)})
-    return out
+    return [e for e in map(_entry, data[:limit]) if e is not None]
+
+
+def _tags(d: dict) -> list:
+    return [t for t in d.get("tags") or [] if isinstance(t, str)]
+
+
+def _entry(d) -> dict | None:
+    """One dataset of a Hub listing: id, downloads, likes, licence, gated, private, modified, formats, size.
+    None when the id is not one this module reads."""
+    if not isinstance(d, dict) or not isinstance(d.get("id"), str) or not ID_RE.fullmatch(d["id"]):
+        return None
+    tags = _tags(d)
+    lic = next((t.split(":", 1)[1] for t in tags if t.startswith("license:")), None)
+    return {"id": d["id"], "downloads": d.get("downloads") if isinstance(d.get("downloads"), int) else None,
+            "likes": d.get("likes") if isinstance(d.get("likes"), int) else None, "license": lic,
+            "redistributable": is_redistributable(lic), "gated": d.get("gated") not in (False, None),
+            "private": bool(d.get("private")), "modified": str(d.get("lastModified") or "")[:20] or None,
+            "formats": [t.split(":", 1)[1] for t in tags if t.startswith("format:")][:5],
+            "size": next((t.split(":", 1)[1] for t in tags if t.startswith("size_categories:")), None)}
+
+
+#: the Hub's own tag for a dataset of agent traces, and the listings whose union is "the latest trajectory datasets"
+AGENT_TRACES = "format:agent-traces"
+LATEST = (("tag", {"filter": AGENT_TRACES}), ("name", {"search": "traj"}), ("name", {"search": "agent-trace"}))
+LATEST_PAGES = 6
+LATEST_PER_PAGE = 1000
+
+
+def latest(page=None, max_pages: int = LATEST_PAGES) -> list:
+    """Every public dataset the Hub tags agent-traces or whose id holds "traj" or "agent-trace", newest first.
+    Each listing is read newest first, up to `max_pages` pages of 1,000. An entry is a search() entry without
+    `private`, plus `tagged` (it has the agent-traces tag) and `why`: "tag" when tagged, "name" when a name search
+    found it."""
+    page = page or http_page
+    found, how = {}, {}
+    for why, ask in LATEST:
+        url = f"{HUB}/api/datasets?" + _q(**ask, sort="lastModified", direction=-1, limit=LATEST_PER_PAGE)
+        for _ in range(max_pages):
+            data, url = page(url)
+            if not isinstance(data, list):
+                raise HubError("the Hub's dataset list is not a list")
+            for d in data:
+                e = _entry(d)
+                if e is None or e["private"]:
+                    continue
+                found.setdefault(e["id"], {k: v for k, v in e.items() if k != "private"})
+                marks = how.setdefault(e["id"], set())
+                if why == "tag" or AGENT_TRACES in _tags(d):
+                    marks.add("tag")
+                if why == "name":
+                    marks.add("name")
+            if not url:
+                break
+    out = [dict(e, tagged="tag" in how[i], why=[w for w in ("tag", "name") if w in how[i]])
+           for i, e in sorted(found.items())]
+    return sorted(out, key=lambda e: e["modified"] or "", reverse=True)
 
 
 # --------------------------------------------------------------------------------------- sampling

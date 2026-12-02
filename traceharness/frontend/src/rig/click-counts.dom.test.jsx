@@ -34,16 +34,16 @@ describe('clicks from My Workspaces', () => {
     expect(shown()).toBe('canvas')
     expect(clicks).toBe(2)
   })
-  it('Import files: 2 (New workspace ▾, Import a file or folder)', () => {
+  it('Import files: 2 (New workspace ▾, Import files)', () => {
     start()
     menu('nav-new-file')
-    expect(shown()).toBe('new:import:file')
+    expect(shown()).toBe('new:files')
     expect(clicks).toBe(2)
   })
   it('Which benchmark?: 2 (New workspace ▾, Which benchmark?)', () => {
     start()
     menu('nav-new-benchmark')
-    expect(shown()).toBe('new:import:benchmark')
+    expect(shown()).toBe('new:hf:benchmark')
     expect(clicks).toBe(2)
   })
   it('About TraceHarness (the old Home): 2 (Help, About)', () => {

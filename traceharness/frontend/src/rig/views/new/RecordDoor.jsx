@@ -1,7 +1,8 @@
-/* Rig · views/new/RecordDoor.jsx — "Record a new session", two views:
+/* Rig · views/new/RecordDoor.jsx — "Record a new session", three views:
      Record now      which agents' folders capture may read (GET/POST /api/capture/allowlist), how consent works,
                      the command to run with Copy, the watcher's live state (GET /api/capture/status) and the runs
                      as they are written (GET /api/capture/runs; open ones marked live), then "Use these sessions"
+     Run a model     a model, harnesses and the lab's tasks run by the console (RunModel.jsx), then the name step
      Manage capture  the whole Session capture page (status, runs, pause / resume / capture now, housekeeping)
                      and the export and import commands
    Every capture request carries the private opt-in (api.optsIn): captured runs are private to this computer. On a
@@ -17,8 +18,9 @@ import { BrandMark } from '../../brand/BrandMark'
 import { CaptureBody } from '../workspace'
 import { TokenForm } from '../../PausePanel'
 import { captureCommand, agentWords, capturedCount, WATCH_EVERY_S, localStamp } from './flow'
+import { RunModel } from './RunModel'
 
-const TABS = [['now', 'Record now'], ['manage', 'Manage capture']]
+const TABS = [['now', 'Record now'], ['run', 'Run a model'], ['manage', 'Manage capture']]
 const POLL_MS = 2000
 const errText = (e) => String((e && e.message) || e || 'unknown error')
 const LIVE = ['idle', 'scanning', 'capturing', 'paused', 'locked']
@@ -181,11 +183,14 @@ export function RecordDoor({ tab, onTab, onUse }) {
   return (
     <section className="rg-new-recordd" aria-labelledby="rg-new-record-h">
       <div className="rg-new-head"><h3 className="sr-only" id="rg-new-record-h">Record a new session</h3>
-        <p className="rg-small rg-dim">Your own coding-agent sessions on this computer, read back as runs. Badged Captured.</p></div>
-      <Tabs tabs={TABS} value={tab} onChange={onTab} label="Session capture" idBase={idBase} el="new-record-tabs" />
+        <p className="rg-small rg-dim">{tab === 'run'
+          ? 'A model run here on the lab\'s coding tasks, each run saved as it finishes. Badged Recorded.'
+          : 'Your own coding-agent sessions on this computer, read back as runs. Badged Captured.'}</p></div>
+      <Tabs tabs={TABS} value={tab} onChange={onTab} label="Record new runs" idBase={idBase} el="new-record-tabs" />
       <div role="tabpanel" aria-labelledby={`${idBase}-${tab}`} className="rg-new-tabp" data-el={`new-record-${tab}`}>
-        {!can('capture.local') ? <Unavailable capability="capture.local" what="Session capture" />
-          : tab === 'manage' ? <Manage /> : <RecordNow onUse={onUse} />}
+        {tab === 'run' ? (can('run.local') ? <RunModel onUse={onUse} /> : <Unavailable capability="run.local" what="Running a model" />)
+          : !can('capture.local') ? <Unavailable capability="capture.local" what="Session capture" />
+            : tab === 'manage' ? <Manage /> : <RecordNow onUse={onUse} />}
       </div>
     </section>
   )

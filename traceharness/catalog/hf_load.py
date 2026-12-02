@@ -2,11 +2,14 @@
 
     inspect_copy(dataset_id)                -> what a load would read: the adapter, the files, what is missing
     load(dataset_id, name, limit, ...)      -> data/runs/<name>/ (index.jsonl, one folder per run, provenance.json)
+    copy_columns(dataset_id)                -> the columns of the copy's first row file, [] when none is read yet
 
 Reads the copy hf_download wrote (data/downloads/<owner>__<name>/files, and the members of its .zip files,
 unpacked once beside it). A tree that a file adapter recognises (Harbor/ATIF trials, Claude Code trials, exec
 event streams, Inspect logs) gives one run per file; otherwise every row of every row file (jsonl, json, their
-.gz forms, parquet with pyarrow) is one run, read by the row adapter its first rows fit.
+.gz forms, parquet with pyarrow) is one run, read by the row adapter its first rows fit. A column map
+(catalog/hf_colmap) names the columns of a table in an unfamiliar shape. Files only a local session importer
+reads, or an adapter "local:<NAME>", are read by that importer (catalog/hf_local).
 
 Bounded memory: one row is read, converted and appended to index.jsonl at a time. Resumable: every 200 runs the
 index is flushed and the position (file, row) saved in .load_state.json; a rerun continues from there, and a run
@@ -23,9 +26,11 @@ import shutil
 import zipfile
 
 from . import hf_adapters as A
+from . import hf_colmap as C
 from . import hf_download as D
 from . import hf_fetch as F
 from . import hf_import as I
+from . import hf_local as H
 from . import hf_sniff as S
 from . import hf_rows as R
 from .hf_trials import Trials
@@ -154,13 +159,15 @@ def _peek(copy_dir: str, row_files: list, n: int = 20) -> tuple:
     return sorted(cols), got
 
 
-def plan_copy(copy_dir: str, adapter=None) -> dict:
-    """The adapter and the units (row files, or trial files) a load would read, and what it cannot read."""
+def plan_copy(copy_dir: str, adapter=None, colmap=None) -> dict:
+    """The adapter and the units (row files, or trial files) a load would read, and what it cannot read. A plan of
+    kind "local" names the local importer that reads the files instead."""
     paths = _paths(copy_dir)
     needs = []
     if adapter is not None and adapter not in A.BY_NAME:
-        raise F.HFError("unknown adapter; known: " + ", ".join(sorted(A.BY_NAME)))
-    fm = A.BY_NAME[adapter] if adapter in {m.NAME for m in A.FILE_ADAPTERS} else (None if adapter else A.choose_files(paths))
+        raise F.HFError("unknown adapter; known: " + ", ".join(sorted(A.BY_NAME)) + ", or local:<importer>")
+    chosen = A.BY_NAME[adapter] if adapter in {m.NAME for m in A.FILE_ADAPTERS} else None
+    fm = None if colmap else chosen or (None if adapter else A.choose_files(paths))
     if fm is not None:
         if fm is A.inspect_eval and not fm.available():
             raise F.HFError(fm.NEEDS + "; nothing was loaded")
@@ -178,12 +185,14 @@ def plan_copy(copy_dir: str, adapter=None) -> dict:
                                                                      "install it, then load again" if needs else
                                                                      " (no jsonl, json or parquet files, and no trial folders)"))
     cols, first = _peek(copy_dir, row_files)
+    if colmap:
+        return _mapped_plan(cols, first, adapter, colmap, row_files, needs, copy_dir)
     rm = A.BY_NAME[adapter] if adapter else A.choose_table(cols, first)
     if adapter is None and not (rm is not None and first and S.reads_row(rm, first[0])):
         # the rows are not a row format read whole: the files may be session logs (a tree the Hub's viewer shows as
         # rows of its own), judged from their first bytes
         judged = S.sample_copy(copy_dir, row_files, rm)
-        v = S.verdict(judged)
+        v, local = S.verdict(judged), S.local_of(judged)[0]
         if v["as"] == "files":
             fm = A.BY_NAME[v["adapter"]]
             units = [p for p in paths if fm.is_unit(p)]
@@ -191,6 +200,8 @@ def plan_copy(copy_dir: str, adapter=None) -> dict:
                     "bytes": sum(os.path.getsize(os.path.join(copy_dir, p)) for p in units)}
         if v["as"] == "rows":
             rm = A.BY_NAME[v["adapter"]]
+        elif local:
+            return _local_plan(local, needs)
         elif judged:
             raise F.HFError(S.refusal(judged) + ". Columns found: " + ", ".join(cols[:40]))
     if rm is None:
@@ -199,12 +210,37 @@ def plan_copy(copy_dir: str, adapter=None) -> dict:
             "bytes": sum(os.path.getsize(os.path.join(copy_dir, p)) for p in row_files)}
 
 
+def _local_plan(name: str, needs=()) -> dict:
+    """A plan read by the local importer `name` (catalog/hf_local) rather than by an adapter here."""
+    return {"kind": "local", "local": name, "adapter": None, "units": [], "needs": list(needs), "columns": [], "bytes": 0}
+
+
+def _mapped_plan(cols, first, adapter, colmap, row_files, needs, copy_dir) -> dict:
+    C.check_columns(colmap, cols)
+    rm = C.choose(colmap, cols, first, adapter)
+    if rm is None:
+        raise F.HFError("with this column map no row format reads these rows. Columns found: " + ", ".join(cols[:40]))
+    return {"kind": "rows", "adapter": rm, "units": row_files, "needs": needs, "columns": cols, "colmap": colmap,
+            "bytes": sum(os.path.getsize(os.path.join(copy_dir, p)) for p in row_files)}
+
+
+def copy_columns(dataset_id: str, root=None) -> list:
+    """The columns of the copy's first row file read here, [] when there is none yet (rows in a zip not yet
+    unpacked, or parquet without pyarrow)."""
+    copy = D.local_copy(dataset_id, root)
+    rows = [p for p in _paths(copy["path"]) if R.is_row_file(p)
+            and (R.pyarrow_available() or not p.lower().endswith(".parquet"))]
+    return _peek(copy["path"], rows)[0]
+
+
 def inspect_copy(dataset_id: str, root=None, adapter=None) -> dict:
     copy = D.local_copy(dataset_id, root)
     notes = expand_zips(copy["path"])
-    p = plan_copy(copy["path"], adapter)
-    return {"dataset": dataset_id, "kind": p["kind"], **A.describe(p["adapter"]), "units": len(p["units"]),
-            "bytes": p["bytes"], "needs": p["needs"] + notes, "columns": p["columns"][:60],
+    local = H.importer(adapter)
+    p = _local_plan(local) if local else plan_copy(copy["path"], adapter)
+    described = H.describe(p["local"]) if p["kind"] == "local" else A.describe(p["adapter"])
+    return {"dataset": dataset_id, "kind": "files" if p["kind"] == "local" else p["kind"], **described,
+            "units": len(p["units"]), "bytes": p["bytes"], "needs": p["needs"] + notes, "columns": p["columns"][:60],
             "license": copy.get("license"), "redistributable": copy.get("redistributable")}
 
 
@@ -287,14 +323,19 @@ def _known_runs(index_path: str) -> set:
 
 
 def load(dataset_id: str, name=None, root=None, runs_root=None, adapter=None, limit=None, progress=None,
-         cancel=None, dedupe: bool = True) -> dict:
-    """Load the downloaded copy of `dataset_id` into data/runs/<name>/ (see the module docstring)."""
+         cancel=None, dedupe: bool = True, columns=None) -> dict:
+    """Load the downloaded copy of `dataset_id` into data/runs/<name>/ (see the module docstring). `adapter` may be
+    "local:<NAME>"; `columns` is a column map (hf_colmap) for a row table."""
     from traceharness.backend import paths
     from traceharness.backend.importers.common import derive_task_id, run_id_for
     from traceharness.core.safe_paths import confine
     F.check_id(dataset_id)
     if limit is not None and (isinstance(limit, bool) or not isinstance(limit, int) or limit < 1):
         raise F.HFError("limit must be a whole number of runs, at least 1")
+    colmap = None if columns is None else C.check(columns)
+    local = H.importer(adapter)
+    if colmap and local:
+        raise F.HFError("a column map is for row tables; a local importer reads files")
     copy = D.local_copy(dataset_id, root)
     runs_root = runs_root or paths.RUNS_ROOT
     name = I.check_name(name or I.default_name(dataset_id), runs_root)
@@ -308,7 +349,8 @@ def load(dataset_id: str, name=None, root=None, runs_root=None, adapter=None, li
             raise F.HFError(f"data/runs/{name} holds revision {str(old.get('revision'))[:12]}; this copy is "
                             f"{str(copy.get('revision'))[:12]}: choose another name")
     notes = expand_zips(copy["path"])
-    plan = plan_copy(copy["path"], adapter)         # a refusal here leaves no folder behind
+    # a refusal here leaves no folder behind
+    plan = _local_plan(local) if local else plan_copy(copy["path"], adapter, colmap)
     os.makedirs(runs_root, exist_ok=True)
     os.makedirs(out, mode=0o700, exist_ok=True)
     lock = open(os.path.join(out, ".load.lock"), "w")
@@ -317,18 +359,37 @@ def load(dataset_id: str, name=None, root=None, runs_root=None, adapter=None, li
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             raise F.HFError(f"data/runs/{name} is already being loaded") from None
+        if plan["kind"] == "local":
+            return H.load_copy(dataset_id, name, out, copy, runs_root, plan["local"], plan["needs"] + notes, limit,
+                               progress, cancel)
         return _load(dataset_id, name, out, copy, runs_root, plan, notes, limit, progress, cancel, dedupe,
                      derive_task_id, run_id_for)
     finally:
         lock.close()
 
 
+def base_provenance(dataset_id: str, copy: dict, described: dict, kind: str, units: int, needs: list) -> dict:
+    """The provenance.json fields every load of a downloaded copy writes, before its counts."""
+    prov = {"source": "huggingface", "method": "download", "dataset": dataset_id, "url": copy.get("url"),
+            "revision": copy.get("revision"), "license": copy.get("license"),
+            "redistributable": bool(copy.get("redistributable")), "adapter": described["adapter"],
+            "cluster": described["cluster"], "lost": list(described["lost"]), "kind": kind, "units": units,
+            "needs": needs}
+    if copy.get("license_note"):
+        prov["license_note"] = copy["license_note"]
+    if not copy.get("redistributable"):
+        prov.setdefault("license_note", D.LICENSE_NOTE)
+    return prov
+
+
 def _load(dataset_id, name, out, copy, runs_root, plan, notes, limit, progress, cancel, dedupe, derive_task_id, run_id_for):
-    adapter = plan["adapter"]
+    adapter, colmap = plan["adapter"], plan.get("colmap")
     state_path = os.path.join(out, STATE)
     state = _read(state_path) or {}
     if state.get("adapter") not in (None, adapter.NAME):
         raise F.HFError(f"data/runs/{name} was loaded with the {state['adapter']} adapter; choose another name")
+    if state and state.get("columns") != colmap:
+        raise F.HFError(f"data/runs/{name} was loaded with another column map; choose another name")
     counts = state.get("counts") or {"imported": 0, "skipped": 0, "duplicates": 0, "already": 0,
                                      "outcomes_known": 0, "outcomes_unknown": 0}
     skipped_ex, dup_ex = state.get("skipped_examples") or [], state.get("duplicate_examples") or []
@@ -339,22 +400,17 @@ def _load(dataset_id, name, out, copy, runs_root, plan, notes, limit, progress, 
     harnesses, tasks = set(state.get("harness_ids") or []), set()
     known = _known_runs(os.path.join(out, "index.jsonl"))
     trials = Trials(runs_root) if dedupe else None
-    base_prov = {"source": "huggingface", "method": "download", "dataset": dataset_id, "url": copy.get("url"),
-                 "revision": copy.get("revision"), "license": copy.get("license"),
-                 "redistributable": bool(copy.get("redistributable")), "adapter": adapter.NAME, "cluster": adapter.CLUSTER,
-                 "lost": list(adapter.LOST), "kind": plan["kind"], "units": len(plan["units"]),
-                 "needs": plan["needs"] + notes}
-    if copy.get("license_note"):
-        base_prov["license_note"] = copy["license_note"]
-    if not copy.get("redistributable"):
-        base_prov.setdefault("license_note", D.LICENSE_NOTE)
+    base_prov = base_provenance(dataset_id, copy, A.describe(adapter), plan["kind"], len(plan["units"]),
+                                plan["needs"] + notes)
+    if colmap:
+        base_prov["columns"] = colmap
 
     def save(unit, row, status):
         if trials:
             trials.commit()
         doc = {"adapter": adapter.NAME, "unit": unit, "row": row, "status": status, "counts": counts,
                "skipped_examples": skipped_ex, "duplicate_examples": dup_ex, "harness_ids": sorted(harnesses),
-               "updated_at": _now()}
+               "columns": colmap, "updated_at": _now()}
         _write(state_path, doc)
         _write(os.path.join(out, I.PROVENANCE), dict(base_prov, status=status, complete=status == "complete",
                                                      n_imported=counts["imported"], n_skipped=counts["skipped"],
@@ -444,5 +500,5 @@ def _load(dataset_id, name, out, copy, runs_root, plan, notes, limit, progress, 
             "harness_ids": sorted(harnesses), "n_tasks": len(tasks), "outcomes_known": counts["outcomes_known"],
             "outcomes_unknown": counts["outcomes_unknown"], "needs": plan["needs"] + notes, "lost": list(adapter.LOST),
             "too_large": counts.get("too_large", 0), "warnings": _warnings(counts),
-            "by_adapter": dict(counts.get("by_adapter") or {}),
+            "by_adapter": dict(counts.get("by_adapter") or {}), "columns": colmap,
             "license": copy.get("license"), "redistributable": bool(copy.get("redistributable"))}

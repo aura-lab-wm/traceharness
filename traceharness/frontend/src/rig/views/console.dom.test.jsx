@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, within } from '@testing-library/react'
 import { renderRig, resetRig, rigFixture, miniRuns, MINI } from '../../../test/rig-testing'
-import { consoleModel, interventions, testResult, RunConsole } from './console'
+import { consoleModel, interventions, testResult, RunConsole, screenRow, stepHead } from './console'
 
 afterEach(resetRig)
 const ID = '20260101-000000-a00002'
@@ -23,6 +23,65 @@ const data = (r = replay) => ({
   ...rigFixture(),
   '/sentinel': { active: 'm', default_config: { threshold: 0.6 }, patterns: { submit_without_verify: { severity: 'high', nudge: 'Run the tests before you submit.' } }, models: [] },
   [`/results/${MINI}/runs/${ID}`]: { summary: miniRuns().find((x) => x.run_id === ID), spans, replay: r, patch: '', messages: [], issue: '' },
+})
+
+// a computer-use run: the importer put a `screen` on each call
+const SCR = { before: 'step0001.png', after: 'step0002.png', click: { x: 960.4, y: 600 }, drag_from: null, image: [1920, 1080], target: null, recorded: null, action: 'scroll', after_later_steps: 0, step_calls: 1 }
+const shotSpans = [
+  { ...base, seq: 0, span: 'invoke_agent', status: 'start' },
+  chat(1, 0, ['bash']), tool(2, 'bash', { command: 'computer.scroll: pyautogui.scroll(-5, 960, 600)\n' }, { native_tool: 'computer.scroll', screen: SCR }),
+  chat(3, 1, ['bash']), tool(4, 'bash', { command: 'computer.key: pyautogui.press("enter")\n' }, { native_tool: 'computer.key', screen: { ...SCR, click: null, action: null, before: 'step0002.png', after: 'step0003.png' } }),
+]
+
+describe('computer-use rows', () => {
+  it('name the action and its target, not the shell line they were imported under', () => {
+    expect(screenRow(shotSpans[2])).toEqual({ name: 'scroll', arg: 'at (960, 600)' })
+    expect(screenRow(shotSpans[4])).toEqual({ name: 'key', arg: 'pyautogui.press("enter")' })
+    expect(screenRow({ ...shotSpans[4], native_tool: 'write_desktop', args: { command: 'write_desktop: {"content": "hi"}' } })).toEqual({ name: 'write', arg: '{"content": "hi"}' })
+    expect(screenRow({ ...shotSpans[2], native_tool: 'click_desktop', screen: { ...SCR, action: 'click', target: 'OK button' } })).toEqual({ name: 'click', arg: 'OK button' })
+    expect(screenRow({ ...shotSpans[2], native_tool: 'shell', args: { command: 'ls -la' }, screen: { ...SCR, click: null, action: null } })).toEqual({ name: 'shell', arg: 'ls -la' })
+    expect(screenRow(spans[2])).toBeNull()
+    expect(screenRow({ ...spans[2], screen: 'x' })).toBeNull()
+    const m = consoleModel(shotSpans, [], null)
+    expect(m.rows.map((r) => [r.name, r.arg])).toEqual([['scroll', 'at (960, 600)'], ['key', 'pyautogui.press("enter")']])
+  })
+
+  it('read the same way in the step list', () => {
+    const one = { tools: [shotSpans[2]], calls: [], n: 1 }
+    expect(stepHead(one)).toEqual({ label: 'scroll at (960, 600)', head: 'scroll', rest: 'at (960, 600)' })
+    expect(stepHead({ ...one, tools: [shotSpans[2], shotSpans[4]] }).rest).toBe('at (960, 600) (+1 more)')
+    expect(stepHead({ tools: [spans[2]], calls: [], n: 1 }).head).toBe('read_file')
+  })
+
+  it('give the picture the wider column, put it first in the step and fetch the next step\'s pictures', () => {
+    const made = []
+    const Real = globalThis.Image
+    globalThis.Image = class { constructor() { made.push(this) } }
+    try {
+      const d = { ...data(), [`/results/${MINI}/runs/${ID}`]: { summary: miniRuns().find((x) => x.run_id === ID), spans: shotSpans, replay: [], patch: '', messages: [], issue: '' } }
+      const { container } = renderRig('#/rig/run:a00002:s1', { data: d })
+      expect(container.querySelector('[data-el="run-console"]').classList.contains('rg-cx-screens')).toBe(true)
+      const panel = container.querySelector('[data-el="step-detail"]')
+      const heads = [...panel.querySelectorAll('.rg-cx-h .t')].map((x) => x.textContent)
+      expect(heads.indexOf('Screen')).toBe(0)
+      expect(heads.indexOf('Reply')).toBeGreaterThan(0)
+      expect(made.map((i) => i.src).some((u) => u.endsWith('/screens/step0003.png'))).toBe(true)
+    } finally { globalThis.Image = Real }
+  })
+
+  it('leave Sentinel\'s coding-run risk and nudges off a computer-use run', () => {
+    const r = [{ step: 0, risk: 0.9, patterns: ['submit_without_verify'], explain: [], pending: [], recorded: null }, { step: 1, risk: 0.8, patterns: [], explain: [], pending: [], recorded: null }]
+    const d = { ...data(), [`/results/${MINI}/runs/${ID}`]: { summary: miniRuns().find((x) => x.run_id === ID), spans: shotSpans, replay: r, patch: '', messages: [], issue: '' } }
+    const { container } = renderRig('#/rig/run:a00002:s1', { data: d })
+    expect(container.querySelectorAll('.rg-cx-rk')).toHaveLength(0)
+    expect(container.textContent).not.toMatch(/Run the tests before you submit/)
+  })
+
+  it('leave a coding run as it was', () => {
+    const { container } = renderRig('#/rig/run:a00002', { data: data() })
+    expect(container.querySelector('[data-el="run-console"]').classList.contains('rg-cx-screens')).toBe(false)
+    expect(container.querySelectorAll('.rg-cx-rk').length).toBeGreaterThan(0)
+  })
 })
 
 describe('console model (pure)', () => {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/* The new-workspace flow through clicks: step 1's three doors, each door to step 2 (load, Hugging Face import,
+/* The new-workspace flow through clicks: step 1's four doors, each door to step 2 (load, Hugging Face import,
    record), Back keeping choices, and step 3 creating the workspace and opening ws:<id> with w= set. The server
    is a small fake: primed GETs, and a fetch that answers the writes and the polled jobs. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -59,17 +59,17 @@ const spec = () => { const h = hashOf(); return h.panes[h.focus].tabs[h.panes[h.
 afterEach(() => { resetWorkspaces(); resetRig(); startedHere.clear(); handled.clear() })
 
 describe('step 1: where is your data?', () => {
-  it('shows the three steps and three doors, each saying the badge its data gets', async () => {
+  it('shows the three steps and four doors, each saying the badge its data gets', async () => {
     renderRig('#/rig/new', { data: rigFixture(), fetchImpl: server().fetch })
     const steps = await screen.findByRole('list', { name: 'Steps' })
     expect(within(steps).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1Where is your data?', '2Name it', '3Open the workspace'])
     const doors = screen.getByRole('group', { name: 'Where is your data?' })
     const words = within(doors).getAllByRole('button').map((b) => [b.querySelector('strong').textContent, b.querySelector('.rg-dsb-how').textContent])
-    expect(words).toEqual([['Load existing data', 'Recorded'], ['Import a dataset', 'Imported'], ['Record a new session', 'Captured']])
-    fireEvent.click(within(doors).getByRole('button', { name: /Import a dataset/ }))
-    await waitFor(() => expect(spec()).toBe('new:import'))
+    expect(words).toEqual([['Load existing data', 'Recorded'], ['Import files', 'Imported'], ['Hugging Face', 'Imported'], ['Record a new session', 'Captured']])
+    fireEvent.click(within(doors).getByRole('button', { name: /Hugging Face/ }))
+    await waitFor(() => expect(spec()).toBe('new:hf'))
     // the view is drawn again for its new address: read the doors again
-    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Where is your data?' })).getByRole('button', { name: /Import a dataset/ }).getAttribute('aria-pressed')).toBe('true'))
+    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Where is your data?' })).getByRole('button', { name: /Hugging Face/ }).getAttribute('aria-pressed')).toBe('true'))
   })
 })
 
@@ -157,7 +157,7 @@ describe('load existing data: what the Datasets table had', () => {
     await ready()
     document.activeElement.blur()
     act(() => { fireEvent.keyDown(window, { key: 'a' }) })
-    await waitFor(() => expect(spec()).toBe('new:import'))
+    await waitFor(() => expect(spec()).toBe('new:hf'))
   })
   it('names its keys, as the Datasets table did', async () => {
     renderRig('#/rig/new:load', { data: rigFixture(), fetchImpl: server().fetch })
@@ -171,7 +171,7 @@ describe('import from Hugging Face', () => {
   it('previews a suggested dataset, then Load downloads it, loads the first N and lands on step 2', async () => {
     const srv = server()
     const data = { ...rigFixture(), '/hf/catalog': CATALOG, [`/hf/inspect?dataset=${encodeURIComponent(HF)}`]: INSPECT, '/hf/downloads': { downloads: [] }, '/hf/adapters': { adapters: [] } }
-    renderRig('#/rig/new:import', { data, fetchImpl: srv.fetch })
+    renderRig('#/rig/new:hf', { data, fetchImpl: srv.fetch })
     fireEvent.click(await waitFor(() => { const b = document.querySelector('[data-el="hf-suggested-pick"]'); expect(b).toBeTruthy(); return b }))
     const pv = await waitFor(() => { const p = document.querySelector('[data-el="hf-preview"]'); expect(p).toBeTruthy(); return p })
     expect(pv.querySelector('[data-el="hf-facts"]').textContent).toMatch(/16.*3\.9 MB.*mit/s)
@@ -182,7 +182,7 @@ describe('import from Hugging Face', () => {
     fireEvent.change(within(pv).getByRole('spinbutton', { name: /Rows/ }), { target: { value: '5' } })
     fireEvent.blur(within(pv).getByRole('spinbutton', { name: /Rows/ }))
     fireEvent.click(pv.querySelector('[data-el="hf-load"]'))
-    await waitFor(() => expect(spec()).toBe('new:name:hf_acme_tiny_traces:import'))
+    await waitFor(() => expect(spec()).toBe('new:name:hf_acme_tiny_traces:hf'))
     expect(srv.calls.find((c) => c.u === '/hf/download').body).toEqual({ dataset: HF, replace: false, confirm_bytes: 3_900_000 })
     expect(srv.calls.find((c) => c.u === '/hf/load').body).toEqual({ dataset: HF, name: 'hf_acme_tiny_traces', limit: 5 })
   })
@@ -191,10 +191,10 @@ describe('import from Hugging Face', () => {
     const srv = server()
     const here = { ...INSPECT, local: { downloaded: true, complete: true, folder: 'acme__tiny-traces' } }
     const data = { ...rigFixture(), '/hf/catalog': CATALOG, [`/hf/inspect?dataset=${encodeURIComponent(HF)}`]: here, '/hf/downloads': { downloads: [] }, '/hf/adapters': { adapters: [] } }
-    renderRig('#/rig/new:import', { data, fetchImpl: srv.fetch })
+    renderRig('#/rig/new:hf', { data, fetchImpl: srv.fetch })
     fireEvent.click(await waitFor(() => { const b = document.querySelector('[data-el="hf-suggested-pick"]'); expect(b).toBeTruthy(); return b }))
     fireEvent.click(await waitFor(() => { const b = document.querySelector('[data-el="hf-load"]'); expect(b).toBeTruthy(); return b }))
-    await waitFor(() => expect(spec()).toBe('new:name:hf_acme_tiny_traces:import'))
+    await waitFor(() => expect(spec()).toBe('new:name:hf_acme_tiny_traces:hf'))
     expect(srv.calls.some((c) => c.u === '/hf/download')).toBe(false)
     expect(srv.calls.find((c) => c.u === '/hf/load').body).toEqual({ dataset: HF, name: 'hf_acme_tiny_traces' })
   })
@@ -202,14 +202,14 @@ describe('import from Hugging Face', () => {
   it('session files judged from their bytes: how many sampled files read, and, when none does, the viewer\'s rows', async () => {
     const files = { ...INSPECT, detected: { adapter: 'cc_trial', cluster: 'F6', title: 'Claude Code JSONL + result.json', kind: 'files', units: 4, lost: [], sampled: { read: 3, of: 4 } } }
     const data = { ...rigFixture(), '/hf/catalog': CATALOG, [`/hf/inspect?dataset=${encodeURIComponent(HF)}`]: files, '/hf/downloads': { downloads: [] }, '/hf/adapters': { adapters: [] } }
-    renderRig('#/rig/new:import', { data, fetchImpl: server().fetch })
+    renderRig('#/rig/new:hf', { data, fetchImpl: server().fetch })
     fireEvent.click(await waitFor(() => { const b = document.querySelector('[data-el="hf-suggested-pick"]'); expect(b).toBeTruthy(); return b }))
     const det = await waitFor(() => { const d = document.querySelector('[data-el="hf-detected"]'); expect(d).toBeTruthy(); return d })
     expect(det.querySelector('[data-el="hf-sampled"]').textContent).toMatch(/3 of the 4 files sampled/)
     resetRig()
     const viewer = { adapter: 'messages', cluster: 'F1', title: 'OpenAI-style messages', kind: 'rows', lost: [], sample: { readable: true, steps: 5, tool_calls: 4, outcome_known: false } }
     const none = { ...INSPECT, detected: null, viewer, refused: 'the files are not rows or session logs this console reads (they hold records of type "session")' }
-    renderRig('#/rig/new:import', { data: { ...data, [`/hf/inspect?dataset=${encodeURIComponent(HF)}`]: none }, fetchImpl: server().fetch })
+    renderRig('#/rig/new:hf', { data: { ...data, [`/hf/inspect?dataset=${encodeURIComponent(HF)}`]: none }, fetchImpl: server().fetch })
     fireEvent.click(await waitFor(() => { const b = document.querySelector('[data-el="hf-suggested-pick"]'); expect(b).toBeTruthy(); return b }))
     const ref = await waitFor(() => { const r = document.querySelector('[data-el="hf-refused"]'); expect(r).toBeTruthy(); return r })
     expect(ref.textContent).toMatch(/records of type "session"/)
@@ -222,7 +222,7 @@ describe('import from Hugging Face', () => {
   it('the SWE-agent sample without pyarrow: what to install, what works without it, and no download to start', async () => {
     const need = 'parquet files need the optional pyarrow package (pip install pyarrow): the sample\'s files are parquet. Without it, the bundled real_swe_agent_500 is already here'
     const data = { ...rigFixture(), '/hf/catalog': CATALOG, '/hf/downloads': { downloads: [] }, '/hf/adapters': { adapters: [] }, '/real/status': { status: 'idle', needs: [need] } }
-    renderRig('#/rig/new:import', { data, fetchImpl: server().fetch })
+    renderRig('#/rig/new:hf', { data, fetchImpl: server().fetch })
     const box = await waitFor(() => { const b = document.querySelector('[data-el="swe-agent-import"]'); expect(b).toBeTruthy(); return b })
     expect(box.querySelector('[data-el="swe-agent-needs"]').textContent).toMatch(/real_swe_agent_500 is already here/)
     expect(box.querySelector('[data-el="swe-agent-needs"] code').textContent).toBe('pip install pyarrow')
@@ -232,24 +232,24 @@ describe('import from Hugging Face', () => {
   it('Download alone saves a copy and says where; nothing moves on', async () => {
     const srv = server()
     const data = { ...rigFixture(), '/hf/catalog': CATALOG, [`/hf/inspect?dataset=${encodeURIComponent(HF)}`]: INSPECT, '/hf/downloads': { downloads: [] }, '/hf/adapters': { adapters: [] } }
-    renderRig('#/rig/new:import', { data, fetchImpl: srv.fetch })
+    renderRig('#/rig/new:hf', { data, fetchImpl: srv.fetch })
     fireEvent.click(await waitFor(() => { const b = document.querySelector('[data-el="hf-suggested-pick"]'); expect(b).toBeTruthy(); return b }))
     fireEvent.click(await waitFor(() => { const b = document.querySelector('[data-el="hf-download"]'); expect(b).toBeTruthy(); return b }))
     const saved = await waitFor(() => { const s = document.querySelector('[data-el="hf-saved"]'); expect(s).toBeTruthy(); return s })
     expect(saved.textContent).toMatch(/data\/downloads\/acme__tiny-traces\/files/)
-    expect(spec()).toBe('new:import')
+    expect(spec()).toBe('new:hf')
     expect(srv.calls.some((c) => c.u === '/hf/load')).toBe(false)
   })
 
   it('after a Download finishes, Load loads that copy and does not download it again', async () => {
     const srv = server()
     const data = { ...rigFixture(), '/hf/catalog': CATALOG, [`/hf/inspect?dataset=${encodeURIComponent(HF)}`]: INSPECT, '/hf/downloads': { downloads: [] }, '/hf/adapters': { adapters: [] } }
-    renderRig('#/rig/new:import', { data, fetchImpl: srv.fetch })
+    renderRig('#/rig/new:hf', { data, fetchImpl: srv.fetch })
     fireEvent.click(await waitFor(() => { const b = document.querySelector('[data-el="hf-suggested-pick"]'); expect(b).toBeTruthy(); return b }))
     fireEvent.click(await waitFor(() => { const b = document.querySelector('[data-el="hf-download"]'); expect(b).toBeTruthy(); return b }))
     await waitFor(() => expect(document.querySelector('[data-el="hf-saved"]')).toBeTruthy())
     fireEvent.click(document.querySelector('[data-el="hf-load"]'))
-    await waitFor(() => expect(spec()).toBe('new:name:hf_acme_tiny_traces:import'))
+    await waitFor(() => expect(spec()).toBe('new:name:hf_acme_tiny_traces:hf'))
     expect(srv.calls.filter((c) => c.u === '/hf/download').length).toBe(1)
   })
 
@@ -258,27 +258,28 @@ describe('import from Hugging Face', () => {
     const here = { ...INSPECT, local: { downloaded: true, complete: true, folder: 'acme__tiny-traces' } }
     const adapters = { adapters: [{ adapter: 'messages', cluster: 'F1', kind: 'rows', title: 'OpenAI-style messages', lost: [] }, { adapter: 'cc_trial', cluster: 'F6', kind: 'files', title: 'Claude Code JSONL + result.json', lost: [] }] }
     const data = { ...rigFixture(), '/hf/catalog': CATALOG, [`/hf/inspect?dataset=${encodeURIComponent(HF)}`]: here, '/hf/downloads': { downloads: [] }, '/hf/adapters': adapters }
-    renderRig('#/rig/new:import', { data, fetchImpl: srv.fetch })
+    renderRig('#/rig/new:hf', { data, fetchImpl: srv.fetch })
     fireEvent.click(await waitFor(() => { const b = document.querySelector('[data-el="hf-suggested-pick"]'); expect(b).toBeTruthy(); return b }))
     const sel = await waitFor(() => { const x = document.querySelector('[data-el="hf-adapter"]'); expect(x).toBeTruthy(); expect(x.options.length).toBe(2); return x })
     fireEvent.change(sel, { target: { value: 'cc_trial' } })
     fireEvent.click(document.querySelector('[data-el="hf-load"]'))
-    await waitFor(() => expect(spec()).toBe('new:name:hf_acme_tiny_traces:import'))
+    await waitFor(() => expect(spec()).toBe('new:name:hf_acme_tiny_traces:hf'))
     expect(srv.calls.find((c) => c.u === '/hf/load').body).toEqual({ dataset: HF, name: 'hf_acme_tiny_traces', adapter: 'cc_trial' })
   })
 
   it('keeps every old Add data part one click away: Import files, the recommender and the SWE-agent sample', async () => {
     const data = { ...rigFixture(), '/hf/catalog': CATALOG, '/hf/downloads': { downloads: [] }, '/hf/adapters': { adapters: [] } }
-    renderRig('#/rig/new:import', { data, fetchImpl: server().fetch })
+    renderRig('#/rig/new:hf', { data, fetchImpl: server().fetch })
     await waitFor(() => expect(document.querySelector('[data-el="hf-swe-sample"] [data-el="swe-agent-import"]')).toBeTruthy())
     // the recommender asks the server only while its own tab is open
     expect(document.querySelector('[data-el="hf-recommend"]')).toBeNull()
-    fireEvent.click(screen.getByRole('tab', { name: 'A file or folder' }))
-    await waitFor(() => expect(spec()).toBe('new:import:file'))
-    await waitFor(() => expect(document.querySelector('[data-el="import-trace"]')).toBeTruthy())
     fireEvent.click(screen.getByRole('tab', { name: 'Which benchmark?' }))
-    await waitFor(() => expect(spec()).toBe('new:import:benchmark'))
+    await waitFor(() => expect(spec()).toBe('new:hf:benchmark'))
     await waitFor(() => expect(document.querySelector('[data-el="hf-recommend"] [data-el~="rec-form"]')).toBeTruthy())
+    // session files on this computer are their own door now, one click from here
+    fireEvent.click(within(screen.getByRole('group', { name: 'Where is your data?' })).getByRole('button', { name: /Import files/ }))
+    await waitFor(() => expect(spec()).toBe('new:files'))
+    await waitFor(() => expect(document.querySelector('[data-el="import-trace"]')).toBeTruthy())
   })
 })
 

@@ -57,22 +57,22 @@ describe('sources', () => {
     const page = el(container, 'new-workspace')
     expect(within(page).getByRole('heading', { level: 1 }).textContent).toBe('New workspace')
     const doors = within(within(page).getByRole('group', { name: 'Where is your data?' })).getAllByRole('button')
-    expect(doors.map((d) => d.querySelector('strong').textContent)).toEqual(['Load existing data', 'Import a dataset', 'Record a new session'])
+    expect(doors.map((d) => d.querySelector('strong').textContent)).toEqual(['Load existing data', 'Import files', 'Hugging Face', 'Record a new session'])
     expect(doors[1].getAttribute('aria-pressed')).toBe('true')
-    const tabs = within(within(page).getByRole('tablist', { name: 'Import from' })).getAllByRole('tab')
-    expect(tabs.map((t) => t.textContent)).toEqual(['Hugging Face', 'A file or folder', 'Which benchmark?'])
-    expect(tabs[1].getAttribute('aria-selected')).toBe('true')
-    const panel = within(page).getByRole('tabpanel')
-    expect(panel.firstElementChild.getAttribute('data-el')).toBe('import-trace')          // the form leads the page
-    expect(within(panel).getByLabelText(/Path to a session file/)).toBeTruthy()
+    const files = el(container, 'new-import-file')
+    expect(files.querySelector('.rg-new-head + .rg-new-files').firstElementChild.getAttribute('data-el')).toBe('import-trace')   // the form leads the door
+    expect(within(files).getByLabelText(/Path to a session file/)).toBeTruthy()
     expect(el(container, 'swe-agent-import')).toBeNull()
   })
-  it('a tab opens in place and deep-links; the capture route opens Session capture', () => {
+  it('a door opens in place and deep-links; the capture route opens Session capture', async () => {
     const { container } = renderRig('#/rig/sources', { data: { ...rigFixture(), ...IMPORT } })
-    act(() => { fireEvent.click(screen.getByRole('tab', { name: /^Hugging\s*Face$/ })) })
-    expect(container.querySelector('.rg-doc').dataset.spec).toBe('new:import')
+    const door = () => within(screen.getByRole('group', { name: 'Where is your data?' })).getByRole('button', { name: /Hugging Face/ })
+    act(() => { fireEvent.click(door()) })
+    expect(container.querySelector('.rg-doc').dataset.spec).toBe('new:hf')
     expect(location.hash).not.toContain('+')                                              // replaced, not a second tab
-    expect(screen.getByRole('tab', { name: /^Hugging\s*Face$/ }).getAttribute('aria-selected')).toBe('true')
+    expect(door().getAttribute('aria-pressed')).toBe('true')
+    const hub = await waitFor(() => { const t = screen.getAllByRole('tab').find((x) => x.textContent === 'The Hub'); expect(t).toBeTruthy(); return t })
+    expect(hub.getAttribute('aria-selected')).toBe('true')
     expect(el(container, 'swe-agent-import')).toBeTruthy()
     expect(el(container, 'hf-import-door')).toBeTruthy()
     resetRig()
