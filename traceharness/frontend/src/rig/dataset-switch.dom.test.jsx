@@ -93,3 +93,18 @@ describe('the dataset badge switches the dataset', () => {
     expect(toastText()).toMatch(/in the workspace Control/)
   })
 })
+
+describe('the switch menu groups by what the agents do', () => {
+  it('Coding, Computer use and Browser use headings when the datasets are of more than one type, each option with its badge', () => {
+    const f = rigFixture()
+    f['/overview'] = { ...f['/overview'], results: [...f['/overview'].results,
+      { name: 'fx_desk', runs: 2, harnesses: ['fx-h'], models: ['fx/m'], tasks: ['t1'], pass_rate: null, updated: '2026-01-03T00:00:00Z', task_type: 'computer_use' },
+      { name: 'fx_web', runs: 2, harnesses: ['fx-h'], models: ['fx/m'], tasks: ['t1'], pass_rate: null, updated: '2026-01-03T00:00:00Z', task_type: 'browser_use' }] }
+    renderRig(`#/rig/an:${MINI}:outcomes`, { data: f })
+    act(() => { fireEvent.click(button()) })
+    const groups = [...sw().querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label').replace(/ · \d+$/, ''))
+    expect(groups).toEqual(['Coding', 'Computer use', 'Browser use'])
+    expect(within(sw().querySelector('[role="group"][aria-label^="Computer use"]')).getAllByRole('option').map((o) => o.dataset.dir)).toEqual(['fx_desk'])
+    expect(option('fx_web').querySelector('.rg-dsb, .rg-kind')).toBeTruthy()
+  })
+})

@@ -1424,3 +1424,7 @@ body.rg-resizing{cursor:col-resize;user-select:none}
 .rg-kind-note{margin-left:var(--rig-s1);color:var(--rig-dim);font:var(--rig-fw-regular) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
 .rg-kindw{display:inline-flex;align-items:center;flex-wrap:wrap;gap:0 var(--rig-s1)}
 .rg-kindw .rg-kind-note{margin-left:0}
+/* a dataset's task type (DatasetOption TaskTypeTag): quiet words with an icon, under or beside the kind badge */
+.rg-ttype{display:inline-flex;align-items:center;gap:4px;color:var(--rig-dim);font:var(--rig-fw-medium) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
+.rg-ttype .rg-ico{width:12px;height:12px;flex:none}
+.rg-dsw-gh .rg-ico{width:13px;height:13px;flex:none}

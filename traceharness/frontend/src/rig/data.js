@@ -23,7 +23,8 @@
                                               //   when the server did not say (never guessed)
                       updated_source,         // 'runs' | 'unknown' (SPEC 4.7), or null; an empty
                                               //   `updated` is shown as "not recorded"
-                      sourceKind, sourceOrigin }  // 'recorded'|'imported'|'captured' and where from, or null
+                      sourceKind, sourceOrigin,   // 'recorded'|'imported'|'captured' and where from, or null
+                      taskType }              // 'coding'|'computer_use'|'browser_use' (dataset_meta.task_type_of), or null
        Run          { id, ds, task, harness, model, rep, exit,
                       vis, hid, str,          // true | false | null (null = unknown, never fail)
                       in, out, cost, wall,    // null when not recorded (imports have no ledger
@@ -279,6 +280,7 @@ const PLACES = ['school']
 const placesOf = (a) => (Array.isArray(a) ? PLACES.filter((p) => a.includes(p)) : null)
 const DATE_SOURCES = ['runs', 'unknown']
 export const SOURCE_KINDS = ['recorded', 'imported', 'captured']
+export const TASK_TYPE_KEYS = ['coding', 'computer_use', 'browser_use']
 
 const str = (v) => (typeof v === 'string' && v.trim() ? v : null)
 /** A plain object from the server, else null (an array or a value is not a lookup table). */
@@ -297,6 +299,8 @@ export function normOverview(raw) {
       bundled: r.bundled === true, source: plainObject(r.source), harness_notes: plainObject(r.harness_notes),
       // how the data got here, for the workspace badge (backend/dataset_meta.py source_of); null when not said
       sourceKind: SOURCE_KINDS.includes(r.source_kind) ? r.source_kind : null, sourceOrigin: plainObject(r.source_origin),
+      // what the agents were asked to do, for the task tabs of every dataset list; null when not said
+      taskType: TASK_TYPE_KEYS.includes(r.task_type) ? r.task_type : null,
     }))
     return { results, harnesses: (raw && raw.harnesses) || [], tasks: (raw && raw.tasks) || [], key_present: !!(raw && raw.key_present), jobs: (raw && raw.jobs) || [] }
   })

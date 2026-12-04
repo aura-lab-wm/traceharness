@@ -55,7 +55,7 @@ describe('home-sort · the dataset list order', () => {
     expect(nextSort({ sort: 'name', dir: 'asc' }, 'pass')).toEqual({ sort: 'pass', dir: 'desc' })
   })
   it('a hand-edited address falls back to newest first', () => {
-    expect(HOME_VS).toEqual({ sort: 'updated', dir: 'desc', kind: 'all' })
+    expect(HOME_VS).toEqual({ sort: 'updated', dir: 'desc', kind: 'all', type: 'all' })
     expect(readSort({ sort: 'nope', dir: 'sideways' })).toEqual({ sort: 'updated', dir: 'desc' })
     expect(readSort({ sort: 'tasks', dir: 'asc' })).toEqual({ sort: 'tasks', dir: 'asc' })
     expect(readSort({ sort: 'tasks', dir: 'x' })).toEqual({ sort: 'tasks', dir: 'desc' })

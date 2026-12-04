@@ -1,5 +1,5 @@
 /* Rig · DatasetSwitch.jsx — the dataset badge of a page header as a switch: its menu lists every dataset grouped by
-   kind (DatasetOption), and one click shows the same page for another dataset (the shell's switchDataset). Inside a
+   task type when there is more than one (coding, computer use, browser use), else by kind (DatasetOption), and one click shows the same page for another dataset (the shell's switchDataset). Inside a
    workspace, which keeps its dataset, the menu says where each other dataset opens: in its own open workspace, or
    outside this one. ↑ ↓ Home End move between the options, Esc closes. */
 import { useEffect, useRef, useState } from 'react'
@@ -7,7 +7,7 @@ import { useRig } from './context'
 import { Icon } from './ui'
 import { DatasetBadge } from './DatasetBadge'
 import { DatasetOption } from './DatasetOption'
-import { KINDS, datasetName, groupDatasets } from './datasetInfo'
+import { KINDS, TASK_TYPES, datasetName, groupDatasets } from './datasetInfo'
 import { Term } from './Term'
 import { useActiveWorkspace } from './workspaces'
 import { useOpenWorkspaces } from './openWorkspaces'
@@ -56,7 +56,7 @@ export function DatasetSwitch({ dir, kind }) {
           <div role="listbox" aria-label="Datasets" className="rg-dsw-l">
             {groupDatasets(datasets).map((g) => (
               <div key={g.kind} role="group" aria-label={`${g.label} · ${g.count}`} className="rg-dsw-g">
-                <span className="rg-dsw-gh" aria-hidden="true"><span className={`rg-kdot rg-kdot-${KINDS[g.kind].dot}`} />{g.label}<span className="rg-dsw-gn">{g.count}</span></span>
+                <span className="rg-dsw-gh" aria-hidden="true">{g.type ? <Icon name={TASK_TYPES[g.kind].icon} size={13} /> : <span className={`rg-kdot rg-kdot-${KINDS[g.kind].dot}`} />}{g.label}<span className="rg-dsw-gn">{g.count}</span></span>
                 {g.rows.map((r) => {
                   const here = r.name === dir
                   const words = here ? null : planWords(switchPlan(r.name, { w, wsDir: ws ? ws.dir : null, open }))
@@ -65,7 +65,7 @@ export function DatasetSwitch({ dir, kind }) {
                       aria-label={`${datasetName(r)}${datasetName(r) !== r.name ? `, folder ${r.name}` : ''}${words ? `, ${words}` : ''}`}
                       aria-disabled={here || undefined} data-here={here ? '' : undefined} data-hint={here ? `${datasetName(r)} · in view` : undefined}
                       onClick={() => pick(r.name)}>
-                      <span className="rg-dsw-ot"><DatasetOption row={r} badge={false} />{words && <small className="rg-dsw-ow" data-el="dataset-switch-where">{words}</small>}</span>
+                      <span className="rg-dsw-ot"><DatasetOption row={r} badge={!!g.type} />{words && <small className="rg-dsw-ow" data-el="dataset-switch-where">{words}</small>}</span>
                     </button>
                   )
                 })}

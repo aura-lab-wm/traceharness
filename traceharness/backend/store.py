@@ -414,8 +414,8 @@ def overview(runs_root: Optional[str] = None, db_path: Optional[str] = None) -> 
             " FROM runs WHERE dir = ?", (name,))
         updated, updated_source = dataset_updated({"finished_at": f, "started_at": s} for f, s in times)
         # what the dataset is, from its own files: the same function and the same inputs as metrics.results_dirs
-        lite = [{"run_id": r[0], "harness_id": r[1], "model": r[2], "provider": r[3]} for r in cx.execute(
-            "SELECT run_id, harness_id, model, json_extract(row_json, '$.provider') FROM runs WHERE dir = ?", (name,))]
+        lite = [{"run_id": r[0], "harness_id": r[1], "model": r[2], "provider": r[3], "task_id": r[4]} for r in cx.execute(
+            "SELECT run_id, harness_id, model, json_extract(row_json, '$.provider'), task_id FROM runs WHERE dir = ?", (name,))]
         described = describe_dataset(root, name, lite)
         src = source_of(root, name, lite, described)
         out.append({

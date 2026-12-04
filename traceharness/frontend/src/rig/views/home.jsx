@@ -1,7 +1,8 @@
 /* ====================================================================================
    Rig · views/home.jsx — the dataset library (every dataset from /api/overview), drawn by New workspace › Load
    existing data (DatasetLibrary); the old Datasets address (`home`) opens that door.
-   A filter field and filter chips whose counts follow the search, with Reset while anything narrows the list;
+   Task tabs (coding, computer use, browser use) while the datasets are of more than one type; a filter field and
+   filter chips whose counts follow the search, with Reset while anything narrows the list;
    one lean table (name, kind, runs, tasks, models, harnesses, pass rate with its interval, updated),
    every column sorted by its header, newest first; ↑ ↓ move between rows and ↵ opens one (in the door, uses it).
    The dataset in focus is marked "open". The harness design doors and the note on recorded and mock data sit
@@ -24,8 +25,8 @@ import './home.css'
 import { useFlip } from '../flip'
 import { RateWithCI, rateWords } from '../RateWithCI'
 import { COLUMNS, HOME_VS, nextSort, readSort, sortRows } from './home-sort'
-import { shortDate, KINDS, HOW, HOW_ORDER, datasetName, datasetText, kindFilters } from '../datasetInfo'
-import { DatasetCard, DatasetKind } from '../DatasetOption'
+import { shortDate, KINDS, HOW, HOW_ORDER, datasetName, datasetText, kindFilters, taskTypeTabs } from '../datasetInfo'
+import { DatasetCard, DatasetKind, TaskTypeTag } from '../DatasetOption'
 import { SourceName } from '../brand/BrandMark'
 
 const cx = (...a) => a.filter(Boolean).join(' ')
@@ -153,17 +154,22 @@ export function DatasetLibrary({ onUse = null, onAdd = null, after = null, empty
   const sort = readSort(vs)
   const f = vs.kind
   const setF = (kind) => setVs({ kind })
+  const setType = (type) => setVs({ type })
   const root = useRef(null)
   const all = useMemo(() => ds.data || [], [ds.data])
   const filters = useMemo(() => libraryFilters(all), [all])
   const active = filters.find((x) => x.value === f) || filters[0]
-  // the filter counts follow the search: each chip says how many rows it would show now
+  // the task tabs (coding, computer use, browser use) while the datasets are of more than one type
+  const types = useMemo(() => taskTypeTabs(all), [all])
+  const type = types.find((x) => x.value === vs.type) || types[0] || { value: 'all', test: () => true }
+  // the filter counts follow the search and the other filter: each chip says how many rows it would show now
   // Find matches the folder, the plain name, the description, the kind, the source, the models and the harnesses
   const found = useMemo(() => all.filter((r) => !q || datasetText(r).includes(q.trim().toLowerCase())), [all, q])
-  const list = useMemo(() => sortRows(found.filter(active.test), sort.sort, sort.dir), [found, active, sort.sort, sort.dir])
+  const ofType = useMemo(() => found.filter(type.test), [found, type])
+  const list = useMemo(() => sortRows(ofType.filter(active.test), sort.sort, sort.dir), [ofType, active, sort.sort, sort.dir])
   const onSort = (id) => setVs(nextSort(sort, id))
-  const narrowed = active.value !== 'all' || !!q
-  const reset = () => { setQ(''); setVs({ kind: 'all' }) }
+  const narrowed = active.value !== 'all' || type.value !== 'all' || !!q
+  const reset = () => { setQ(''); setVs({ kind: 'all', type: 'all' }) }
   // a new sort or filter moves the rows to their places instead of redrawing them there
   useFlip(root, 'tbody tr[data-row]', list.map((r) => r.name).join('|'))
   const open = useCallback((name, side) => openTab(makeSpec('ds', name), { side }), [openTab])
@@ -220,10 +226,14 @@ export function DatasetLibrary({ onUse = null, onAdd = null, after = null, empty
   return (
     <div className="rg-home" ref={root} onKeyDown={onKeyDown}>
       <section className="rg-home-lib" aria-label="Datasets">
+        {types.length > 0 && (
+          <FilterChips el="dataset-task-filter" label="What the agents do" value={type.value} onChange={setType} className="rg-home-types"
+            options={types.map((x) => ({ ...x, icon: x.icon && <Icon name={x.icon} size={13} />, el: `dataset-task-${x.value}`, count: found.filter((r) => active.test(r) && x.test(r)).length }))} />
+        )}
         <div className="rg-home-bar" role="group" aria-label="Find a dataset">
           <SearchBox value={q} onChange={setQ} placeholder="Filter by name, model or harness" el="dataset-search" />
           <FilterChips el="dataset-filter" label="Dataset kind" value={active.value} onChange={setF}
-            options={filters.map((x) => ({ ...x, count: found.filter(x.test).length }))} />
+            options={filters.map((x) => ({ ...x, count: ofType.filter(x.test).length }))} />
           {narrowed && <button type="button" className="rg-filt rg-home-reset" data-el="dataset-filter-reset" onClick={reset} data-hint="Show every dataset again: all kinds, no search. The sort stays.">
             <Icon name="x" size={12} />Reset</button>}
         </div>
@@ -248,7 +258,7 @@ export function DatasetLibrary({ onUse = null, onAdd = null, after = null, empty
                       <span className="rg-home-sub">{datasetName(r) !== r.name && <span className="rg-home-folder rg-mono" data-el="dataset-folder"><Wb>{r.name}</Wb></span>}{' '}<Availability places={r.availability} dot={datasetName(r) !== r.name} /></span>
                       {onUse && <button type="button" className="rg-tlink rg-home-ver" data-el="new-load-versions" aria-expanded={open} aria-label={`Harness versions of ${r.name}`} onClick={() => setVersions(open ? null : r.name)}>{open ? 'Hide harness versions' : 'Harness versions'}</button>}
                     </td>
-                    <td className="rg-home-kcell"><DatasetKind row={r} el="dataset-kind" className="rg-home-kind" /><SourceName source={r.source} /></td>
+                    <td className="rg-home-kcell"><DatasetKind row={r} el="dataset-kind" className="rg-home-kind" />{types.length > 0 && type.value === 'all' && <TaskTypeTag row={r} />}<SourceName source={r.source} /></td>
                     <td className="rg-num" data-el="dataset-stats" data-l="runs">{fmt.int(r.runs)}</td>
                     <td className="rg-num rg-home-tcell" data-l="tasks" data-hint={`${fmt.plural(r.tasks.length, 'task')} in ${r.name}`}>
                       <span className="rg-home-ml"><span className="rg-home-mn" data-el="dataset-tasks">{fmt.int(r.tasks.length)}</span><span className="rg-home-sep rg-home-all" aria-hidden="true"> · </span><Names names={r.tasks} el="dataset-task-names" shown={tasksShown(r.tasks)} wide /></span>

@@ -57,9 +57,39 @@ export function datasetFacts(r) {
     `${fmt.int(r.runs || 0)} ${r.runs === 1 ? 'run' : 'runs'}`]
 }
 
+/** What the agents in a dataset were asked to do (backend/dataset_meta.py task_type_of), so a list can show one
+ *  kind of work at a time. A dataset the server said nothing of is coding, as every lab task is. */
+export const TASK_TYPES = Object.freeze({
+  coding: { label: 'Coding', icon: 'code', what: 'Agents that read and change code: GitHub issues, lab tasks, coding sessions.' },
+  computer_use: { label: 'Computer use', icon: 'monitor', what: 'Agents that work a desktop from screenshots: clicks, keys and apps (OSWorld, H Company).' },
+  browser_use: { label: 'Browser use', icon: 'globe', what: 'Agents that work websites in a browser (Browser Use Bench, WebArena).' },
+})
+export const TASK_TYPE_ORDER = Object.freeze(['coding', 'computer_use', 'browser_use'])
+export const taskTypeOf = (row) => (row && own(TASK_TYPES, row.taskType || '') ? row.taskType : 'coding')
+/** The task types a list holds, in TASK_TYPE_ORDER. */
+export const taskTypesHere = (rows) => TASK_TYPE_ORDER.filter((t) => (rows || []).some((r) => taskTypeOf(r) === t))
+/** The task tabs of a dataset list: All, then each type some dataset has; none while every dataset is one type.
+ *  [{ value, label, icon, test }] */
+export function taskTypeTabs(rows) {
+  const here = taskTypesHere(rows)
+  if (here.length < 2) return []
+  return [{ value: 'all', label: 'All', test: () => true },
+    ...here.map((t) => ({ value: t, label: TASK_TYPES[t].label, icon: TASK_TYPES[t].icon, test: (r) => taskTypeOf(r) === t }))]
+}
+
 const byDate = (a, b) => String(b.updated || '').localeCompare(String(a.updated || '')) || String(a.name).localeCompare(String(b.name))
-/** Datasets grouped by how the data got here (HOW_ORDER), newest first inside a group: [{ kind, label, count, rows }]. */
+/** Datasets grouped for a picker: by task type when the list holds more than one (coding, computer use, browser
+ *  use; `type` true), else by how the data got here (HOW_ORDER); newest first inside a group.
+ *  [{ kind, type?, label, count, rows }] */
 export function groupDatasets(rows) {
+  const types = taskTypesHere(rows)
+  if (types.length > 1) {
+    const how = (r) => HOW_ORDER.indexOf(howOf(r))
+    return types.map((t) => {
+      const list = rows.filter((r) => taskTypeOf(r) === t).sort((a, b) => how(a) - how(b) || byDate(a, b))
+      return { kind: t, type: true, label: TASK_TYPES[t].label, count: list.length, rows: list }
+    })
+  }
   const out = []
   for (const kind of HOW_ORDER) {
     const list = (rows || []).filter((r) => howOf(r) === kind).sort(byDate)
@@ -90,7 +120,8 @@ export const kindsHere = (rows) => (rows ? HOW_ORDER.filter((k) => rows.some((r)
 /** Everything Find matches a dataset on, lower-cased. */
 export function datasetText(r) {
   const src = r.source || {}
-  return [r.name, r.display_name, r.summary, r.description, (KINDS[r.origin] || {}).label, ...(r.models || []), ...(r.harnesses || []),
+  return [r.name, r.display_name, r.summary, r.description, (KINDS[r.origin] || {}).label, TASK_TYPES[taskTypeOf(r)].label,
+    ...(r.models || []), ...(r.harnesses || []),
     src.adapter, src.file, src.dataset, src.attribution].filter(Boolean).join(' ').toLowerCase()
 }
 

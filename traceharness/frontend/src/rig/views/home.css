@@ -165,3 +165,12 @@
 }
 .rg-home-doors>summary{display:inline-flex;align-items:center;gap:var(--rig-s1);color:var(--rig-dim);font:var(--rig-fw-regular) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);cursor:pointer}
 .rg-home-doors>summary:hover{color:var(--rig-text)}
+
+/* the task tabs over the list: one kind of work at a time (coding, computer use, browser use), while there is more
+   than one */
+.rg-home-types{display:flex;flex-wrap:wrap;gap:0 var(--rig-s1);margin-bottom:var(--rig-s3);border-bottom:1px solid var(--rig-line)}
+.rig .rg-home-types .rg-filt{height:auto;padding:8px 12px;margin-bottom:-1px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--rig-dim);font-size:var(--rig-fs-sm)}
+.rig .rg-home-types .rg-filt:hover{color:var(--rig-text);background:none;border-bottom-color:var(--rig-line2)}
+.rig .rg-home-types .rg-filt[aria-pressed="true"]{border-bottom-color:var(--rig-text);color:var(--rig-text);font-weight:var(--rig-fw-semi)}
+.rg-home-types .rg-filt .rg-ico{width:14px;height:14px}
+.rg-home-kcell .rg-ttype{display:flex;width:max-content;margin-top:4px}

@@ -9,8 +9,9 @@
    <DatasetSelect label value datasets onChange hideLabel?/>   a searchable dataset select (HarnessPicker) whose options
                           are DatasetOptions grouped by kind; Find matches the folder and the description too. */
 import { fmt } from './data'
-import { KINDS, HOW, howOf, kindNote, datasetName, datasetFacts, groupDatasets, shortDate } from './datasetInfo'
+import { KINDS, HOW, howOf, kindNote, datasetName, datasetFacts, groupDatasets, shortDate, TASK_TYPES, taskTypeOf } from './datasetInfo'
 import { RateWithCI } from './RateWithCI'
+import { Icon } from './ui'
 import { HarnessPicker } from './harnessPicker'
 import { BrandMarks, SourceName } from './brand/BrandMark'
 import { KindIcon } from './DatasetBadge'
@@ -28,6 +29,12 @@ export function KindBadge({ kind, el, short = false, className }) {
 export function DatasetKind({ row, el, className }) {
   const note = kindNote(row)
   return <span className="rg-kindw"><KindBadge kind={howOf(row)} el={el} short className={className} />{note && <span className="rg-kind-note" data-el="dataset-kind-note">{note}</span>}</span>
+}
+
+/** What the agents were asked to do (Coding, Computer use, Browser use), with its icon. */
+export function TaskTypeTag({ row, el = 'dataset-task-type', className }) {
+  const t = taskTypeOf(row)
+  return <span className={cx('rg-ttype', className)} data-el={el || undefined} data-type={t} data-hint={TASK_TYPES[t].what}><Icon name={TASK_TYPES[t].icon} size={12} />{TASK_TYPES[t].label}</span>
 }
 
 /** The rate cell of an option: the rate with its interval, or "not graded". */
@@ -78,6 +85,7 @@ export function DatasetCard({ row }) {
       <span className="rg-dsc-d">{row.description || row.summary || 'No description yet: no file in this folder says what it is.'}</span>
       {lines.length > 0 && <span className="rg-dsc-src">{lines.map(([label, v]) => <span key={label}><span className="rg-mute">{label}</span> {v}</span>)}</span>}
       <span className="rg-dsc-k">{how.what}{kindNote(row) ? ` ${k.what}` : ''}</span>
+      <span className="rg-dsc-k" data-el="dataset-card-task-type"><TaskTypeTag row={row} el={null} /> {TASK_TYPES[taskTypeOf(row)].what}</span>
       <span className="rg-dso-m">{datasetFacts(row).join(' · ')} · <Rate row={row} />{row.pass_rate != null && row.graded != null && <> of {fmt.int(row.graded)} graded</>}</span>
     </span>
   )

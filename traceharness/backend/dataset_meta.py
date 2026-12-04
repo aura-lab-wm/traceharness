@@ -1,6 +1,7 @@
 """What a dataset is, in plain words, for the dataset picker and its hover cards.
 
-    describe(runs_root, name, rows) -> {display_name, summary, description, kind, bundled, source, harness_notes}
+    describe(runs_root, name, rows) -> {display_name, summary, description, kind, task_type, bundled, source,
+                                        harness_notes}
 
 Computed only from files that already exist, never invented:
   * a dataset folder's own dataset.json, or the front matter of its README.md (OWN_FILES), says its display_name,
@@ -17,6 +18,10 @@ What no file says stays None; the console shows "no description yet".
 `kind` is one of: recorded (the lab's runner, real models), mock (scripted agents), public (a published
 dataset), imported (runs you imported), captured (sessions captured on this computer), demo (a capture or an
 import that ships with TraceHarness).
+
+`task_type` is what the agents were asked to do: coding, computer_use (a desktop driven through screenshots) or
+browser_use (websites in a browser). The folder's own file can say it; else the import adapter or the harness and
+task names tell (task_type_of); a dataset with no such sign is coding, as every lab task is.
 """
 from __future__ import annotations
 
@@ -108,6 +113,30 @@ OWN_KEYS = ("display_name", "summary", "description")
 BLOCK_MARKS = (">", "|", ">-", "|-", ">+", "|+")
 #: the most of a README.md read for its front matter
 MAX_README = 64 * 1024
+
+TASK_TYPES = ("coding", "computer_use", "browser_use")
+#: import adapters whose runs drive a desktop from screenshots (OSWorld results, H Company bundles)
+COMPUTER_USE_ADAPTERS = ("osworld", "hcompany")
+#: words in a provider or harness name, and task id prefixes, that mean a desktop or a browser benchmark
+COMPUTER_USE_WORDS = ("osworld", "computer-use", "computer_use", "hcompany", "windowsagentarena", "androidworld")
+BROWSER_USE_WORDS = ("browser", "webarena", "webvoyager", "mind2web", "workarena", "browsergym")
+COMPUTER_USE_TASKS = ("osworld",)
+BROWSER_USE_TASKS = ("bu2-", "webarena", "webvoyager", "mind2web", "workarena")
+
+
+def task_type_of(rows: list[dict]) -> str:
+    """coding, computer_use or browser_use from the runs' providers, harnesses and task ids. Task ids are read
+    only for benchmark prefixes, since a coding task can name a repository called browser-something."""
+    providers = {str(r.get("provider") or "").lower() for r in rows}
+    names = providers | {str(r.get("harness_id") or "").lower() for r in rows}
+    tasks = {str(r.get("task_id") or "").lower() for r in rows}
+    if ({f"import:{a}" for a in COMPUTER_USE_ADAPTERS} & providers
+            or any(w in n for n in names for w in COMPUTER_USE_WORDS)
+            or any(t.startswith(COMPUTER_USE_TASKS) for t in tasks)):
+        return "computer_use"
+    if any(w in n for n in names for w in BROWSER_USE_WORDS) or any(t.startswith(BROWSER_USE_TASKS) for t in tasks):
+        return "browser_use"
+    return "coding"
 
 
 def _text(v) -> Optional[str]:
@@ -210,7 +239,7 @@ def _front_matter(text: str) -> dict:
 
 
 def _own_description(dirpath: str) -> tuple[dict, Optional[str]]:
-    """({display_name, summary, description} that the dataset's own file gives, file name), or ({}, None)."""
+    """({display_name, summary, description, task_type} that the dataset's own file gives, file name), or ({}, None)."""
     for fn in OWN_FILES:
         try:
             with open(os.path.join(dirpath, fn), encoding="utf-8") as f:
@@ -220,6 +249,8 @@ def _own_description(dirpath: str) -> tuple[dict, Optional[str]]:
             continue
         got = {k: _text(doc.get(k)) for k in OWN_KEYS} if isinstance(doc, dict) else {}
         got = {k: v for k, v in got.items() if v}
+        if isinstance(doc, dict) and doc.get("task_type") in TASK_TYPES:
+            got["task_type"] = doc["task_type"]
         if got:
             return got, fn
     return {}, None
@@ -309,8 +340,8 @@ def _computed(runs_root: str, name: str, rows: list[dict]) -> dict:
         if entry:
             harness_notes[h] = entry
 
-    out = {"display_name": None, "summary": None, "description": None, "kind": kind, "bundled": doc is not None,
-           "source": None, "harness_notes": harness_notes}
+    out = {"display_name": None, "summary": None, "description": None, "kind": kind, "task_type": task_type_of(rows),
+           "bundled": doc is not None, "source": None, "harness_notes": harness_notes}
     if doc:
         out.update(display_name=doc["display_name"], summary=doc["summary"], description=doc["description"],
                    source={"doc": DOC})

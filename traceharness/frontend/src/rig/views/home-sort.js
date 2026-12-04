@@ -4,8 +4,8 @@
    either direction, and ties keep A-to-Z by name, so the list never jumps between equal rows.
    The sort and the kind filter live in the tab spec (viewState.js): home:sort.runs,dir.asc,kind.mock. */
 
-/** The page as it first opens: newest first, every kind. */
-export const HOME_VS = Object.freeze({ sort: 'updated', dir: 'desc', kind: 'all' })
+/** The page as it first opens: newest first, every kind, every task type. */
+export const HOME_VS = Object.freeze({ sort: 'updated', dir: 'desc', kind: 'all', type: 'all' })
 
 const len = (a) => (Array.isArray(a) ? a.length : 0)
 const time = (iso) => { const t = iso ? Date.parse(iso) : NaN; return Number.isNaN(t) ? null : t }

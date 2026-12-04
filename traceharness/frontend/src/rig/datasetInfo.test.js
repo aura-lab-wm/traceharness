@@ -120,3 +120,32 @@ describe('model facts', () => {
     expect(harnessOption('z', null, files)).toBe('z')
   })
 })
+
+describe('task types', () => {
+  const coding = row({ name: 'fx_code', taskType: 'coding' })
+  const desk = row({ name: 'fx_desk', taskType: 'computer_use', updated: '2026-01-05T00:00:00Z' })
+  const desk2 = row({ name: 'fx_desk_old', taskType: 'computer_use', updated: '2026-01-01T00:00:00Z' })
+  const web = row({ name: 'fx_web', taskType: 'browser_use' })
+  it('reads the server type and calls a row that says nothing coding', async () => {
+    const { taskTypeOf, TASK_TYPE_ORDER, TASK_TYPES } = await import('./datasetInfo')
+    expect(TASK_TYPE_ORDER.map((t) => TASK_TYPES[t].label)).toEqual(['Coding', 'Computer use', 'Browser use'])
+    expect([coding, desk, web, row({}), row({ taskType: 'cooking' })].map(taskTypeOf)).toEqual(['coding', 'computer_use', 'browser_use', 'coding', 'coding'])
+  })
+  it('offers tabs only while the list holds more than one type, in a fixed order', async () => {
+    const { taskTypeTabs } = await import('./datasetInfo')
+    expect(taskTypeTabs([coding, row({ name: 'fx_b' })])).toEqual([])
+    const tabs = taskTypeTabs([web, coding, desk])
+    expect(tabs.map((t) => t.value)).toEqual(['all', 'coding', 'computer_use', 'browser_use'])
+    expect([coding, desk, web].filter(tabs[2].test).map((r) => r.name)).toEqual(['fx_desk'])
+    expect(taskTypeTabs([coding, desk]).map((t) => t.value)).toEqual(['all', 'coding', 'computer_use'])
+  })
+  it('groups a mixed list by task type, newest first inside a type, and a one-type list by kind as before', () => {
+    const g = groupDatasets([desk2, coding, web, desk])
+    expect(g.map((x) => [x.kind, x.type, x.label, x.count])).toEqual([['coding', true, 'Coding', 1], ['computer_use', true, 'Computer use', 2], ['browser_use', true, 'Browser use', 1]])
+    expect(g[1].rows.map((r) => r.name)).toEqual(['fx_desk', 'fx_desk_old'])
+    expect(groupDatasets([coding, row({ name: 'fx_i', origin: 'imported' })]).map((x) => x.kind)).toEqual(['recorded', 'imported'])
+  })
+  it('Find matches the type by its words', () => {
+    expect(datasetText(desk)).toContain('computer use')
+  })
+})

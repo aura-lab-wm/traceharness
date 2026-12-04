@@ -1,6 +1,6 @@
 """Each dataset row says what the dataset is.
 
-`dataset_meta.describe` adds `display_name`, `summary`, `description`, `kind`, `source` and `harness_notes`
+`dataset_meta.describe` adds `display_name`, `summary`, `description`, `kind`, `task_type`, `source` and `harness_notes`
 to a dataset row, computed only from files that already exist: the README's table of included datasets
 (quoted), an import's provenance.json, the first span of a run's ledger (adapter, source file, import notes,
 the recorded harness notes) and the index rows. Nothing is invented: what no file says stays null, and the
@@ -102,6 +102,41 @@ class Kind(unittest.TestCase):
         self.assertEqual(DM.kind_of(["mock"], ["mock"], hf=False, bundled=True), "mock")
         self.assertEqual(DM.kind_of(["openai"], ["fx/model"], hf=False, bundled=True), "recorded")
         self.assertEqual(DM.kind_of(["fx-owner/fx-set"], ["fx-model"], hf=False, bundled=True), "public")
+
+
+class TaskType(unittest.TestCase):
+    """What the agents were asked to do, so the dataset lists can split coding, computer use and browser use."""
+
+    def rows(self, **kw):
+        base = {"provider": "fx-provider", "harness_id": "fx-harness", "task_id": "fx-task"}
+        return [{**base, **kw}]
+
+    def test_lab_tasks_and_coding_imports_are_coding(self):
+        self.assertEqual(DM.task_type_of(self.rows()), "coding")
+        self.assertEqual(DM.task_type_of(self.rows(provider="import:swe_agent", task_id="fx__repo-1")), "coding")
+        self.assertEqual(DM.task_type_of([]), "coding")
+
+    def test_desktop_imports_and_names_are_computer_use(self):
+        self.assertEqual(DM.task_type_of(self.rows(provider="import:osworld")), "computer_use")
+        self.assertEqual(DM.task_type_of(self.rows(provider="import:hcompany")), "computer_use")
+        self.assertEqual(DM.task_type_of(self.rows(provider="Fx/hcompany-runs")), "computer_use")
+        self.assertEqual(DM.task_type_of(self.rows(harness_id="fx-computer-use@max50")), "computer_use")
+        self.assertEqual(DM.task_type_of(self.rows(task_id="osworld-fx-1")), "computer_use")
+
+    def test_browser_harnesses_and_benchmark_tasks_are_browser_use(self):
+        self.assertEqual(DM.task_type_of(self.rows(harness_id="fx-browser-arm")), "browser_use")
+        self.assertEqual(DM.task_type_of(self.rows(task_id="bu2-001")), "browser_use")
+        self.assertEqual(DM.task_type_of(self.rows(task_id="webarena-12")), "browser_use")
+
+    def test_a_coding_task_that_names_a_browser_repo_stays_coding(self):
+        self.assertEqual(DM.task_type_of(self.rows(task_id="fx__browser-tools-12")), "coding")
+
+    def test_describe_carries_it(self):
+        with tempfile.TemporaryDirectory(prefix="traceharness-meta-tt-") as root:
+            _write_run(root, "fx_cu", "c1", provider="import:osworld", harness="fx-agent")
+            with open(os.path.join(root, "fx_cu", "index.jsonl"), encoding="utf-8") as f:
+                rows = [json.loads(l) for l in f if l.strip()]
+            self.assertEqual(DM.describe(root, "fx_cu", rows)["task_type"], "computer_use")
 
 
 class Describe(unittest.TestCase):
@@ -312,6 +347,13 @@ class TheDatasetsOwnFile(unittest.TestCase):
         self.assertEqual((d["kind"], d["source"]["adapter"]), ("imported", "fx_adapter"))
         self.assertEqual(d["harness_notes"]["fx-agent@1"]["notes"], "imported")
 
+    def test_dataset_json_can_say_the_task_type(self):
+        self.assertEqual(self.describe()["task_type"], "coding")
+        self.write("dataset.json", json.dumps({"task_type": "browser_use"}))
+        self.assertEqual(self.describe()["task_type"], "browser_use")
+        self.write("dataset.json", json.dumps({"display_name": "Fx", "task_type": "cooking"}))
+        self.assertEqual(self.describe()["task_type"], "coding")
+
     def test_a_name_alone_keeps_the_computed_summary(self):
         self.write("dataset.json", json.dumps({"display_name": "Fx Bench Verified"}))
         d = self.describe()
@@ -367,7 +409,7 @@ class BothProvidersCarryIt(unittest.TestCase):
                 plain = {d["name"]: d for d in metrics.results_dirs()}
             cached = {d["name"]: d for d in store.overview(runs_root=root, db_path=os.path.join(root, "index.sqlite"))}
         self.assertEqual(plain, cached)
-        for key in ("display_name", "summary", "description", "kind", "bundled", "source", "harness_notes"):
+        for key in ("display_name", "summary", "description", "kind", "task_type", "bundled", "source", "harness_notes"):
             self.assertIn(key, plain["fx_mine"])
         self.assertEqual(plain["fx_imp"]["kind"], "imported")
         self.assertEqual(plain["fx_mine"]["harness_notes"]["h"]["notes"], "Fx.")
