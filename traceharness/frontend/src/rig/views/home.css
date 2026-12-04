@@ -36,7 +36,9 @@
 /* a header that sorts says so before it is chosen: a faint up-down mark (the chosen one shows its arrow) */
 .rig .rg-home-sort:not(:has(.rg-ico))::after{content:"↕";margin-left:var(--rig-s1);color:var(--rig-mute);opacity:.6;font-size:var(--rig-fs-2xs);transition:opacity var(--rig-dur-1) var(--rig-ease)}
 .rig .rg-home-sort:not(:has(.rg-ico)):hover::after{opacity:1}
-.rg-home-tbl tbody td{height:40px;padding:6px var(--rig-s3);border-bottom:1px solid var(--rig-line-soft);vertical-align:middle}
+/* every cell on the row's first line: counts followed by names wrap to two or three lines, and centring them lifted
+   their numbers above the one-line ones */
+.rg-home-tbl tbody td{height:40px;padding:10px var(--rig-s3);border-bottom:1px solid var(--rig-line-soft);vertical-align:baseline}
 .rg-home-tbl tbody tr{cursor:pointer}
 .rg-home-tbl tbody tr:hover td,.rg-home-tbl tbody tr:focus-visible td{background:var(--rig-row-hover)}
 .rg-home-tbl tbody tr:hover td:first-child,.rg-home-tbl tbody tr:focus-visible td:first-child{border-radius:var(--rig-r-sm) 0 0 var(--rig-r-sm)}
