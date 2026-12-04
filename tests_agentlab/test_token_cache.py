@@ -155,6 +155,7 @@ class Cache(unittest.TestCase):
         self.assertEqual(TC.load_or_build(self.d, self.build), PROFILES)
         self.assertFalse(os.path.exists(os.path.join(self.d, TC.CACHE_NAME)))
 
+    @unittest.skipUnless(os.path.isfile(os.path.join(LAB, ".gitignore")), "requires the full checkout: .gitignore")
     def test_the_cache_file_is_ignored_by_git(self):
         with open(os.path.join(LAB, ".gitignore"), encoding="utf-8") as f:
             self.assertIn(f"data/runs/*/{TC.CACHE_NAME}", f.read().split("\n"))

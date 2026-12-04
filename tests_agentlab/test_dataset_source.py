@@ -22,6 +22,11 @@ def _rows(name):
     return load_index(os.path.join(RUNS_ROOT, name))
 
 
+STUDY = os.path.join(RUNS_ROOT, "study_v04", "index.jsonl")
+FULL = "requires the full checkout: data/runs/study_v04 is not in the school package"
+
+
+@unittest.skipUnless(os.path.isfile(STUDY), FULL)
 class RepoDatasetsTest(unittest.TestCase):
     def test_study_v04_was_recorded_by_the_runner(self):
         src = DM.source_of(RUNS_ROOT, "study_v04", _rows("study_v04"))
@@ -103,6 +108,7 @@ class OnDiskSignalsTest(unittest.TestCase):
         self.assertNotIn("license", src)
 
 
+@unittest.skipUnless(os.path.isfile(STUDY), FULL)
 class OverviewRowsTest(unittest.TestCase):
     def test_every_overview_row_carries_its_source(self):
         from traceharness.backend import metrics

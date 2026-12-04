@@ -682,19 +682,19 @@ describe('settings', () => {
     expect(dd('buddy-settings', 'connection').classList.contains('rg-sans')).toBe(true)
   })
   it('paths in use show the home folder as ~ and keep the full path on hover; the base URL is untouched', () => {
-    const home = { ...IMPORT['/settings'], lab_root: '/Users/alice/lab', results_root: '/Users/alice/lab/data/runs', harness_dir: '/home/alice/lab/harnesses', task_dir: '/srv/lab/tasks' }
+    const home = { ...IMPORT['/settings'], lab_root: '/Users/someone/lab', results_root: '/Users/someone/lab/data/runs', harness_dir: '/home/alice/lab/harnesses', task_dir: '/srv/lab/tasks' }
     const { container } = renderRig('#/rig/settings', { data: { ...rigFixture(), ...IMPORT, '/settings': home } })
     const sec = el(container, 'paths-in-use')
     expect(sec.textContent).not.toMatch(/\/Users\/|\/home\//)
     const dd = Object.fromEntries([...sec.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling]))
     expect(dd['lab root'].textContent).toBe('~/lab')
-    expect(dd['lab root'].getAttribute('data-hint')).toBe('/Users/alice/lab')
+    expect(dd['lab root'].getAttribute('data-hint')).toBe('/Users/someone/lab')
     expect(dd['runs root'].textContent).toContain('~/lab/data/runs')
-    expect(dd['runs root'].getAttribute('data-hint')).toBe('/Users/alice/lab/data/runs')
+    expect(dd['runs root'].getAttribute('data-hint')).toBe('/Users/someone/lab/data/runs')
     expect(dd.harnesses.textContent).toContain('~/lab/harnesses')
     expect(dd.tasks.textContent).toContain('/srv/lab/tasks')
     expect(dd['base URL'].textContent).toBe('https://openrouter.ai/api/v1')
-    expect(home.lab_root).toBe('/Users/alice/lab')
+    expect(home.lab_root).toBe('/Users/someone/lab')
   })
 })
 

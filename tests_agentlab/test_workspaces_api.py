@@ -307,9 +307,13 @@ class MountedTest(unittest.TestCase):
         self.assertIsInstance(r.json()["workspaces"], list)
 
 
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+@unittest.skipUnless(os.path.isfile(os.path.join(_ROOT, ".gitignore")), "requires the full checkout: .gitignore")
 class GitignoreTest(unittest.TestCase):
     def test_workspace_files_are_never_committed(self):
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        root = _ROOT
         with open(os.path.join(root, ".gitignore")) as f:
             self.assertTrue(re.search(r"^data/workspaces/$", f.read(), re.M))
 

@@ -55,6 +55,16 @@ def _write_run(root, name, run_id, *, task="fx-task", harness="fx-harness", mode
             f.write(json.dumps({"span": "end"}) + "\n")
 
 
+def _is_school_package() -> bool:
+    """The school package ships SCHOOL_PACKAGE.md as its README.md, so the repository README is not there."""
+    try:
+        with open(README, "rb") as a, open(os.path.join(LAB, "SCHOOL_PACKAGE.md"), "rb") as b:
+            return a.read() == b.read()
+    except OSError:
+        return False
+
+
+@unittest.skipIf(_is_school_package(), "requires the full checkout: README.md is the school package's own")
 class BundledQuotesTheReadme(unittest.TestCase):
     def test_every_bundled_summary_and_description_is_quoted_from_the_readme(self):
         rows = _readme_rows()
