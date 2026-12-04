@@ -111,7 +111,10 @@ class SweAgentSample(unittest.TestCase):
 
 class Extra(unittest.TestCase):
     def test_pyarrow_is_the_hf_extra_and_the_words_name_it(self):
-        import tomllib
+        try:
+            import tomllib
+        except ImportError:                     # Python 3.10
+            self.skipTest("tomllib needs Python 3.11")
         with open(os.path.join(LAB, "pyproject.toml"), "rb") as f:
             extras = tomllib.load(f)["project"]["optional-dependencies"]
         self.assertTrue(any(x.startswith("pyarrow") for x in extras["hf"]), extras.get("hf"))

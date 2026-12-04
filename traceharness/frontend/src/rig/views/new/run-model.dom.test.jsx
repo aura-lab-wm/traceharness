@@ -40,7 +40,7 @@ const q = (el) => document.querySelector(`[data-el="${el}"]`)
 const ready = () => waitFor(() => { expect(q('run-model')).toBeTruthy(); return q('run-model') })
 const start = async () => {
   fireEvent.click(q('run-start'))
-  const yes = await waitFor(() => { const b = [...document.querySelectorAll('[data-el="run-start"] button')].find((x) => /^Yes, start/.test(x.textContent)); expect(b).toBeTruthy(); return b })
+  const yes = await waitFor(() => { const b = [...document.querySelectorAll('[data-el="run-start"] button')].find((x) => x.textContent.startsWith('Yes, start')); expect(b).toBeTruthy(); return b })
   fireEvent.click(yes)
 }
 

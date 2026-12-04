@@ -56,7 +56,7 @@ export const DEFAULT_STATE = Object.freeze({
 })
 
 const ESC = /[%:|+?&#~=!\s]/g
-const SEL = /^[a-z]+(?::[^&#?|+\s]*)*$/
+const SEL = /^[a-z]+(?::[^:&#?|+\s]*)*$/
 /** A workspace id as the server makes it (backend/workspaces_api.py ID_RE). */
 export const WS_ID = /^w-[0-9a-f]{12}$/
 /** Escape one spec argument. Only the characters the grammar uses are escaped. */
