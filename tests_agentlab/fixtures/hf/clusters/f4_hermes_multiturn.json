@@ -1,0 +1,33 @@
+{
+ "source": "NousResearch/hermes-function-calling-v1 (func-calling.json), first row (system, user and final text cut)",
+ "license": "apache-2.0",
+ "rows": [
+  {
+   "id": "82088305-310b-45cb-ac76-ab273503b5cd",
+   "conversations": [
+    {
+     "from": "system",
+     "value": "You are a function calling AI model. You are provided with function signatures within <tools> </tools> XML tags. You may call one or more functions to assist with the user query. Don't make assumption…"
+    },
+    {
+     "from": "human",
+     "value": "I've recently installed a new security system at my home, and I want to ensure everything is functioning as it should. Specifically, I'd like to start by checking the live feed from the camera located…"
+    },
+    {
+     "from": "gpt",
+     "value": "<tool_call>\n{\"name\": \"get_camera_live_feed\", \"arguments\": {\"camera_id\": \"front_door\", \"stream_quality\": \"1080p\"}}\n</tool_call>\n<tool_call>\n{\"name\": \"record_camera_feed\", \"arguments\": {\"camera_id\": \"front_door\", \"duration\": 30}}\n</tool_call>\n<tool_call>\n{\"name\": \"get_recorded_feed\", \"arguments\": {\"camera_id\": \"front_garden\", \"start_time\": \"2023-04-22T15:00:00Z\", \"end_time\": \"2023-04-22T17:00:00Z\"}}\n</tool_call>\n"
+    },
+    {
+     "from": "tool",
+     "value": "<tool_response>\n{\"name\": \"get_camera_live_feed\", \"content\": {\"camera_id\": \"front_door\", \"stream_quality\": \"1080p\", \"live_feed_url\": \"https://homecam.example.com/live/front_door_1080p\"}}\n</tool_response>\n<tool_response>\n{\"name\": \"record_camera_feed\", \"content\": {\"camera_id\": \"front_door\", \"duration\": 30, \"recording_status\": \"started\", \"recording_url\": \"https://homecam.example.com/recordings/front_door_20230423T143000Z.mp4\"}}\n</tool_response>\n<tool_response>\n{\"name\": \"get_recorded_feed\", \"content\": {\"camera_id\": \"front_garden\", \"start_time\": \"2023-04-22T15:00:00Z\", \"end_time\": \"2023-04-22T17:00:00Z\", \"recorded_feed_url\": \"https://homecam.example.com/recordings/front_garden_20230422T150000Z_to_20230422T170000Z.mp4\"}}\n</tool_response>\n"
+    },
+    {
+     "from": "gpt",
+     "value": "I have successfully executed all the requested functions for your home security cameras. Here are the results:\n\n1. **Live Feed from \"front_door\" Camera:**\n   - You can view the high-definition 1080p live feed from your front door camera at the [following link](https://homecam.example.com/live/front_…"
+    }
+   ],
+   "category": "IoT and Home Automation",
+   "task": "View and Manage Security Camera Feeds"
+  }
+ ]
+}

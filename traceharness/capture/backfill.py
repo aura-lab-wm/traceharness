@@ -61,7 +61,7 @@ def _atomic_json(path: str, data) -> None:
     os.replace(tmp, path)
 
 
-def _append_index(index_path: str, rows: list[dict]) -> None:
+def _append_index(index_path: str, rows: list[dict], drop=frozenset()) -> None:
     """Write rows into index.jsonl without ever leaving it torn, one row per run.
 
     Existing valid rows are kept in order, except where a new row carries the same run_id: that row
@@ -69,7 +69,7 @@ def _append_index(index_path: str, rows: list[dict]) -> None:
     dedup (analysis.load_index, sentinel, fork), so a second row would double-count it. A run named
     twice within `rows` collapses the same way, to its last row. A line left half-written by an
     interrupted earlier run is dropped (its run is re-added, since _indexed_run_ids never counted
-    it). Written to a temp file, fsynced, then swapped in."""
+    it). Rows of the runs in `drop` are removed. Written to a temp file, fsynced, then swapped in."""
     kept: list[str] = []
     if os.path.exists(index_path):
         with open(index_path, encoding="utf-8") as f:
@@ -85,8 +85,9 @@ def _append_index(index_path: str, rows: list[dict]) -> None:
     # One row per run, whichever side the older copy is on. `rows` itself can name a run twice: the
     # same session file under two project directories is one run_id (it hashes the basename, not the
     # directory), and the second regeneration overwrote the first on disk, so the last row wins.
-    latest = {r.get("run_id"): r for r in rows}
-    kept = [line for line in kept if json.loads(line).get("run_id") not in latest]
+    latest = {r.get("run_id"): r for r in rows if r.get("run_id") not in drop}
+    kept = [line for line in kept if json.loads(line).get("run_id") not in latest
+            and json.loads(line).get("run_id") not in drop]
     kept += [json.dumps(r, ensure_ascii=False, default=str) for r in latest.values()]
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(index_path), prefix=".tmp-", suffix=".jsonl")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -104,21 +105,124 @@ def _append_index(index_path: str, rows: list[dict]) -> None:
         pass
 
 
-def _indexed_run_ids(index_path: str) -> set[str]:
+def index_stamp(path: str):
+    """What says a file was rewritten: writers replace index.jsonl whole, so a new inode, size or mtime."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return (st.st_ino, st.st_size, st.st_mtime_ns)
+
+
+#: the last parse of each index while it stands still: a watcher passing every few seconds would
+#: otherwise parse the whole index each time to learn nothing new
+_INDEXED: dict = {}
+
+
+def _indexed_run_ids(index_path: str) -> tuple[set[str], set[str]]:
+    """Every indexed run id, and the ones marked open, from one read of the index."""
+    stamp = index_stamp(index_path)
+    hit = _INDEXED.get(index_path)
+    if stamp is not None and hit is not None and hit[0] == stamp:
+        return set(hit[1]), set(hit[2])
     out: set[str] = set()
-    if os.path.exists(index_path):
+    still_open: set[str] = set()
+    if stamp is not None:
         with open(index_path, encoding="utf-8") as f:
             for line in f:
                 if not line.strip():
                     continue
                 try:
-                    out.add(json.loads(line)["run_id"])
-                except (ValueError, KeyError):
+                    row = json.loads(line)
+                    out.add(row["run_id"])
+                    if row.get("open") is True:
+                        still_open.add(row["run_id"])
+                except (ValueError, KeyError, AttributeError, TypeError):
                     continue
-    return out
+        _INDEXED[index_path] = (stamp, frozenset(out), frozenset(still_open))
+    return out, still_open
 
 
-def source_files(roots: list[str], skip=None) -> tuple[list[tuple[str, str]], list[dict]]:
+#: a last activity further than this past now is a clock that is ahead, not a session still running
+FUTURE_TOLERANCE_S = 300.0
+
+
+def _believable(ts: str, path: str, now: float) -> tuple:
+    """(last activity to judge openness by, whether `ts` was replaced).
+
+    A timestamp past now + FUTURE_TOLERANCE_S kept its run open until that date. It is replaced by the
+    source file's mtime: nothing in the file happened after the file was last written, and unlike now
+    that clock stands still, so the run closes one gap after its last write."""
+    t = identity.parse_ts(ts or "")
+    if t is None or t <= now + FUTURE_TOLERANCE_S:
+        return ts or "", False
+    try:
+        written = os.stat(path).st_mtime
+    except OSError:
+        written = now
+    return _iso(min(t, written, now)), True
+
+
+def _merge_relations(prior: dict, rel: dict) -> dict:
+    """identity.json after this pass: prior lineage, overwritten only where this pass saw a relation.
+
+    An EMPTY entry means this pass saw no partner for the run, which for a scoped pass means it could
+    not look -- the partner's source was never read. That is absence of evidence, not evidence of
+    absence, so it must not erase a lineage already established."""
+    merged = dict(prior)
+    for run_id, found in rel.items():
+        if any(found.get(k) for k in ("supersedes", "superseded_by", "forked_from")):
+            merged[run_id] = {**(prior.get(run_id) or {}), **found}      # keeps subagent links
+        else:
+            merged.setdefault(run_id, found)
+    return merged
+
+
+def _link_children(captured: list, relations: dict) -> set:
+    """Link every subagent run this pass read to its parent session's runs, in `relations`, both ways:
+    the child gets parent_session_id and parent_runs, each parent run gets subagents. Returns the child
+    run ids, old and new. A child whose parent was not read this pass keeps the parent runs it had."""
+    by_session: dict = {}
+    for r, *_ in captured:
+        if not r.parent_session_id and r.session_id:
+            by_session.setdefault(r.session_id, []).append(r.run_id)
+    empty = {"supersedes": [], "superseded_by": [], "forked_from": []}
+    for r, *_ in captured:
+        if not r.parent_session_id:
+            continue
+        child = dict(relations.get(r.run_id) or empty)
+        parents = sorted(set(by_session.get(r.parent_session_id) or child.get("parent_runs") or []))
+        child.update(parent_session_id=r.parent_session_id, parent_runs=parents)
+        relations[r.run_id] = child
+        for p in parents:
+            entry = dict(relations.get(p) or empty)
+            entry["subagents"] = sorted(set(entry.get("subagents") or []) | {r.run_id})
+            relations[p] = entry
+    return {rid for rid, v in relations.items() if v.get("parent_session_id")}
+
+
+def _tally(report: dict, r) -> None:
+    """Add one counted run to the report's totals."""
+    s = r.summary
+    report["runs"] += 1
+    # `or 0` is not enough on its own: a null is a fact the source never recorded, so the run is
+    # counted as unmeasured rather than summed in as a zero. "runs whose source records no usage" --
+    # asked the way sniffer._corpus_totals and the capture API ask it.
+    if s.cost_usd is None:
+        report["unmeasured_runs"] += 1
+    report["input_tokens"] += s.input_tokens or 0
+    report["output_tokens"] += s.output_tokens or 0
+    report["cache_read_input_tokens"] += r.extras["cache_read_input_tokens"] or 0
+    report["cache_creation_input_tokens"] += r.extras["cache_creation_input_tokens"] or 0
+    report["cost_usd"] += s.cost_usd or 0.0
+    report["lines_added"] += s.lines_added or 0
+    report["lines_removed"] += s.lines_removed or 0
+    report["models"][s.model] = report["models"].get(s.model, 0) + 1
+    for kind, count in r.extras["unknown_record_types"].items():
+        report["unknown_record_types"][kind] = report["unknown_record_types"].get(kind, 0) + count
+
+
+def source_files(roots: list[str], skip=None, counts: Optional[dict] = None) -> tuple[list[tuple[str, str]], list[dict]]:
     """Capturable session files under the allow-listed roots, each tagged with the adapter that
     claims it.
 
@@ -129,13 +233,25 @@ def source_files(roots: list[str], skip=None) -> tuple[list[tuple[str, str]], li
     `skip(realpath, stat_result) -> bool` is passed straight through to discover(): the sniffer uses
     it to drop a source whose cursor still matches, so an unchanged file is never opened.
 
-    A directory that cannot be entered is dropped from the errors here. Capture is about the files it
-    CAN read -- a home directory with one locked folder must not report an error on every pass, and a
-    watcher must not sit at exit 1 forever. The orphan prune asks discover() directly, because for a
-    deletion an unreadable directory is exactly what has to stop the pass (orphans.find).
+    A directory BELOW a root that cannot be entered is dropped from the errors here, and only counted
+    (`counts["unreadable_folders"]`). Capture is about the files it CAN read -- a home directory with one locked
+    folder must not report an error on every pass, and a watcher must not sit at exit 1 forever. The
+    root itself is different: an allow-listed folder that cannot be read captures nothing at all, and
+    that is an error. The orphan prune asks discover() directly, because for a deletion an unreadable
+    directory is exactly what has to stop the pass (orphans.find).
     """
     found, errors = adapters.discover(roots, skip=skip)
-    return found, [e for e in errors if not (isinstance(e, dict) and e.get("kind") == "directory")]
+    # A source's default folder that its tool never created is a tool this machine does not use, and
+    # discover() calls it empty. Any other missing root was named on purpose: capturing nothing from
+    # it is news.
+    defaults = {os.path.realpath(os.path.expanduser(r)) for a in adapters.REGISTRY for r in a.default_roots}
+    errors = errors + [{"path": os.path.realpath(r), "error": "FileNotFoundError: the folder does not exist",
+                        "kind": "missing_root"}
+                       for r in roots if not os.path.lexists(r) and os.path.realpath(r) not in defaults]
+    below = [e for e in errors if isinstance(e, dict) and e.get("kind") == "directory" and not e.get("root")]
+    if counts is not None:
+        counts["unreadable_folders"] = len(below)
+    return found, [e for e in errors if not any(e is b for b in below)]
 
 
 def run(roots: list[str], runs_root: str, gap_s: float, now: Optional[float] = None,
@@ -158,17 +274,25 @@ def run(roots: list[str], runs_root: str, gap_s: float, now: Optional[float] = N
               "unknown_record_types": {}, "models": {}, "unpriced_models": [], "by_source": {},
               # runs whose source records no usage: their spend is UNKNOWN and is in none of the
               # totals above, which would otherwise read as if those runs had cost nothing
-              "unmeasured_runs": 0, "sources": {}}
+              "unmeasured_runs": 0, "sources": {},
+              # folders below a root that could not be entered; their sessions were not read
+              "unreadable_folders": 0,
+              # subagent transcripts, linked to their parent session in identity.json and kept out
+              # of the index and every total above
+              "subagent_runs": 0,
+              # runs whose last timestamp lay in the future: openness was judged by the file's mtime
+              "future_timestamps": 0}
 
     with CaptureLock(runs_root):
         os.makedirs(out_root, exist_ok=True)
         index_path = os.path.join(out_root, "index.jsonl")
-        indexed = _indexed_run_ids(index_path)
+        indexed, was_open = _indexed_run_ids(index_path)
         all_runs: dict[str, list[str]] = {}
         inflight: list[dict] = []
         new_rows: list[dict] = []
+        captured: list = []                   # (Regenerated, mtime_ts), in the order they were read
 
-        files, skipped = source_files(roots, skip=skip)
+        files, skipped = source_files(roots, skip=skip, counts=report)
         report["errors"].extend(skipped)
         for path, adapter in files:
             if stop is not None and stop():
@@ -203,9 +327,14 @@ def run(roots: list[str], runs_root: str, gap_s: float, now: Optional[float] = N
                 # Per-source detail, for whoever has to remember what this source produced. The
                 # aggregates cannot answer "which runs are this file's", and a cursor that does not
                 # know that orphans them the moment the file disappears.
+                last_of = {}
+                for r in produced:
+                    last_of[r.run_id], ahead = _believable(r.last_ts, path, now)
+                    report["future_timestamps"] += int(ahead)
                 report["sources"][path] = {
                     "runs": [r.run_id for r in produced],
-                    "last_ts": max((r.last_ts or "" for r in produced), default=""),
+                    # the clock openness was decided from, which the watcher's recheck must follow
+                    "last_ts": max(last_of.values(), default=""),
                     # what a clockless source's openness was decided from, so the watcher can
                     # schedule the same recheck without reading the file again
                     "last_activity": mtime_ts,
@@ -218,54 +347,63 @@ def run(roots: list[str], runs_root: str, gap_s: float, now: Optional[float] = N
                 report["errors"].append({"path": path, "error": f"{type(e).__name__}: {e}"})
                 continue
             for r in produced:
-                s = r.summary
-                report["runs"] += 1
                 all_runs[r.run_id] = r.uuids
-                # `or 0` is not enough on its own: a null is a fact the source never recorded, so
-                # the run is counted as unmeasured rather than summed in as a zero.
-                # "runs whose source records no usage" -- asked the way sniffer._corpus_totals and
-                # the capture API ask it. `extras["unmeasured"]` lists FIELDS, so any gap at all made
-                # a source with a clock problem and a perfectly good meter count as unmetered.
-                if s.cost_usd is None:
-                    report["unmeasured_runs"] += 1
-                report["input_tokens"] += s.input_tokens or 0
-                report["output_tokens"] += s.output_tokens or 0
-                report["cache_read_input_tokens"] += r.extras["cache_read_input_tokens"] or 0
-                report["cache_creation_input_tokens"] += r.extras["cache_creation_input_tokens"] or 0
-                report["cost_usd"] += s.cost_usd or 0.0
-                report["lines_added"] += s.lines_added or 0
-                report["lines_removed"] += s.lines_removed or 0
-                report["models"][s.model] = report["models"].get(s.model, 0) + 1
-                for kind, count in r.extras["unknown_record_types"].items():
-                    report["unknown_record_types"][kind] = report["unknown_record_types"].get(kind, 0) + count
-                last = identity.parse_ts(r.last_ts) or identity.parse_ts(mtime_ts)
-                # No timestamp and no file clock means we cannot tell the session has ended, so an
-                # unparseable or missing last activity waits in inflight.json rather than being
-                # called closed.
-                if last is None or now - last < gap_s:
-                    row = {"run_id": r.run_id, "task_id": s.task_id, "last_ts": r.last_ts, "steps": s.steps}
-                    if not r.last_ts and mtime_ts:
-                        # the run says nothing about its own time; say what decided it was open
-                        row.update(last_activity=mtime_ts, clock="source_mtime")
-                    inflight.append(row)
-                    report["open"] += 1
-                else:
-                    # Every closed run contributes its CURRENT row, not just a first-seen one: a run
-                    # closed by a long-running tool call can still grow afterwards (segments split
-                    # only at a user message), and a row written from the shorter version would
-                    # under-report it forever. _append_index replaces, so this never duplicates.
-                    new_rows.append(dict(asdict(s), root_uuid=r.uuids[0] if r.uuids else ""))
-                    if r.run_id in indexed:
-                        report["closed_updated"] += 1
-                    else:
-                        indexed.add(r.run_id)
-                        report["closed_new"] += 1
+                captured.append((r, mtime_ts, last_of[r.run_id]))
 
-        if new_rows:
-            _append_index(index_path, new_rows)
         rel = identity.relations(all_runs)
         report["superseded"] = sum(1 for v in rel.values() if v["superseded_by"])
         report["forks"] = sum(1 for v in rel.values() if v["forked_from"])
+        identity_path = os.path.join(out_root, "identity.json")
+        merged = _merge_relations((_read_json(identity_path, {}) or {}).get("relations") or {}, rel)
+        # A resume copies its parent's conversation, so the parent's work is inside the run that
+        # supersedes it. Indexing both counted it twice in every run count, token and cost total.
+        # The superseded run keeps its folder and its lineage; it only leaves the index.
+        superseded = {rid for rid, v in merged.items() if v.get("superseded_by")}
+        # A subagent's transcript is work done inside its parent's session, so it is linked to the
+        # parent and kept out of the index, as Qwen and Cursor children are (their globs skip them).
+        children = _link_children(captured, merged)
+        report["subagent_runs"] = sum(1 for r, *_ in captured if r.run_id in children)
+
+        for r, mtime_ts, last_ts in captured:
+            if r.run_id in superseded or r.run_id in children:
+                continue
+            _tally(report, r)
+            s = r.summary
+            last = identity.parse_ts(last_ts) or identity.parse_ts(mtime_ts)
+            # No timestamp and no file clock means we cannot tell the session has ended, so an
+            # unparseable or missing last activity waits in inflight.json rather than being
+            # called closed.
+            if last is None or now - last < gap_s:
+                row = {"run_id": r.run_id, "task_id": s.task_id, "last_ts": last_ts, "steps": s.steps}
+                if last_ts != r.last_ts and r.last_ts:
+                    row.update(clock="source_mtime", recorded_last_ts=r.last_ts)    # its clock is ahead
+                if not r.last_ts and mtime_ts:
+                    # the run says nothing about its own time; say what decided it was open
+                    row.update(last_activity=mtime_ts, clock="source_mtime")
+                inflight.append(row)
+                report["open"] += 1
+                # Listed while it is live, not only once the gap has passed: the run list and the
+                # dataset read index.jsonl. The mark goes when a later pass finds the run closed.
+                new_rows.append(dict(asdict(s), root_uuid=r.uuids[0] if r.uuids else "", open=True,
+                                     last_ts=last_ts or mtime_ts))
+                indexed.add(r.run_id)
+                was_open.add(r.run_id)
+            else:
+                # Every closed run contributes its CURRENT row, not just a first-seen one: a run
+                # closed by a long-running tool call can still grow afterwards (segments split
+                # only at a user message), and a row written from the shorter version would
+                # under-report it forever. _append_index replaces, so this never duplicates.
+                new_rows.append(dict(asdict(s), root_uuid=r.uuids[0] if r.uuids else ""))
+                if r.run_id in indexed and r.run_id not in was_open:
+                    report["closed_updated"] += 1
+                else:
+                    indexed.add(r.run_id)
+                    was_open.discard(r.run_id)
+                    report["closed_new"] += 1
+
+        unlisted = superseded | children
+        if new_rows or unlisted & indexed:
+            _append_index(index_path, new_rows, drop=unlisted)
 
         # A pass may legitimately cover part of the corpus: --path is a documented, repeatable flag.
         # index.jsonl is merged across passes, so these two sidecars must be as well -- written
@@ -277,19 +415,6 @@ def run(roots: list[str], runs_root: str, gap_s: float, now: Optional[float] = N
         prior_open = (_read_json(inflight_path, {}) or {}).get("runs") or []
         kept_open = [r for r in prior_open if r.get("run_id") not in seen]
         _atomic_json(inflight_path, {"runs": kept_open + inflight})
-
-        identity_path = os.path.join(out_root, "identity.json")
-        prior_rel = (_read_json(identity_path, {}) or {}).get("relations") or {}
-        merged = dict(prior_rel)
-        for run_id, found in rel.items():
-            # An EMPTY entry means this pass saw no partner for the run, which for a scoped pass
-            # means it could not look -- the partner's source was never read. That is absence of
-            # evidence, not evidence of absence, so it must not erase a lineage already established.
-            # A pass that actually observed a relation is believed and overwrites.
-            if any(found.get(k) for k in ("supersedes", "superseded_by", "forked_from")):
-                merged[run_id] = found
-            else:
-                merged.setdefault(run_id, found)
         _atomic_json(identity_path, {"relations": merged})
 
     report["cost_usd"] = round(report["cost_usd"], 6)

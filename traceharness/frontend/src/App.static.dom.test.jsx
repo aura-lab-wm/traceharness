@@ -26,8 +26,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 describe('static export', () => {
   it('opens the Rig on the exported datasets without touching the network', async () => {
     const { container } = render(<App />)
-    expect(location.hash).toBe('#/rig/home')
-    await screen.findByRole('heading', { name: 'Datasets', level: 1 })
+    expect(location.hash).toBe('#/rig/start')
+    await screen.findByRole('heading', { level: 1 })
     expect(screen.getAllByText('my_export').length).toBeGreaterThan(0)
     expect(container.querySelector('[data-el="read-only-export-state"]').textContent).toBe('read-only snapshot')
     expect(requests).toEqual([])

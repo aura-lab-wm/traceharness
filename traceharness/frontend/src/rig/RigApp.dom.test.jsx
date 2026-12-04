@@ -2,27 +2,47 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { renderRig, resetRig, rigFixture } from '../../test/rig-testing'
+import { workspaceServer } from '../../test/workspace-server'
+import { resetWorkspaces } from './workspaces'
 
 afterEach(resetRig)
+afterEach(() => resetWorkspaces())
 const key = (k, o = {}) => act(() => { fireEvent.keyDown(window, { key: k, ...o }) })
 
 describe('Rig shell', () => {
-  it('renders titlebar, rail, pane, status bar and the dock launchers on live data', () => {
+  it('renders the calm frame on live data; every control is one click away', () => {
     const { container } = renderRig('#/rig/')
-    expect(container.querySelector('.rig[data-rig-theme="dark"]')).toBeTruthy()
-    for (const el of ['brand', 'nav-datasets', 'nav-sources', 'nav-settings', 'buddy-launcher', 'runtime-status', 'harness-oracle-picker', 'breadcrumb', 'skip-link'])
+    expect(container.querySelector('.rig[data-rig-theme="light"]')).toBeTruthy()      // Paper is the default
+    for (const el of ['brand', 'topbar', 'main-nav', 'nav-help', 'runtime-status', 'breadcrumb', 'skip-link'])
       expect(container.querySelector(`[data-el="${el}"]`), el).toBeTruthy()
-    // a closed dock takes no row: its launchers sit in the status bar, each a toggle
-    expect(container.querySelector('.rg-dock')).toBeNull()
-    const dock = within(screen.getByRole('group', { name: 'Dock panels' }))
-    expect(dock.getAllByRole('button').map((t) => t.textContent.trim())).toEqual(['Buddy', 'Event log', 'Capture watcher', 'Agent', 'Case file'])
-    expect(dock.getAllByRole('button').every((b) => b.getAttribute('aria-pressed') === 'false')).toBe(true)
-    for (const el of ['dock-log', 'dock-capture', 'dock-agent', 'dock-case']) expect(container.querySelector(`.rg-sb [data-el="${el}"]`), el).toBeTruthy()
+    // no status bar: the connection is a quiet dot that says its state to a screen reader
+    expect(container.querySelector('footer.rg-sb')).toBeNull()
     expect(container.querySelector('[data-el="runtime-status"]').textContent).toContain('local workspace · connected')
-    // no uninformative "0 running": the jobs item appears only while something runs
-    expect(container.querySelector('.rg-sb').textContent).not.toMatch(/0 running|—/)
-    // status bar condition falls back to the biggest recorded dataset
-    expect(container.querySelector('.rg-sb').textContent).toContain('ds mini')
+    expect(container.querySelector('[data-el="status-pill"]').textContent).not.toMatch(/0 running|—|in progress/)
+    expect(container.querySelector('.rg-dock')).toBeNull()
+    // the panels are in the More menu, each a toggle with its full name
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    const menu = within(screen.getByRole('menu'))
+    expect(['Buddy', 'Event log', 'Capture watcher', 'Agent', 'Case file'].map((name) => menu.getByRole('menuitem', { name }).getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false', 'false', 'false'])
+    for (const el of ['dock-log', 'dock-capture', 'dock-agent', 'dock-case', 'appearance', 'maximize', 'split']) expect(container.querySelector(`[role="menu"] [data-el="${el}"]`), el).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    // Ask Buddy is in Help; the datasets under New workspace; the places in the top bar
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }))
+    expect(container.querySelector('[role="menu"] [data-el="buddy-launcher"]').textContent).toContain('Ask Buddy')
+    expect(container.querySelector('[role="menu"] [data-el="guide-me"]').getAttribute('aria-label')).toBe('Guide me through this page')
+    fireEvent.click(screen.getByRole('button', { name: 'Ways to start a workspace' }))
+    expect(container.querySelector('[data-el="nav-new-load"]').textContent).toBe('Load existing data')
+    for (const el of ['nav-workspaces', 'nav-new', 'nav-harnesses', 'nav-learn', 'nav-settings']) expect(container.querySelector(`[data-el="topbar"] [data-el~="${el}"]`), el).toBeTruthy()
+    // no workspace open: no workspace sections
+  })
+  it('the logo is the pin mark (two pins on a thread) and the "TraceHarness" word, and it opens My Workspaces', () => {
+    const { container } = renderRig('#/rig/settings')
+    const mark = () => container.querySelector('[data-el="brand"] .rg-mark')
+    expect(mark().textContent).toBe('TraceHarness')
+    expect([...mark().querySelectorAll('svg circle')].map((c) => c.getAttribute('class'))).toEqual(['rg-mark-a', 'rg-mark-b'])
+    expect(mark().querySelector('svg path.rg-mark-th')).toBeTruthy()
+    fireEvent.click(container.querySelector('[data-el="brand"]'))
+    expect(location.hash).toBe('#/rig/workspaces')
   })
   it('local console: no member entries (Account, Capture computers, the plain harness editor)', () => {
     const { container } = renderRig('#/rig/')
@@ -36,7 +56,15 @@ describe('Rig shell', () => {
     renderRig('#/rig/?theme=light')
     expect(document.querySelector('.rig').dataset.rigTheme).toBe('light')
     expect(document.documentElement.dataset.theme).toBe('dark')
-    fireEvent.click(screen.getByRole('button', { name: /^Theme: light/ }))   // light -> system
+    // the theme switch is in the More menu
+    const theme = (name) => { fireEvent.click(screen.getByRole('button', { name: 'More actions' })); fireEvent.click(screen.getByRole('menuitem', { name })) }
+    theme(/^Theme: Paper/)   // light -> high contrast dark
+    expect(localStorage.getItem('rig.theme')).toBe('contrast')
+    expect(document.querySelector('.rig').dataset.rigTheme).toBe('contrast')
+    theme(/^Theme: High contrast · dark/)   // -> high contrast light
+    expect(localStorage.getItem('rig.theme')).toBe('contrast-light')
+    expect(document.querySelector('.rig').dataset.rigTheme).toBe('contrast-light')
+    theme(/^Theme: High contrast · light/)   // -> system
     expect(localStorage.getItem('rig.theme')).toBe('system')
     expect(document.documentElement.dataset.theme).toBe('dark')
   })
@@ -56,7 +84,7 @@ describe('Rig shell', () => {
     resetRig()
     renderRig('#/rig/home+!nope:1')
     act(() => { fireEvent.click(within(document.querySelector('[data-el="not-found"]')).getByRole('button', { name: 'Close this tab' })) })
-    expect(location.hash).toBe('#/rig/home')
+    expect(location.hash).toBe('#/rig/new:load')
   })
   it('an error names what failed, offers Retry and a way back', async () => {
     const data = rigFixture(); delete data['/overview']
@@ -95,7 +123,7 @@ describe('Rig shell', () => {
     fireEvent.change(input, { target: { value: 'a00003' } })
     expect(screen.getAllByRole('option')[0].textContent).toContain('run a00003')
     fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true })
-    expect(location.hash).toBe('#/rig/home|run:a00003?f=1')
+    expect(location.hash).toBe('#/rig/workspaces|run:a00003?f=1')
   })
   it('split with Ctrl-\\ and back; Alt-W closes the active tab', () => {
     renderRig('#/rig/home+!ds:mini')
@@ -104,26 +132,27 @@ describe('Rig shell', () => {
     key('\\', { ctrlKey: true })
     expect(document.querySelectorAll('.rg-pane')).toHaveLength(1)
     key('w', { altKey: true })
-    expect(location.hash).toBe('#/rig/home')
+    expect(location.hash).toBe('#/rig/new:load')
   })
   it('tab shortcuts leave text editing and contenteditable fields alone', () => {
     const { container } = renderRig('#/rig/home+!shallowCards')
     const textarea = container.querySelector('textarea')
     textarea.focus()
     for (const key of ['w', '[', ']']) fireEvent.keyDown(textarea, { key, altKey: true })
-    expect(location.hash).toBe('#/rig/home+!shallowCards')
+    expect(location.hash).toBe('#/rig/new:load+!shallowCards')
     expect(document.activeElement).toBe(textarea)
     const editable = document.createElement('div')
     editable.setAttribute('contenteditable', 'true')
     document.body.append(editable)
     editable.focus()
     fireEvent.keyDown(editable, { key: 'w', altKey: true })
-    expect(location.hash).toBe('#/rig/home+!shallowCards')
+    expect(location.hash).toBe('#/rig/new:load+!shallowCards')
     editable.remove()
   })
-  it('the mobile document sheet contains focus and returns it to its opener', () => {
+  it('the phone\'s Menu sheet contains focus and returns it to its opener', () => {
+    window.matchMedia = (q) => ({ matches: /max-width:\s*767px/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })
     const { container } = renderRig('#/rig/home+!ds:mini')
-    const trigger = container.querySelector('.rg-mtab')
+    const trigger = container.querySelector('[data-el="topbar-menu"]')
     trigger.focus()
     fireEvent.click(trigger)
     const dialog = screen.getByRole('dialog', { name: 'Open documents' })
@@ -141,25 +170,31 @@ describe('Rig shell', () => {
     fireEvent.keyDown(last, { key: 'Escape' })
     expect(screen.queryByRole('dialog', { name: 'Open documents' })).toBeNull()
     expect(document.activeElement).toBe(trigger)
+    delete window.matchMedia
   })
-  it('rail navigation carries the selected condition into analysis and the existing run field', () => {
-    const { container } = renderRig('#/rig/ds:mini:beta-2:terse')
-    const rail = within(screen.getByRole('navigation', { name: 'Activity' }))
-    fireEvent.click(rail.getByRole('button', { name: 'Analysis' }))
+  it('the workspace\'s sections carry the selected condition into analysis and the existing run field', async () => {
+    const srv = workspaceServer({ mini: { runs: 16 } })
+    const w = srv.add('mini', 'Mini study')
+    const { container } = renderRig(`#/rig/ds:mini:beta-2:terse?w=${w.id}`, { fetchImpl: async (url, o) => (String(url).includes('/workspaces') ? srv.fetch(url, o) : { ok: false, status: 404, statusText: 'nf', headers: { get: () => 'application/json' }, json: async () => ({}) }) })
+    const rail = within(await screen.findByRole('navigation', { name: 'Workspace sections' }))
+    fireEvent.click(rail.getByRole('button', { name: 'Model × harness' }))
     expect(container.querySelector('.rg-doc').dataset.spec).toBe('an:mini:family:beta-2:terse')
-    expect(location.hash).toContain('+') // rail destinations remain separate document tabs
-    fireEvent.click(rail.getByRole('button', { name: 'Trajectories' }))
+    expect(location.hash).not.toContain('+') // a page-list row replaces the page in place
+    fireEvent.click(rail.getByRole('button', { name: 'Tasks' }))
+    expect(container.querySelector('.rg-doc').dataset.spec).toBe('tasks:mini:beta-2:terse')
+    fireEvent.click(rail.getByRole('button', { name: 'Runs' }))
     expect(container.querySelector('.rg-doc').dataset.spec).toBe('field:mini:acme/beta-2:terse')
     expect(screen.getByRole('combobox', { name: 'Model scope' }).value).toBe('acme/beta-2')
     expect(screen.getByRole('combobox', { name: 'Harness scope' }).value).toBe('terse')
     expect(container.querySelector('[data-el="field-totals"]').textContent).toContain('4 in scope')
-    expect(container.querySelector('.rg-sb').textContent).toContain('beta-2 · terse')
   })
   it('maximize: the titlebar button, Ctrl-Shift-Enter and a tab double-click fold the chrome; Esc restores', () => {
     const { container } = renderRig('#/rig/home|ds:mini?f=1')
     const rig = container.querySelector('.rig')
     expect(rig.hasAttribute('data-rig-max')).toBe(false)
-    const btn = screen.getByRole('button', { name: 'Maximize document' })
+    // maximize is in the More menu (and Ctrl-Shift-Enter)
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    const btn = screen.getByRole('menuitem', { name: 'Maximize document' })
     expect(btn.getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(btn)
     expect(rig.getAttribute('data-rig-max')).toBe('1')
@@ -167,14 +202,16 @@ describe('Rig shell', () => {
     // the focused pane is the one that stays; the split is kept, only folded
     expect(container.querySelectorAll('.rg-pane')).toHaveLength(2)
     expect(container.querySelector('.rg-pane.focus').dataset.pane).toBe('1')
-    expect(screen.getByRole('button', { name: 'Restore layout' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    expect(screen.getByRole('menuitem', { name: 'Restore layout' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
     key('Escape')
     expect(rig.hasAttribute('data-rig-max')).toBe(false)
     expect(location.hash).not.toContain('max=')
     key('Enter', { ctrlKey: true, shiftKey: true })
     expect(rig.getAttribute('data-rig-max')).toBe('1')
     // Esc closes an open dock first, and only then restores the layout
-    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Ask Buddy' })) })
+    key('j', { ctrlKey: true })
     key('Escape')
     expect(container.querySelector('.rg-dock')).toBeNull()
     expect(rig.getAttribute('data-rig-max')).toBe('1')
@@ -191,6 +228,9 @@ describe('Rig shell', () => {
     key('?')
     const sheet = screen.getByRole('dialog', { name: 'Keyboard shortcuts' })
     expect(sheet.textContent).toContain('Maximize the document')
+    // the run page's own keys are listed with the shell's, the same way round as on the page
+    expect(within(sheet).getByText('Run page: next / previous step').nextSibling.textContent).toBe('j / k↓ / ↑')
+    expect(within(sheet).getByText('Run page: next / previous run of the task').nextSibling.textContent).toBe('Shift J / Shift K')
     key('Escape')
     expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).toBeNull()
     key('?'); key('?')
@@ -199,6 +239,18 @@ describe('Rig shell', () => {
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'keyboard shortcuts' } })
     act(() => { fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' }) })
     expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeTruthy()
+  })
+  it('i opens the inspector on the page’s default selection and closes it; Esc never stops at a selection nothing shows', () => {
+    renderRig('#/rig/an:mini:family')
+    key('i')
+    expect(location.hash).toContain('sel=cell:acme/alpha-1:baseline')
+    expect(document.querySelector('[data-el="inspector"]')).toBeTruthy()
+    key('i')
+    expect(location.hash).not.toContain('sel=')
+    resetRig()
+    renderRig('#/rig/home?dock=log&sel=cell:x:y')
+    key('Escape')                                            // the selection is dropped and the panel closes in one press
+    expect(location.hash).toBe('#/rig/new:load')
   })
   it('a maximized link stays maximized on reload', () => {
     const { container } = renderRig('#/rig/ds:mini?max=1')
@@ -225,13 +277,19 @@ describe('Rig shell', () => {
     expect(pane.querySelector('.rg-panehead [data-el="breadcrumb"]')).toBeTruthy()
     expect(pane.querySelector('[role="tablist"]')).toBeNull()
     expect(pane.querySelectorAll('.rg-doctb')).toHaveLength(1)                  // no second chrome row
-    expect(pane.querySelector('.rg-panehead .acts')).toBeTruthy()               // the oracle switch lives in the header
+    expect(pane.querySelector('.rg-panehead .acts')).toBeNull()                 // no view switch: the page list is the one way between pages
     resetRig()
+    // one pane with two tabs: still the breadcrumb, and the open documents one button away
     const r2 = renderRig('#/rig/home+!an:mini:outcomes')
     const p2 = r2.container.querySelector('.rg-pane')
-    expect(within(p2.querySelector('[role="tablist"]')).getAllByRole('tab')).toHaveLength(2)
-    expect(p2.querySelector('[data-el="breadcrumb"]')).toBeNull()
-    expect(p2.querySelector('.rg-tabbar .acts')).toBeTruthy()
+    expect(p2.querySelector('[role="tablist"]')).toBeNull()
+    expect(p2.querySelector('[data-el="breadcrumb"]')).toBeTruthy()
+    fireEvent.click(within(p2).getByRole('button', { name: 'Open documents (2)' }))
+    expect(within(screen.getByRole('dialog', { name: 'Open documents' })).getAllByRole('button', { name: /^Close / })).toHaveLength(2)
+    // a split view draws the tabs of a pane that has two or more
+    resetRig()
+    const r3 = renderRig('#/rig/home+!an:mini:outcomes|ds:mini')
+    expect(within(r3.container.querySelector('.rg-pane[data-pane="0"] [role="tablist"]')).getAllByRole('tab')).toHaveLength(2)
   })
   it('the panel is resizable from the keyboard and remembers its width', () => {
     const { container } = renderRig('#/rig/?dock=case')
@@ -242,77 +300,87 @@ describe('Rig shell', () => {
     expect(Number(localStorage.getItem('rig.dockW'))).toBe(w0 + 24)
     expect(container.querySelector('.rig').style.getPropertyValue('--rig-dock-w')).toBe(`${w0 + 24}px`)
   })
-  it('the sidebar collapses to icons and back (button or Ctrl-B), and remembers it', () => {
-    const { container } = renderRig('#/rig/home', { storage: { 'rig.nav': 'open' } })
-    const rig = container.querySelector('.rig')
-    expect(rig.dataset.rigNav).toBe('open')
-    expect(screen.getByRole('group', { name: 'Workspace' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
-    expect(rig.dataset.rigNav).toBe('closed')
-    expect(localStorage.getItem('rig.nav')).toBe('closed')
-    key('b', { ctrlKey: true })
-    expect(rig.dataset.rigNav).toBe('open')
-    // navigation keeps its names in both states
-    for (const el of ['nav-datasets', 'nav-sources', 'nav-settings']) expect(container.querySelector(`[data-el="${el}"]`), el).toBeTruthy()
-  })
-  it('in Analysis the sidebar carries the study steps; a step replaces the tab in place', () => {
-    const { container } = renderRig('#/rig/an:mini:outcomes', { storage: { 'rig.nav': 'open' } })
-    const steps = within(screen.getByRole('group', { name: 'Analysis steps' }))
-    expect(steps.getAllByRole('button').map((b) => b.textContent)).toEqual(['1Family matrix', '2Outcomes', '3Comparison', '4Trajectories', '5Trajectory features', '6Judge & integrity', '7Experiment', '8Report', '9Run setup'])
-    expect(steps.getByRole('button', { name: /Outcomes/ }).getAttribute('aria-current')).toBe('page')
-    act(() => { fireEvent.click(steps.getByRole('button', { name: /Report/ })) })
+  it('the top bar is the same places on every page; inside a workspace the strip under it holds Data, Results and Analysis', async () => {
+    const top = () => [...document.querySelectorAll('[data-el="topbar"] .rg-nav-it')].map((b) => b.getAttribute('aria-label'))
+    const want = ['My Workspaces', 'New workspace', 'Harnesses', 'Learn', 'Settings']
+    for (const hash of ['#/rig/home', '#/rig/an:mini:outcomes', '#/rig/task:mini:alpha-1:baseline:t2:1', '#/rig/harnesses:view:versions']) {
+      resetRig()
+      renderRig(hash)
+      expect(top(), hash).toEqual(want)
+    }
+    // no in-page step strip or view switch: the bar and the strip are the one list of the pages
+    expect(document.querySelector('#rig-doc-main [data-el="analysis-nav"], [data-el="view-switch"]')).toBeNull()
+    resetRig()
+    const srv = workspaceServer({ mini: { runs: 16 } })
+    const w = srv.add('mini', 'Mini study')
+    const { container } = renderRig(`#/rig/an:mini:outcomes?w=${w.id}`, { fetchImpl: async (url, o) => (String(url).includes('/workspaces') ? srv.fetch(url, o) : { ok: false, status: 404, statusText: 'nf', headers: { get: () => 'application/json' }, json: async () => ({}) }) })
+    const nav = await screen.findByRole('navigation', { name: 'Workspace sections' })
+    const kidsOf = (id) => within(nav.querySelector(`[data-kids="${id}"]`)).getAllByRole('button').map((b) => b.getAttribute('aria-label'))
+    expect(kidsOf('data')).toEqual(['Data', 'Overview', 'Tasks', 'Runs'])
+    expect(kidsOf('results')).toEqual(['Results', 'Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity'])
+    expect(kidsOf('analysis')).toEqual(['Analysis', 'Canvas', 'Questions', 'Trajectory features', 'Sentinel', 'Report'])
+    expect(within(nav).getByRole('button', { name: 'Outcomes' }).getAttribute('aria-current')).toBe('page')
+    expect(within(nav).getByRole('button', { name: 'Results' }).getAttribute('aria-current')).toBe('location')
+    act(() => { fireEvent.click(within(nav).getByRole('button', { name: 'Report' })) })
     expect(container.querySelector('.rg-doc').dataset.spec).toMatch(/^an:mini:report/)
     expect(location.hash).not.toContain('+')                  // still one tab, replaced in place
-    // outside Analysis the steps are not shown; collapsed, the page keeps its own step column
-    resetRig()
-    renderRig('#/rig/ds:mini', { storage: { 'rig.nav': 'open' } })
-    expect(screen.queryByRole('group', { name: 'Analysis steps' })).toBeNull()
   })
-  it('the sidebar marks the section the breadcrumb names', () => {
-    const cur = () => [...document.querySelectorAll('.rg-rail .rg-nav-it[aria-current="page"]')].map((b) => b.getAttribute('aria-label'))
-    for (const [hash, want] of [['#/rig/ds:mini', 'Datasets'], ['#/rig/tasks:mini', 'Trajectories'], ['#/rig/field:mini', 'Trajectories'], ['#/rig/an:mini:outcomes', 'Analysis']]) {
+  it('the top bar marks the place each kind of page belongs to, and the strip its page', () => {
+    // a place of its own or the place that holds it, and on a Harnesses page that page in the strip; a workspace's own
+    // page with no workspace open marks its section and page in the strip of the dataset in focus; About TraceHarness
+    // marks Help
+    const cur = () => [...document.querySelectorAll('[data-el="topbar"] [aria-current], .rg-strip [aria-current]')].map((b) => b.getAttribute('aria-label'))
+    for (const [spec, want] of [
+      ['workspaces', ['My Workspaces']], ['new', ['New workspace']], ['home', ['New workspace']], ['canvas', ['New workspace']],
+      ['ds:mini', ['Data', 'Overview']], ['q:mini', ['Analysis', 'Questions']], ['tasks:mini', ['Data', 'Tasks']], ['run:a00003', ['Data', 'Runs']],
+      ['an:mini:outcomes', ['Results', 'Outcomes']], ['sentinel', ['Analysis', 'Sentinel']],
+      ['paused', ['Harnesses', 'Runner jobs']], ['an:mini:setup', ['Harnesses', 'Experiments']],
+      ['harnesses', ['Harnesses', 'One run']], ['harnesses:view:experiments', ['Harnesses', 'Experiments']], ['harnesses:view:runs', ['Harnesses', 'Runner jobs']], ['shallowCards', ['Harnesses', 'Fixed harnesses']], ['blocks', ['Harnesses', 'Build a harness']], ['blocks:customize', ['Harnesses', 'One run']],
+      ['recommend', ['New workspace']], ['sources', ['New workspace']], ['sources:disk', ['New workspace']], ['capture', ['New workspace']],
+      ['guide', ['Learn']], ['package', ['Learn']], ['settings', ['Settings']], ['start', ['Help']],
+    ]) {
       resetRig()
-      renderRig(hash, { storage: { 'rig.nav': 'open' } })
-      expect(cur(), hash).toEqual([want])
+      renderRig('#/rig/' + spec)
+      expect(cur(), spec).toEqual(want)
     }
   })
-  it('the dataset switcher at the top of the sidebar changes the dataset in focus', () => {
-    const { container } = renderRig('#/rig/home', { storage: { 'rig.nav': 'open' } })
-    const sw = container.querySelector('[data-el="dataset-switch"]')
-    fireEvent.click(within(sw).getByRole('button', { name: /Switch dataset/ }))
-    const list = within(sw).getByRole('listbox', { name: 'Datasets' })
-    fireEvent.click(within(list).getByRole('option', { name: /mock_ctl/ }))
-    expect(within(sw).queryByRole('listbox')).toBeNull()
-    expect(location.hash).toContain('mock_ctl')
-    expect(within(sw).getByRole('button', { name: /Switch dataset/ }).textContent).toContain('mock_ctl')
+  it('Ctrl- or Cmd-click on a place of the top bar opens it in the side pane', () => {
+    const { container } = renderRig('#/rig/settings')
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Harnesses' }), { metaKey: true })
+    expect(container.querySelectorAll('.rg-pane')).toHaveLength(2)
+    expect(location.hash).toBe('#/rig/settings|harnesses?f=1')
   })
   it('dock launchers toggle, Ctrl-J toggles Buddy, Esc collapses, the pin count shows on the launcher', () => {
     renderRig('#/rig/', { storage: { 'rig.case': JSON.stringify([{ id: 'answer:mini:grader', kind: 'answer', label: 'Can I trust the grader?', spec: 'q:mini:grader', dir: 'mini' }]) } })
+    const more = () => fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
     key('j', { ctrlKey: true })
     expect(document.querySelector('[data-el="buddy-panel"]')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Buddy' }).getAttribute('aria-pressed')).toBe('true')
+    more()
+    expect(screen.getByRole('menuitem', { name: 'Buddy' }).getAttribute('aria-pressed')).toBe('true')
+    more()
     key('Escape')
     expect(document.querySelector('[data-el="buddy-panel"]')).toBeNull()
-    const launcher = screen.getByRole('button', { name: 'Case file (1 pinned)' })
-    fireEvent.click(launcher)
+    expect(document.querySelector('.rg-tb-more .rg-tbtn-n').textContent).toBe('1')   // the pin count rides on the More button
+    const launcher = () => { more(); fireEvent.click(screen.getByRole('menuitem', { name: 'Case file (1 pinned)' })) }
+    launcher()
     expect(document.querySelector('[data-el="case-file"]')).toBeTruthy()
     expect(location.hash).toContain('dock=case')
     fireEvent.click(screen.getByRole('button', { name: 'Close panel' }))
     expect(document.querySelector('[data-el="case-file"]')).toBeNull()
-    fireEvent.click(launcher)
-    fireEvent.click(launcher)                                // the launcher is a toggle
+    launcher()
+    launcher()                                               // the item is a toggle
     expect(document.querySelector('[data-el="case-file"]')).toBeNull()
   })
   it('the jobs item appears only while runs are in progress', () => {
     renderRig('#/rig/', { data: { ...rigFixture(), '/jobs': [{ id: 'j1', status: 'running', running: ['a', 'b'] }] } })
-    expect(document.querySelector('.rg-sb').textContent).toMatch(/2 runs in progress/)
+    expect(document.querySelector('[data-el="status-pill"]').textContent).toMatch(/2 runs in progress/)
   })
   it('status bar oracle popover drives the shared oracle', () => {
     renderRig('#/rig/ds:mini')
-    fireEvent.click(screen.getByRole('button', { name: 'Change test suite and harness' }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Test suite and harness' })).getByRole('button', { name: 'strengthened' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change model, harness or oracle' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Change model, harness or oracle' })).getByRole('button', { name: 'strengthened' }))
     expect(location.hash).toContain('o=strengthened')
-    expect(document.querySelector('[data-el="success-rate"]').textContent).toContain('strengthened-suite success')
+    expect(document.querySelector('[data-el="overview-graded"]').textContent).toContain('Graded by the strengthened oracle')
   })
   it('Student Lab shares the classic app’s hs.studentLab preference', () => {
     renderRig('#/rig/sentinel', { storage: { 'hs.studentLab': 'on' } })

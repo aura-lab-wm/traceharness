@@ -1,0 +1,121 @@
+{
+ "id": "chrome-7-bbbb2222",
+ "model": "Toy Model 1B",
+ "benchmark": "OSWorld",
+ "run": 2,
+ "runs": 2,
+ "task": "chrome_7",
+ "instruction": "Turn on dark mode in the browser settings.",
+ "success": true,
+ "score": 1.0,
+ "duration_s": 42.5,
+ "usage": {
+  "prompt_tokens": 5500,
+  "completion_tokens": 110,
+  "reasoning_tokens": 0,
+  "cached_tokens": 3800
+ },
+ "verifier": {
+  "execution_time_s": 3.0,
+  "exception": null,
+  "details": {}
+ },
+ "system": "You are a toy computer-use agent.",
+ "steps": [
+  {
+   "image": "img/x/0.webp",
+   "observation": "",
+   "thought": "Open a terminal first.",
+   "note": "",
+   "calls": [
+    {
+     "name": "shell",
+     "args": {
+      "command": "echo hi"
+     }
+    }
+   ],
+   "results": [
+    "hi\n"
+   ],
+   "usage": {
+    "prompt_tokens": 1000,
+    "completion_tokens": 40,
+    "reasoning_tokens": 0,
+    "cached_tokens": 0
+   }
+  },
+  {
+   "image": "img/x/0.webp",
+   "observation": "",
+   "thought": "Scroll and look.",
+   "note": "",
+   "calls": [
+    {
+     "name": "scroll_desktop",
+     "args": {
+      "element": "Page",
+      "direction": "down"
+     }
+    },
+    {
+     "name": "wait_desktop",
+     "args": {
+      "seconds": 2
+     }
+    }
+   ],
+   "results": [],
+   "usage": {
+    "prompt_tokens": 1300,
+    "completion_tokens": 25,
+    "reasoning_tokens": 0,
+    "cached_tokens": 1000
+   }
+  },
+  {
+   "image": "img/x/0.webp",
+   "observation": "",
+   "thought": "Open the settings page.",
+   "note": "",
+   "calls": [
+    {
+     "name": "click_desktop",
+     "args": {
+      "element": "Settings menu",
+      "x": 10,
+      "y": 20
+     }
+    }
+   ],
+   "results": [],
+   "usage": {
+    "prompt_tokens": 1500,
+    "completion_tokens": 30,
+    "reasoning_tokens": 0,
+    "cached_tokens": 1300
+   }
+  },
+  {
+   "image": "img/x/0.webp",
+   "observation": "",
+   "thought": "Done.",
+   "note": "",
+   "calls": [
+    {
+     "name": "answer",
+     "args": {
+      "content": "Dark mode is on."
+     }
+    }
+   ],
+   "results": [],
+   "usage": {
+    "prompt_tokens": 1700,
+    "completion_tokens": 15,
+    "reasoning_tokens": 0,
+    "cached_tokens": 1500
+   }
+  }
+ ]
+}

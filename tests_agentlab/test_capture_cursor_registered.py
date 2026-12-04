@@ -160,10 +160,10 @@ class TestAClocklessRunCloses(Tmp):
         sniffer.tick([self.root], self.runs, GAP, now=self.now)
         (c,) = cursors.load(cursors.path_for(self.runs)).values()
         self.assertGreater(c["open_until"], self.now, "no recheck scheduled: the run would stay open forever")
-        self.assertEqual(self.index(), [])
+        self.assertEqual([r.get("open") for r in self.index()], [True])
         rep = sniffer.tick([self.root], self.runs, GAP, now=self.now + 2 * GAP)   # file untouched
         self.assertEqual(rep["files"], 1, "the due recheck did not re-read the source")
-        self.assertEqual(len(self.index()), 1)
+        self.assertEqual([r.get("open") for r in self.index()], [None])
         self.assertEqual(self.inflight(), [])
 
 

@@ -1,0 +1,114 @@
+{
+ "source": "synthetic rows in the shapes of three public F1 datasets: parallel calls with a score and a try id in metadata; uuid id with reasoning_content and tool_calls as strings; session_id with model and usage in metadata",
+ "license": "written for these tests",
+ "rows": [
+  {
+   "task_id": "02_task_10_homepage",
+   "model": "model-a",
+   "harness": "openclaw",
+   "harness_version": "not_recorded",
+   "score": 0.8286,
+   "termination_reason": null,
+   "messages": "[{\"role\": \"system\", \"content\": \"\"}, {\"role\": \"user\", \"content\": \"Build a small homepage from the two reference images.\"}, {\"role\": \"assistant\", \"reasoning_content\": \"Look at the workspace first.\", \"content\": \"I'll look around first.\", \"tool_calls\": [{\"id\": \"tc_a1\", \"type\": \"function\", \"function\": {\"name\": \"exec\", \"arguments\": \"{\\\"command\\\": \\\"ls -la\\\"}\"}}, {\"id\": \"tc_a2\", \"type\": \"function\", \"function\": {\"name\": \"read\", \"arguments\": \"{\\\"path\\\": \\\"brief.md\\\"}\"}}, {\"id\": \"tc_a3\", \"type\": \"function\", \"function\": {\"name\": \"read\", \"arguments\": \"{\\\"path\\\": \\\"style.md\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"tc_a1\", \"content\": \"total 8\\nbrief.md\\nstyle.md\"}, {\"role\": \"tool\", \"tool_call_id\": \"tc_a3\", \"content\": \"two columns, serif headings\"}, {\"role\": \"tool\", \"tool_call_id\": \"tc_a2\", \"content\": \"a homepage with a bio and a list of papers\"}, {\"role\": \"assistant\", \"content\": \"Writing the page.\", \"tool_calls\": [{\"id\": \"tc_b1\", \"type\": \"function\", \"function\": {\"name\": \"write\", \"arguments\": \"{\\\"path\\\": \\\"index.html\\\", \\\"content\\\": \\\"<h1>Hi</h1>\\\"}\"}}]}, {\"role\": \"tool\", \"tool_call_id\": \"tc_b1\", \"content\": \"Successfully wrote 11 bytes\"}, {\"role\": \"assistant\", \"content\": \"The page is written.\"}]",
+   "metadata": "{\"try_id\": \"try_003\", \"model_name\": \"model-a\", \"usage\": \"{'input_tokens': 24, 'output_tokens': 12471, 'cache_read_tokens': 338391}\"}"
+  },
+  {
+   "uuid": "0f1e2d3c-0000-4000-8000-000000000001",
+   "license": "mit",
+   "messages": [
+    {
+     "role": "system",
+     "content": "You are a coding agent.",
+     "reasoning_content": null,
+     "tool_calls": null
+    },
+    {
+     "role": "user",
+     "content": "Fix the failing test in pkg/core.py.",
+     "reasoning_content": null,
+     "tool_calls": null
+    },
+    {
+     "role": "assistant",
+     "content": "",
+     "reasoning_content": "Find the test first.",
+     "tool_calls": "[{\"id\": \"chatcmpl-tool-1\", \"type\": \"function\", \"function\": {\"name\": \"execute_bash\", \"arguments\": \"{\\\"command\\\": \\\"pytest -x -q\\\"}\"}}]"
+    },
+    {
+     "role": "tool",
+     "content": "1 failed, 3 passed",
+     "reasoning_content": null,
+     "tool_calls": null
+    },
+    {
+     "role": "assistant",
+     "content": "",
+     "reasoning_content": "Patch it.",
+     "tool_calls": "[{\"id\": \"chatcmpl-tool-2\", \"type\": \"function\", \"function\": {\"name\": \"str_replace_editor\", \"arguments\": \"{\\\"command\\\": \\\"str_replace\\\", \\\"path\\\": \\\"/w/pkg/core.py\\\", \\\"old_str\\\": \\\"x = 0\\\", \\\"new_str\\\": \\\"x = 1\\\"}\"}}]"
+    },
+    {
+     "role": "tool",
+     "content": "The file /w/pkg/core.py has been edited.",
+     "reasoning_content": null,
+     "tool_calls": null
+    },
+    {
+     "role": "assistant",
+     "content": "Done: the off-by-one is fixed.",
+     "reasoning_content": null,
+     "tool_calls": null
+    }
+   ]
+  },
+  {
+   "harness": "claude_code",
+   "session_id": "7469deea-0000-4000-8000-00000000abcd",
+   "prompt": "Implement a topological sort.",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Implement a topological sort and test it."
+    },
+    {
+     "role": "assistant",
+     "content": "Let me look at the project.",
+     "reasoning_content": "Explore first.",
+     "tool_calls": "[{\"id\": \"call_1\", \"type\": \"function\", \"function\": {\"name\": \"Bash\", \"arguments\": {\"command\": \"ls\"}}}]"
+    },
+    {
+     "role": "tool",
+     "tool_call_id": "call_1",
+     "name": "unknown_tool",
+     "content": "topo.py\nREADME.md"
+    },
+    {
+     "role": "assistant",
+     "content": "Now the tests.",
+     "reasoning_content": "",
+     "tool_calls": "[{\"id\": \"call_2\", \"type\": \"function\", \"function\": {\"name\": \"Write\", \"arguments\": {\"file_path\": \"/w/test_topo.py\", \"content\": \"def test(): pass\"}}}]"
+    },
+    {
+     "role": "tool",
+     "tool_call_id": "call_2",
+     "name": "unknown_tool",
+     "content": "File created successfully"
+    },
+    {
+     "role": "assistant",
+     "content": "Tests added."
+    }
+   ],
+   "metadata": {
+    "model_provider": "provider-x",
+    "model": "model-b",
+    "usage": {
+     "input_tokens": 8785,
+     "output_tokens": 3077,
+     "cache_read_input_tokens": 133952,
+     "cache_creation_input_tokens": 0
+    }
+   },
+   "num_tool_calls": 2
+  }
+ ]
+}

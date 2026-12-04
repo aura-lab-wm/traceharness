@@ -26,6 +26,8 @@ classifiers = [
 ]
 dependencies = [
   "fastapi>=0.110",
+  # fastapi's telemetry breaks on opentelemetry-api 1.46 (get_logger signature changed): every request 500s
+  "opentelemetry-api<1.46",
   "uvicorn>=0.27",
   # starlette.testclient, used by `--export` to render the static bundle, needs an HTTP client.
   # Without it a clean install fails on `--export` with a RuntimeError.
@@ -35,6 +37,9 @@ dependencies = [
 [project.optional-dependencies]
 # Streaming real SWE-agent trajectories (exercise 7 / the Real Data page).
 real = ["datasets>=2.18"]
+# Reading parquet files of Hugging Face datasets: a download loaded into a workspace, and the public SWE-agent
+# sample. Without it the jsonl and json files still load and the row sampler still reads the Hub's rows.
+hf = ["pyarrow>=14"]
 # Exporting runs as Inspect AI eval logs (/api/export/{dir}/runs/{id}.inspect.json).
 inspect = ["inspect_ai>=0.3.60"]
 # Figures for the CLI exercises.

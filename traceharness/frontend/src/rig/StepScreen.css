@@ -1,0 +1,21 @@
+/* StepScreen.jsx: one computer-use step's screenshot, the click marker and a close-up. The marker sits on a fixed
+   picture, not on the theme, so it keeps the light palette's red with a white halo in every theme. */
+.rig .rg-ss{margin:var(--rig-s2) 0 var(--rig-s1)}
+.rig .rg-ss-top{flex-wrap:wrap;row-gap:var(--rig-s1)}
+.rig .rg-ss-of{font-weight:var(--rig-fw-regular);color:var(--rig-mute)}
+.rig .rg-ss-what{margin:0 0 6px;font-size:var(--rig-fs-xs);line-height:var(--rig-lead-xs);color:var(--rig-mute)}
+.rig .rg-ss-full{font-size:var(--rig-fs-xs);line-height:var(--rig-lead-xs);color:var(--rig-dim);white-space:nowrap}
+.rig .rg-ss-full:hover{color:var(--rig-text)}
+.rig .rg-ss-svg,.rig .rg-ss-img{display:block;width:100%;height:auto;border-radius:var(--rig-r-xs);background:var(--rig-panel3);box-shadow:0 0 0 1px var(--rig-line)}
+.rig .rg-ss-svg.close{image-rendering:pixelated}
+.rig .rg-ss-mark circle,.rig .rg-ss-mark line{fill:none}
+.rig .rg-ss-mark .halo{stroke:var(--rig-on-accent-l);stroke-width:5}
+.rig .rg-ss-mark .dot{stroke:var(--rig-red-l);stroke-width:2.5}
+.rig .rg-ss-mark .hair{stroke:var(--rig-red-l);stroke-width:1.5}
+.rig .rg-ss-mark .drag{stroke:var(--rig-red-l);stroke-width:2;stroke-dasharray:6 4}
+.rig .rg-ss-mark .from{stroke:var(--rig-red-l);stroke-width:2}
+.rig .rg-ss-cap{margin:6px 0 0;font-size:var(--rig-fs-xs);line-height:var(--rig-lead-xs);color:var(--rig-dim)}
+.rig .rg-ss-cap b{font-weight:var(--rig-fw-bold);color:var(--rig-text)}
+.rig .rg-ss-cap q{color:var(--rig-text)}
+.rig .rg-ss-zoom{margin:var(--rig-s2) 0 0}
+.rig .rg-ss-zoom figcaption{margin-top:4px;font-size:var(--rig-fs-2xs);line-height:var(--rig-lead-xs);color:var(--rig-mute)}

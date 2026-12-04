@@ -97,9 +97,11 @@ def _usage(r: dict) -> dict:
     u = r.get("usageMetadata")
     if not isinstance(u, dict) or not u:
         return {}
-    return {"input_tokens": int(u.get("promptTokenCount") or 0),
+    cached = int(u.get("cachedContentTokenCount") or 0)
+    # promptTokenCount includes the cached content; the ledger's input is the uncached part
+    return {"input_tokens": max(0, int(u.get("promptTokenCount") or 0) - cached),
             "output_tokens": int(u.get("candidatesTokenCount") or 0),
-            "cache_read_input_tokens": int(u.get("cachedContentTokenCount") or 0),
+            "cache_read_input_tokens": cached,
             "cache_creation_input_tokens": 0}
 
 

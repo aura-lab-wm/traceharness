@@ -56,21 +56,34 @@ class Messages(Case):
         self.assertEqual(len(res["skipped"]), 1)
         return res["skipped"][0]["reason"]
 
-    def test_a_text_turn_then_two_parallel_calls_is_skipped(self):
-        # the reviewer's case: two assistant turns, two steps -- the old count rule passed it, merging the answers
-        # and moving the user message in front of the calls
+    def imported(self, msgs):
+        Messages.n += 1
+        name = f"fid{Messages.n}"
+        res = self.run_import([row_of(msgs, instance_id="par__x-1")] + [msg_row(i) for i in range(1, 8)], name=name)
+        self.assertEqual((res["imported"], res["skipped"]), (8, []))
+        run = next(r for r in self.index(name) if r["task_id"] == "par__x-1")
+        with open(os.path.join(self.runs, name, run["run_id"], "messages.json"), encoding="utf-8") as f:
+            return run, json.load(f)
+
+    def test_a_text_turn_then_two_parallel_calls_keeps_every_step_in_order(self):
+        # two assistant turns: the text turn is its own step, before the user message, then one step per call
         msgs = [{"role": "system", "content": "s"}, {"role": "user", "content": "task"},
                 {"role": "assistant", "content": "thinking"},
                 {"role": "user", "content": "carry on"},
                 {"role": "assistant", "content": "", "tool_calls": [call(1), call(2)]},
                 {"role": "tool", "tool_call_id": "c1", "content": "one"}, {"role": "tool", "tool_call_id": "c2", "content": "two"}]
-        self.assertRegex(self.skipped_reason(msgs), "text turn|tool calls at once")
+        run, stored = self.imported(msgs)
+        self.assertEqual(run["steps"], 3)
+        self.assertEqual([(m["role"], m.get("content")) for m in stored[1:4]],
+                         [("user", "task"), ("assistant", "thinking"), ("user", "carry on")])
 
-    def test_two_parallel_calls_alone_are_skipped_not_approximated(self):
+    def test_two_parallel_calls_are_one_step_each(self):
         msgs = [{"role": "user", "content": "task"}, {"role": "assistant", "content": "", "tool_calls": [call(1), call(2)]},
                 {"role": "tool", "tool_call_id": "c1", "content": "one"}, {"role": "tool", "tool_call_id": "c2", "content": "two"},
                 {"role": "assistant", "content": "done"}]
-        self.assertIn("2 tool calls at once", self.skipped_reason(msgs))
+        run, stored = self.imported(msgs)
+        self.assertEqual((run["steps"], run["tool_calls"]), (3, 2))
+        self.assertEqual([m["content"].split("\n")[-1] for m in stored if m["role"] == "tool"], ["one", "two"])
 
     def test_malformed_tool_calls_make_the_row_skipped_with_a_reason(self):
         for label, tcs in (("not a dict", ["oops"]), ("no name", [{"id": "c1", "function": {"arguments": "{}"}}]),

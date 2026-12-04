@@ -24,7 +24,7 @@ from typing import Any, Callable, Optional
 from traceharness.backend.importers import agy, claude_code, codex, cursor, qwen_code
 from traceharness.backend.importers.common import peek_jsonl
 
-from .allowlist import is_allowed
+from .allowlist import inside
 
 #: rows read from the head of a candidate file when evaluating requires/rejects gates
 PEEK_ROWS = 40
@@ -307,8 +307,9 @@ def _walk(root: str) -> tuple:
         except OSError as e:
             # Reported, not swallowed. A directory that EXISTS and cannot be entered contributes no
             # files, and a caller that takes "no files" for "no sources" -- the orphan prune does --
-            # would call the live runs under it orphans.
-            blocked.append({"path": abs_dir, "error": f"{type(e).__name__}: {e}", "kind": "directory"})
+            # would call the live runs under it orphans. `root` marks the allow-listed folder itself.
+            blocked.append({"path": abs_dir, "error": f"{type(e).__name__}: {e}", "kind": "directory",
+                            "root": not rel})
             return
         for e in entries:
             child_rel = f"{rel}/{e.name}" if rel else e.name
@@ -412,6 +413,17 @@ def _claims_under(path: str, roots: list) -> Optional[set]:
     return None
 
 
+def _realpath(path: str, real_dirs: dict) -> str:
+    """os.path.realpath(path), resolving each folder once: a pass resolves every file under the roots,
+    and a full realpath costs an lstat per path component."""
+    folder, name = os.path.split(path)
+    real_dir = real_dirs.get(folder)
+    if real_dir is None:
+        real_dir = real_dirs[folder] = os.path.realpath(folder)
+    joined = os.path.join(real_dir, name)
+    return os.path.realpath(joined) if os.path.islink(joined) else joined
+
+
 def discover(roots: list, skip: Optional[Callable[[str, os.stat_result], bool]] = None,
              only_under: Optional[list] = None) -> tuple:
     """[(realpath, adapter)] under `roots`, plus the errors met on the way.
@@ -463,12 +475,13 @@ def discover(roots: list, skip: Optional[Callable[[str, os.stat_result], bool]] 
                         hit = os.path.join(root, *rel.split("/"))
                         eligible.setdefault(hit, set()).update(names)
         candidates: set = set(eligible)
+        real_dirs: dict = {}
         for p in sorted(candidates):
-            real = os.path.realpath(p)
+            real = _realpath(p, real_dirs)
             if real in seen:
                 continue
             try:
-                if not os.path.isfile(real) or not is_allowed(real, real_roots):
+                if not os.path.isfile(real) or not inside(real, real_roots):
                     continue
                 if skip is not None and skip(real, os.stat(real)):
                     seen.add(real)
@@ -483,7 +496,29 @@ def discover(roots: list, skip: Optional[Callable[[str, os.stat_result], bool]] 
             seen.add(real)
             if name:
                 found[real] = name
+            elif eligible.get(p) and not any(BY_NAME[n].jsonl for n in eligible[p]):
+                # Globbed only by a container source (agy's conversations/*.db): the path says it is
+                # a conversation, so a file no descriptor will take is damaged, not someone else's.
+                errors.append({"path": real, "error": _container_problem(real)})
     return [(p, found[p]) for p in sorted(found)], errors
+
+
+def _container_problem(path: str) -> str:
+    """Why a file a container source's glob claims could not be read as one, in a few words."""
+    import sqlite3
+    from urllib.parse import quote
+    if not _is_sqlite(path):
+        return "DatabaseError: not a SQLite database"
+    try:
+        con = sqlite3.connect(f"file:{quote(path)}?mode=ro", uri=True)
+        try:
+            con.execute("pragma quick_check").fetchall()
+            con.execute("select name from sqlite_master").fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error as e:
+        return f"{type(e).__name__}: {e}"
+    return "DatabaseError: not a conversation this source can read (unknown schema)"
 
 
 def describe() -> list:

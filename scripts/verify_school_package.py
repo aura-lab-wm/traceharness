@@ -36,7 +36,7 @@ MIN_SHIPPED_TESTS = 300
 
 # The scan's exception list: a name this suite's OWN fixtures use to prove a real path gets
 # redacted (never a plausible real machine username), and a doc comment's literal template.
-FAKE_USER_NAMES = {"someone", "me", "x"}
+FAKE_USER_NAMES = {"someone", "me", "x", "Shared"}   # Shared: macOS's shared folder, no person's name
 SECRET_PATTERNS = {
     "openrouter key (sk-or-v1- + 32+ chars)": re.compile(r"sk-or-v1-[A-Za-z0-9]{32,}"),
     "anthropic key (sk-ant-)": re.compile(r"sk-ant-[A-Za-z0-9_-]{4,}"),

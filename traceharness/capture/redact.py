@@ -16,7 +16,7 @@ FORBIDDEN_KEYS = frozenset({
 })
 
 #: Bumped whenever the rules change what they redact; written into every export manifest.
-REDACTION_VERSION = 1
+REDACTION_VERSION = 2
 
 _MARK = "[redacted:{}]"
 
@@ -84,11 +84,35 @@ def _kv_sub(m: "re.Match") -> str:
     return m.group(1) + mark
 
 
+# "task-", "flask-", "disk-", "risk-" and "ask-" end in "sk-", so a slug such as a task id built from a
+# prompt about Flask matches the sk- rules. A boundary before "sk-" cannot tell them apart: in a
+# transcript stored as JSON text a key after a newline reads "\nsk-...", and that "n" is a letter too.
+# So a match is kept only when a letter precedes it AND its tail is a lowercase slug (words of a-z0-9
+# joined by hyphens). OpenAI and Anthropic keys are mixed-case; OpenRouter keys are lowercase hex,
+# so that rule never takes the exemption. A lowercase key glued to a letter has a run of 32 or more
+# letters and digits, which no slug word does: task ids cut the prompt at 28 characters and the folder
+# at 20. A lowercase key with a hyphen every few characters would still pass.
+_SLUG_EXEMPT = frozenset({"anthropic", "openai"})
+_SLUG_TAIL = re.compile(r"[a-z0-9]+(?:-+[a-z0-9]+)+-*")
+_KEY_RUN = re.compile(r"[a-z0-9]{32,}")
+
+
+def _is_slug(m: "re.Match") -> bool:
+    before = m.string[m.start() - 1] if m.start() else ""
+    tail = m.group(0)[len("sk-"):]
+    return (before.isascii() and before.isalpha()
+            and _SLUG_TAIL.fullmatch(tail) is not None and _KEY_RUN.search(tail) is None)
+
+
 def redact_text(text: str) -> str:
     if not text:
         return text
     for kind, rx in _TOKEN_RULES:
-        text = rx.sub(_MARK.format(kind), text)
+        mark = _MARK.format(kind)
+        if kind in _SLUG_EXEMPT:
+            text = rx.sub(lambda m, mark=mark: m.group(0) if _is_slug(m) else mark, text)
+        else:
+            text = rx.sub(mark, text)
     text = _URL_USERINFO.sub(_MARK.format("url-credentials"), text)
     return _KV.sub(_kv_sub, text)
 

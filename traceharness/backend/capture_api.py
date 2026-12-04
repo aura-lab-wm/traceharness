@@ -8,8 +8,13 @@ added later is covered without anyone remembering to cover it. That same header 
 write below off the reach of another page on this machine: a custom header cannot be sent
 cross-origin without a CORS preflight, and this app grants none.
 
-Everything here reads, except `POST /control`, which writes captured/control.json -- `paused` and
-`nudge_at`, the two fields the sniffer already reads between passes -- and nothing else.
+Everything here reads, except two writes, both behind the pause routes' token gate when the server
+is reachable beyond loopback (pause_api.token_required). `POST /control` writes captured/control.json -- `paused` and
+`nudge_at`, the two fields the sniffer already reads between passes -- and nothing else. `POST
+/allowlist` edits the allow-list (~/.traceharness/capture.json, see capture/allowlist.py): which
+folders capture may read. It may add only an agent's session folder or a folder below one
+(allowlist.update_from_console); anything broader is typed at a terminal. It reads no session and starts nothing; a watcher picks the list up when
+it is next started, and capture itself still needs a yes typed at a terminal.
 
 That exception is as far as it goes. Triggering a CAPTURE from the UI would take CaptureLock for the
 length of a pass -- minutes on a corpus this size -- and rewrite inflight.json and identity.json
@@ -27,7 +32,7 @@ import os
 import time
 from typing import Callable, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel
 
 from .private_guard import OPT_IN_HEADER
@@ -40,6 +45,12 @@ CONTROL_ACTIONS = ("pause", "resume", "nudge")
 
 class ControlIn(BaseModel):
     action: str
+
+
+class AllowListIn(BaseModel):
+    add: list[str] = []
+    remove: list[str] = []
+    defaults: bool = False
 
 
 def _captured(root: str) -> str:
@@ -103,6 +114,30 @@ def _control(runs_root: str) -> dict:
     return presence.read_control(runs_root)
 
 
+def _check_write_token(supplied: Optional[str]) -> None:
+    """The pause routes' gate, for the capture writes: reachable beyond loopback, they need this
+    process's X-Pause-Token. Lazy, so mounting this router resolves no lab paths."""
+    from . import pause_api
+    pause_api._check_token(supplied)
+
+
+def _allowlist(runs_root: str) -> dict:
+    """The allow-list, every agent's usual session folder (listed or not, on this computer or not), and the
+    Python and lab a terminal command needs to write into this console's lab."""
+    import sys
+    from traceharness.capture import allowlist
+    from traceharness.capture.adapters import REGISTRY
+    doc = allowlist.describe()
+    listed = {os.path.realpath(os.path.expanduser(e["path"])) for e in doc["paths"]}
+    defaults = []
+    for a in REGISTRY:
+        for r in a.default_roots:
+            real = os.path.realpath(os.path.expanduser(r))
+            defaults.append({"source": a.name, "path": r, "exists": os.path.isdir(real), "listed": real in listed})
+    lab = os.path.dirname(os.path.dirname(os.path.abspath(runs_root)))
+    return {**doc, "defaults": defaults, "terminal": {"python": sys.executable, "lab": lab}}
+
+
 def _cursor_counts(runs_root: str) -> dict:
     """How many sources the watcher remembers, and how many of those it adopted without reading.
 
@@ -152,6 +187,9 @@ def capture_router(runs_root_of: Callable[[], str]) -> APIRouter:
             # while paused leaves `paused` standing here and `stopped` there, so the page can only
             # say "the next watcher starts paused" if it is given both.
             "control": _control(runs_root_of()),
+            # Which folders capture may read. Empty on a fresh install, which is when the page has to
+            # offer --allow-defaults rather than a bare --backfill that would exit 2.
+            "allowlist": _allowlist(runs_root_of()),
         }
 
     @r.get("/runs")
@@ -170,13 +208,14 @@ def capture_router(runs_root_of: Callable[[], str]) -> APIRouter:
         return {"rows": window, "total": total}
 
     @r.post("/control")
-    def control(body: ControlIn) -> dict:
+    def control(body: ControlIn, x_pause_token: Optional[str] = Header(default=None)) -> dict:
         """Pause, resume, or ask for a capture now. Writes captured/control.json, and nothing else.
 
         `nudge` never touches `paused` (presence.nudge is built that way): asking for a pass is not
         asking to resume, and a capture-now that quietly resumed would be a pause the operator
         cannot trust. The answer is the document as it now stands, read back rather than assumed.
         """
+        _check_write_token(x_pause_token)
         if body.action not in CONTROL_ACTIONS:
             raise HTTPException(status_code=422,
                                 detail=f"action must be one of {', '.join(CONTROL_ACTIONS)}")
@@ -187,6 +226,28 @@ def capture_router(runs_root_of: Callable[[], str]) -> APIRouter:
         else:
             presence.set_paused(root, body.action == "pause")
         return presence.read_control(root)
+
+    @r.get("/allowlist")
+    def allowlist_get() -> dict:
+        return _allowlist(runs_root_of())
+
+    @r.post("/allowlist")
+    def allowlist_post(body: AllowListIn, x_pause_token: Optional[str] = Header(default=None)) -> dict:
+        """Add an agent's session folder or a folder below one (it must exist, inside the home folder,
+        and not be a sensitive one), add every session folder that exists, or remove any listed entry.
+        All or nothing: a refused entry is a 422 and nothing is written. Broader folders are added
+        from a terminal."""
+        _check_write_token(x_pause_token)
+        from traceharness.capture import allowlist
+        if len(body.add) + len(body.remove) > allowlist.MAX_ENTRIES:
+            raise HTTPException(status_code=422, detail="too many entries in one request")
+        try:
+            allowlist.update_from_console(add=body.add, remove=body.remove, defaults=body.defaults)
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=f"the allow-list was not changed: {e}")
+        except OSError as e:
+            raise HTTPException(status_code=500, detail=f"the allow-list could not be written ({type(e).__name__})")
+        return _allowlist(runs_root_of())
 
     @r.get("/relations")
     def relations() -> dict:

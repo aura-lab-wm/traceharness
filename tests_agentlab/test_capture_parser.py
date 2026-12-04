@@ -170,13 +170,13 @@ class TestCodexIdsAndUsage(unittest.TestCase):
     def test_usage_is_read_from_token_count(self):
         used = [e.usage for e in self.sess.events if e.usage]
         self.assertEqual(len(used), 4)
-        self.assertEqual(used[0], {"input_tokens": 1840, "output_tokens": 96,
+        self.assertEqual(used[0], {"input_tokens": 0, "output_tokens": 96,
                                    "cache_read_input_tokens": 1600,
                                    "cache_creation_input_tokens": 240})
 
     def test_the_cumulative_total_is_never_used_because_it_would_double_count(self):
-        self.assertEqual(sum(u["input_tokens"] for u in
-                             (e.usage for e in self.sess.events if e.usage)),
+        self.assertEqual(sum(u["input_tokens"] + u["cache_read_input_tokens"] + u["cache_creation_input_tokens"]
+                             for u in (e.usage for e in self.sess.events if e.usage)),
                          1840 + 2100 + 2400 + 2600)
 
     def test_one_request_id_per_token_count_boundary(self):
@@ -399,7 +399,8 @@ class TestCodexIdsAndUsage(unittest.TestCase):
         chats = [s for s in spans if s["span"] == "chat"]
         self.assertEqual(len(chats), 4)
         self.assertEqual([s["usage_estimated"] for s in chats], [False] * 4)
-        self.assertEqual([s["gen_ai.usage.input_tokens"] for s in chats],
+        self.assertEqual([s["gen_ai.usage.input_tokens"] + s["gen_ai.usage.cache_read_input_tokens"]
+                          + s["gen_ai.usage.cache_creation_input_tokens"] for s in chats],
                          [1840, 2100, 2400, 2600])
 
     def test_a_call_that_changed_nothing_keeps_its_native_name(self):
@@ -560,7 +561,7 @@ class TestQwenCode(unittest.TestCase):
 
     def test_usage_comes_from_usage_metadata(self):
         used = [e.usage for e in self.sess.events if e.usage]
-        self.assertEqual(used[0], {"input_tokens": 1200, "output_tokens": 80,
+        self.assertEqual(used[0], {"input_tokens": 300, "output_tokens": 80,
                                    "cache_read_input_tokens": 900,
                                    "cache_creation_input_tokens": 0})
 

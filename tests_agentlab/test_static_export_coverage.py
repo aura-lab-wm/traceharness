@@ -24,6 +24,15 @@ from test_no_dead_surface import registered_routes           # noqa: E402
 #: dropped from here is a route _urls() must cover instead -- this file's own test below fails
 #: loudly the moment that stops being true, in either direction.
 EXCLUDED_FROM_EXPORT = {
+    "/api/results/{name}":
+        "one dataset's row by name, read only for the captured store, which no export carries: every exported "
+        "dataset's row is in /api/overview",
+    "/api/workspaces":
+        "saved workspaces are this computer's own state in the lab folder: an export is read-only and keeps none",
+    "/api/workspaces/trash":
+        "saved workspaces are this computer's own state in the lab folder: an export is read-only and keeps none",
+    "/api/workspaces/{wid}":
+        "saved workspaces are this computer's own state in the lab folder: an export is read-only and keeps none",
     "/api/agent/calls":
         "what agents did through `traceharness mcp` against a running console: an export has no agent and no "
         "console, and its Agent panel says so without asking",
@@ -38,6 +47,20 @@ EXCLUDED_FROM_EXPORT = {
         "Hub's answer of the moment, so an export (which cannot import) has no use for it",
     "/api/hf/datasets/{owner}/{name}":
         "one entry of the catalog: /api/hf/catalog is exported whole and carries every entry",
+    "/api/hf/search":
+        "a live search of the Hugging Face Hub for the new-workspace flow: an export has no network to ask",
+    "/api/hf/latest":
+        "a live list of the Hub's trajectory datasets for the new-workspace flow: an export has no network to ask",
+    "/api/hf/inspect":
+        "a live read of one Hub dataset before a download: an export cannot download or load",
+    "/api/hf/adapters":
+        "the import formats for the new-workspace flow, which an export cannot run",
+    "/api/hf/downloads":
+        "the datasets saved on this computer: an export carries no downloads",
+    "/api/hf/jobs":
+        "live download and load jobs of a running console: an export has none",
+    "/api/hf/jobs/{job_id}":
+        "live download and load jobs of a running console: an export has none",
     "/api/shallow/catalog":
         "the local harness library: an export has no library and must carry no /shallow/ key",
     "/api/shallow/harnesses":
@@ -99,6 +122,8 @@ EXCLUDED_FROM_EXPORT = {
         "a downloadable per-run file behind a save-to-disk button, not a page read",
     "/api/export/{name}/runs/{run_id}.trajectory.jsonl":
         "a downloadable file (jsonl), not a JSON payload",
+    "/api/results/{name}/runs/{run_id}/screens/{file}":
+        "a step screenshot (png/webp), not a JSON payload; the step panel says screenshots are not part of an export",
     # Split as two ADJACENT literals (no `+`, just juxtaposition -- Python concatenates them at
     # compile time) rather than one contiguous string: written whole, this exact substring is what
     # test_no_dead_surface.py's `_call_pattern` matches -- the same mechanism that (correctly)
@@ -130,6 +155,8 @@ EXCLUDED_FROM_EXPORT = {
         "the local-machine-only Capture screen, same as above",
     "/api/capture/status":
         "the local-machine-only Capture screen, same as above",
+    "/api/capture/allowlist":
+        "the local-machine-only Capture screen, same as above; folders on this machine",
     "/api/live":
         "a live poll of the runs in progress on this machine; a frozen export has none, and the "
         "run page never asks for it when IS_STATIC (RunPage.jsx reads run_detail alone there)",

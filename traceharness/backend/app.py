@@ -25,10 +25,14 @@ from traceharness.core.providers import make_provider, PRICES, price_for    # no
 from traceharness.core.grader import load_task, list_task_ids, task_suite, SUITES   # noqa: E402
 from traceharness.core.analysis import load_index                           # noqa: E402
 from traceharness.core.ledger import new_run_id                             # noqa: E402
+from traceharness.core import tokens as T                                   # noqa: E402
+from traceharness.core import trajectory_fields as TF                       # noqa: E402
+from traceharness.core.patch_kinds import tests_modified_of                  # noqa: E402
 from . import metrics as M                                         # noqa: E402
 from . import sentinel as S                                        # noqa: E402
 from . import real_import as RI                                    # noqa: E402
 from . import judge_runner as JR                                   # noqa: E402
+from . import token_cache as TC                                    # noqa: E402
 from .private_guard import private_results_guard                   # noqa: E402
 from .guard import security_guard                                  # noqa: E402
 from .confine import resolve_under, resolve_relative, log_error                # noqa: E402  (confined name -> path; error ids)
@@ -238,6 +242,10 @@ class _StudyCache:
             return entry[2]
         return None
 
+    def peek(self, key: tuple, fingerprint: tuple):
+        """The cached value of `key` when it is fresh, else None; never computes."""
+        return self._fresh((_STUDY_CACHE_VERSION,) + key, fingerprint)
+
     def get_or_compute(self, key: tuple, fingerprint: tuple, compute):
         key = (_STUDY_CACHE_VERSION,) + key
         hit = self._fresh(key, fingerprint)
@@ -286,10 +294,50 @@ def results():
     return M.results_dirs()
 
 
-@app.get("/api/results/{name}/runs")
-def runs(name: str, harness: Optional[str] = None, task: Optional[str] = None, model: Optional[str] = None):
+@app.get("/api/results/{name}")
+def result_row(name: str):
+    """One dataset's row, as /api/results gives it. A workspace on the captured store reads its row here:
+    no list names that store, and the private guard answers this path only to a request that opts in."""
     _dir(name)
-    return M.rows_for(name, harness_id=harness, task_id=task, model=model)
+    return M.result_card(name)
+
+
+@app.get("/api/results/{name}/runs")
+def runs(name: str, harness: Optional[str] = None, task: Optional[str] = None, model: Optional[str] = None,
+         offset: Optional[int] = None, limit: Optional[int] = None):
+    """Every run, as before; with offset and/or limit one page of them, the matching total in X-Total-Count."""
+    _dir(name)
+    if offset is None and limit is None:
+        return M.rows_for(name, harness_id=harness, task_id=task, model=model)
+    offset = 0 if offset is None else offset
+    limit = M.DEFAULT_PAGE if limit is None else limit
+    if offset < 0 or not 1 <= limit <= M.MAX_PAGE:
+        raise HTTPException(400, f"offset must be 0 or more and limit 1 to {M.MAX_PAGE}")
+    page, total = M.rows_page(name, offset, limit, harness_id=harness, task_id=task, model=model)
+    return JSONResponse(page, headers={"X-Total-Count": str(total)})
+
+
+@app.get("/api/results/{name}/runs/{run_id}/screens/{file}")
+def run_screen(name: str, run_id: str, file: str):
+    """One step image of a computer-use run, from <run>/screens/ (written by the importers)."""
+    from traceharness.backend.importers.screens import NAME_RE, SCREEN_DIR, image_size
+    d = _dir(name)
+    _safe_name(run_id, "run_id")
+    if not NAME_RE.match(file or ""):
+        raise HTTPException(404)
+    try:
+        # confined to this run's screens/ folder itself, so a link in it cannot reach the ledger or another run
+        folder = resolve_under(d, run_id, SCREEN_DIR)
+        if os.path.islink(os.path.join(d, run_id, SCREEN_DIR)):
+            raise ValueError("screens folder is a link")
+        p = resolve_under(folder, file)
+    except ValueError:
+        raise HTTPException(404) from None
+    if not os.path.isfile(p) or not image_size(p):
+        raise HTTPException(404)
+    kind = {".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
+    return FileResponse(p, media_type=kind.get(os.path.splitext(p)[1].lower(), "application/octet-stream"),
+                        headers={"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"})
 
 
 @app.get("/api/results/{name}/runs/{run_id}")
@@ -310,9 +358,18 @@ def run_detail(name: str, run_id: str):
             return json.load(f) if js else f.read()
     spans = [json.loads(l) for l in (rd_("ledger.jsonl") or "").splitlines() if l.strip()]
     model = S.load_model()
-    out = {"summary": rd_("summary.json", True), "spans": spans, "patch": rd_("patch.diff"),
+    summary, patch = rd_("summary.json", True), rd_("patch.diff")
+    if isinstance(summary, dict) and str(summary.get("provider") or "").startswith("import:"):
+        # an importer's tests_modified counts any test-named path; the final patch says whether a test file changed
+        tm = tests_modified_of(patch)
+        summary = summary if tm is None else {**summary, "tests_modified": tm}
+    # letters, cut outputs, repeats, the work after the fix and the first lookup (core/trajectory_fields.py)
+    per, run = TF.trajectory_fields(spans, patch or "", estimated=(summary or {}).get("provider") in T.ESTIMATED_USAGE)
+    # each step with its phase, cache, reasoning and duration (null when the ledger does not record them)
+    steps = [{**s, **per[i]} if i in per else s for i, s in enumerate(T.step_fields(spans))]
+    out = {"summary": summary, "spans": steps, "patch": patch,
            "messages": rd_("messages.json", True), "replay": S.replay(spans, model),
-           "issue": _issue_for(spans[0].get("task_id")) if spans else ""}
+           "issue": _issue_for(spans[0].get("task_id")) if spans else "", **run}
     # A third-party agent run in a container (traceharness/agents): the broker's record of every model
     # call (host, tokens, cache, cost, latency) and where the run happened (image, limits, exit).
     if os.path.exists(os.path.join(rd, "container.json")):
@@ -330,13 +387,21 @@ def _issue_for(tid) -> str:
     return f"(no local task for {tid}: this run was imported; the issue text lives in the source dataset)"
 
 
+#: The oracles a paired comparison can be taken under (the outcome columns of the index).
+ORACLE_OUTCOMES = ("visible_pass", "hidden_pass", "strong_pass")
+
+
 @app.get("/api/results/{name}/metrics")
-def metrics(name: str, model: Optional[str] = None, baseline: str = "baseline", include_human: bool = False):
-    """`include_human` (default false) counts runs a person intervened in; by default they are left out."""
+def metrics(name: str, model: Optional[str] = None, baseline: str = "baseline", include_human: bool = False,
+            outcome: str = "hidden_pass"):
+    """`include_human` (default false) counts runs a person intervened in; by default they are left out.
+    `outcome` picks the oracle of the paired comparison only; the cells keep their own columns."""
     _dir(name)
+    if outcome not in ORACLE_OUTCOMES:
+        raise HTTPException(400, f"outcome must be one of {', '.join(ORACLE_OUTCOMES)}")
     rows = M.rows_for(name, model=model)
     return {"cells": M.cells(rows, include_human=include_human),
-            "comparison": M.harness_comparison(rows, baseline, model, include_human=include_human),
+            "comparison": M.harness_comparison(rows, baseline, model, outcome=outcome, include_human=include_human),
             "sentinel_pairs": M.sentinel_pairs(rows, include_human=include_human)}
 
 
@@ -380,6 +445,69 @@ def patterns(name: str, harness: Optional[str] = None, task: Optional[str] = Non
     _, fp = _study_rows_stable(name)
     return _STUDY_CACHE.get_or_compute(("patterns", name, harness, task, model, outcome, clusters), fp,
                                        lambda: M.patterns(name, harness, task, model, outcome, clusters))
+
+
+def _token_runs(name: str, **select) -> tuple[list, tuple]:
+    """The selected runs with their token profiles, and the fingerprint they were read under. The
+    profiles (every ledger of the dataset) are read once per fingerprint and shared by the three routes."""
+    d = _dir(name)
+    rows, fp = _study_rows_stable(name)
+    # the profiles of every ledger: from the file kept next to the index when it is current (token_cache.py)
+    profiles = _STUDY_CACHE.get_or_compute(("token_profiles", name), fp,
+                                           lambda: TC.load_or_build(d, lambda: M.token_profiles(name, rows)))
+    try:
+        return M.token_runs(rows, profiles, **select), fp
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+
+
+@app.get("/api/results/{name}/tokens")
+def tokens(name: str, model: Optional[str] = None, harness: Optional[str] = None, oracle: str = "hidden",
+           graded_only: bool = False, include_human: bool = False):
+    """Where the dataset's tokens go: totals (prompt, generated, cached, computed), shares, tokens by
+    phase, prompt size by call index, and the share used by the costliest tenth of runs. A count the
+    dataset does not record is null and named in `unknown`."""
+    sel = {"model": model, "harness": harness, "oracle": oracle, "graded_only": graded_only, "include_human": include_human}
+    runs, fp = _token_runs(name, **sel)
+    return _STUDY_CACHE.get_or_compute(("tokens", name, *sel.values()), fp, lambda: M.tokens(runs, oracle))
+
+
+@app.get("/api/results/{name}/tokens/tasks")
+def tokens_tasks(name: str, model: Optional[str] = None, harness: Optional[str] = None, oracle: str = "hidden",
+                 graded_only: bool = False, include_human: bool = False):
+    """Tasks by how far apart their runs' token totals are (costliest / cheapest), most apart first."""
+    sel = {"model": model, "harness": harness, "oracle": oracle, "graded_only": graded_only, "include_human": include_human}
+    runs, fp = _token_runs(name, **sel)
+    return _STUDY_CACHE.get_or_compute(("tokens_tasks", name, *sel.values()), fp, lambda: M.tokens_tasks(runs, oracle))
+
+
+def _task_token_runs(name: str, task_id: str, **select) -> list:
+    """The selected runs of one task with their token profiles. The dataset's profiles when they are already read;
+    else only this task's ledgers (reading every ledger of a large dataset takes seconds)."""
+    _dir(name)
+    rows, fp = _study_rows_stable(name)
+    profiles = _STUDY_CACHE.peek(("token_profiles", name), fp)
+    if profiles is None:
+        # not cached: one entry per task would push the dataset's own profiles out of the cache, and a task's
+        # ledgers read in tens of milliseconds
+        profiles = M.token_profiles(name, [r for r in rows if r.get("task_id") == task_id])
+    try:
+        return M.token_runs(rows, profiles, task=task_id, **select)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+
+
+@app.get("/api/results/{name}/tokens/task/{task_id}")
+def tokens_task(name: str, task_id: str, model: Optional[str] = None, harness: Optional[str] = None,
+                include_human: bool = False):
+    """The runs of one task side by side: tokens by phase, cumulative tokens by call, where the costliest
+    run pulls away from the cheapest, and which phases make up the gap."""
+    runs = _task_token_runs(name, task_id, model=model, harness=harness, include_human=include_human)
+    if not runs:
+        raise HTTPException(404, f"no runs of task {task_id} in {name}")
+    out = M.tokens_task(task_id, runs)
+    extra = M.task_trajectory(name, [r["run_id"] for r, _ in runs])
+    return {**out, "runs": [{**r, **extra.get(r["run_id"], {})} for r in out["runs"]]}
 
 
 @app.get("/api/results/{name}/query")
@@ -810,10 +938,24 @@ class RealImportIn(BaseModel):
 REAL_STATE = {"status": "idle", "progress": None, "phase": None, "unit": None, "error": None, "result": None}
 
 
+def _real_needs() -> list:
+    """What this computer lacks to download the sample (its shards are parquet), and what works without it."""
+    from traceharness.catalog import hf_rows
+    if hf_rows.pyarrow_available():
+        return []
+    have = os.path.isdir(os.path.join(M.RUNS_ROOT, "real_swe_agent_500"))
+    return [hf_rows.PARQUET_NEEDS + ": the sample's files are parquet. Without it, "
+            + ("the bundled real_swe_agent_500 is already here, and " if have else "")
+            + "Hugging Face › nebius/SWE-agent-trajectories › Rows to use › A random sample reads up to 2,000 of these runs"]
+
+
 @app.post("/api/real/import")
 def real_import(r: RealImportIn):
     if REAL_STATE["status"] == "running":
         raise HTTPException(409, "import already running")
+    needs = _real_needs()
+    if needs:
+        raise HTTPException(400, needs[0])
     out = r.out or f"real_swe_agent_{r.n}" + (f"_{r.model.split('/')[-1]}" if r.model else "") + (f"_s{r.seed}" if r.seed else "")
     if "/" in out or out.startswith("."):
         raise HTTPException(400, "bad results dir name")
@@ -837,7 +979,7 @@ def real_import(r: RealImportIn):
 
 @app.get("/api/real/status")
 def real_status():
-    return REAL_STATE
+    return {**REAL_STATE, "needs": _real_needs()}
 
 
 @app.get("/api/real/{name}/analysis")
@@ -1022,6 +1164,8 @@ app.include_router(shallow_router)
 app.include_router(local_runner_router)
 from traceharness.backend.hf_api import router as hf_router
 app.include_router(hf_router)
+from traceharness.backend.hf_workspace_api import router as hf_workspace_router
+app.include_router(hf_workspace_router)
 from traceharness.backend.recommend_api import router as recommend_router
 app.include_router(recommend_router)
 app.router.routes.sort(key=lambda r: 1 if getattr(r, "path", "") == "/{path:path}" else 0)
@@ -1039,4 +1183,9 @@ RUNNER = _activate_runner(LocalRunner(lambda: LAB_ROOT, lambda: SETTINGS["openro
 # guards as every route. Records go to <lab>/data/agent/ and out on /api/events.
 from traceharness.backend.agent_api import agent_router   # noqa: E402
 app.include_router(agent_router(lambda: os.path.join(LAB_ROOT, "data"), BUS.publish))
+app.router.routes.sort(key=lambda r: 1 if getattr(r, "path", "") == "/{path:path}" else 0)
+
+# --- saved workspaces: one dataset and the reader's state, one file each under <lab>/data/workspaces ---
+from traceharness.backend.workspaces_api import workspaces_router   # noqa: E402
+app.include_router(workspaces_router(lambda: os.path.join(LAB_ROOT, "data"), lambda: M.RUNS_ROOT))
 app.router.routes.sort(key=lambda r: 1 if getattr(r, "path", "") == "/{path:path}" else 0)

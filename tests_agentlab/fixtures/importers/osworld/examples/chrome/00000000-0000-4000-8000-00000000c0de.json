@@ -1,0 +1,17 @@
+{
+ "id": "00000000-0000-4000-8000-00000000c0de",
+ "snapshot": "chrome",
+ "instruction": "Turn on dark mode in the browser settings.",
+ "human-ground-truth": {
+  "single-action": [
+   "`CLICK` settings",
+   "`CLICK` dark theme"
+  ],
+  "grouped-action": [
+   [
+    "`CLICK` settings",
+    "`CLICK` dark theme"
+   ]
+  ]
+ }
+}

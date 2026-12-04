@@ -1,0 +1,3 @@
+{"step_num": 1, "action_timestamp": "20260102@090000000000", "action": "pyautogui.click(10, 20)", "response": "click settings", "reward": 0, "done": false, "info": {}, "screenshot_file": "step_1_20260102@090000000000.png"}
+{"step_num": 2, "action_timestamp": "20260102@090003000000", "action": "pyautogui.scroll(-5)\npyautogui.click(30, 40)", "response": "scroll then toggle", "reward": 0, "done": false, "info": {}, "screenshot_file": "step_2_20260102@090003000000.png"}
+{"step_num": 3, "action_timestamp": "20260102@090004000000", "action": "DONE", "response": "done", "reward": 0, "done": false, "info": {}, "screenshot_file": "step_3_20260102@090004000000.png"}

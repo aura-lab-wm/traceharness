@@ -31,6 +31,9 @@ Adapters
   openhands      OpenHands events / SWE-bench output.jsonl
   swe_agent      Native SWE-agent .traj
   mini_swe_agent mini-SWE-agent .traj.json (messages + info; what `traceharness agents run` records)
+  mini_swe_jsonl mini-SWE-agent 2.x runs exported one per JSONL row (usage, cache, reasoning, timestamps, grade)
+  osworld        OSWorld results folders         (<domain>/<task>/traj.jsonl + result.txt; computer use, no tokens)
+  hcompany       H Company trajectory bundles    (Hcompany/trajectories data/t/<id>.json; computer use, tokens)
 
 Public API
 ----------
@@ -61,8 +64,8 @@ import os
 import threading
 from typing import Callable, Iterable, Optional
 
-from . import (agy, claude_code, codex, copilot_cli, cursor, grok, inspect_log, kimi_code, mini_swe_agent, muse,
-               openhands, qwen_code, swe_agent, trajectory_fmt, zcode)
+from . import (agy, claude_code, codex, copilot_cli, cursor, grok, hcompany, inspect_log, kimi_code, mini_swe_agent,
+               mini_swe_jsonl, muse, openhands, osworld, qwen_code, swe_agent, trajectory_fmt, zcode)
 from .common import (Event, Session, derive_task_id, fingerprint, harness_from_fingerprint,
                      harness_id_for, map_tool, run_id_for, sha12, convert, LAB_TOOLS)
 
@@ -76,8 +79,8 @@ except Exception:                             # standalone fallback: .../importe
     RUNS_ROOT = os.path.join(LAB_ROOT, "data", "runs")
 
 #: adapter registry, most specific sniffers first (order only breaks ties)
-SOURCES = [inspect_log, mini_swe_agent, swe_agent, qwen_code, agy, kimi_code, zcode, grok, copilot_cli, muse,
-           claude_code, codex, cursor, trajectory_fmt, openhands]
+SOURCES = [inspect_log, mini_swe_agent, mini_swe_jsonl, swe_agent, qwen_code, agy, kimi_code, zcode, grok, copilot_cli, muse,
+           osworld, hcompany, claude_code, codex, cursor, trajectory_fmt, openhands]
 
 _ADAPTER = {m.NAME: m for m in SOURCES}
 
@@ -85,7 +88,8 @@ _WRITE_LOCK = threading.Lock()
 
 
 def list_sources() -> list[dict]:
-    return [{"name": m.NAME, "description": m.DESCRIPTION, "patterns": list(m.PATTERNS)} for m in SOURCES]
+    return [{"name": m.NAME, "description": m.DESCRIPTION, "patterns": list(m.PATTERNS),
+             **({"hub": m.HUB} if getattr(m, "HUB", "") else {})} for m in SOURCES]
 
 
 # --------------------------------------------------------------------- detection
@@ -211,6 +215,20 @@ def _sessions_for(source: str, path: str) -> Iterable[Session]:
 
 
 # --------------------------------------------------------------------- import
+def source_gaps(src: str) -> frozenset:
+    """The capabilities (common.UNMEASURED_FIELDS keys) source `src` never records."""
+    # The capture descriptor is the one declaration of what a source cannot record, and a manual
+    # import must honour it too: otherwise the Import page writes "ok" execute_tool spans and zero
+    # cost for a Cursor transcript that the Capture page correctly calls unknown.
+    from traceharness.capture.adapters import BY_NAME as _CAPTURE, missing as _missing
+    # A source the capture spine does not watch declares the same thing on its module: MISSING
+    # names the capabilities its logs never record, so a Copilot CLI import reports its tokens as
+    # unknown instead of the text-length estimate convert falls back on.
+    if src in _CAPTURE:
+        return _missing(_CAPTURE[src])
+    return frozenset(getattr(_ADAPTER[src], "MISSING", ()))
+
+
 def _existing_run_ids(out_root: str) -> set[str]:
     idx = os.path.join(out_root, "index.jsonl")
     if not os.path.exists(idx):
@@ -333,15 +351,7 @@ def _import_path(path: str, results_dir_name: str, source: Optional[str] = None,
     out_root = os.path.join(runs_root or RUNS_ROOT, results_dir_name)
     os.makedirs(out_root, exist_ok=True)
     known = _existing_run_ids(out_root)
-    # The capture descriptor is the one declaration of what a source cannot record, and a manual
-    # import must honour it too: otherwise the Import page writes "ok" execute_tool spans and zero
-    # cost for a Cursor transcript that the Capture page correctly calls unknown.
-    from traceharness.capture.adapters import BY_NAME as _CAPTURE, missing as _missing
-    # A source the capture spine does not watch declares the same thing on its module: MISSING
-    # names the capabilities (common.UNMEASURED_FIELDS keys) its logs never record, so a Copilot CLI
-    # import reports its tokens as unknown instead of the text-length estimate convert falls back on.
-    gaps = (_missing(_CAPTURE[src]) if src in _CAPTURE
-            else frozenset(getattr(_ADAPTER[src], "MISSING", ())))
+    gaps = source_gaps(src)
 
     imported, skipped, errors = 0, 0, []
     harnesses: dict[str, dict] = {}
@@ -376,6 +386,9 @@ def _import_path(path: str, results_dir_name: str, source: Optional[str] = None,
                 progress(imported + skipped, None, run_id)
         except Exception as e:
             errors.append(f"{os.path.basename(getattr(sess, 'path', '?'))}: {type(e).__name__}: {e}")
+    # rows an adapter could not read at all: it names them rather than raise mid-stream
+    for n, why in list(getattr(_ADAPTER[src], "SKIPPED", None) or ()):
+        errors.append(f"{os.path.basename(path)} line {n}: {why}")
 
     if rows:
         with _WRITE_LOCK:

@@ -30,7 +30,7 @@ class Link(unittest.TestCase):
         self.addCleanup(p.stop)
 
     def do_import(self, n=20):
-        hub = FakeHub(dataset=DS, rows=[swe_row(i) for i in range(60)])
+        hub = FakeHub(dataset=DS, rows=[swe_row(i, resolved=i % 3 == 0) for i in range(60)])
         return I.import_dataset(DS, n=n, seed=0, fetch=hub, runs_root=self.runs, sleep=NOSLEEP, pause=0)
 
     def test_the_provenance_file_h2_writes_is_the_one_evidence_recognises(self):
@@ -71,7 +71,7 @@ class Link(unittest.TestCase):
         self.assertIn("TraceHarness can import it: traceharness hf import " + DS, texts)
         self.assertEqual(card["estimate"]["known"], False)
         self.assertEqual(card["command"], f"traceharness hf import {DS} --n {card['subset']['rows']}")
-        self.assertEqual(card["sources_view"], "#/rig/sources")
+        self.assertEqual(card["sources_view"], "#/rig/new:import")
 
     def test_importable_by_adapter_or_importer_fires_the_rules_and_neither_fires_no_importer(self):
         base = dict(hf.get(DS))

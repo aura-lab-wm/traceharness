@@ -1,0 +1,35 @@
+{
+ "source": "Lite-Coder/LiteCoder-Terminal-SFT, first row trimmed (6 turns, text cut, JSON kept valid)",
+ "license": "mit",
+ "rows": [
+  {
+   "id": 0,
+   "conversations": [
+    {
+     "from": "human",
+     "value": "You are an AI assistant tasked with solving command-line tasks in a Linux environment. You will be given a task description and the output from previously executed commands. Your goal is to solve the task by providing batches of shell commands.\n\nFormat your response as JSON with the following struct…"
+    },
+    {
+     "from": "gpt",
+     "value": "{\n  \"analysis\": \"I'm looking at a fresh terminal in the /app directory. The task is to create an RPN (Reverse Polish Notation) calculator in C++. According to the todo list, I n\\u2026\",\n  \"plan\": \"I'll start by checking what's in the current directory, then create the project structure. I'll use a Makefile for simplicity instead of CMake. I'll create the \\u2026\",\n  \"commands\": [\n    {\n      \"keystrokes\": \"ls -la\\n\",\n      \"duration\": 0.1\n    }\n  ],\n  \"task_complete\": false\n}"
+    },
+    {
+     "from": "human",
+     "value": "New Terminal Output:\n\nroot@ecs-41e2:/app# ls -la\ntotal 8\ndrwxr-xr-x 2 root root 4096 Jan 18 22:14 .\ndrwxr-xr-x 1 root root 4096 Jan 19 05:30 ..\nroot@ecs-41e2:/app#\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n"
+    },
+    {
+     "from": "gpt",
+     "value": "{\n  \"analysis\": \"The directory is empty and I need to create a complete RPN calculator project. I'll create a Makefile for the build system and a main.cpp file with the full imp\\u2026\",\n  \"plan\": \"I'll create a Makefile with build rules and a comprehensive main.cpp that implements all the required features of the RPN calculator. The Makefile will compile \\u2026\",\n  \"commands\": [\n    {\n      \"keystrokes\": \"cat > Makefile << 'EOF'\\nCXX = g++\\nCXXFLAGS = -Wall -Wextra -std=c++11 -O2\\nTARGET = rpn\\nSRC = main.cpp\\n\\nall: $(TARGET)\\n\\n$(TARGET): $(SRC)\\n\\t$(CXX) $(CXXFLAGS) -o \\u2026\",\n      \"duration\": 0.1\n    },\n    {\n      \"keystrokes\": \"cat > main.cpp << 'EOF'\\n#include <iostream>\\n#include <sstream>\\n#include <string>\\n#include <vector>\\n#include <cmath>\\n#include <stdexcept>\\n#include <iomanip>\\n\\ncla\\u2026\",\n      \"duration\": 0.1\n    },\n    {\n      \"keystrokes\": \"make\\n\",\n      \"duration\": 1.0\n    }\n  ],\n  \"task_complete\": false\n}"
+    },
+    {
+     "from": "human",
+     "value": "New Terminal Output:\n\nroot@ecs-41e2:/app# cat > Makefile << 'EOF'\n> CXX = g++\n> CXXFLAGS = -Wall -Wextra -std=c++11 -O2\n> TARGET = rpn\n> SRC = main.cpp\n>\n> all: $(TARGET)\n>\n> $(TARGET): $(SRC)\n> $(CXX) $(CXXFLAGS) -o $(TARGET) $(SRC)\n>\n> clean:\n> rm -f $(TARGET)\n>\n> .PHONY: all clean\n> EOF\nroot@ecs-…"
+    },
+    {
+     "from": "gpt",
+     "value": "{\n  \"analysis\": \"The Makefile was created but there's a syntax error - 'missing separator' on line 9. This is a common Makefile issue where recipe lines (the commands) need to s\\u2026\",\n  \"plan\": \"I'll recreate the Makefile with proper tab characters. The key is that each command line under a target (like the gcc command and rm command) must start with a \\u2026\",\n  \"commands\": [\n    {\n      \"keystrokes\": \"cat > Makefile << 'EOF'\\nCXX = g++\\nCXXFLAGS = -Wall -Wextra -std=c++11 -O2\\nTARGET = rpn\\nSRC = main.cpp\\n\\nall: $(TARGET)\\n\\n$(TARGET): $(SRC)\\n\\t$(CXX) $(CXXFLAGS) -o \\u2026\",\n      \"duration\": 0.1\n    },\n    {\n      \"keystrokes\": \"make\\n\",\n      \"duration\": 1.0\n    }\n  ],\n  \"task_complete\": false\n}"
+    }
+   ]
+  }
+ ]
+}

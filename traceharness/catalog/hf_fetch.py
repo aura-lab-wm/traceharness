@@ -8,8 +8,11 @@ token and a generic User-Agent. Everything goes through one `fetch(url) -> parse
 replace (tests pass a fake; nothing in the test suite touches the network).
 
 Limits: at most 100 rows per request, 2,000 rows and 200 MB per import, 30 s per request, no redirect to another
-host, one pause-and-retry on HTTP 429 and then a clear error. A dataset id is checked against a fixed pattern
-before any request is made, and a gated dataset is refused. Nothing read from a row is executed or used as a path.
+host (a file download may follow the Hub's own CDN), one pause-and-retry on HTTP 429 and then a clear error. A
+sample is spread over the split in whole blocks of neighbouring rows (single rows for a small sample), so every row
+read is kept; a failed row request costs its rows (listed as skipped), up to one request in ten. A dataset id is
+checked against a fixed pattern before any request is made, and a gated dataset is refused. Nothing read from a
+row is executed or used as a path.
 """
 from __future__ import annotations
 
@@ -140,6 +143,90 @@ def http_fetch(url: str) -> dict:
     return data
 
 
+#: hosts a file download may be redirected to: the Hub's own CDN, and nothing else
+CDN_SUFFIXES = (".hf.co", ".huggingface.co")
+_LINK_NEXT = re.compile(r'<([^>]+)>\s*;\s*rel="?next"?')
+
+
+def _hub_or_cdn(url: str) -> bool:
+    parts = urllib.parse.urlsplit(url)
+    host = parts.hostname or ""
+    return parts.scheme == "https" and (host in HOSTS or host.endswith(CDN_SUFFIXES))
+
+
+class _HubOrCdn(urllib.request.HTTPRedirectHandler):
+    """Follow a redirect only to the Hub or its CDN (a file download is served from there), over https."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _hub_or_cdn(newurl):
+            raise HubError("the Hub answered with a redirect to a host outside the Hub; refused")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _http_error(e: urllib.error.HTTPError) -> HFError:
+    if e.code == 429:
+        return RateLimited("the Hub is rate-limiting this address (HTTP 429); wait a few minutes and try again")
+    if e.code in (401, 403):
+        return HubError("the Hub refuses anonymous access to this dataset (private or gated)")
+    if e.code == 404:
+        return HubError("the Hub has no such dataset or file (HTTP 404)")
+    return HubError(f"the Hub answered HTTP {e.code}")
+
+
+def http_page(url: str):
+    """GET a JSON answer of any shape from huggingface.co -> (data, next page url or None). The next url comes
+    from the Link header and must be on huggingface.co too."""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https" or parts.hostname != "huggingface.co":
+        raise HFError("only https://huggingface.co is listed")
+    opener = urllib.request.build_opener(_SameHost)
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+    try:
+        chunks, got = [], 0
+        with opener.open(req, timeout=TIMEOUT) as r:
+            link = r.headers.get("Link") or ""
+            while True:
+                chunk = r.read(CHUNK)
+                if not chunk:
+                    break
+                got += len(chunk)
+                if got > MAX_BYTES:
+                    raise HubError("a Hub answer was larger than the 200 MB limit")
+                chunks.append(chunk)
+    except urllib.error.HTTPError as e:
+        raise _http_error(e) from None
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise HubError(f"could not reach the Hub: {type(e).__name__}") from None
+    try:
+        data = json.loads(b"".join(chunks))
+    except ValueError:
+        raise HubError("the Hub returned something that is not JSON") from None
+    m = _LINK_NEXT.search(link)
+    nxt = m.group(1) if m else None
+    if nxt and urllib.parse.urlsplit(nxt).hostname != "huggingface.co":
+        nxt = None
+    return data, nxt
+
+
+def http_open(url: str, start: int = 0):
+    """Open a file on the Hub for streaming (the caller reads it in chunks and closes it). `start` > 0 asks for
+    the bytes from there on (resuming); the answer's .status is 206 when the Hub honoured that."""
+    if not _hub_or_cdn(url) or urllib.parse.urlsplit(url).hostname != "huggingface.co":
+        raise HFError("only files on https://huggingface.co are downloaded")
+    headers = {"User-Agent": USER_AGENT}
+    if start > 0:
+        headers["Range"] = f"bytes={int(start)}-"
+    opener = urllib.request.build_opener(_HubOrCdn)
+    try:
+        return opener.open(urllib.request.Request(url, headers=headers), timeout=TIMEOUT)
+    except urllib.error.HTTPError as e:
+        if e.code == 416:
+            raise HubError("the Hub refused the resume range (HTTP 416)") from None
+        raise _http_error(e) from None
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise HubError(f"could not reach the Hub: {type(e).__name__}") from None
+
+
 def _get(fetch, url: str, sleep=time.sleep) -> dict:
     """One request; on HTTP 429 pause once and retry once, then stop."""
     try:
@@ -244,19 +331,123 @@ def preview(dataset_id: str, fetch=None, sleep=time.sleep) -> dict:
             "first_rows": [{str(k): clip(v) for k, v in r.items()} for r in rows]}
 
 
+def first_rows(dataset_id: str, config: str, split: str, fetch=None, sleep=time.sleep) -> list:
+    """The first rows of a split as the Hub stores them (not cut), each {"row", "truncated"}: `truncated` is True
+    when the rows service cut one of its cells, so the row cannot be read whole from here."""
+    fetch = fetch or http_fetch
+    check_id(dataset_id)
+    check_part(config, "config")
+    check_part(split, "split")
+    first = _get(fetch, f"{SERVER}/first-rows?" + _q(dataset=dataset_id, config=config, split=split), sleep)
+    return [{"row": r["row"], "truncated": bool(r.get("truncated_cells"))}
+            for r in first.get("rows") or [] if isinstance(r, dict) and isinstance(r.get("row"), dict)]
+
+
+SEARCH_RE = re.compile(r"[A-Za-z0-9 ._/-]{0,80}")
+
+
+def search(query: str, limit: int = 20, page=None) -> list:
+    """Public datasets matching `query`, most downloaded first: id, downloads, likes, licence, gated, modified."""
+    if not isinstance(query, str) or not SEARCH_RE.fullmatch(query):
+        raise HFError("search with up to 80 letters, digits, spaces, '.', '_', '/' or '-'")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 50:
+        raise HFError("limit must be 1 to 50")
+    page = page or http_page
+    data, _ = page(f"{HUB}/api/datasets?" + _q(search=query.strip(), sort="downloads", direction=-1, limit=limit))
+    if not isinstance(data, list):
+        raise HubError("the Hub's search answer is not a list")
+    return [e for e in map(_entry, data[:limit]) if e is not None]
+
+
+def _tags(d: dict) -> list:
+    return [t for t in d.get("tags") or [] if isinstance(t, str)]
+
+
+def _entry(d) -> dict | None:
+    """One dataset of a Hub listing: id, downloads, likes, licence, gated, private, modified, formats, size.
+    None when the id is not one this module reads."""
+    if not isinstance(d, dict) or not isinstance(d.get("id"), str) or not ID_RE.fullmatch(d["id"]):
+        return None
+    tags = _tags(d)
+    lic = next((t.split(":", 1)[1] for t in tags if t.startswith("license:")), None)
+    return {"id": d["id"], "downloads": d.get("downloads") if isinstance(d.get("downloads"), int) else None,
+            "likes": d.get("likes") if isinstance(d.get("likes"), int) else None, "license": lic,
+            "redistributable": is_redistributable(lic), "gated": d.get("gated") not in (False, None),
+            "private": bool(d.get("private")), "modified": str(d.get("lastModified") or "")[:20] or None,
+            "formats": [t.split(":", 1)[1] for t in tags if t.startswith("format:")][:5],
+            "size": next((t.split(":", 1)[1] for t in tags if t.startswith("size_categories:")), None)}
+
+
+#: the Hub's own tag for a dataset of agent traces, and the listings whose union is "the latest trajectory datasets"
+AGENT_TRACES = "format:agent-traces"
+LATEST = (("tag", {"filter": AGENT_TRACES}), ("name", {"search": "traj"}), ("name", {"search": "agent-trace"}))
+LATEST_PAGES = 6
+LATEST_PER_PAGE = 1000
+
+
+def latest(page=None, max_pages: int = LATEST_PAGES) -> list:
+    """Every public dataset the Hub tags agent-traces or whose id holds "traj" or "agent-trace", newest first.
+    Each listing is read newest first, up to `max_pages` pages of 1,000. An entry is a search() entry without
+    `private`, plus `tagged` (it has the agent-traces tag) and `why`: "tag" when tagged, "name" when a name search
+    found it."""
+    page = page or http_page
+    found, how = {}, {}
+    for why, ask in LATEST:
+        url = f"{HUB}/api/datasets?" + _q(**ask, sort="lastModified", direction=-1, limit=LATEST_PER_PAGE)
+        for _ in range(max_pages):
+            data, url = page(url)
+            if not isinstance(data, list):
+                raise HubError("the Hub's dataset list is not a list")
+            for d in data:
+                e = _entry(d)
+                if e is None or e["private"]:
+                    continue
+                found.setdefault(e["id"], {k: v for k, v in e.items() if k != "private"})
+                marks = how.setdefault(e["id"], set())
+                if why == "tag" or AGENT_TRACES in _tags(d):
+                    marks.add("tag")
+                if why == "name":
+                    marks.add("name")
+            if not url:
+                break
+    out = [dict(e, tagged="tag" in how[i], why=[w for w in ("tag", "name") if w in how[i]])
+           for i, e in sorted(found.items())]
+    return sorted(out, key=lambda e: e["modified"] or "", reverse=True)
+
+
 # --------------------------------------------------------------------------------------- sampling
-def offsets_for(total: int, n: int, seed: int) -> list[int]:
-    """`n` distinct row offsets in [0, total), chosen with random.Random(seed), ascending."""
-    return sorted(random.Random(seed).sample(range(total), n))
+BLOCK = 10           # at most this many neighbouring rows read together: one request each, nothing read not kept
+SPREAD = 20          # a sample touches at least this many places in the split (single rows when n < 2 * SPREAD)
+
+
+def block_for(n: int) -> int:
+    """Rows per block for a sample of `n`: one row while that keeps the requests under 2 * SPREAD, then as many
+    as keeps SPREAD places, up to BLOCK. Neighbouring rows often share a task, so a small sample is single rows."""
+    return max(1, min(BLOCK, n // SPREAD))
+
+
+def offsets_for(total: int, n: int, seed: int, block: int | None = None) -> list[int]:
+    """`n` distinct row offsets in [0, total), ascending: whole blocks of `block` (default block_for(n)) neighbouring
+    rows at block boundaries chosen with random.Random(seed), the last block cut to make `n`."""
+    block = max(1, int(block if block is not None else block_for(n)))
+    nblocks = (total + block - 1) // block
+    picked = random.Random(seed).sample(range(nblocks), min(nblocks, -(-n // block) + 1))
+    out: list[int] = []
+    for b in picked:
+        out.extend(range(b * block, min(total, (b + 1) * block)))
+        if len(out) >= n:
+            break
+    return sorted(out[:n])
 
 
 def windows(offsets: list[int], per_request: int = MAX_PER_REQUEST) -> list[tuple[int, int]]:
-    """Group ascending offsets into (offset, length) windows of at most `per_request` rows."""
+    """Group ascending offsets into (offset, length) windows of consecutive rows, at most `per_request` long.
+    A window never spans a row that is not wanted, so no row is read only to be dropped."""
     out: list[tuple[int, int]] = []
     i = 0
     while i < len(offsets):
         start, j = offsets[i], i
-        while j + 1 < len(offsets) and offsets[j + 1] - start < per_request:
+        while (j + 1 < len(offsets) and offsets[j + 1] == offsets[j] + 1 and offsets[j + 1] - start < per_request):
             j += 1
         out.append((start, offsets[j] - start + 1))
         i = j + 1
@@ -309,11 +500,23 @@ def _sample(dataset_id, config, split, n, seed, fetch, sleep, pause, progress) -
     wins = windows(wanted)
     rows, offs, skipped, nbytes = [], [], [], 0
     keep = set(wanted)
+    failed, allowed = 0, max(1, len(wins) // 10)     # one failed request in ten (at least one) is survived
     for k, (off, length) in enumerate(wins):
         if k and pause:
             sleep(pause)
         url = f"{SERVER}/rows?" + _q(dataset=dataset_id, config=config, split=split, offset=off, length=length)
-        page = _get(fetch, url, sleep)
+        try:
+            page = _get(fetch, url, sleep)
+        except RateLimited:
+            raise
+        except HubError as e:
+            failed += 1
+            if failed > allowed:
+                raise HubError(f"{failed} of {len(wins)} row requests failed ({e}); stopped") from None
+            skipped.extend({"offset": o, "reason": f"the Hub could not serve these rows: {e}"} for o in range(off, off + length))
+            if progress:
+                progress(len(rows) + len(skipped), n, "rows")
+            continue
         got = {}
         for r in page.get("rows") or []:
             if isinstance(r, dict) and isinstance(r.get("row"), dict) and isinstance(r.get("row_idx"), int):

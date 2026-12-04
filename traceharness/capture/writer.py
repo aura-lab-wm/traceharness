@@ -24,6 +24,7 @@ from typing import Optional
 
 from traceharness.backend.importers import common as C
 from traceharness.core import providers as P
+from traceharness.core import tokens as T
 
 MODEL_KINDS = ("assistant", "reasoning", "tool_call")
 
@@ -273,6 +274,8 @@ def write_run(sess, out_dir: str, run_id: str, task_id: str, harness: dict,
     summary.strong_pass = None
     summary.error = "" if summary.exit_reason != "error" else (sess.exit_status or "")[:200]
     summary.finished_at = next((e.ts for e in reversed(sess.events) if e.ts), "")
+    if usage_known:
+        summary.cache_read_tokens, summary.cache_write_tokens = cache_read, cache_write
     if missing:
         C.blank_unmeasured(summary, missing)
 
@@ -287,7 +290,9 @@ def write_run(sess, out_dir: str, run_id: str, task_id: str, harness: dict,
     rec("invoke_agent", ts=summary.finished_at, status="end", exit_reason=summary.exit_reason,
         hidden_pass=summary.hidden_pass, cost_usd=summary.cost_usd,
         cost_priced=P.is_priced(model),
-        total_tokens=(summary.input_tokens + summary.output_tokens) if usage_known else None,
+        total_tokens=T.run_total_tokens({"import_source": sess.source, "input_tokens": summary.input_tokens,
+                                         "output_tokens": summary.output_tokens, "cache_read_tokens": cache_read,
+                                         "cache_write_tokens": cache_write}) if usage_known else None,
         cache_read_input_tokens=cache_read if usage_known else None,
         cache_creation_input_tokens=cache_write if usage_known else None,
         observed_fingerprint=C.fingerprint(sess.events, meta),

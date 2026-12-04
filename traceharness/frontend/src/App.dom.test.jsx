@@ -10,8 +10,8 @@ afterEach(resetRig)
 
 describe('legacyToRig', () => {
   it.each([
-    ['', '#/rig/home'],
-    ['#/', '#/rig/home'],
+    ['', '#/rig/workspaces'],
+    ['#/', '#/rig/workspaces'],
     ['#/home', '#/rig/home'],
     ['#/studies', '#/rig/home'],
     ['#/workspace?dataset=mini&model=vendor/m1&harness=terse', '#/rig/ds:mini:vendor/m1:terse'],
@@ -54,9 +54,9 @@ describe('legacyToRig', () => {
 describe('App', () => {
   it('opens the Rig at the root address, rewriting the hash in place', async () => {
     const { container } = renderRig('#/', { Root: App })
-    expect(location.hash).toBe('#/rig/home')
+    expect(location.hash).toBe('#/rig/workspaces')
     expect(container.querySelector('.rig')).toBeTruthy()
-    expect(await screen.findByRole('heading', { name: 'Datasets', level: 1 })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'My Workspaces', level: 1 })).toBeTruthy()
     // the retired console never mounts
     expect(container.querySelector('.product-workspace, .matrix-shell, .app-layout')).toBeNull()
   })

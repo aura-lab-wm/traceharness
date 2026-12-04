@@ -170,15 +170,14 @@ class Completeness(Case):
     def test_an_unknown_message_shape_is_skipped_with_its_reason_and_nothing_is_written_for_it(self):
         weird = dict(msg_row(1), instance_id="weird__row-1", messages=json.dumps([
             {"role": "system", "content": "s"}, {"role": "user", "content": "task"},
-            {"role": "assistant", "content": "plan one"}, {"role": "user", "content": "ok"},
-            {"role": "assistant", "content": "plan two"}, {"role": "user", "content": "ok"}, {"role": "assistant", "content": "plan three"}]))
+            {"role": "tool", "tool_call_id": "zzz", "content": "a result nobody asked for"}, {"role": "assistant", "content": "plan"}]))
         rows = [msg_row(i) for i in range(30)]
         rows[5] = weird
         hub = FakeHub(dataset="acme/chat", rows=rows)
         res = I.import_dataset("acme/chat", n=30, seed=0, name="mixed", fetch=hub, runs_root=self.runs, sleep=NOSLEEP, pause=0)
         self.assertEqual(res["imported"], 29)
         self.assertEqual([x["offset"] for x in res["skipped"]], [5])
-        self.assertRegex(res["skipped"][0]["reason"], "follows an assistant text turn")
+        self.assertRegex(res["skipped"][0]["reason"], "matches no open call")
         self.assertEqual(res["provenance"]["skipped"], res["skipped"])
         self.assertEqual(res["n_skipped"], 1)
         ids = {r["task_id"] for r in self.index("mixed")}
@@ -188,7 +187,7 @@ class Completeness(Case):
 
     def test_more_than_half_skipped_fails_and_writes_no_directory(self):
         weird = dict(msg_row(1), messages=json.dumps([
-            {"role": "user", "content": "task"}, {"role": "assistant", "content": "a"}, {"role": "user", "content": "ok"}, {"role": "assistant", "content": "b"}]))
+            {"role": "user", "content": "task"}, {"role": "tool", "tool_call_id": "zzz", "content": "r"}, {"role": "assistant", "content": "b"}]))
         rows = [weird] * 20 + [msg_row(i) for i in range(10)]
         with self.assertRaisesRegex(F.HFError, "more than half"):
             self.run_import(FakeHub(dataset="acme/chat", rows=rows), n=30, name="mostly_bad")
@@ -196,7 +195,7 @@ class Completeness(Case):
 
     def test_exactly_half_skipped_still_imports(self):
         weird = dict(msg_row(1), messages=json.dumps([
-            {"role": "user", "content": "task"}, {"role": "assistant", "content": "a"}, {"role": "user", "content": "ok"}, {"role": "assistant", "content": "b"}]))
+            {"role": "user", "content": "task"}, {"role": "tool", "tool_call_id": "zzz", "content": "r"}, {"role": "assistant", "content": "b"}]))
         rows = [weird] * 15 + [msg_row(i) for i in range(15)]
         res = self.run_import(FakeHub(dataset="acme/chat", rows=rows), n=30, seed=0, name="half")
         self.assertEqual(res["imported"] + res["n_skipped"], 30)

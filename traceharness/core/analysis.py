@@ -31,6 +31,7 @@ from math import comb
 from typing import Callable, Iterable, Optional
 
 from .safe_paths import PathRefused, confine
+from .tokens import run_total_tokens
 
 
 # ---------------------------------------------------------------- human-intervened runs
@@ -87,12 +88,14 @@ def unattended_only(*row_params: str):
 
 # ---------------------------------------------------------------- loading
 def load_index(results_dir: str) -> list[dict]:
+    """The index rows; an imported run's tests_modified is read from its final patch (patch_kinds)."""
+    from .patch_kinds import with_patch_tests_modified
     rows = []
     with open(os.path.join(results_dir, "index.jsonl")) as f:
         for line in f:
             if line.strip():
                 rows.append(json.loads(line))
-    return rows
+    return with_patch_tests_modified(results_dir, rows)
 
 
 def load_ledger(results_dir: str, run_id: str) -> list[dict]:
@@ -228,7 +231,7 @@ def comparisons_for(rows: list[dict], baseline, outcome: str = "hidden_pass", B:
 def tokens_of(r: dict):
     """A run's total tokens, or None when its source recorded no usage (see UNMEASURED_FIELDS)."""
     i, o = r.get("input_tokens"), r.get("output_tokens")
-    return None if i is None or o is None else i + o
+    return None if i is None or o is None else run_total_tokens(r)
 
 
 def flag_of(r: dict, key: str):

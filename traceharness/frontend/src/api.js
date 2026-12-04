@@ -35,25 +35,86 @@ export async function api(path, opts = {}) {
   }
   const r = await fetch('/api' + path, {
     ...opts,
-    // merged, not replaced: a caller passing PRIVATE must not silently lose content-type
-    headers: { 'content-type': 'application/json', ...opts.headers },
+    // merged, not replaced: a caller's own headers keep content-type and the opt-in
+    headers: { 'content-type': 'application/json', ...(optsIn(path, opts) ? PRIVATE : {}), ...opts.headers },
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   })
   if (!r.ok) {
-    let msg = r.statusText
-    try { msg = (await r.json()).detail || msg } catch { /* ignore */ }
-    throw new Error(msg)
+    let msg = r.statusText, detail
+    try {
+      detail = (await r.json()).detail
+      // a structured detail ({message, ...}) reads as its message; the rest of it stays on the error
+      msg = (detail && typeof detail === 'object' && !Array.isArray(detail) && typeof detail.message === 'string' ? detail.message : detail) || msg
+    } catch { /* ignore */ }
+    throw Object.assign(new Error(msg), { status: r.status, detail })
   }
   const ct = r.headers.get('content-type') || ''
   return ct.includes('json') ? r.json() : r.text()
 }
 
+/** How many run details of `dir` this static export embeds, or null when it cannot tell. */
+export function exportedRunCount(dir, data = STATIC_DATA) {
+  if (!data) return null
+  const said = data.__meta__?.ledger_coverage?.[dir]?.embedded_runs
+  if (Number.isSafeInteger(said)) return said
+  const prefix = `/results/${dir}/runs/`
+  const n = Object.keys(data).filter((key) => key.startsWith(prefix) && !key.slice(prefix.length).includes('/')).length
+  return n || null
+}
+
+/** What a run page says in a static export when that run's ledger is not in the file. */
+export function notInExportText(dir, data = STATIC_DATA) {
+  const n = exportedRunCount(dir, data)
+  return n ? `This run is not included in this export (it holds ${n.toLocaleString('en-US')} runs, whole tasks first).` : 'This run is not included in this export.'
+}
+
+/** The export's limit on run details per dataset (--export-runs N), or null when the file does not say. */
+export function exportRunLimit(data = STATIC_DATA) {
+  const n = data && data.__meta__ ? data.__meta__.runs_limit_per_dataset : null
+  return Number.isSafeInteger(n) && n >= 0 ? n : null
+}
+
+/** What the all-runs view of a task says in a static export when none of its runs' ledgers are in the file: an
+ *  export takes its run details by whole tasks (static_export.whole_task_runs). */
+export function taskNotInExportText(data = STATIC_DATA) {
+  const n = exportRunLimit(data)
+  return `An export holds every run of the first tasks of each dataset${n != null ? `, up to ${n.toLocaleString('en-US')} runs` : ''}. To include this task, export again with a larger --export-runs N.`
+}
+
 /** Opts a request in to private results (captured sessions).
  *
- * Nothing gets them by default: the backend answers 404 to any request that does not carry this,
- * so a page that wants captured data has to say so at the call site. That is deliberate -- the
- * boundary should be visible in the code that crosses it, not buried in a default. */
+ * The backend answers 404 to any request about them that does not carry this (backend/private_guard.py),
+ * and lists them nowhere. optsIn() below is the one place that decides which requests carry it; api()
+ * asks it for every request, so no call site adds the header itself. */
 export const PRIVATE = { 'x-traceharness-private': '1' }
+
+/** The private results store (backend/results_scope.py PRIVATE_DIRS). `captured_claude_code` is a public stand-in. */
+export const PRIVATE_DIR = 'captured'
+export const isPrivateDir = (dir) => String(dir ?? '').replace(/\/+$/, '').trim().toLowerCase() === PRIVATE_DIR
+// the query parameters that name a results directory, as the guard reads them (private_guard.DIR_PARAMS)
+const DIR_PARAMS = ['dir', 'results', 'also', 'name']
+const ONE_WORKSPACE = /^\/workspaces\/w-[0-9a-f]{12}(?:\/|$)/
+const decoded = (seg) => { try { return decodeURIComponent(seg) } catch { return seg } }
+
+/** Whether a request crosses into the private store: only the reads that name it (a path segment, or a
+ *  parameter that names a results directory, exactly where the guard looks), a workspace asked for by id
+ *  (the server checks its dataset), a new workspace on the store, and the capture routes. A list never
+ *  names the store, so a list never carries the opt-in, and pages on other datasets never do either. */
+export function optsIn(path, { method = 'GET', body } = {}) {
+  const [p, q = ''] = String(path || '').split('?')
+  if (p.startsWith('/capture/') || ONE_WORKSPACE.test(p)) return true
+  if (p === '/workspaces') return String(method).toUpperCase() === 'POST' && !!body && isPrivateDir(body.dir)
+  if (p.split('/').some((seg) => seg && isPrivateDir(decoded(seg)))) return true
+  return [...new URLSearchParams(q)].some(([k, v]) => DIR_PARAMS.includes(k) && v.split(',').some(isPrivateDir))
+}
+
+/** The server's pause token, as this tab was given it (the pause panel and the Record door ask for it). A server
+ *  reachable beyond loopback wants it on capture writes and decisions (pause_api.token_required). */
+export const PAUSE_TOKEN_KEY = 'traceharness.pauseToken'
+export const readPauseToken = () => { try { return sessionStorage.getItem(PAUSE_TOKEN_KEY) || '' } catch { return '' } }
+export const savePauseToken = (t) => { try { if (t) sessionStorage.setItem(PAUSE_TOKEN_KEY, t); else sessionStorage.removeItem(PAUSE_TOKEN_KEY) } catch { /* private mode: none kept */ } }
+/** The header a capture write carries: the token when this tab has one; a server bound to loopback ignores it. */
+export const tokenHeaders = () => { const t = readPauseToken(); return t ? { 'X-Pause-Token': t } : {} }
 
 /** Everything the console may ask the watcher for. The same closed vocabulary the route holds
  *  (capture_api.CONTROL_ACTIONS): control.json has two fields and must never grow a third. */
@@ -61,10 +122,10 @@ export const CAPTURE_ACTIONS = ['pause', 'resume', 'nudge']
 
 /** Pause the watcher, resume it, or ask it for a pass now.
  *
- * The only write on the capture API, and it writes captured/control.json alone -- the two fields
- * the sniffer reads between passes, and the same two the macOS menubar app writes. It carries the
- * private opt-in like every read on that page, which is also what keeps it off the reach of another
- * page on this machine: a custom header needs a CORS preflight this app never grants.
+ * It writes captured/control.json alone -- the two fields the sniffer reads between passes, and the
+ * same two the macOS menubar app writes. It carries the private opt-in like every capture route
+ * (optsIn), which is also what keeps it off the reach of another page on this machine: a custom header
+ * needs a CORS preflight this app never grants.
  *
  * The action is checked here as well as on the route. A typo would otherwise travel to the backend
  * and come back a 422 for the page to explain, when nothing should have been sent at all. */
@@ -72,7 +133,7 @@ export function captureControl(action) {
   if (!CAPTURE_ACTIONS.includes(action)) {
     return Promise.reject(new Error(`not something the watcher can be asked: ${action}`))
   }
-  return api('/capture/control', { method: 'POST', headers: PRIVATE, body: { action } })
+  return api('/capture/control', { method: 'POST', headers: tokenHeaders(), body: { action } })
 }
 
 export function useFetch(path, deps = [], enabled = true, opts = undefined) {

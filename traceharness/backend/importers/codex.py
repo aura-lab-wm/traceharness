@@ -182,10 +182,14 @@ def _usage_from_token_count(p: dict) -> dict:
     last = info.get("last_token_usage") if isinstance(info.get("last_token_usage"), dict) else {}
     if not last:
         return {}
-    return {"input_tokens": int(last.get("input_tokens") or 0),
+    cached = int(last.get("cached_input_tokens") or 0)
+    written = int(last.get("cache_write_input_tokens") or 0)
+    # Codex counts the cache inside input_tokens. The ledger's input is the uncached part, as Claude
+    # Code reports it, so each prompt token is priced once and totals across sources add up.
+    return {"input_tokens": max(0, int(last.get("input_tokens") or 0) - cached - written),
             "output_tokens": int(last.get("output_tokens") or 0),
-            "cache_read_input_tokens": int(last.get("cached_input_tokens") or 0),
-            "cache_creation_input_tokens": int(last.get("cache_write_input_tokens") or 0)}
+            "cache_read_input_tokens": cached,
+            "cache_creation_input_tokens": written}
 
 
 _HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")

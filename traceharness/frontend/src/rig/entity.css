@@ -1,0 +1,19 @@
+/* Rig · entity.css — the mark of a model and of a harness, in its tone (EntityDot.jsx). Tokens only.
+   A model is a filled dot with a paper gap and a ring in its tone; a harness is a shape of its own (one per slot,
+   drawn through a mask so it takes the tone), so two harnesses differ by mark as well as by colour. */
+.rig .rg-ent{display:inline-block;flex:none;width:.5rem;height:.5rem;margin:0 .45em 0 .2em;border-radius:var(--rig-r-full);background:var(--rig-ent);box-shadow:0 0 0 1.5px var(--rig-panel),0 0 0 2.5px var(--rig-ent);vertical-align:.04em}
+.rig .rg-ent.h{width:.75rem;height:.75rem;margin:0 .35em 0 .06em;border-radius:0;background:var(--rig-ent);box-shadow:none;vertical-align:-.1em;-webkit-mask:var(--rig-hshape) center/contain no-repeat;mask:var(--rig-hshape) center/contain no-repeat}
+.rig .rg-ent.h[data-tone="eh-1"]{--rig-hshape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='7' cy='7' r='5' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E")}
+.rig .rg-ent.h[data-tone="eh-2"]{--rig-hshape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Crect x='1' y='4.5' width='12' height='5' rx='2.5'/%3E%3C/svg%3E")}
+.rig .rg-ent.h[data-tone="eh-3"]{--rig-hshape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Crect x='2' y='2' width='10' height='10' rx='1.5' fill='none' stroke='black' stroke-width='1.8'/%3E%3Cpath d='M3 11 11 3' stroke='black' stroke-width='1.8'/%3E%3C/svg%3E")}
+.rig .rg-ent.h[data-tone="eh-4"]{--rig-hshape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M7 1.6 12.8 12.2H1.2Z' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.rig .rg-ent.h[data-tone="eh-5"]{--rig-hshape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M11.6 7.2A4.6 4.6 0 1 1 9.9 3.6' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round'/%3E%3Cpath d='M8.3 1.6h3v3' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.rig .rg-ent.h[data-tone="eh-6"]{--rig-hshape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M7 1.2 12.8 7 7 12.8 1.2 7Z' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.rig .rg-ent.h[data-tone="eh-7"]{--rig-hshape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Crect x='2.5' y='2.5' width='9' height='9' rx='1.5'/%3E%3C/svg%3E")}
+.rig .rg-ent.h[data-tone="eh-8"]{--rig-hshape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M7 1.5v11M1.5 7h11' stroke='black' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E")}
+.rig .rg-ent.h[data-tone="eh-9"]{--rig-hshape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='7' cy='7' r='5' fill='none' stroke='black' stroke-width='1.8'/%3E%3Cpath d='M7 2a5 5 0 0 0 0 10Z'/%3E%3C/svg%3E")}
+/* a model's name is set in the word face and a harness's in the id face, whatever the line around them uses */
+.rig .rg-ent-w.m{font-family:var(--rig-sans)}
+.rig .rg-ent-w.h{font-family:var(--rig-mono)}
+/* a name with its mark: the mark never sits at the end of a line apart from its name */
+.rig .rg-ent-n{white-space:nowrap}
