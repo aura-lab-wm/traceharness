@@ -44,7 +44,7 @@ import { KEY_HAS_INNER_WHITESPACE, validateKey } from '../../mate/openrouter'
 import { buddySettings } from '../../workspace/buddyClient'
 import BuddyModelPicker from '../../workspace/BuddyModelPicker'
 import { makeSpec } from '../route'
-import { localStamp } from './new/flow'
+import { localStamp, captureCommand } from './new/flow'
 import {
   useApi, useOverview, useDatasets, useSettings, useSentinel, useMetrics, useComparisons, useHarnessVersions, useJobs, useRuns,
   invalidate, loadCaptured, short, fmt, verdict, conditionRuns, tally, repeatEvidence, paths,
@@ -650,8 +650,8 @@ export function HarnessVersions({ dir }) {
  *  fresh install gets --allow-defaults first; once folders are listed it is left out, so a folder the
  *  person removed is not added back. */
 const captureCmd = (mode, s) => {
-  const paths = s && s.allowlist && s.allowlist.paths
-  return `python -m traceharness.capture${Array.isArray(paths) && paths.length === 0 ? ' --allow-defaults' : ''} --${mode}`
+  const al = (s && s.allowlist) || null
+  return captureCommand(mode, al && Array.isArray(al.paths) ? al : { paths: [{}] }, (al && al.terminal) || null, null)
 }
 /** Watcher states in which a watcher process is up (it can be paused or nudged). */
 const LIVE = ['idle', 'scanning', 'capturing', 'paused', 'locked']

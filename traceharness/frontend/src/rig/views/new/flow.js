@@ -105,14 +105,23 @@ const shq = (s) => (SHELL_SAFE.test(s) ? s : `'${String(s).replace(/'/g, "'\\''"
 export const WATCH_EVERY_S = 5
 /** The command a terminal runs. With nothing allow-listed a bare --watch or --backfill exits 2, so the defaults are
  *  added; once folders are listed they are left out, so a folder the person removed is not added back. `exact`
- *  ({python, lab}) names this console's interpreter and lab, for a terminal that would resolve others. */
-export function captureCommand(mode, allowlist, exact = null) {
+ *  ({python, lab, cwd}) names this console's interpreter, lab and, from a checkout, the folder to start in, so any
+ *  terminal runs the console's own code. `interval` null leaves the CLI's default. */
+export function captureCommand(mode, allowlist, exact = null, interval = WATCH_EVERY_S) {
   const paths = allowlist && allowlist.paths
   const empty = !Array.isArray(paths) || paths.length === 0
+  const cd = exact && exact.cwd ? `cd ${shq(exact.cwd)} && ` : ''
   const py = exact && exact.python ? shq(exact.python) : 'python'
   const lab = exact && exact.lab ? ` --lab ${shq(exact.lab)}` : ''
-  const every = mode === 'watch' ? ` --interval ${WATCH_EVERY_S}` : ''
-  return `${py} -m traceharness.capture${lab}${empty ? ' --allow-defaults' : ''} --${mode}${every}`
+  const every = mode === 'watch' && interval ? ` --interval ${interval}` : ''
+  return `${cd}${py} -m traceharness.capture${lab}${empty ? ' --allow-defaults' : ''} --${mode}${every}`
+}
+
+/** `traceharness <args>` as this console's own Python runs it, so it works in a terminal where that Python is not
+ *  active; the bare form without `exact`. */
+export function consoleCommand(args, exact = null) {
+  if (!exact || !exact.python) return `traceharness ${args}`
+  return `${exact.cwd ? `cd ${shq(exact.cwd)} && ` : ''}${shq(exact.python)} -m traceharness ${args}`
 }
 
 /** Captured runs, each once: the index lists finished runs and, since live runs are listed too, open ones marked

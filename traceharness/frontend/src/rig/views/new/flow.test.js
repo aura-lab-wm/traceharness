@@ -90,6 +90,15 @@ describe('the capture command', () => {
     expect(captureCommand('watch', { paths: [] }, { python: "/a'b/python", lab: '/l' }))
       .toBe("'/a'\\''b/python' -m traceharness.capture --lab /l --allow-defaults --watch --interval 5")
   })
+  it('starts in the console\'s code folder when it runs from a checkout', () => {
+    expect(captureCommand('watch', { paths: [] }, { python: '/v/bin/python', lab: '/l', cwd: '/src/my th' }))
+      .toBe("cd '/src/my th' && /v/bin/python -m traceharness.capture --lab /l --allow-defaults --watch --interval 5")
+    expect(captureCommand('watch', { paths: [] }, { python: '/v/bin/python', lab: '/l', cwd: null }))
+      .toBe('/v/bin/python -m traceharness.capture --lab /l --allow-defaults --watch --interval 5')
+  })
+  it('leaves the pass interval to the CLI when asked', () => {
+    expect(captureCommand('watch', { paths: [] }, null, null)).toBe('python -m traceharness.capture --allow-defaults --watch')
+  })
 })
 
 describe('rows to use', () => {
