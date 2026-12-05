@@ -1,0 +1,104 @@
+{
+ "benchmark": "webarena",
+ "agent": "GenericAgent-toy-model-1",
+ "model": "toy-model-1",
+ "valid": true,
+ "experiment": "GenericAgent-toy-model-1_on_webarena",
+ "goal": "Add a toy car to the cart.\n",
+ "seed": 0,
+ "model_args": {
+  "model_name": "toy-model-1",
+  "max_total_tokens": 4096,
+  "max_input_tokens": 3072,
+  "max_new_tokens": 512,
+  "temperature": 0,
+  "vision_support": true
+ },
+ "flags": {
+  "obs": {
+   "use_html": false,
+   "use_ax_tree": true,
+   "use_screenshot": true,
+   "use_som": false,
+   "use_tabs": true
+  },
+  "action": {
+   "action_set": {
+    "subsets": [
+     "webarena"
+    ],
+    "multiaction": false
+   }
+  },
+  "use_thinking": true
+ },
+ "summary_info": {
+  "n_steps": 2,
+  "cum_reward": 0.0,
+  "err_msg": null,
+  "stats.cum_input_tokens": 1850,
+  "stats.cum_output_tokens": 45,
+  "stats.cum_cost": 0.0,
+  "stats.cum_n_retry_llm": 2,
+  "stats.cum_step_elapsed": 4.0,
+  "stats.cum_agent_elapsed": 2.0,
+  "terminated": false,
+  "truncated": true
+ },
+ "package_version": "agentlab==0.9.1\nbrowsergym-core==0.9.0",
+ "steps": [
+  {
+   "num": 0,
+   "reasoning": "Search for the car.",
+   "action": "fill('5', 'toy car')",
+   "url": "http://shop.example/",
+   "open_pages_urls": [
+    "http://shop.example/"
+   ],
+   "focused_element": "",
+   "last_action_error": "",
+   "stats": {
+    "n_retry_llm": 1,
+    "n_retry": 0.0,
+    "busted_retry": 0,
+    "input_tokens": 900,
+    "output_tokens": 20,
+    "cost": 0.0
+   },
+   "screenshot_path": "trajectories/screenshots/x/screenshot_step_0.png"
+  },
+  {
+   "num": 1,
+   "reasoning": "Scroll down.",
+   "action": "scroll(0, 300)",
+   "url": "http://shop.example/search",
+   "open_pages_urls": [
+    "http://shop.example/search"
+   ],
+   "focused_element": "",
+   "last_action_error": "",
+   "stats": {
+    "n_retry_llm": 1,
+    "n_retry": 0.0,
+    "busted_retry": 0,
+    "input_tokens": 950,
+    "output_tokens": 25,
+    "cost": 0.0
+   },
+   "screenshot_path": "trajectories/screenshots/x/screenshot_step_1.png"
+  },
+  {
+   "num": 2,
+   "reasoning": null,
+   "action": null,
+   "url": "http://shop.example/search",
+   "open_pages_urls": [
+    "http://shop.example/search"
+   ],
+   "focused_element": "",
+   "last_action_error": "",
+   "stats": null,
+   "screenshot_path": "trajectories/screenshots/x/screenshot_step_2.png"
+  }
+ ]
+}
