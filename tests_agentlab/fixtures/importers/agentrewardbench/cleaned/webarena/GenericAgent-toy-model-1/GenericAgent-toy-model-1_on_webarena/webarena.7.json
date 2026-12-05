@@ -1,0 +1,124 @@
+{
+ "benchmark": "webarena",
+ "agent": "GenericAgent-toy-model-1",
+ "model": "toy-model-1",
+ "valid": true,
+ "experiment": "GenericAgent-toy-model-1_on_webarena",
+ "goal": "Find the opening hours of the toy store.\n",
+ "seed": 0,
+ "model_args": {
+  "model_name": "toy-model-1",
+  "max_total_tokens": 4096,
+  "max_input_tokens": 3072,
+  "max_new_tokens": 512,
+  "temperature": 0,
+  "vision_support": true
+ },
+ "flags": {
+  "obs": {
+   "use_html": false,
+   "use_ax_tree": true,
+   "use_screenshot": true,
+   "use_som": false,
+   "use_tabs": true
+  },
+  "action": {
+   "action_set": {
+    "subsets": [
+     "webarena"
+    ],
+    "multiaction": false
+   }
+  },
+  "use_thinking": true
+ },
+ "summary_info": {
+  "n_steps": 3,
+  "cum_reward": 1.0,
+  "err_msg": null,
+  "stats.cum_input_tokens": 3300,
+  "stats.cum_output_tokens": 120,
+  "stats.cum_cost": 0.007,
+  "stats.cum_n_retry_llm": 3,
+  "stats.cum_step_elapsed": 6.5,
+  "stats.cum_agent_elapsed": 3.5,
+  "terminated": true,
+  "truncated": false
+ },
+ "package_version": "agentlab==0.9.1\nbrowsergym-core==0.9.0",
+ "steps": [
+  {
+   "num": 0,
+   "reasoning": "Open the store page.",
+   "action": "click('12')",
+   "url": "http://shop.example/",
+   "open_pages_urls": [
+    "http://shop.example/"
+   ],
+   "focused_element": "",
+   "last_action_error": "",
+   "stats": {
+    "n_retry_llm": 1,
+    "n_retry": 0.0,
+    "busted_retry": 0,
+    "input_tokens": 1000,
+    "output_tokens": 40,
+    "cost": 0.002
+   },
+   "screenshot_path": "trajectories/screenshots/x/screenshot_step_0.png"
+  },
+  {
+   "num": 1,
+   "reasoning": "Open the hours tab.",
+   "action": "click('99')",
+   "url": "http://shop.example/store",
+   "open_pages_urls": [
+    "http://shop.example/store"
+   ],
+   "focused_element": "",
+   "last_action_error": "",
+   "stats": {
+    "n_retry_llm": 1,
+    "n_retry": 0.0,
+    "busted_retry": 0,
+    "input_tokens": 1100,
+    "output_tokens": 30,
+    "cost": 0.002
+   },
+   "screenshot_path": "trajectories/screenshots/x/screenshot_step_1.png"
+  },
+  {
+   "num": 2,
+   "reasoning": "The tab did not open, but the hours are on the page.",
+   "action": "send_msg_to_user('Open 9am to 5pm, Monday to Friday.')",
+   "url": "http://shop.example/store",
+   "open_pages_urls": [
+    "http://shop.example/store"
+   ],
+   "focused_element": "",
+   "last_action_error": "Element 99 is not visible",
+   "stats": {
+    "n_retry_llm": 1,
+    "n_retry": 0.0,
+    "busted_retry": 0,
+    "input_tokens": 1200,
+    "output_tokens": 50,
+    "cost": 0.003
+   },
+   "screenshot_path": "trajectories/screenshots/x/screenshot_step_2.png"
+  },
+  {
+   "num": 3,
+   "reasoning": null,
+   "action": null,
+   "url": "http://shop.example/store",
+   "open_pages_urls": [
+    "http://shop.example/store"
+   ],
+   "focused_element": "",
+   "last_action_error": "",
+   "stats": null,
+   "screenshot_path": "trajectories/screenshots/x/screenshot_step_3.png"
+  }
+ ]
+}

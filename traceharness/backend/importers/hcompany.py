@@ -15,19 +15,27 @@ observation (the sandbox banner before the first step, almost never anything lat
 
 One run per file: task = "<benchmark>/<task>", repeat_index = run - 1, verdict = the bundle's `success`,
 which is the benchmark's own checker. Steps carry no clock; the wall time is `duration_s`.
+
+OSWorld-Human task configs under examples/<domain>/<task_id>.json at or above the bundle root add the human
+reference path to an OSWorld run (human_steps / human_steps_grouped, as osworld.py does). The bundle names
+OSWorld tasks chrome_1, gimp_2, ... rather than by OSWorld's ids, so a run whose task id finds no config is
+matched by its instruction (trimmed); an instruction that two configs share matches neither.
 """
 from __future__ import annotations
 
 import json
 import os
+from collections import Counter
 from typing import Iterator, Optional
 
 from .common import Event, Session
+from .osworld import human_path, task_configs
 from .screens import grid_of, image_size, local_image, pointer_action, scaled, screen
 
 NAME = "hcompany"
 DESCRIPTION = "H Company trajectory bundle (Hcompany/trajectories): one run per data/t/<id>.json, with tokens and verdict"
-PATTERNS = ["data/t/<id>.json (id, benchmark, task, instruction, success, steps[] with calls and usage)"]
+PATTERNS = ["data/t/<id>.json (id, benchmark, task, instruction, success, steps[] with calls and usage)",
+            "examples/<domain>/<task_id>.json beside the bundle (optional: OSWorld-Human path, by task id or instruction)"]
 #: the one Hugging Face dataset this format comes from
 HUB = "Hcompany/trajectories"
 
@@ -168,15 +176,43 @@ def _events(d: dict, root: str = "") -> tuple:
     return events, media
 
 
-def parse_file(path: str) -> Optional[Session]:
+def _bundle_root(path: str) -> str:
+    """The folder that holds data/t/<id>.json and img/<id>/."""
+    return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(path))))
+
+
+def task_index(root: str) -> tuple:
+    """(config by task id, (task id, config) by trimmed instruction) for the task configs beside the bundle."""
+    by_id = task_configs(root)
+    text = {k: str(c.get("instruction") or "").strip() for k, c in by_id.items()}
+    shared = Counter(text.values())
+    return by_id, {t: (k, by_id[k]) for k, t in text.items() if t and shared[t] == 1}
+
+
+def _human(d: dict, tasks: tuple) -> dict:
+    """The OSWorld-Human path for an OSWorld run, with the config it came from and how it was matched."""
+    by_id, by_text = tasks
+    if str(d.get("benchmark") or "").lower() != "osworld":
+        return {}
+    key, how = str(d.get("task")), "task id"
+    cfg = by_id.get(key)
+    if cfg is None:
+        key, cfg = by_text.get(str(d.get("instruction") or "").strip(), (None, None))
+        how = "instruction"
+    path = human_path(cfg) if isinstance(cfg, dict) else {}
+    return {**path, "osworld_task_id": key, "human_matched_by": how} if path else {}
+
+
+def parse_file(path: str, tasks: Optional[tuple] = None) -> Optional[Session]:
     d = _load(path)
     if d is None:
         return None
     ok = d.get("success")
     verifier = d.get("verifier") if isinstance(d.get("verifier"), dict) else {}
     run = d.get("run") if isinstance(d.get("run"), int) and d.get("run") >= 1 else 1
-    # the bundle root holds data/t/<id>.json and img/<id>/
-    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(path))))
+    root = _bundle_root(path)
+    if tasks is None:
+        tasks = task_index(root)
     events, media = _events(d, root)
     return Session(source=NAME, session_id=str(d["id"]), path=path, model=str(d.get("model") or ""),
                    agent="holo", events=events, media=media, system_prompt=str(d.get("system") or ""),
@@ -187,7 +223,7 @@ def parse_file(path: str) -> Optional[Session]:
                    extra={"tool_overrides": {"answer": "submit"}},
                    repeat_index=run - 1,
                    run_extra={"benchmark": d["benchmark"], "run": run, "runs": d.get("runs"), "score": d.get("score"),
-                              "verifier_exception": verifier.get("exception")},
+                              "verifier_exception": verifier.get("exception"), **_human(d, tasks)},
                    wall_seconds=d.get("duration_s") if isinstance(d.get("duration_s"), (int, float)) else None)
 
 
@@ -195,14 +231,16 @@ def sessions(path: str) -> Iterator[Session]:
     SKIPPED.clear()
     if os.path.isfile(path):
         files = [path]
+        tasks = task_index(_bundle_root(path))
     else:
         files = []
         for dp, dn, fn in os.walk(path):
-            dn[:] = sorted(d for d in dn if not d.startswith(".") and d != "img")
+            dn[:] = sorted(d for d in dn if not d.startswith(".") and d not in ("img", "examples", "evaluation_examples"))
             files.extend(os.path.join(dp, f) for f in sorted(fn) if f.endswith(".json") and f != "index.json")
+        tasks = task_index(os.path.normpath(path))
     for p in files:
         try:
-            s = parse_file(p)
+            s = parse_file(p, tasks)
         except Exception as e:                   # one bad file must not end the stream
             SKIPPED.append((os.path.basename(p), f"{type(e).__name__}: {e}"[:200]))
             continue

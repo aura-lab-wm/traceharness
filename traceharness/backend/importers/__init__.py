@@ -34,6 +34,7 @@ Adapters
   mini_swe_jsonl mini-SWE-agent 2.x runs exported one per JSONL row (usage, cache, reasoning, timestamps, grade)
   osworld        OSWorld results folders         (<domain>/<task>/traj.jsonl + result.txt; computer use, no tokens)
   hcompany       H Company trajectory bundles    (Hcompany/trajectories data/t/<id>.json; computer use, tokens)
+  agentrewardbench AgentRewardBench runs         (McGill-NLP/agent-reward-bench cleaned/...; browser use, tokens, expert labels)
 
 Public API
 ----------
@@ -64,8 +65,8 @@ import os
 import threading
 from typing import Callable, Iterable, Optional
 
-from . import (agy, claude_code, codex, copilot_cli, cursor, grok, hcompany, inspect_log, kimi_code, mini_swe_agent,
-               mini_swe_jsonl, muse, openhands, osworld, qwen_code, swe_agent, trajectory_fmt, zcode)
+from . import (agentrewardbench, agy, claude_code, codex, copilot_cli, cursor, grok, hcompany, inspect_log, kimi_code,
+               mini_swe_agent, mini_swe_jsonl, muse, openhands, osworld, qwen_code, swe_agent, trajectory_fmt, zcode)
 from .common import (Event, Session, derive_task_id, fingerprint, harness_from_fingerprint,
                      harness_id_for, map_tool, run_id_for, sha12, convert, LAB_TOOLS)
 
@@ -80,7 +81,7 @@ except Exception:                             # standalone fallback: .../importe
 
 #: adapter registry, most specific sniffers first (order only breaks ties)
 SOURCES = [inspect_log, mini_swe_agent, mini_swe_jsonl, swe_agent, qwen_code, agy, kimi_code, zcode, grok, copilot_cli, muse,
-           osworld, hcompany, claude_code, codex, cursor, trajectory_fmt, openhands]
+           osworld, hcompany, agentrewardbench, claude_code, codex, cursor, trajectory_fmt, openhands]
 
 _ADAPTER = {m.NAME: m for m in SOURCES}
 

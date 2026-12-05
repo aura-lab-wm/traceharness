@@ -130,7 +130,7 @@ def _args(task_dir: str, set_dir: str) -> dict:
         d = os.path.dirname(d)
 
 
-def _configs(root: str) -> dict:
+def task_configs(root: str) -> dict:
     """task id -> OSWorld task config, from examples/<domain>/<id>.json at or above the import root."""
     out: dict = {}
     for base in (root, os.path.dirname(root)):
@@ -152,6 +152,15 @@ def _configs(root: str) -> dict:
         if out:
             break
     return out
+
+
+def human_path(cfg: dict) -> dict:
+    """{human_steps, human_steps_grouped} from an OSWorld-Human config, {} for a plain OSWorld one."""
+    human = cfg.get("human-ground-truth")
+    if not isinstance(human, dict) or not human:
+        return {}
+    return {"human_steps": len(human.get("single-action") or []),
+            "human_steps_grouped": len(human.get("grouped-action") or [])}
 
 
 def _lines(path: str) -> list:
@@ -279,7 +288,7 @@ def sessions(path: str) -> Iterator[Session]:
     SKIPPED.clear()
     if os.path.isfile(path):
         path = os.path.dirname(os.path.dirname(os.path.dirname(path)))
-    configs = _configs(os.path.normpath(path))
+    configs = task_configs(os.path.normpath(path))
     plan, seen = [], {}
     for name, set_dir, task_dirs in _sets(path):
         if not task_dirs:
@@ -306,11 +315,8 @@ def _session(name: str, set_dir: str, task_dir: str, a: dict, repeat: int, confi
     sid = f"{name}/{domain}/{task_id}"
     cfg = configs.get(task_id) or {}
     score = _score(task_dir)
-    extra = {"results_set": name, "domain": domain, "score": score, "clock": "runner local time, zone not recorded"}
-    human = cfg.get("human-ground-truth") if isinstance(cfg.get("human-ground-truth"), dict) else None
-    if human:
-        extra["human_steps"] = len(human.get("single-action") or [])
-        extra["human_steps_grouped"] = len(human.get("grouped-action") or [])
+    extra = {"results_set": name, "domain": domain, "score": score, "clock": "runner local time, zone not recorded",
+             **human_path(cfg)}
     if score is None:
         verdict, why = None, "no readable result.txt"
     elif score >= 1.0:
