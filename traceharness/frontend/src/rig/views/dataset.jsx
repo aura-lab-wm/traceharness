@@ -316,7 +316,8 @@ function Overview({ dir, c, row }) {
         to={res('judge')} toWords="Results › Judge & integrity"
         info={<p>{int(d.visOnly)} passed the visible oracle and not the hidden one. {fmt.plural(d.list.length - d.both.length, 'run')} {d.list.length - d.both.length === 1 ? 'lacks' : 'lack'} one of the two grades.</p>} />
     </div>
-    {notes.length > 0 && <div className="rg-ds-notes">{notes}</div>}
+    {notes.length > 0 && <details className="rg-ds-more" data-el="rates-differ">
+      <summary>The pass rates above differ · <span className="rg-ds-act">why</span></summary><div className="rg-ds-notes">{notes}</div></details>}
     </div>
     <Findings dir={dir} c={c}><HowRunsFail dir={dir} d={d} oracle={oracle} /></Findings>
     <Runs dir={dir} row={row} c={c} d={d} all={R.data.length} oracle={oracle} />

@@ -1,8 +1,9 @@
 /* Rig · TopBar.jsx — the console's navigation (navTree.js topModel):
      * the top bar: the logo, My Workspaces · New workspace (its ▾ lists the ways in) · Harnesses · Learn, and at
        the right the status dot, search, Tour, Help, More and Settings; under 768 px the places fold into Menu;
-     * the strip under the workspace tabs: inside a workspace its sections, Data · Results · Analysis, each with its
-       pages; on a Harnesses page the Harnesses pages; under 768 px the groups are tabs over the pages of one;
+     * the strip under the workspace tabs: inside a workspace its sections, Overview · Data · Results · Analysis, as
+       tabs, and beside them the pages of the section in view only; on a Harnesses page the Harnesses pages, every
+       group with its pages; under 768 px the groups are tabs over the pages of one;
      * a page of a workspace opened without one says so in one quiet line, with Save as a workspace.
    A place that would open the page in view is inert and says "you are here". */
 import { useState } from 'react'
@@ -92,9 +93,10 @@ export function SearchButton() {
   )
 }
 
-/** A row of grouped pages. Each group is a section with a page of its own (Data, Results, Analysis: it has an `el`) or a
- *  name (Run, Make a harness). On a phone the groups are tabs, and only the pages of one are drawn. */
-function Strip({ groups, label, el, onGo }) {
+/** A row of grouped pages. Each group is a section with a page of its own (Overview, Data, Results, Analysis: it has an
+ *  `el`) or a name (Run, Make a harness). With `tabs`, and on a phone, the groups are tabs and only the pages of one
+ *  are drawn. */
+function Strip({ groups, label, el, onGo, tabs = false }) {
   const rig = useRig()
   const cur = groups.find((g) => g.has || g.on) || groups[0]
   const [shown, setShown] = useState(null)
@@ -107,9 +109,21 @@ function Strip({ groups, label, el, onGo }) {
             ? <Place key={g.id} s={g} onGo={onGo} head className="rg-strip-tab" />
             : <button key={g.id} type="button" className={cx('rg-nav-it rg-strip-tab rg-strip-head', g.id === open.id && 'on')} aria-pressed={g.id === open.id} onClick={() => setShown(g.id)}>{g.label}</button>))}
         </div>
-        <div className="rg-strip-g" role="group" aria-label={open.label} data-section={open.id} data-kids={open.id}>
+        {open.children.length > 0 && <div className="rg-strip-g" role="group" aria-label={open.label} data-section={open.id} data-kids={open.id}>
           {open.children.map((c) => <Place key={c.id} s={c} onGo={onGo} className="rg-strip-it" />)}
+        </div>}
+      </nav>
+    )
+  }
+  if (tabs) {
+    return (
+      <nav className="rg-strip rg-strip-t" aria-label={label} data-el={el}>
+        <div className="rg-strip-tabs" role="group" aria-label={`${label}: sections`}>
+          {groups.map((g) => <Place key={g.id} s={g} onGo={onGo} head className="rg-strip-tab" />)}
         </div>
+        {cur.children.length > 0 && <div className="rg-strip-g" role="group" aria-label={cur.label} data-section={cur.id} data-kids={cur.id}>
+          {cur.children.map((c) => <Place key={c.id} s={c} onGo={onGo} className="rg-strip-it" />)}
+        </div>}
       </nav>
     )
   }
@@ -125,10 +139,10 @@ function Strip({ groups, label, el, onGo }) {
   )
 }
 
-/** Data, Results and Analysis of the workspace in focus. */
+/** Overview, Data, Results and Analysis of the workspace in focus. */
 export function SectionBar({ sections, onGo }) {
   if (!sections.length) return null
-  return <Strip groups={sections} label="Workspace sections" el="workspace-sections" onGo={onGo} />
+  return <Strip groups={sections} label="Workspace sections" el="workspace-sections" onGo={onGo} tabs />
 }
 
 /** The Harnesses pages, in their groups. */

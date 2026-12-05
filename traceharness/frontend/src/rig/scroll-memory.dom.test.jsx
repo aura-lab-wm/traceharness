@@ -61,7 +61,7 @@ describe('a workspace\'s sections while the library loads', () => {
     renderRig(`#/rig/an:mini:family:alpha-1:baseline?w=${w.id}`, { data, fetchImpl })
     const rows = () => [...document.querySelectorAll('[data-kids="results"] .rg-nav-it')].map((b) => b.getAttribute('aria-label'))
     const before = rows()
-    expect(before).toEqual(['Results', 'Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity'])
+    expect(before).toEqual(['Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity'])
     // the dataset the address names counts already: its pages can be pressed before the library arrives
     expect(document.querySelector('[data-kids="results"] .rg-nav-it[aria-label="Outcomes"]').disabled).toBe(false)
     await act(async () => { release(); await new Promise((r) => setTimeout(r, 60)) })

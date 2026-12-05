@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { renderRig, resetRig, rigFixture } from '../../../test/rig-testing'
 import { workspaceServer, workspaceFetch } from '../../../test/workspace-server'
 import { resetWorkspaces } from '../workspaces'
@@ -157,6 +157,14 @@ describe('dataset tab (the Overview)', () => {
     const { container } = renderRig('#/rig/ds:mini')
     expect(container.querySelector('[data-el="demo-banner"]')).toBeNull()
   })
+  it('why the pass rates differ is one closed line under the figures, not a block of text', async () => {
+    const { container } = renderRig('#/rig/ds:mini:beta-2:terse')
+    const line = await waitFor(() => { const d = container.querySelector('[data-el="rates-differ"]'); expect(d).toBeTruthy(); return d })
+    expect(line.tagName).toBe('DETAILS')
+    expect(line.open).toBe(false)
+    expect(line.querySelector('summary').textContent).toBe('The pass rates above differ · why')
+    expect(line.querySelector('[data-el="scope-differs"]')).toBeTruthy()
+  })
   it('changing the harness in the Change menu retargets the tab', () => {
     renderRig('#/rig/ds:mini')
     fireEvent.click(screen.getByRole('button', { name: 'Change model, harness or oracle' }))
@@ -169,10 +177,10 @@ describe('dataset tab (the Overview)', () => {
     const { container } = renderRig(`#/rig/ds:mini:beta-2:terse?w=${w.id}`, { fetchImpl: workspaceFetch(srv) })
     await screen.findByRole('navigation', { name: 'Workspace sections' })
     const list = () => within(screen.getByRole('navigation', { name: 'Workspace sections' }))
-    fireEvent.click(list().getByRole('button', { name: 'Model × harness' }))
+    fireEvent.click(list().getByRole('button', { name: 'Results' }))
     expect(location.hash).toBe(`#/rig/an:mini:family:beta-2:terse?w=${w.id}`)
     expect(container.querySelector('[data-el~="asking-sentence"]').textContent).toContain('about beta-2 under terse')
-    fireEvent.click(list().getByRole('button', { name: 'Tasks' }))
+    fireEvent.click(list().getByRole('button', { name: 'Data' }))
     expect(location.hash).toBe(`#/rig/tasks:mini:beta-2:terse?w=${w.id}`)
     fireEvent.click(list().getByRole('button', { name: 'Overview' }))
     expect(location.hash).toBe(`#/rig/ds:mini:beta-2:terse?w=${w.id}`)

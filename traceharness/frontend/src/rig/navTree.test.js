@@ -9,13 +9,14 @@ const cond = { dir: 'mini', model: 'acme/beta-2', harness: 'terse' }
 const ws = { id: 'w-0123456789ab', name: 'Mini study', dir: 'mini' }
 
 describe('the left list: shared places, then the workspace in focus', () => {
-  it('lists My Workspaces and New workspace, the three groups of the workspace, then Harnesses, Learn and Settings', () => {
-    expect(NAV.map((s) => s.label)).toEqual(['My Workspaces', 'New workspace', 'Data', 'Results', 'Analysis', 'Harnesses', 'Learn', 'Settings'])
-    expect(NAV.filter((s) => s.dataset).map((s) => s.id)).toEqual(['data', 'results', 'analysis'])
+  it('lists My Workspaces and New workspace, the four sections of the workspace, then Harnesses, Learn and Settings', () => {
+    expect(NAV.map((s) => s.label)).toEqual(['My Workspaces', 'New workspace', 'Overview', 'Data', 'Results', 'Analysis', 'Harnesses', 'Learn', 'Settings'])
+    expect(NAV.filter((s) => s.dataset).map((s) => s.id)).toEqual(['overview', 'data', 'results', 'analysis'])
   })
-  it('Data, Results and Analysis hold one job each', () => {
+  it('Overview comes first, a page of its own; Data, Results and Analysis hold one job each', () => {
     const rows = (id) => NAV.find((s) => s.id === id).children.map((c) => c.label)
-    expect(rows('data')).toEqual(['Overview', 'Tasks', 'Runs'])
+    expect(rows('overview')).toEqual([])
+    expect(rows('data')).toEqual(['Tasks', 'Runs'])
     expect(rows('results')).toEqual(['Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity'])
     expect(rows('analysis')).toEqual(['Canvas', 'Questions', 'Trajectory features', 'Sentinel', 'Report'])
   })
@@ -36,7 +37,7 @@ describe('the left list: shared places, then the workspace in focus', () => {
     const m = navModel({ kind: 'an', args: ['mini', 'outcomes'], dir: 'mini', condition: cond })
     const sec = (id) => m.sections.find((s) => s.id === id)
     const kid = (s, id) => sec(s).children.find((c) => c.id === id).el
-    expect(kid('data', 'overview')).toBe('outline-overview')
+    expect(sec('overview').el).toBe('nav-overview outline-overview')
     expect(kid('data', 'tasks')).toBe('outline-tasks nav-tasks')
     expect(kid('data', 'runs')).toBe('outline-runs nav-runs')
     expect(sec('analysis').el).toBe('nav-analysis')
@@ -65,7 +66,7 @@ describe('every page has one home', () => {
       ['workspaces', [], 'workspaces'],
       ['new', [], 'new'], ['new', ['import'], 'new'], ['home', [], 'new'], ['canvas', [], 'new'],
       ['sources', [], 'new'], ['sources', ['sample'], 'new'], ['capture', [], 'new'], ['recommend', [], 'new'],
-      ['ds', ['mini'], 'data'], ['tasks', ['mini'], 'data'], ['task', ['mini', 'm', 'h', 't1'], 'data'], ['lanes', ['mini', 'm', 'h', 't1'], 'data'],
+      ['ds', ['mini'], 'overview'], ['tasks', ['mini'], 'data'], ['task', ['mini', 'm', 'h', 't1'], 'data'], ['lanes', ['mini', 'm', 'h', 't1'], 'data'],
       ['field', ['mini'], 'data'], ['run', ['a'], 'data'], ['span', ['a', '1'], 'data'], ['cmp', ['a', 'b'], 'data'], ['fork', ['a'], 'data'],
       ['an', ['mini'], 'results'], ['an', ['mini', 'family'], 'results'], ['an', ['mini', 'delta'], 'results'], ['an', ['mini', 'fit'], 'results'],
       ['an', ['mini', 'outcomes'], 'results'], ['an', ['mini', 'tokens'], 'results'], ['an', ['mini', 'judge'], 'results'],
@@ -88,9 +89,9 @@ describe('every page has one home', () => {
 })
 
 describe('the model the list draws', () => {
-  it('the three groups of the workspace are open; another section only while it holds the page', () => {
+  it('the groups of the workspace are open; another section only while it holds the page', () => {
     const m = navModel({ kind: 'an', args: ['mini', 'outcomes', 'beta-2', 'terse'], dir: 'mini', condition: cond })
-    expect(ids(m)).toEqual(['workspaces', 'new', 'data', 'results', 'analysis', 'harnesses', 'learn', 'settings'])
+    expect(ids(m)).toEqual(['workspaces', 'new', 'overview', 'data', 'results', 'analysis', 'harnesses', 'learn', 'settings'])
     expect(m.sections.filter((s) => s.open).map((s) => s.id)).toEqual(['data', 'results', 'analysis'])
     const r = m.sections.find((s) => s.id === 'results')
     expect(r.has).toBe(true)
@@ -130,14 +131,14 @@ describe('the model the list draws', () => {
     const spec = (id) => m.sections.find((s) => s.id === id).spec
     expect(spec('workspaces')).toBe('workspaces')
     expect(spec('new')).toBe('new')
-    expect(spec('data')).toBe('ds:mini:beta-2:terse')
+    expect(spec('overview')).toBe('ds:mini:beta-2:terse')
+    expect(spec('data')).toBe('tasks:mini:beta-2:terse')
     expect(spec('results')).toBe('an:mini:family:beta-2:terse')
     expect(spec('analysis')).toBe('q:mini')
     expect(spec('harnesses')).toBe('harnesses')
     expect(spec('learn')).toBe('guide:learn')
     expect(spec('settings')).toBe('settings')
     const row = (s, id) => m.sections.find((x) => x.id === s).children.find((c) => c.id === id).spec
-    expect(row('data', 'overview')).toBe('ds:mini:beta-2:terse')
     expect(row('data', 'tasks')).toBe('tasks:mini:beta-2:terse')
     expect(row('data', 'runs')).toBe('field:mini:acme/beta-2:terse')
     expect(row('results', 'family')).toBe('an:mini:family:beta-2:terse')

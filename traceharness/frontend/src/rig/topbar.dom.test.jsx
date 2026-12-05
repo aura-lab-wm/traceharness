@@ -77,23 +77,36 @@ describe('the top bar replaces the left list', () => {
   })
 })
 
-describe('inside a workspace: Data, Results and Analysis with their pages', () => {
-  it('draws the three sections and every page under them, the page in view marked', async () => {
+describe('inside a workspace: Overview, Data, Results and Analysis, with the pages of one', () => {
+  const tabs = (s) => [...s.querySelectorAll('.rg-strip-tab')].map((b) => b.getAttribute('aria-label'))
+  const groups = (s) => [...s.querySelectorAll('[data-section]')].map((g) => [g.getAttribute('data-section'), [...g.querySelectorAll('.rg-nav-it')].map((b) => b.getAttribute('aria-label'))])
+  it('draws the four sections as tabs and only the pages of the section in view, the page in view marked', async () => {
     inWorkspace(`an:${MINI}:outcomes`)
     const s = await waitFor(() => { expect(strip()).toBeTruthy(); return strip() })
-    const groups = [...s.querySelectorAll('[data-section]')].map((g) => [g.getAttribute('data-section'), [...g.querySelectorAll('.rg-nav-it')].map((b) => b.getAttribute('aria-label'))])
-    expect(groups).toEqual([
-      ['data', ['Data', 'Overview', 'Tasks', 'Runs']],
-      ['results', ['Results', 'Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity']],
-      ['analysis', ['Analysis', 'Canvas', 'Questions', 'Trajectory features', 'Sentinel', 'Report']],
-    ])
+    expect(tabs(s)).toEqual(['Overview', 'Data', 'Results', 'Analysis'])
+    expect(groups(s)).toEqual([['results', ['Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity']]])
     expect(marked(s)).toEqual(['Results:location', 'Outcomes:page'])
-    for (const el of ['nav-data', 'outline-overview', 'nav-tasks', 'nav-runs', 'nav-results', 'outline-family', 'nav-analysis', 'nav-ws-canvas', 'outline-questions', 'nav-sentinel', 'outline-report'])
+    for (const el of ['nav-overview', 'outline-overview', 'nav-data', 'nav-results', 'outline-family', 'outline-tokens', 'nav-analysis'])
       expect(s.querySelector(`[data-el~="${el}"]`), el).toBeTruthy()
+    expect(s.querySelector('[data-el~="nav-tasks"]')).toBeNull()
   })
-  it('a page of another section is one click away, and the workspace stays in focus', async () => {
+  it('each section draws its own pages: Overview none, Data Tasks and Runs, Analysis its five', async () => {
+    inWorkspace(`ds:${MINI}`)
+    let s = await waitFor(() => { expect(strip()).toBeTruthy(); return strip() })
+    expect(groups(s)).toEqual([])
+    expect(marked(s)).toEqual(['Overview:page'])
+    act(() => { fireEvent.click(s.querySelector('[data-el~="nav-data"]')) })
+    expect(shown()).toMatch(/^tasks:mini/)
+    s = strip()
+    expect(groups(s)).toEqual([['data', ['Tasks', 'Runs']]])
+    act(() => { fireEvent.click(s.querySelector('[data-el~="nav-analysis"]')) })
+    expect(groups(strip())).toEqual([['analysis', ['Canvas', 'Questions', 'Trajectory features', 'Sentinel', 'Report']]])
+  })
+  it('a page of another section is two clicks away, and the workspace stays in focus', async () => {
     const { w } = inWorkspace(`ds:${MINI}`)
     await waitFor(() => expect(strip()).toBeTruthy())
+    act(() => { fireEvent.click(strip().querySelector('[data-el~="nav-results"]')) })
+    expect(shown()).toMatch(/^an:mini:family/)
     act(() => { fireEvent.click(strip().querySelector('[data-el~="outline-tokens"]')) })
     expect(shown()).toMatch(/^an:mini:tokens/)
     expect(parseHash(location.hash).w).toBe(w.id)

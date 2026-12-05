@@ -2,8 +2,9 @@
 
    Shared (the top bar): My Workspaces (the app opens on it), New workspace, Harnesses, Learn, Settings.
    Inside the workspace in focus (the hash's w=; without one, the dataset in focus), the strip under its tab holds
-   three groups, one job each:
-     Data      what happened: the source and its counts, the tasks, every run, one run step by step
+   Overview, then three groups, one job each:
+     Overview  the dataset at a glance: its figures, findings, where the runs came from (opening a dataset lands here)
+     Data      what happened: the tasks, every run, one run step by step
      Results   how well it went and at what cost: each number has one page (Model × harness, Outcomes,
                Tokens, Judge & integrity)
      Analysis  what it means: the canvas, the questions, trajectory features, the Sentinel, the report
@@ -21,15 +22,15 @@ export const GRID_VIEWS = ['family', 'delta', 'fit']
 const LEARN = makeSpec('guide', 'learn')
 
 /** The sections. `kinds` are the route kinds whose pages live in the section; `views` the analysis views
- *  (an:<dir>:<view>) it holds. `dataset` marks the three groups of the workspace in focus. */
+ *  (an:<dir>:<view>) it holds. `dataset` marks the four sections of the workspace in focus. */
 export const NAV = [
   // `short`: the word under the icon when the list is folded to its 76 px rail
   { id: 'workspaces', label: 'My Workspaces', short: 'Workspaces', icon: 'home', el: 'nav-workspaces', kinds: ['workspaces'], children: [] },
   // the three doors (load, import, record) are inside the page; the old Add data pages and Datasets live behind them
   { id: 'new', label: 'New workspace', short: 'New', icon: 'plus', el: 'nav-new', tour: 'add-data', kinds: ['new', 'home', 'canvas', 'sources', 'capture', 'recommend'], add: true, children: [] },
-  { id: 'data', label: 'Data', icon: 'database', el: 'nav-data', tour: 'nav-data', kinds: ['ds', 'tasks', 'task', 'lanes', 'field', 'run', 'span', 'cmp', 'fork'], dataset: true,
+  { id: 'overview', label: 'Overview', icon: 'mark', el: 'nav-overview outline-overview', tour: 'nav-overview', kinds: ['ds'], dataset: true, children: [] },
+  { id: 'data', label: 'Data', icon: 'database', el: 'nav-data', tour: 'nav-data', kinds: ['tasks', 'task', 'lanes', 'field', 'run', 'span', 'cmp', 'fork'], dataset: true,
     children: [
-      { id: 'overview', label: 'Overview', kinds: ['ds'], el: 'outline-overview', needs: true },
       { id: 'tasks', label: 'Tasks', kinds: ['tasks', 'task', 'lanes'], el: 'outline-tasks nav-tasks', tour: 'nav-tasks', needs: true },
       { id: 'runs', label: 'Runs', kinds: ['field', 'run', 'span', 'cmp', 'fork'], el: 'outline-runs nav-runs', tour: 'nav-runs', needs: true },
     ] },
@@ -65,8 +66,8 @@ export const NAV = [
 export const NAV_BY_ID = Object.fromEntries(NAV.map((s) => [s.id, s]))
 
 /** The sections a workspace holds; every other place is shared by all workspaces. */
-export const WORKSPACE_SECTIONS = ['data', 'results', 'analysis']
-/** Is this page one of a workspace's own (Data, Results, Analysis)? */
+export const WORKSPACE_SECTIONS = ['overview', 'data', 'results', 'analysis']
+/** Is this page one of a workspace's own (Overview, Data, Results, Analysis)? */
 export function inWorkspace(kind, args = []) { return WORKSPACE_SECTIONS.includes(sectionOf(kind, args)) }
 
 /** Kinds that live in the frame, not the left list: the old Home, now About TraceHarness in Help. */
@@ -140,8 +141,8 @@ function rowSpec(row, dir, condition, here = {}, workspace = null) {
     case 'learn': return LEARN
     case 'settings': return 'settings'
     case 'harnesses': return 'harnesses'
-    case 'data': case 'overview': return dir ? makeSpec('ds', dir, ...cs) : 'workspaces'
-    case 'tasks': return dir ? makeSpec('tasks', dir, ...cs) : 'workspaces'
+    case 'overview': return dir ? makeSpec('ds', dir, ...cs) : 'workspaces'
+    case 'data': case 'tasks': return dir ? makeSpec('tasks', dir, ...cs) : 'workspaces'
     case 'runs': return dir ? makeSpec('field', dir, ...(mine ? [condition.model, condition.harness] : [])) : 'workspaces'
     case 'results': return dir ? makeSpec('an', dir, 'family', ...cs) : 'workspaces'
     case 'canvas': return workspace ? makeSpec('ws', workspace.id) : 'workspaces'
@@ -152,7 +153,7 @@ function rowSpec(row, dir, condition, here = {}, workspace = null) {
 }
 
 /** What the left list draws for the page in view. `expanded` holds the reader's own choices, by section
- *  (true open, false closed). The three groups of the workspace are open unless the reader closed one; any
+ *  (true open, false closed). The groups of the workspace are open unless the reader closed one; any
  *  other section is open by that choice, else while it holds the page. A section is `has` when it holds the
  *  page and `on` when its own row is the page. A child is `on` when it is the page; a closed section still
  *  draws that one row, so the page in view is always marked. `workspace` is the saved workspace in focus
@@ -198,7 +199,7 @@ export const NEW_HOME = 'new'
 
 /** What the top bar and the strip under it draw for the page in view (navModel's rows):
  *  `places` My Workspaces, New workspace, Harnesses, Learn; `settings`;
- *  `sections` Data, Results and Analysis of the workspace in focus, else of the dataset in focus (a page opened
+ *  `sections` Overview, Data, Results and Analysis of the workspace in focus, else of the dataset in focus (a page opened
  *  with no workspace, or a read-only snapshot, which keeps none), [] with neither;
  *  `strip` the Harnesses section while one of its pages is in view, else null. */
 export function topModel({ kind, args = [], dir = null, condition = null, workspace = null, waiting = false }) {
