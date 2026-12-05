@@ -177,9 +177,11 @@ describe('Rig shell', () => {
     const w = srv.add('mini', 'Mini study')
     const { container } = renderRig(`#/rig/ds:mini:beta-2:terse?w=${w.id}`, { fetchImpl: async (url, o) => (String(url).includes('/workspaces') ? srv.fetch(url, o) : { ok: false, status: 404, statusText: 'nf', headers: { get: () => 'application/json' }, json: async () => ({}) }) })
     const rail = within(await screen.findByRole('navigation', { name: 'Workspace sections' }))
-    fireEvent.click(rail.getByRole('button', { name: 'Model × harness' }))
+    fireEvent.click(rail.getByRole('button', { name: 'Results' }))
     expect(container.querySelector('.rg-doc').dataset.spec).toBe('an:mini:family:beta-2:terse')
     expect(location.hash).not.toContain('+') // a page-list row replaces the page in place
+    fireEvent.click(rail.getByRole('button', { name: 'Data' }))
+    expect(container.querySelector('.rg-doc').dataset.spec).toBe('tasks:mini:beta-2:terse')
     fireEvent.click(rail.getByRole('button', { name: 'Tasks' }))
     expect(container.querySelector('.rg-doc').dataset.spec).toBe('tasks:mini:beta-2:terse')
     fireEvent.click(rail.getByRole('button', { name: 'Runs' }))
@@ -300,7 +302,7 @@ describe('Rig shell', () => {
     expect(Number(localStorage.getItem('rig.dockW'))).toBe(w0 + 24)
     expect(container.querySelector('.rig').style.getPropertyValue('--rig-dock-w')).toBe(`${w0 + 24}px`)
   })
-  it('the top bar is the same places on every page; inside a workspace the strip under it holds Data, Results and Analysis', async () => {
+  it('the top bar is the same places on every page; inside a workspace the strip under it holds Overview, Data, Results and Analysis', async () => {
     const top = () => [...document.querySelectorAll('[data-el="topbar"] .rg-nav-it')].map((b) => b.getAttribute('aria-label'))
     const want = ['My Workspaces', 'New workspace', 'Harnesses', 'Learn', 'Settings']
     for (const hash of ['#/rig/home', '#/rig/an:mini:outcomes', '#/rig/task:mini:alpha-1:baseline:t2:1', '#/rig/harnesses:view:versions']) {
@@ -316,11 +318,13 @@ describe('Rig shell', () => {
     const { container } = renderRig(`#/rig/an:mini:outcomes?w=${w.id}`, { fetchImpl: async (url, o) => (String(url).includes('/workspaces') ? srv.fetch(url, o) : { ok: false, status: 404, statusText: 'nf', headers: { get: () => 'application/json' }, json: async () => ({}) }) })
     const nav = await screen.findByRole('navigation', { name: 'Workspace sections' })
     const kidsOf = (id) => within(nav.querySelector(`[data-kids="${id}"]`)).getAllByRole('button').map((b) => b.getAttribute('aria-label'))
-    expect(kidsOf('data')).toEqual(['Data', 'Overview', 'Tasks', 'Runs'])
-    expect(kidsOf('results')).toEqual(['Results', 'Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity'])
-    expect(kidsOf('analysis')).toEqual(['Analysis', 'Canvas', 'Questions', 'Trajectory features', 'Sentinel', 'Report'])
+    expect([...nav.querySelectorAll('.rg-strip-tab')].map((b) => b.getAttribute('aria-label'))).toEqual(['Overview', 'Data', 'Results', 'Analysis'])
+    expect(kidsOf('results')).toEqual(['Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity'])
+    expect(nav.querySelector('[data-kids="data"]')).toBeNull()
     expect(within(nav).getByRole('button', { name: 'Outcomes' }).getAttribute('aria-current')).toBe('page')
     expect(within(nav).getByRole('button', { name: 'Results' }).getAttribute('aria-current')).toBe('location')
+    act(() => { fireEvent.click(within(nav).getByRole('button', { name: 'Analysis' })) })
+    expect(kidsOf('analysis')).toEqual(['Canvas', 'Questions', 'Trajectory features', 'Sentinel', 'Report'])
     act(() => { fireEvent.click(within(nav).getByRole('button', { name: 'Report' })) })
     expect(container.querySelector('.rg-doc').dataset.spec).toMatch(/^an:mini:report/)
     expect(location.hash).not.toContain('+')                  // still one tab, replaced in place
@@ -332,7 +336,7 @@ describe('Rig shell', () => {
     const cur = () => [...document.querySelectorAll('[data-el="topbar"] [aria-current], .rg-strip [aria-current]')].map((b) => b.getAttribute('aria-label'))
     for (const [spec, want] of [
       ['workspaces', ['My Workspaces']], ['new', ['New workspace']], ['home', ['New workspace']], ['canvas', ['New workspace']],
-      ['ds:mini', ['Data', 'Overview']], ['q:mini', ['Analysis', 'Questions']], ['tasks:mini', ['Data', 'Tasks']], ['run:a00003', ['Data', 'Runs']],
+      ['ds:mini', ['Overview']], ['q:mini', ['Analysis', 'Questions']], ['tasks:mini', ['Data', 'Tasks']], ['run:a00003', ['Data', 'Runs']],
       ['an:mini:outcomes', ['Results', 'Outcomes']], ['sentinel', ['Analysis', 'Sentinel']],
       ['paused', ['Harnesses', 'Runner jobs']], ['an:mini:setup', ['Harnesses', 'Experiments']],
       ['harnesses', ['Harnesses', 'One run']], ['harnesses:view:experiments', ['Harnesses', 'Experiments']], ['harnesses:view:runs', ['Harnesses', 'Runner jobs']], ['shallowCards', ['Harnesses', 'Fixed harnesses']], ['blocks', ['Harnesses', 'Build a harness']], ['blocks:customize', ['Harnesses', 'One run']],

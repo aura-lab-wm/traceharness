@@ -140,8 +140,9 @@
 
 
 /* ---- the Overview's paper cards. One column in a narrow pane: the figures, the findings, the runs, the model
-   table, the tasks. From 1180 px of pane the findings and the runs sit side by side, the model table and the task
-   list below across both; from 1700 px the model table joins them as a third column. */
+   table, the tasks. From 1180 px of pane the findings and the model table stack on the left, the runs beside them,
+   each card as tall as its content (no card is stretched to its neighbour's height), the task list below across
+   both; from 1700 px the model table joins them as a third column. */
 .rg-ds-cond{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--rig-gap-sec);align-items:start;min-width:0;margin-top:var(--rig-s4)}
 .rg-ds-figs{display:flex;flex-direction:column;gap:var(--rig-gap-in);min-width:0}
 .rg-ds-notes{display:flex;flex-direction:column;gap:var(--rig-s1)}
@@ -152,7 +153,7 @@
 .rg-ds-card>.rg-ds-more,.rg-ds-card>.rg-ds-more-none,.rg-ds-card>.rg-ds-more-wait{margin-top:calc(var(--rig-gap-line) - var(--rig-s2))}
 .rg-ds-card>.rg-ds-fail{margin-top:var(--rig-s2)}
 @container (min-width:1180px){
-  .rg-ds-cond{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);grid-template-areas:"figs figs" "find runs" "models models" "tasks tasks";align-items:stretch}
+  .rg-ds-cond{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);grid-template-rows:auto auto 1fr auto;grid-template-areas:"figs figs" "find runs" "models runs" "tasks tasks";align-items:start}
   .rg-ds-cond>.rg-ds-figs{grid-area:figs}
   .rg-ds-cond>.rg-ds-findings{grid-area:find}
   .rg-ds-cond>.rg-ds-runs{grid-area:runs}
@@ -160,7 +161,7 @@
   .rg-ds-cond>.rg-ds-tasks{grid-area:tasks}
 }
 @container (min-width:1700px){
-  .rg-ds-cond{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"figs figs figs" "find models runs" "tasks tasks tasks"}
+  .rg-ds-cond{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto;grid-template-areas:"figs figs figs" "find models runs" "tasks tasks tasks"}
 }
 /* the figures: two to a row on a phone, three in a mid pane (the last ones widen to fill it), one row when wide;
    each tile ends on the page that draws its figure */

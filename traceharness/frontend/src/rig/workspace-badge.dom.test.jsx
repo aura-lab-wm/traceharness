@@ -93,8 +93,8 @@ describe('the dataset badge in the page header', () => {
 
 describe('the workspace in focus', () => {
   it('Save as a workspace keeps the dataset as a workspace: the list and every page then name it', async () => {
-    renderRig(`#/rig/ds:${MINI}`, { data: sourced('recorded', { via: 'runner' }), fetchImpl: workspaceServer() })
-    // without one, a quiet line says so, with the action in it; the strip has no canvas
+    renderRig(`#/rig/q:${MINI}`, { data: sourced('recorded', { via: 'runner' }), fetchImpl: workspaceServer() })
+    // without one, a quiet line says so, with the action in it; Analysis has no canvas
     expect(document.querySelector('[data-el="workspace-sections"] [data-el="nav-ws-canvas"]')).toBeNull()
     expect(badge().querySelector('[data-el="page-workspace-name"]')).toBeNull()
     await act(async () => { fireEvent.click(document.querySelector('[data-el="nav-save-workspace"]')) })
@@ -102,7 +102,7 @@ describe('the workspace in focus', () => {
     const tab = await waitFor(() => { const t = document.querySelector('[data-el="workspace-tab"]'); expect(t).toBeTruthy(); return t })
     expect(tab.querySelector('.rg-wst-n').textContent).toBe('Mini study')
     expect(document.querySelector('[data-el="nav-save-workspace"]')).toBeNull()
-    // Analysis opens the canvas, and a Data page says the workspace's name over its dataset
+    // Analysis has the canvas, and the Overview says the workspace's name over its dataset
     expect(document.querySelector('[data-el="workspace-sections"] [data-el="nav-ws-canvas"]')).toBeTruthy()
     act(() => { fireEvent.click(document.querySelector('[data-el="workspace-sections"] [data-el~="outline-overview"]')) })
     await waitFor(() => expect(badge()).toBeTruthy())

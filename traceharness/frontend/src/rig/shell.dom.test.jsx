@@ -216,7 +216,7 @@ describe('command palette', () => {
     const names = groups.map((g) => g.getAttribute('aria-label'))
     expect(new Set(names).size).toBe(names.length)
     expect(names[0]).toBe('Go to')
-    expect(within(groups[0]).getAllByRole('option').slice(0, 4).map((o) => o.querySelector('.t').textContent)).toEqual(['My Workspaces', 'New workspace', 'Learn', 'Settings'])
+    expect(within(groups[0]).getAllByRole('option').slice(0, 5).map((o) => o.querySelector('.t').textContent)).toEqual(['My Workspaces', 'New workspace', 'Overview', 'Learn', 'Settings'])
   })
   it('one name per page: "New workspace" replaces the views\' older names, which still find it', () => {
     renderRig('#/rig/home')

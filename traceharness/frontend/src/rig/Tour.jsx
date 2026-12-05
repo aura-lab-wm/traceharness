@@ -30,8 +30,8 @@ const words = (w) => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')} 
 /** The top bar and the strip under it in words, from navTree's NAV, so the step names every place it shows. */
 const listWords = () => {
   const places = NAV.filter((s) => !s.dataset).map((s) => s.label)
-  const groups = NAV.filter((s) => s.dataset).map((s) => `${s.label} (${words(s.children.map((c) => c.label))})`)
-  return `The top bar: ${words(places)}. Inside a workspace, the strip under its tab holds ${words(groups)}.`
+  const groups = NAV.filter((s) => s.dataset).map((s) => (s.children.length ? `${s.label} (${words(s.children.map((c) => c.label))})` : s.label))
+  return `The top bar: ${words(places)}. Inside a workspace, the strip under its tab holds ${words(groups)}; it shows the pages of the section you are in.`
 }
 
 /** The run the tour opens: a failed run of the dataset in focus when there is one, else its first. */
@@ -51,7 +51,8 @@ export const TOUR_STEPS = [
   { id: 'context', title: 'What every page is about', go: (c) => (c.dir ? makeSpec('ds', c.dir, c.model ? short(c.model) : null, c.harness) : null),
     spots: [['[data-el~="asking-sentence"]', HEAD]],
     body: () => 'Under each page title, the Asking line names the model, the harness and the oracle that grades each run. Change switches any of them on every page.' },
-  { id: 'tasks-runs', title: 'Data: tasks and runs', spots: [['[data-tour="nav-tasks"],[data-tour="nav-runs"]']],
+  { id: 'tasks-runs', title: 'Data: tasks and runs', go: (c) => (c.dir ? makeSpec('tasks', c.dir, c.model ? short(c.model) : null, c.harness) : null),
+    spots: [['[data-tour="nav-tasks"],[data-tour="nav-runs"]', '[data-tour="nav-data"]']],
     body: () => 'Data says what happened. Tasks lists every task with the outcome of each of its runs; Runs lists every run, with filters for model, harness and outcome.' },
   { id: 'run', title: 'A run', go: (c) => (c.run ? makeSpec('run', c.run) : null), spots: (c) => (c.run ? [[HEAD], ['.rg-cx-stepcol']] : [['[data-tour="nav-runs"]']]),
     body: (c) => (c.run ? 'A run page shows the outcome, tokens, cost and time in its header, the steps the model took, and the detail of the step you select.'

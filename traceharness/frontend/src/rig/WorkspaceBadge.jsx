@@ -3,7 +3,7 @@
    from (the runner, a Hugging Face dataset, a file, an agent on this computer). The left list says the same. */
 import { useRig, usePane } from './context'
 import { parseSpec } from './route'
-import { sectionOf } from './navTree'
+import { inWorkspace } from './navTree'
 import { useActiveWorkspace } from './workspaces'
 import { DatasetBadge } from './DatasetBadge'
 import { DatasetSwitch } from './DatasetSwitch'
@@ -54,7 +54,7 @@ export function DatasetLine({ dir, row, ws, el = 'dataset-source', said = null, 
   )
 }
 
-/** The badge in the header of a workspace page (a page of Data, Results or Analysis): the workspace in focus by
+/** The badge in the header of a workspace page (Overview, or a page of Data, Results or Analysis): the workspace in focus by
  *  name when the page reads its dataset, then the dataset. Nothing on a shared page, or before the dataset is known.
  *  `numbers` ({ dir, note }) is for a page whose numbers come from other data than the workspace's (the Sentinel's
  *  model): it names that dataset instead, or with no dir only says the note. */
@@ -66,7 +66,7 @@ export function WorkspaceBadge({ numbers } = {}) {
   if (!spec) return null
   const { kind, args } = parseSpec(spec)
   // the canvas draws its own
-  if (kind === 'ws' || !['data', 'results', 'analysis'].includes(sectionOf(kind, args))) return null
+  if (kind === 'ws' || !inWorkspace(kind, args)) return null
   const ws = state && state.w && active.id === state.w && active.doc ? active.doc : null
   if (numbers) {
     const row = numbers.dir ? (datasets || []).find((r) => r.name === numbers.dir) || null : null
