@@ -33,7 +33,7 @@
    Classes: rg-an-* (analysis.css). Local helpers only; nothing here is shared.
    ==================================================================================== */
 import { PausedRuns } from '../PausePanel'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { makeSpec } from '../route'
 import { api, IS_STATIC } from '../../api'
 import { can as capable } from '../../environment'
@@ -1818,6 +1818,29 @@ export function taskCounts(d, oracle) {
  *  use. Its choices are kept under `mem`. `vs` narrows it to the tasks better or worse than under `vsBase`, and
  *  `allSpec` lifts that; `spread` asks for the spread order whatever the list showed last. Data › Tasks and the
  *  Overview both draw it. */
+/** A task's runs, opened in place under its row: one line per run, in order, with its outcome, how it failed, its
+ *  steps and tokens, and a link to the run itself. */
+function TaskRuns({ list, oracle, dir, task }) {
+  return (
+    <div className="rg-an-truns" data-el="task-runs" role="group" aria-label={`Runs of ${task}`}>
+      {list.map((r, i) => {
+        const mode = failureModeOf(r, oracle)
+        const tok = r.in != null && r.out != null ? r.in + r.out : null
+        return (
+          <div key={r.id} className="rg-an-trun" data-el="task-run">
+            <span className="n">run {i + 1}</span>
+            <span className="rg-row o"><Verdict v={verdict(r, oracle)} />{outcomeWord(r, oracle)}</span>
+            <span className="t-mode">{mode ? <FailureChip mode={mode} dir={dir} /> : null}</span>
+            <span className="rg-num">{r.steps != null ? plural(r.steps, 'step') : '—'}</span>
+            <span className="rg-num">{tok == null ? '—' : `${int(tok)} tokens`}</span>
+            <Go spec={makeSpec('run', r.id)} className="rg-tlink" tip={r.id} label={`Open run ${i + 1} of ${task}: ${r.id}`}>Open run →</Go>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 export function TaskList({ dir, c, d, mem, vs = null, vsBase = null, allSpec, spread = false }) {
   const { oracle } = useRig()
   const T = useTasks()
@@ -1829,6 +1852,9 @@ export function TaskList({ dir, c, d, mem, vs = null, vsBase = null, allSpec, sp
   // a link that asks for the spread order (the Tokens page's Token spread) gets it, whatever this page showed last
   useEffect(() => { if (spread) setSo('spread') }, [spread]) // eslint-disable-line react-hooks/exhaustive-deps
   const [pg, setPg] = useTabState(mem, 'pg', 0)
+  // tasks opened in place to show their runs
+  const [openT, setOpenT] = useState(() => new Set())
+  const toggleT = (t) => setOpenT((was) => { const next = new Set(was); if (next.has(t)) next.delete(t); else next.add(t); return next })
   const meta = useMemo(() => Object.fromEntries(((Array.isArray(T.data) && T.data) || []).map((t) => [t.id, t])), [T.data])
   const cs = [dir, short(c.model), c.harness]
   const all = allSpec
@@ -1881,9 +1907,11 @@ export function TaskList({ dir, c, d, mem, vs = null, vsBase = null, allSpec, sp
             <div className="rg-an-trow th" aria-hidden="true"><div className="t-name">task</div><div className="t-rib">runs in order</div><div className="t-cnt rg-num">Pass · Fail</div><div className="t-bar">outcome</div><div className="t-spread rg-num">spread</div><div className="t-tok rg-num">mean tokens</div><div className="t-probe">probe</div></div>
             {shown.map((x) => {
               const pr = probeOf(x.t)
+              const isOpen = openT.has(x.t)
               return (
-                <div key={x.t} className="rg-an-trow">
-                  <div className="t-name"><div className="rg-row rg-an-tn"><Go spec={makeSpec('task', ...cs, x.t)} className="rg-elink"><b>{breakable(x.t)}</b></Go>{x.mixed && <Tag tone="amb">mixed</Tag>}{pr && pr !== 'none' && <span className="rg-amb t-pm" data-hint={`probe: ${pr}`}>◆</span>}</div>
+                <Fragment key={x.t}>
+                <div className={cx('rg-an-trow', isOpen && 'open')}>
+                  <div className="t-name"><div className="rg-row rg-an-tn"><button type="button" className="rg-an-tog" aria-expanded={isOpen} aria-label={`${isOpen ? 'Hide' : 'Show'} the runs of ${x.t}`} onClick={() => toggleT(x.t)}><span aria-hidden="true">{isOpen ? '▾' : '▸'}</span></button><Go spec={makeSpec('task', ...cs, x.t)} className="rg-elink"><b>{breakable(x.t)}</b></Go>{x.mixed && <Tag tone="amb">mixed</Tag>}{pr && pr !== 'none' && <span className="rg-amb t-pm" data-hint={`probe: ${pr}`}>◆</span>}</div>
                     {meta[x.t] && meta[x.t].title && <div className="rg-tiny rg-mute" data-el="task-title">{meta[x.t].title}</div>}
                     <ModeChips list={x.l} oracle={oracle} dir={dir} /></div>
                   <div className="t-rib"><Ribbon list={x.l} oracle={oracle} specOf={(i) => makeSpec('task', ...cs, x.t, i)} />
@@ -1895,6 +1923,8 @@ export function TaskList({ dir, c, d, mem, vs = null, vsBase = null, allSpec, sp
                   <div className="t-tok rg-num">{x.tk.mean == null ? '—' : int(x.tk.mean)}{(x.tk.rec < x.tk.n || x.tk.estimated > 0) && <div className="rg-tiny rg-mute" data-hint={tokenCoverageHint(x.tk)}>{tokenCoverage(x.tk)}</div>}</div>
                   <div className="t-probe">{meta[x.t] ? <ProbeTag probe={pr} /> : <span className="rg-small rg-mute" data-hint="No task card: imported trajectories carry no probe">—</span>}</div>
                 </div>
+                {isOpen && <TaskRuns list={x.l} oracle={oracle} dir={dir} task={x.t} />}
+                </Fragment>
               )
             })}
             {rows.length > PAGE && (
