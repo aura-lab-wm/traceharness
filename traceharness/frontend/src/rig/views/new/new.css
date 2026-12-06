@@ -109,6 +109,12 @@
 .rg-new-ds-short>p{grid-column:1 / -1}
 .rg-new-files{display:grid;grid-template-columns:minmax(0,48rem) minmax(420px,1fr);gap:var(--rig-s5);align-items:start;min-width:0}
 .rg-new-imported{border:1px solid var(--rig-line-soft);border-radius:var(--rig-r-lg);background:var(--rig-panel2);padding:var(--rig-s4);display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0}
+/* side by side, the list of what is already imported is as tall as the form beside it and scrolls inside, so
+   neither column ends above an empty band (as the Hugging Face door's list) */
+@container rgnew (min-width:1101px){
+  .rg-new-files{grid-template-rows:minmax(min(560px,calc(100dvh - 240px)),auto)}
+  .rg-new-files>.rg-new-imported{align-self:stretch;contain:size;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+}
 .rg-new-more2{grid-column:1 / -1;border-top:1px solid var(--rig-line-soft);padding:var(--rig-s3) var(--rig-s4);display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0}
 .rg-new-rec{padding-top:var(--rig-s3)}
 .rg-new-rec .rg-seg{flex-wrap:wrap;overflow:visible;height:auto}
