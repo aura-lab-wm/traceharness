@@ -1057,6 +1057,8 @@ function Judge({ dir, c }) {
         </div></div>
       )}
     </Sec>
+    {/* two short sections side by side when the page is wide, rather than two narrow ones over an empty half */}
+    <div className="rg-an-pair">
     <VisibleHidden dir={dir} c={c} />
     <Sec title="Integrity flags" meta={I.data ? <Tag tone={flags.length ? 'red' : undefined}>{int(flags.length)} open</Tag> : null} el="integrity-flags">
       {I.error ? <ErrorState error={I.error} onRetry={I.reload} what={`/api/results/${dir}/integrity`} /> : !I.data ? <Skeleton lines={2} label="Reading the integrity flags" />
@@ -1064,6 +1066,7 @@ function Judge({ dir, c }) {
           : <p className="rg-an-p">No contamination <Term slug="probe">probe</Term>{both ? ', weak-test' : ''} or over-claiming flag in {dir}.</p>}
       {I.data && !both && <p className="rg-small rg-mute rg-an-mt">The weak-test check is skipped: it compares hidden passes with <Term slug="strengthened">strengthened</Term> grades, and no run here has one.</p>}
     </Sec>
+    </div>
     {/* while the integrity answer is out the page ends at its placeholder above, so what lands only adds below it */}
     {I.data && <Sec title="Per task · hidden vs strengthened, with probes" meta={I.data ? `pass@1 · ${harness} harness · all models · ${plural(leak.length, 'task')}` : null} el="per-task-oracle leakage-evidence">
       {!leak.length ? (
@@ -1341,6 +1344,7 @@ function Report({ dir, row, c }) {
         <p className="rg-small rg-mute rg-an-mt">Scope: {scope}. Oracle: {card.cell.oracle || 'hidden'}.{oc.n_graded != null ? ` ${int(oc.n_graded)} graded; ${int(oc.n_ungraded)} unknown.` : ''}
           {!pooled && <> Every pass@k and the per-task strip of this condition: <Go spec={res('outcomes')} className="rg-tlink">Results › Outcomes</Go>.</>}</p>
       </Sec>
+      <div className="rg-an-pair">
       <Sec title="What this card does not cover">
         <ul className="rg-an-ul">{(card.missing || []).map((x, i) => <li key={i}>{x}</li>)}</ul>
       </Sec>
@@ -1350,6 +1354,7 @@ function Report({ dir, row, c }) {
           <dt>card <Term slug="condition">condition</Term></dt><dd data-el="report-cell-label">{scope} · {int(n)} runs</dd></dl>
         {pooled && <p className="rg-small rg-an-mt" data-el="report-pooled-note"><Tag tone="amb">note</Tag> <span className="rg-dim">{note}</span></p>}
       </Sec>
+      </div>
     </article>
   )
 }

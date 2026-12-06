@@ -323,9 +323,11 @@ button.rg-an-shift:focus-visible{outline:var(--rig-focus-ring);outline-offset:va
 .rg-an-ciw{min-width:10rem}
 
 /* ---------- report */
-.rg-an-report{max-width:68rem}
+/* the report uses the page's width: its claims sit side by side and its two closing sections pair up */
+.rg-an-report{max-width:none}
 .rg-an-report .rg-an-rh1{max-width:var(--rig-measure);margin:var(--rig-s1) 0 var(--rig-s4);color:var(--rig-text);font-size:var(--rig-fs-md);font-weight:var(--rig-fw-medium);line-height:var(--rig-lead-lg)}
-.rg-an-claims{gap:var(--rig-s3);max-width:56rem}
+.rg-an-claims{gap:var(--rig-s3)}
+@container (min-width:900px){.rg-col.rg-an-claims{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));align-items:start}}
 .rg-an-claims .rg-note{margin:0;padding:var(--rig-s4);font-size:var(--rig-fs-sm);line-height:var(--rig-lead-md)}
 .rg-an-lad{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5rem,1fr));gap:var(--rig-s3)}
 .rg-an-lad>div{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0;padding:var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-md)}
@@ -603,7 +605,9 @@ button.rg-an-shift:focus-visible{outline:var(--rig-focus-ring);outline-offset:va
 /* one harness, every model (Model × harness) */
 .rg-an-mtab{margin-top:var(--rig-s5)}
 .rg-an-mtbl .rg-an-mtn{overflow-wrap:break-word}
-.rg-an-msub{margin-top:var(--rig-s0);color:var(--rig-mute);font:var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);white-space:normal}
+/* the line under a figure in a table is the small size, and its column is wide enough to keep it to two lines */
+.rg-an-msub{margin-top:var(--rig-s0);color:var(--rig-mute);font:var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans);white-space:normal}
+.rg-an-mtbl td.rg-num:has(.rg-an-msub[data-hint]){min-width:11rem}
 .rg-an-mtbl td.rg-num{white-space:nowrap}
 .rg-an-mtbl td.rg-num .rg-an-msub{white-space:normal}
 .rg-an-mtbl tr.sel td{background:var(--rig-panel2)}
@@ -620,3 +624,6 @@ button.rg-an-shift:focus-visible{outline:var(--rig-focus-ring);outline-offset:va
 .rg-an-pins{flex-wrap:wrap;gap:var(--rig-s2)}
 /* report tiles: the page each figure comes from, under it */
 .rg-an-kpis .rg-an-kgo{margin-top:auto;padding-top:var(--rig-s1);font-size:var(--rig-fs-xs);line-height:var(--rig-lead-sm)}
+/* two short sections beside each other on a wide page (Judge & integrity: visible against hidden, integrity flags) */
+.rg-an-pair{display:flex;flex-direction:column;min-width:0;margin-top:var(--rig-gap-sec)}
+@container (min-width:1000px){.rg-an-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--rig-s6);align-items:start}.rg-an-pair>*{min-width:0}.rg-an-pair>.rg-an-sec{margin-top:0}}

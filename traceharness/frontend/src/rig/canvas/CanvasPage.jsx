@@ -86,6 +86,20 @@ function EmptyHint({ dir, go }) {
   )
 }
 
+/** The analysis lane before anything is written in it: where notes go, and the two ways to start one. */
+function NoteHint({ onNote, onAsk }) {
+  return (
+    <div className="rg-wsc-empty" data-el="workspace-notes-empty">
+      <h3>Nothing written yet</h3>
+      <p>What you make of the data goes here. A note can point at any card on the board, so the reasoning stays next to the evidence.</p>
+      <div className="rg-wsc-acts">
+        <button type="button" className="rg-btn sm" onClick={onNote}>Add a note</button>
+        <button type="button" className="rg-btn sm" onClick={onAsk}>Ask a question</button>
+      </div>
+    </div>
+  )
+}
+
 function SaveState({ live, active, doc }) {
   const at = whenWords(active.savedAt || doc.updated_at)
   const words = !live ? 'Not open: open it to change it' : active.saving ? 'Saving…' : active.error ? `Not saved: ${active.error.message}` : active.dirty ? 'Unsaved changes' : `Saved on this computer${at ? `, ${at}` : ''}`
@@ -211,6 +225,7 @@ export function CanvasPage({ args, spec }) {
   const nPins = st.pins.length, nNotes = st.notes.length
   const extras = []
   if (!nPins && !nNotes) extras.push({ key: 'empty', lane: 'results', node: <EmptyHint dir={dir} go={(s) => rig.openTab(s)} />, h: 240 })
+  if (!nNotes && !composer && live) extras.push({ key: 'empty-notes', lane: 'analysis', node: <NoteHint onNote={startNote} onAsk={() => rig.openTab('q:' + dir)} />, h: 220 })
   if (composer && live) {
     extras.push({ key: 'form', lane: 'analysis', className: 'k-form', h: 280,
       node: <NoteForm about={composer.about || ''} options={acts.options()} onSave={add} onCancel={() => setComposer(null)} /> })

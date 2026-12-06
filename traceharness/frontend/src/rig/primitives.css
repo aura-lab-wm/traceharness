@@ -171,7 +171,9 @@
 .rg-kpis{--rig-col-min:11rem;display:flex;flex-wrap:wrap;gap:1px;background:var(--rig-line);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);overflow:hidden;min-width:0}
 .rg-kpi{flex:1 1 var(--rig-col-min);display:flex;flex-direction:column;gap:var(--rig-s1);padding:var(--rig-s3) var(--rig-s4);background:var(--rig-panel);min-width:0}
 .rg-kpi-v{font:var(--rig-fw-bold) var(--rig-fs-fig)/var(--rig-lead-xl) var(--rig-num);font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:var(--rig-text);overflow-wrap:anywhere}
-.rg-kpi.rg-lead{background:var(--rig-panel2)}
+/* the lead figure carries the most lines (its interval and counts): a wider tile, so it wraps less and the tiles
+   beside it, which share its height, keep less empty space */
+.rg-kpi.rg-lead{flex-grow:1.8;background:var(--rig-panel2)}
 .rg-kpi-u{font-size:max(var(--rig-fs-2xs),.5em);color:var(--rig-dim);margin-left:var(--rig-s0);letter-spacing:0}
 .rg-kpi-h{color:var(--rig-mute);font-size:var(--rig-fs-xs);line-height:var(--rig-lead-sm);overflow-wrap:anywhere}
 /* which runs a figure is of (scope.js), under its label: small, quiet, never a second headline */

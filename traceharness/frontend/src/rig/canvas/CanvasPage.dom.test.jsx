@@ -243,6 +243,14 @@ describe('the workspace board', () => {
     expect(badge.textContent).toContain('Recorded')
     expect(badge.textContent).not.toContain('Recorded agents')
   })
+  it('an empty analysis lane says where notes go; its Add a note opens the form and the hint steps aside', async () => {
+    await openBoard({})
+    const hint = await waitFor(() => { const e = document.querySelector('[data-el="workspace-notes-empty"]'); expect(e).toBeTruthy(); return e })
+    expect(hint.textContent).toMatch(/Nothing written yet/)
+    fireEvent.click(within(hint).getByRole('button', { name: 'Add a note' }))
+    await waitFor(() => expect(document.querySelector('[data-el="workspace-note-input"]')).toBeTruthy())
+    expect(document.querySelector('[data-el="workspace-notes-empty"]')).toBeNull()
+  })
   it('an empty board says how to pin things, and opening it writes nothing', async () => {
     const { server, id } = await openBoard({})
     const empty = await waitFor(() => { const e = document.querySelector('[data-el="workspace-board-empty"]'); expect(e).toBeTruthy(); return e })
