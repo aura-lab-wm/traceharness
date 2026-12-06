@@ -1,6 +1,6 @@
 """What the record door needs from the allow-list route: every agent's usual session folder, whether it is
-on this computer and whether it is listed, and the Python and lab a terminal command must use to write
-into this console's lab."""
+on this computer and whether it is listed, and the Python, lab and folder a terminal command must use to
+write into this console's lab with this console's code."""
 import os
 import shutil
 import sys
@@ -56,8 +56,18 @@ class TestAllowlistDefaults(unittest.TestCase):
         self.assertFalse(by["~/.codex/sessions"]["listed"])
 
     def test_the_terminal_command_is_given_this_python_and_this_lab(self):
+        import traceharness
         doc = self.get()
-        self.assertEqual(doc["terminal"], {"python": sys.executable, "lab": self.lab})
+        here = os.path.dirname(os.path.dirname(os.path.abspath(traceharness.__file__)))     # tests run from a checkout
+        self.assertEqual(doc["terminal"], {"python": sys.executable, "lab": self.lab, "cwd": here})
+
+    def test_an_installed_package_needs_no_folder_to_start_in(self):
+        import traceharness
+        from traceharness.backend import capture_api
+        for f in ("/venv/lib/python3.12/site-packages/traceharness/__init__.py",
+                  "/usr/lib/python3/dist-packages/traceharness/__init__.py"):
+            with mock.patch.object(traceharness, "__file__", f):
+                self.assertIsNone(capture_api._code_dir())
 
     def test_the_status_carries_the_same_allowlist(self):
         doc = self.get("/api/capture/status")

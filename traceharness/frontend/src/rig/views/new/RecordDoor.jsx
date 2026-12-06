@@ -17,7 +17,7 @@ import { Unavailable } from '../../unavailable'
 import { BrandMark } from '../../brand/BrandMark'
 import { CaptureBody } from '../workspace'
 import { TokenForm } from '../../PausePanel'
-import { captureCommand, agentWords, capturedCount, WATCH_EVERY_S, localStamp } from './flow'
+import { captureCommand, consoleCommand, agentWords, capturedCount, WATCH_EVERY_S, localStamp } from './flow'
 import { RunModel } from './RunModel'
 
 const TABS = [['now', 'Record now'], ['run', 'Run a model'], ['manage', 'Manage capture']]
@@ -79,12 +79,14 @@ function Command({ al }) {
   return (
     <section className="rg-new-rsec" aria-labelledby="rg-new-cmd-h" data-el="record-command">
       <h4 id="rg-new-cmd-h"><span className="rg-new-n">2</span>Agree, then start recording</h4>
-      <p className="rg-small">Capture reads nothing until you say yes. Run this in a terminal on this computer: the first time, it lists the folders it will read and asks first. <b>Type yes</b>, or it reads nothing. It keeps running and looks for new and growing sessions every {WATCH_EVERY_S} s.</p>
-      <CopyCmd cmd={captureCommand('watch', al)} label="Start recording" />
-      <CopyCmd cmd={captureCommand('backfill', al)} label="Or record what is already here, once" />
-      <About summary="If the terminal is another Python, or the runs do not appear" el="record-exact">
-        <p className="rg-small">The runs go to the lab of the Python that runs the command. This console's lab is <span className="rg-mono">{exact ? exact.lab : '…'}</span>; the same command naming this console's Python and lab:</p>
-        {exact && <CopyCmd cmd={captureCommand('watch', al, exact)} label="Exact command for this console" />}
+      <p className="rg-small">Capture reads nothing until you say yes. Run this in any terminal on this computer: the first time, it lists the folders it will read and asks first. <b>Type yes</b>, or it reads nothing. It keeps running and looks for new and growing sessions every {WATCH_EVERY_S} s.</p>
+      <CopyCmd cmd={captureCommand('watch', al, exact)} label="Start recording" />
+      <CopyCmd cmd={captureCommand('backfill', al, exact)} label="Or record what is already here, once" />
+      <About summary="A shorter command, or no terminal" el="record-exact">
+        <div data-el="record-short">
+          <p className="rg-small">The command above names this console's Python and its lab, <span className="rg-mono">{exact ? exact.lab : '…'}</span>, so the runs land here whatever the terminal has active. If the terminal already uses this console's Python and lab, the short form does the same:</p>
+          <CopyCmd cmd={captureCommand('watch', al)} label="Short form" />
+        </div>
         <p className="rg-small">Not at a terminal (a script, a LaunchAgent)? Add <span className="rg-mono">--yes</span>: it agrees for that start only. A yes typed at a terminal is remembered, so later starts need neither. Without either it stops and says so.</p>
       </About>
     </section>
@@ -165,13 +167,15 @@ function RecordNow({ onUse }) {
 }
 
 function Manage() {
+  const st = useApi('/capture/status')
+  const exact = (st.data && st.data.allowlist && st.data.allowlist.terminal) || null
   return (
     <div className="rg-new-manage" data-el="record-manage">
       <CaptureBody />
       <section className="rg-new-rsec" data-el="capture-exchange">
         <h4>Move sessions to another computer</h4>
         <p className="rg-small rg-dim">An export is a zip of your captured runs; importing it on another computer adds them to its captured store. Open runs travel as open.</p>
-        <CopyCmd cmd="traceharness capture export --out sessions.zip" label="Export" />
+        <CopyCmd cmd={consoleCommand('capture export --out sessions.zip', exact)} label="Export" />
         <CopyCmd cmd="traceharness capture import sessions.zip" label="Import on the other computer" />
       </section>
     </div>

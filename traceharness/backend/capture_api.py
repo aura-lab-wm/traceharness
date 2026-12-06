@@ -121,9 +121,17 @@ def _check_write_token(supplied: Optional[str]) -> None:
     pause_api._check_token(supplied)
 
 
+def _code_dir() -> Optional[str]:
+    """Where a terminal has to start for `python -m traceharness` to load this console's own code: the folder
+    holding the package when the console runs from a checkout; None when the package is installed."""
+    import traceharness
+    parent = os.path.dirname(os.path.dirname(os.path.abspath(traceharness.__file__)))
+    return None if os.path.basename(parent) in ("site-packages", "dist-packages") else parent
+
+
 def _allowlist(runs_root: str) -> dict:
     """The allow-list, every agent's usual session folder (listed or not, on this computer or not), and the
-    Python and lab a terminal command needs to write into this console's lab."""
+    Python, lab and folder a terminal command needs to write into this console's lab."""
     import sys
     from traceharness.capture import allowlist
     from traceharness.capture.adapters import REGISTRY
@@ -135,7 +143,7 @@ def _allowlist(runs_root: str) -> dict:
             real = os.path.realpath(os.path.expanduser(r))
             defaults.append({"source": a.name, "path": r, "exists": os.path.isdir(real), "listed": real in listed})
     lab = os.path.dirname(os.path.dirname(os.path.abspath(runs_root)))
-    return {**doc, "defaults": defaults, "terminal": {"python": sys.executable, "lab": lab}}
+    return {**doc, "defaults": defaults, "terminal": {"python": sys.executable, "lab": lab, "cwd": _code_dir()}}
 
 
 def _cursor_counts(runs_root: str) -> dict:

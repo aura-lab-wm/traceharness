@@ -290,11 +290,13 @@ describe('record a new session', () => {
       'private:/capture/runs?limit=200': { rows: [{ run_id: 'cap-done', provider: 'capture:claude_code' }], total: 1 } }
     renderRig('#/rig/new:record', { data, fetchImpl: srv.fetch })
     const agents = await waitFor(() => { const a = document.querySelector('[data-el="record-agents"]'); expect(a).toBeTruthy(); return a })
-    expect(document.querySelector('[data-el="record-command"] code').textContent).toBe('python -m traceharness.capture --allow-defaults --watch --interval 5')
+    // the first command names this console's Python and lab, so it works from any terminal
+    expect(document.querySelector('[data-el="record-command"] code').textContent).toBe('/opt/py/bin/python -m traceharness.capture --lab /labs/one --allow-defaults --watch --interval 5')
+    expect(document.querySelector('[data-el="record-short"]').textContent).toContain('python -m traceharness.capture --allow-defaults --watch --interval 5')
     const codex = agents.querySelector('[data-source="codex"] input')
     expect(codex.disabled).toBe(true)
     fireEvent.click(agents.querySelector('[data-source="claude_code"] input'))
-    await waitFor(() => expect(document.querySelector('[data-el="record-command"] code').textContent).toBe('python -m traceharness.capture --watch --interval 5'))
+    await waitFor(() => expect(document.querySelector('[data-el="record-command"] code').textContent).toBe('/opt/py/bin/python -m traceharness.capture --lab /labs/one --watch --interval 5'))
     const post = srv.calls.find((c) => c.u === '/capture/allowlist' && c.method === 'POST')
     expect(post).toMatchObject({ body: { add: ['~/.claude/projects'] }, opted: true })
     expect(document.querySelector('[data-el="record-watcher"]').textContent).toMatch(/Watching/)
@@ -312,12 +314,16 @@ describe('record a new session', () => {
   })
 
   it('Manage capture holds the whole Session capture page and the export and import commands', async () => {
-    const data = { ...rigFixture(), 'private:/capture/status': CAPTURE, 'private:/capture/runs?limit=25': { rows: [], total: 0 }, 'private:/capture/relations': { relations: {} } }
+    const status = { ...CAPTURE, sniffer: { state: 'never_started' }, allowlist: allowDoc([]) }
+    const data = { ...rigFixture(), 'private:/capture/status': status, 'private:/capture/runs?limit=25': { rows: [], total: 0 }, 'private:/capture/relations': { relations: {} } }
     renderRig('#/rig/new:record:manage', { data, fetchImpl: server({ capture: true }).fetch })
     await waitFor(() => expect(document.querySelector('[data-el="capture"] [data-el="capture-watcher"]')).toBeTruthy())
     expect(document.querySelector('[data-el="capture-controls"]')).toBeTruthy()
     expect([...document.querySelectorAll('[data-el="capture-exchange"] code')].map((c) => c.textContent))
-      .toEqual(['traceharness capture export --out sessions.zip', 'traceharness capture import sessions.zip'])
+      .toEqual(['/opt/py/bin/python -m traceharness capture export --out sessions.zip', 'traceharness capture import sessions.zip'])
+    // the watcher's start command on this page names this console's Python and lab too
+    expect(document.querySelector('[data-el="capture-controls"] code').textContent)
+      .toBe('/opt/py/bin/python -m traceharness.capture --lab /labs/one --allow-defaults --watch')
   })
 })
 
