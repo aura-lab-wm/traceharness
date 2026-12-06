@@ -99,10 +99,10 @@
 .rg-ds-find .vo{display:inline-flex;align-items:baseline;justify-content:flex-end;gap:var(--rig-s2);min-width:0;max-width:22rem;text-align:right}
 .rg-ds-find .o{color:var(--rig-mute);font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-sm) var(--rig-sans)}
 .rg-ds-find .o .sc{color:var(--rig-dim)}
-@container (max-width:640px){.rg-ds-find .vo{flex-direction:column;align-items:flex-end;gap:0}.rg-ds-find .o{font-size:var(--rig-fs-2xs);white-space:normal;text-align:right}}
+
 /* a wide card: the question and its figure on one line, the answer and what the figure is of under them, so no
    column is squeezed into three-line wraps */
-@container (min-width:641px){
+@container (min-width:0){
   .rig .rg-ds-find{grid-template-columns:20px minmax(0,1fr) max-content 16px;grid-template-areas:"n k v i" "n t t i" "n o o i";row-gap:2px}
   .rg-ds-find>.n{grid-area:n}.rg-ds-find>.k{grid-area:k}.rg-ds-find>.t{grid-area:t}.rg-ds-find>svg{grid-area:i;align-self:center}
   .rg-ds-find .vo{display:contents}
@@ -115,7 +115,7 @@
 .rg-ds-statp b{color:var(--rig-text);font:var(--rig-fw-semi) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-num);font-variant-numeric:tabular-nums}
 .rg-ds-pooled{max-width:72ch;margin:0;color:var(--rig-dim);font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-sm) var(--rig-sans)}
 .rg-ds-find>svg{align-self:center;color:var(--rig-mute)}
-@container (max-width:640px){.rig .rg-ds-find{grid-template-columns:20px minmax(0,1fr) auto}.rg-ds-find .t,.rg-ds-find>svg{display:none}}
+
 /* a counted line is a control at rest: a caret that turns, the action word (show, why) underlined like a link;
    a wash on hover and a darker one while pressed */
 .rg-ds-more>summary{display:inline-flex;align-items:center;gap:var(--rig-s2);min-height:var(--rig-h-sm);margin-left:calc(-1 * var(--rig-s2));padding:0 var(--rig-s2);border-radius:var(--rig-r-sm);color:var(--rig-dim);font:var(--rig-fw-regular) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);cursor:pointer;list-style:none}
@@ -150,10 +150,9 @@
 .rg-ds-prov dd{min-width:0;margin:0;color:var(--rig-text);overflow-wrap:anywhere}
 
 
-/* ---- the Overview's paper cards. One column in a narrow pane: the figures, the findings, the runs, the model
-   table, the tasks. From 1180 px of pane the findings and the model table stack on the left, the runs beside them,
-   each card as tall as its content (no card is stretched to its neighbour's height), the task list below across
-   both, at every wider width too: a third column left the short model table above an empty hole. */
+/* ---- the Overview as a workbench. One column in a narrow pane: the figures, the findings, the tasks, the model
+   table, the runs. From 1180 px of pane the figures run across the top, the task list is the wide left column and
+   the findings, the model table and where the runs came from stack in a right column beside it. */
 .rg-ds-cond{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--rig-gap-sec);align-items:start;min-width:0;margin-top:var(--rig-s4)}
 .rg-ds-figs{display:flex;flex-direction:column;gap:var(--rig-gap-in);min-width:0}
 .rg-ds-notes{display:flex;flex-direction:column;gap:var(--rig-s1)}
@@ -164,7 +163,7 @@
 .rg-ds-card>.rg-ds-more,.rg-ds-card>.rg-ds-more-none,.rg-ds-card>.rg-ds-more-wait{margin-top:calc(var(--rig-gap-line) - var(--rig-s2))}
 .rg-ds-card>.rg-ds-fail{margin-top:var(--rig-s2)}
 @container (min-width:1180px){
-  .rg-ds-cond{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);grid-template-rows:auto auto 1fr auto;grid-template-areas:"figs figs" "find runs" "models runs" "tasks tasks";align-items:start}
+  .rg-ds-cond{grid-template-columns:minmax(0,1fr) minmax(330px,400px);grid-template-rows:auto auto auto 1fr;grid-template-areas:"figs figs" "tasks find" "tasks models" "tasks runs";align-items:start}
   .rg-ds-cond>.rg-ds-figs{grid-area:figs}
   .rg-ds-cond>.rg-ds-findings{grid-area:find}
   .rg-ds-cond>.rg-ds-runs{grid-area:runs}
@@ -173,7 +172,7 @@
 }
 /* the figures: two to a row on a phone, three in a mid pane (the last ones widen to fill it), one row when wide;
    each tile ends on the page that draws its figure */
-.rg-ds-stats>.rg-ds-stat>.rg-ds-statgo{margin-top:auto;padding-top:var(--rig-s2);font-size:var(--rig-fs-xs);line-height:var(--rig-lead-sm)}
+
 @container (max-width:640px){.rg-ds-stats>:last-child:nth-child(odd){grid-column:1/-1}}
 @container (min-width:641px) and (max-width:1099px){
   .rg-ds-stats{grid-template-columns:repeat(6,minmax(0,1fr))}
@@ -181,8 +180,24 @@
   .rg-ds-stats>:last-child:nth-child(3n+1){grid-column:span 6}
   .rg-ds-stats>:nth-last-child(2):nth-child(3n+1),.rg-ds-stats>:last-child:nth-child(3n+2){grid-column:span 3}
 }
-/* one row when wide; the first tile (pass@1 with its per-task figure and counts) is the widest, so it wraps less */
-@container (min-width:1100px){.rg-ds-stats{grid-template-columns:minmax(0,1.5fr);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
+/* one band when wide: the two pass rates large on the left, the three counts of this cell smaller on the right */
+@container (min-width:1100px){.rg-ds-stats{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-auto-flow:column;grid-auto-columns:minmax(0,.85fr)}}
+.rg-ds-stat{position:relative}
+.rg-ds-stat:is([data-el="success-rate"],[data-el="dataset-pass1"]) .rg-ds-statv{font-size:34px;line-height:var(--rig-lead-xl)}
+.rg-ds-stat[data-el="dataset-pass1"] .rg-ds-statv>span{color:var(--rig-dim)}
+/* the counts are all of the cell the Asking line names: no scope line each, a smaller figure */
+/* in the band the scope is said once, by the Asking line above it and the figure's own label */
+.rg-ds-stats>.rg-ds-stat>.rg-scope{display:none}
+/* pass@1 here: its per-task figure and its counts on one line under it */
+.rg-ds-statm{color:var(--rig-mute);font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-sm) var(--rig-sans)}
+.rg-ds-statm>.rg-ds-statp,.rg-ds-statm>.rg-ds-stats-sub{display:inline}
+.rg-ds-stat:is([data-el="mixed-outcomes-count"],[data-el="mean-tokens"],[data-el="visible-hidden-disagreements"]) .rg-ds-statv{font-size:var(--rig-fs-xl);line-height:var(--rig-lead-xl)}
+/* where a figure is drawn in full: an arrow in the tile's corner, its words in the hint and for a screen reader */
+.rig .rg-ds-stats>.rg-ds-stat>.rg-ds-statgo{position:absolute;top:var(--rig-s2);right:var(--rig-s2);display:grid;place-items:center;width:28px;height:28px;margin:0;padding:0;border-radius:var(--rig-r-sm);font-size:var(--rig-fs-md);text-decoration:none;color:var(--rig-mute)}
+.rig .rg-ds-stats>.rg-ds-stat>.rg-ds-statgo:hover{background:var(--rig-panel2);color:var(--rig-text)}
+.rg-ds-stat>.rg-ds-statk{padding-right:var(--rig-s6)}
+/* one column: the findings, then the tasks, then the model table and the runs */
+@container (max-width:1179px){.rg-ds-cond>.rg-ds-tasks{order:1}.rg-ds-cond>.rg-ds-models{order:2}.rg-ds-cond>.rg-ds-runs{order:3}}
 /* the runs: this condition in counts beside where they came from when the card is wide, one above the other when not */
 .rg-ds-runb{display:grid;gap:var(--rig-s5);min-width:0}
 .rg-ds-rungrp{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0}
@@ -206,12 +221,12 @@
 .rg-ds-tasks .rg-an-modeall{margin:0 0 var(--rig-s2)}
 .rg-ds-cond>.rg-ds-models{margin-top:0}
 /* a narrow findings card: the figure and what it is of go under the question, so a long word never runs into them */
-@container (max-width:480px){
-  .rig .rg-ds-find{grid-template-columns:20px minmax(0,1fr);row-gap:var(--rig-s1)}
-  .rg-ds-find .k{overflow-wrap:anywhere}
-  .rg-ds-find .vo{grid-column:2;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;align-items:baseline;gap:0 var(--rig-s2);max-width:none;text-align:left}
-  .rg-ds-find .o{text-align:left}
-}
+@container (max-width:480px){.rg-ds-find .k{overflow-wrap:anywhere}}
 .rg-ds-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--rig-s3) var(--rig-s4)}
 .rig .rg-ds-counts>.rg-ds-stat{padding:0;border:0;border-radius:0;background:none}
 .rig .rg-ds-counts .rg-ds-statv{font-size:var(--rig-fs-fig-sm);line-height:var(--rig-lead-lg)}
+/* the right column: the model table keeps model, success and mean tokens; the token coverage is under This condition */
+.rg-ds-models .rg-an-mtbl td.rg-num:has(.rg-an-msub[data-hint]){min-width:0}
+.rg-ds-models .rg-an-msub[data-hint]{display:none}
+/* the task filters: the chips on a line of their own, the search and the three choices on the next */
+.rg-ds-tasks .rg-an-tbar>:first-child{flex-basis:100%}

@@ -147,9 +147,8 @@ function Stat({ label, show, info, el, value, unit, pair, sub, fact, scope, to, 
       <span className="rg-ds-statk">{show || label}{info && <InfoTip label={`About ${label}`}>{info}</InfoTip>}</span>
       {scope && <span className="rg-scope" data-el={el === 'dataset-pass1' ? 'figure-scope scope-tag' : 'figure-scope'}>{scope}</span>}
       <span className="rg-ds-statv"><span data-fact={fact}>{value == null || value === '' ? '—' : value}</span>{unit && value != null && <small>{unit}</small>}</span>
-      {pair}
-      {sub && <span className="rg-ds-stats-sub">{sub}</span>}
-      {to && <Go spec={to} className="rg-tlink rg-ds-statgo" el="figure-home">{toWords} →</Go>}
+      {(pair || sub) && <span className="rg-ds-statm">{pair}{pair && sub ? <span aria-hidden="true"> · </span> : null}{sub && <span className="rg-ds-stats-sub">{sub}</span>}</span>}
+      {to && <Go spec={to} className="rg-tlink rg-ds-statgo" el="figure-home" tip={`Drawn in full in ${toWords}`}><span className="sr-only">{toWords}</span><span aria-hidden="true">→</span></Go>}
     </div>
   )
 }

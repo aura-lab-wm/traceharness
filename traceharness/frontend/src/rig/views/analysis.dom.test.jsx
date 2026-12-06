@@ -386,6 +386,25 @@ describe('tasks: trajectory explorer', () => {
     expect(t2.querySelector('.t-cnt').getAttribute('data-hint')).toMatch(/^✓ \d+ Pass · × \d+ Fail · × 1 Cut off · \? \d+ Ungraded$/)
     expect(el(container, 'task-legend').textContent).toMatch(/Pass.*Fail.*Cut off.*Ungraded/)
   })
+  it('a task opens its runs in place: one line per run with its outcome, steps and a link to the run; again closes it', () => {
+    const { container } = renderRig('#/rig/tasks:mini:alpha-1:baseline', { data: data() })
+    const table = el(container, 'task-outcome-table')
+    const t2 = [...table.querySelectorAll('.rg-an-trow:not(.th)')].find((r) => r.querySelector('b').textContent === 't2')
+    const marks = t2.querySelectorAll('.rg-an-c').length
+    const toggle = within(t2).getByRole('button', { name: 'Show the runs of t2' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    act(() => { fireEvent.click(toggle) })
+    const runs = el(container, 'task-runs')
+    const lines = runs.querySelectorAll('[data-el="task-run"]')
+    expect(lines).toHaveLength(marks)
+    expect(lines[1].textContent).toContain('Cut off')
+    expect([...runs.querySelectorAll('[data-spec^="run:"]')]).toHaveLength(marks)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    // the task names the other tests read stay the rows' own
+    expect([...table.querySelectorAll('.rg-an-trow:not(.th) b')].map((b) => b.textContent)).toEqual(['t2', 't1'])
+    act(() => { fireEvent.click(within(t2).getByRole('button', { name: 'Hide the runs of t2' })) })
+    expect(container.querySelector('[data-el="task-runs"]')).toBeNull()
+  })
   it('a ribbon cell opens that attempt in the task investigator', () => {
     const { container } = renderRig('#/rig/tasks:mini:alpha-1:baseline', { data: data() })
     act(() => { fireEvent.click(el(container, 'task-outcome-table').querySelector('.rg-an-c.f')) })
