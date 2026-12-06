@@ -318,11 +318,14 @@ function Overview({ dir, c, row }) {
     {notes.length > 0 && <details className="rg-ds-more" data-el="rates-differ">
       <summary>The pass rates above differ · <span className="rg-ds-act">why</span></summary><div className="rg-ds-notes">{notes}</div></details>}
     </div>
+    {/* the side column: it stays in view while the task list beside it scrolls, so no empty band opens under it */}
+    <div className="rg-ds-rail" data-el="overview-rail">
     <Findings dir={dir} c={c}><HowRunsFail dir={dir} d={d} oracle={oracle} /></Findings>
-    <Runs dir={dir} row={row} c={c} d={d} all={R.data.length} oracle={oracle} />
     {row.harnesses.includes(c.harness) && <ModelTable dir={dir} runs={R.data} row={row} c={c} oracle={oracle} className="rg-ds-card rg-ds-models rg-cq"
       nameSpec={(m) => makeSpec('ds', dir, short(m), c.harness)}
       more={<Go spec={res('family')} className="rg-tlink rg-ds-cardgo" el="figure-home">Every harness: Results › Model × harness →</Go>} />}
+    <Runs dir={dir} row={row} c={c} d={d} all={R.data.length} oracle={oracle} />
+    </div>
     <Tasks dir={dir} c={c} t={t} oracle={oracle} />
   </section>)
 }
