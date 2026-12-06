@@ -46,10 +46,16 @@
 .rig .rg-wsl-acts{display:flex;align-items:center;gap:var(--rig-s1);margin-left:auto}
 .rig .rg-wsl-tablewrap{overflow-x:auto;background:var(--rig-panel);border:1px solid var(--rig-line);border-radius:var(--rig-r-lg);box-shadow:var(--rig-card-shadow)}
 .rig .rg-wsl-table{width:100%}
-.rig .rg-wsl-table th[scope="row"]{font-weight:var(--rig-fw-semi);text-align:left}
-.rig .rg-wsl-table th[scope="row"] .rg-wsl-tag{margin-top:var(--rig-s1)}
+/* a row's name cell is a th: it takes the rows' own line and stickiness, not the header row's darker rule */
+.rig .rg-wsl-table th[scope="row"]{position:static;font-weight:var(--rig-fw-semi);text-align:left;white-space:normal;border-bottom:1px solid var(--rig-line);vertical-align:middle}
+.rig .rg-wsl-table tbody tr:last-child>*{border-bottom:0}
+/* open in a tab: a quiet word after the name, so every row keeps one height */
+.rig .rg-wsl-table th[scope="row"] .rg-wsl-tag{display:inline-flex;gap:6px;min-height:0;margin-left:var(--rig-s2);padding:0;border:0;background:none;color:var(--rig-dim);font-weight:var(--rig-fw-regular);vertical-align:baseline}
+.rig .rg-wsl-table th[scope="row"] .rg-wsl-tag::before{content:"";align-self:center;width:8px;height:8px;border-radius:var(--rig-r-full);background:var(--rig-mark);box-shadow:inset 0 0 0 1.5px var(--rig-text)}
 .rig .rg-wsl-table .rg-dsb-id{overflow-wrap:normal;white-space:nowrap}
-.rig .rg-wsl-table .num{text-align:right;font-family:var(--rig-mono);font-variant-numeric:tabular-nums}
+/* the badge keeps its id and kind on one line in a list row */
+.rig .rg-wsl-table .rg-dsb{flex-wrap:nowrap}
+.rig .rg-wsl-table .num{text-align:right;font-family:var(--rig-num);font-variant-numeric:tabular-nums}
 .rig .rg-wsl-racts{white-space:nowrap;text-align:right}
 .rig .rg-wsl-racts>*+*{margin-left:var(--rig-s1)}
 .rig .rg-wsl-rname{font-weight:var(--rig-fw-semi);overflow-wrap:anywhere}

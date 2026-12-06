@@ -141,7 +141,7 @@ function WorkspaceRow({ w, row, isOpen }) {
   return (
     <tr data-el="workspace-row" data-id={w.id}>
       <th scope="row">{renaming ? <NameEditor w={w} onDone={() => setRenaming(false)} /> : <span className="rg-wsl-rname">{w.name}</span>}
-        {isOpen && <><br /><span className="rg-wsl-tag" data-el="workspace-open-tag">Open in a tab</span></>}</th>
+        {isOpen && <span className="rg-wsl-tag" data-el="workspace-open-tag">Open in a tab</span>}</th>
       <td><DatasetBadge dir={w.dir} kind={sourceKind(w.source)} /></td>
       <td className="num" data-label="Runs">{d ? fmt.int(d.runs) : '—'}</td>
       <td className="num" data-label="Pass">{pass != null ? fmt.pct(pass) : '—'}</td>

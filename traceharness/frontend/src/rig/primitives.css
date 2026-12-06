@@ -171,7 +171,9 @@
 .rg-kpis{--rig-col-min:11rem;display:flex;flex-wrap:wrap;gap:1px;background:var(--rig-line);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);overflow:hidden;min-width:0}
 .rg-kpi{flex:1 1 var(--rig-col-min);display:flex;flex-direction:column;gap:var(--rig-s1);padding:var(--rig-s3) var(--rig-s4);background:var(--rig-panel);min-width:0}
 .rg-kpi-v{font:var(--rig-fw-bold) var(--rig-fs-fig)/var(--rig-lead-xl) var(--rig-num);font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:var(--rig-text);overflow-wrap:anywhere}
-.rg-kpi.rg-lead{background:var(--rig-panel2)}
+/* the lead figure carries the most lines (its interval and counts): a wider tile, so it wraps less and the tiles
+   beside it, which share its height, keep less empty space */
+.rg-kpi.rg-lead{flex-grow:1.8;background:var(--rig-panel2)}
 .rg-kpi-u{font-size:max(var(--rig-fs-2xs),.5em);color:var(--rig-dim);margin-left:var(--rig-s0);letter-spacing:0}
 .rg-kpi-h{color:var(--rig-mute);font-size:var(--rig-fs-xs);line-height:var(--rig-lead-sm);overflow-wrap:anywhere}
 /* which runs a figure is of (scope.js), under its label: small, quiet, never a second headline */
@@ -236,11 +238,14 @@
 /* ---------------------------------------------------------------- number chips
    A page's key counts under its title: the number in bold ink, its word in the dim ink, on a quiet pill. A chip that
    opens a page is underlined like every link; the line wraps, never scrolls. Tokens only. */
-.rig .rg-nums{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s2);margin:var(--rig-s2) 0 0;font-size:var(--rig-fs-sm);line-height:var(--rig-lead-md);color:var(--rig-dim)}
-.rig .rg-num-chip{display:inline-flex;align-items:baseline;gap:0;min-height:26px;padding:2px 9px;border:1px solid var(--rig-line);border-radius:var(--rig-r-sm);background:var(--rig-panel);color:var(--rig-dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rig .rg-nums{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--rig-s1) var(--rig-s2);margin:var(--rig-s1) 0 0;font-size:var(--rig-fs-sm);line-height:var(--rig-lead-md);color:var(--rig-dim)}
+/* the counts read as one line of figures, not a row of boxes: bold number, word, a dot between */
+.rig .rg-num-chip{display:inline-flex;align-items:baseline;gap:0;white-space:nowrap;color:var(--rig-dim);font-variant-numeric:tabular-nums}
+.rig .rg-num-chip+.rg-num-chip::before{content:"·";margin-right:var(--rig-s2);color:var(--rig-mute);font-weight:var(--rig-fw-regular)}
 .rig .rg-num-chip>b{margin-right:.28em;color:var(--rig-text);font-weight:var(--rig-fw-bold)}
 .rig a.rg-num-chip{text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:color-mix(in srgb,var(--rig-text) 35%,transparent);text-underline-offset:3px;transition:background-color var(--rig-dur-1) var(--rig-ease),text-decoration-color var(--rig-dur-1) var(--rig-ease)}
-.rig a.rg-num-chip:hover{border-color:var(--rig-line3);text-decoration-color:currentColor}
+.rig a.rg-num-chip:hover{text-decoration-color:currentColor}
 .rig a.rg-num-chip:focus-visible{outline:var(--rig-focus-ring);outline-offset:2px}
 .rig .rg-nums-t{color:var(--rig-mute)}
+.rig .rg-num-chip+.rg-nums-t::before{content:"·";margin-right:var(--rig-s2)}
 .rig .rg-nums-in{display:contents}
