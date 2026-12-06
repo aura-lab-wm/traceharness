@@ -70,13 +70,14 @@
 .rg-ds-cond .rg-pnl-b{padding:var(--rig-s4)}
 
 /* ---- the Overview: one stats row, ranked findings, worst-first tasks, counted lines */
-.rg-ds-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5rem,1fr));gap:var(--rig-s3)}
-.rg-ds-stat{display:flex;flex-direction:column;gap:var(--rig-s1);min-width:0;padding:var(--rig-s4);background:var(--rig-panel);border:1px solid var(--rig-line);border-radius:var(--rig-r-lg)}
+/* one surface split by hairlines (the 1px gap shows the line colour), not a row of separate boxes */
+.rg-ds-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5rem,1fr));gap:1px;background:var(--rig-line);border:1px solid var(--rig-line);border-radius:var(--rig-r-lg);overflow:hidden}
+.rg-ds-stat{display:flex;flex-direction:column;gap:var(--rig-s1);min-width:0;padding:var(--rig-s3) var(--rig-s4);background:var(--rig-panel)}
 .rg-ds-statk{display:inline-flex;align-items:center;gap:var(--rig-s1);min-width:0;max-width:100%;color:var(--rig-mute);font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-sm) var(--rig-sans);overflow-wrap:break-word}
 .rg-ds-statv{color:var(--rig-text);font:var(--rig-fw-bold) var(--rig-fs-fig)/var(--rig-lead-xl) var(--rig-num);font-variant-numeric:tabular-nums;letter-spacing:-.3px}
 .rg-ds-statv small{margin-left:var(--rig-s1);color:var(--rig-mute);font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-num);letter-spacing:0;font-variant-numeric:tabular-nums}
 .rg-ds-stats-sub{color:var(--rig-mute);font:var(--rig-fw-regular) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-num);font-variant-numeric:tabular-nums}
-@container (max-width:640px){.rg-ds-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--rig-s2)}.rg-ds-stat{padding:var(--rig-s3)}}
+@container (max-width:640px){.rg-ds-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.rg-ds-stat{padding:var(--rig-s3)}}
 .rg-ds-sec{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0}
 .rg-ds-h{display:flex;align-items:center;gap:var(--rig-s1);margin:0 0 var(--rig-s1);color:var(--rig-text);font:var(--rig-fw-bold) var(--rig-fs-lg)/var(--rig-lead-lg) var(--rig-sans)}
 .rg-ds-finds{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
@@ -99,6 +100,16 @@
 .rg-ds-find .o{color:var(--rig-mute);font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-sm) var(--rig-sans)}
 .rg-ds-find .o .sc{color:var(--rig-dim)}
 @container (max-width:640px){.rg-ds-find .vo{flex-direction:column;align-items:flex-end;gap:0}.rg-ds-find .o{font-size:var(--rig-fs-2xs);white-space:normal;text-align:right}}
+/* a wide card: the question and its figure on one line, the answer and what the figure is of under them, so no
+   column is squeezed into three-line wraps */
+@container (min-width:641px){
+  .rig .rg-ds-find{grid-template-columns:20px minmax(0,1fr) max-content 16px;grid-template-areas:"n k v i" "n t t i" "n o o i";row-gap:2px}
+  .rg-ds-find>.n{grid-area:n}.rg-ds-find>.k{grid-area:k}.rg-ds-find>.t{grid-area:t}.rg-ds-find>svg{grid-area:i;align-self:center}
+  .rg-ds-find .vo{display:contents}
+  .rg-ds-find .v{grid-area:v;justify-self:end}
+  .rg-ds-find .o{grid-area:o;text-align:left}
+  .rig .rg-ds-find-ph .k:has(>.rg-skel-cap){grid-column:2 / 4}
+}
 /* pass@1 here: pooled, then per task beside it; the line under the stats says why they differ */
 .rg-ds-statp{color:var(--rig-mute);font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-sm) var(--rig-sans)}
 .rg-ds-statp b{color:var(--rig-text);font:var(--rig-fw-semi) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-num);font-variant-numeric:tabular-nums}
@@ -142,7 +153,7 @@
 /* ---- the Overview's paper cards. One column in a narrow pane: the figures, the findings, the runs, the model
    table, the tasks. From 1180 px of pane the findings and the model table stack on the left, the runs beside them,
    each card as tall as its content (no card is stretched to its neighbour's height), the task list below across
-   both; from 1700 px the model table joins them as a third column. */
+   both, at every wider width too: a third column left the short model table above an empty hole. */
 .rg-ds-cond{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--rig-gap-sec);align-items:start;min-width:0;margin-top:var(--rig-s4)}
 .rg-ds-figs{display:flex;flex-direction:column;gap:var(--rig-gap-in);min-width:0}
 .rg-ds-notes{display:flex;flex-direction:column;gap:var(--rig-s1)}
@@ -159,9 +170,6 @@
   .rg-ds-cond>.rg-ds-runs{grid-area:runs}
   .rg-ds-cond>.rg-ds-models{grid-area:models}
   .rg-ds-cond>.rg-ds-tasks{grid-area:tasks}
-}
-@container (min-width:1700px){
-  .rg-ds-cond{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto;grid-template-areas:"figs figs figs" "find models runs" "tasks tasks tasks"}
 }
 /* the figures: two to a row on a phone, three in a mid pane (the last ones widen to fill it), one row when wide;
    each tile ends on the page that draws its figure */

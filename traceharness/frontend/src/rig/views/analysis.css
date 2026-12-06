@@ -94,7 +94,8 @@ button.rg-an-nb{display:inline-flex;align-items:center;flex:none;min-height:40px
 .rg-an-main .rg-pnl>.rg-tscroll,.rg-an-xp .rg-pnl>.rg-tscroll,.rg-an-main .rg-pnl>.rg-tscroll>.rg-scrollx-v,.rg-an-xp .rg-pnl>.rg-tscroll>.rg-scrollx-v{border-radius:inherit}
 /* numeric tables keep a measure: short columns are not spread across a wide screen */
 .rg-an-measure{max-width:48rem}
-.rg-an-measure-lg{max-width:64rem}
+/* a table takes the section's width: capped at 64rem it left a wide empty band beside it on a laptop or larger */
+.rg-an-measure-lg{max-width:none}
 .rg-an-ladw{max-width:40rem}
 .rg-an-ladw .rg-an-tbl th{white-space:normal;line-height:var(--rig-lead-sm);padding-block:var(--rig-s2)}
 /* tables in this file: 40px rows, numbers right-aligned in mono */

@@ -179,10 +179,10 @@
 @media (prefers-reduced-motion:reduce){.rig *,.rig *::before,.rig *::after{animation:none!important;transition:none!important}}
 
 /* ---------------------------------------------------------------- utilities */
-/* .rg-mono is the id style: Atkinson Hyperlegible Mono (--rig-mono), with tabular digits, for ids and the names of
-   datasets, tasks and harnesses, and for the figures of a table. Figures elsewhere (--rig-num, .rg-fig) stay in the
-   word face with tabular digits. Code, commands, hashes and paths take .rg-hash. */
-.rg-mono{font-family:var(--rig-mono);font-size:max(var(--rig-fs-2xs),.94em);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+/* .rg-mono is the id and figure style: the word face with tabular digits, so ids, names and figures line up without
+   a second typeface beside the text. Code, commands, hashes and paths take .rg-hash (and code, pre), which stay in
+   Atkinson Hyperlegible Mono. */
+.rg-mono{font-family:var(--rig-sans);font-variant-numeric:tabular-nums}
 .rg-hash{font-family:var(--rig-mono);font-size:max(var(--rig-fs-2xs),.92em);font-variant-numeric:tabular-nums}
 /* words inside a block that sets figures in mono (a key-value list, run facts) */
 .rig .rg-sans,.rig dl dd.rg-sans{font-family:var(--rig-sans)}
@@ -454,7 +454,7 @@ button.rg-stat:hover{background:var(--rig-panel2)}
 .rg-tbl td{padding:var(--rig-s2) var(--rig-s3)}
 :where(.rg-tbl) :where(td){height:40px}
 .rg-tbl td.rg-num,.rg-tbl th.rg-num{text-align:right}
-.rg-tbl td.rg-num{font-family:var(--rig-mono);font-variant-numeric:tabular-nums}
+.rg-tbl td.rg-num{font-family:var(--rig-num);font-variant-numeric:tabular-nums}
 /* long explanations live behind "About this" (ui.jsx <About>) */
 .rg-about{max-width:72ch;font-size:var(--rig-fs-sm);color:var(--rig-dim)}
 .rg-about summary{cursor:pointer;width:max-content;max-width:100%;font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-sm) var(--rig-sans);color:var(--rig-mute);list-style:none;display:flex;align-items:center;gap:6px;padding:2px 0}
@@ -709,7 +709,7 @@ button.rg-chip:hover,a.rg-chip:hover{filter:brightness(1.12)}
 .rg-pre{border-radius:var(--rig-r-md);background:var(--rig-code);border-color:var(--rig-line-soft)}
 .rg-note{border-radius:var(--rig-r-md);border-left-width:1px;background:var(--rig-panel2);border-color:var(--rig-line)}
 .rg-note.acc{box-shadow:inset 2px 0 0 var(--rig-text)}.rg-note.amb{box-shadow:inset 2px 0 0 var(--rig-amb)}.rg-note.red{box-shadow:inset 2px 0 0 var(--rig-red)}.rg-note.sky{box-shadow:inset 2px 0 0 var(--rig-sky)}
-.rg-tbl .rg-tlink{font-family:var(--rig-mono);font-size:var(--rig-fs-sm);font-variant-numeric:tabular-nums}
+.rg-tbl .rg-tlink{font-family:var(--rig-sans);font-size:var(--rig-fs-sm);font-variant-numeric:tabular-nums}
 /* tables: 32px header on a hairline, 40px rows on soft dividers, the row under the pointer raised */
 .rg-tbl th{height:32px;padding:0 var(--rig-s3);border-bottom:1.5px solid var(--rig-text)}
 .rg-tbl td{padding:0 var(--rig-s3);border-bottom:1px solid var(--rig-line-soft)}
@@ -779,7 +779,7 @@ button.rg-chip:hover,a.rg-chip:hover{filter:brightness(1.12)}
 .rig{
   --rig-s0:2px;--rig-s8:64px;--rig-gutter:var(--rig-s5);--rig-measure:68ch;
   --rig-r-xs:4px;--rig-r-sm:7px;--rig-r-md:9px;--rig-r-lg:12px;--rig-r-full:999px;--rig-r-panel:12px;
-  --rig-fs-2xs:12px;--rig-fs-xs:13px;--rig-fs-sm:14px;--rig-fs-md:15px;--rig-fs-lg:17px;--rig-fs-xl:24px;--rig-fs-2xl:28px;
+  --rig-fs-2xs:13px;--rig-fs-xs:13px;--rig-fs-sm:15px;--rig-fs-md:15px;--rig-fs-lg:18px;--rig-fs-xl:24px;--rig-fs-2xl:28px;
   --rig-fs-fig-sm:17px;--rig-fs-fig-md:22px;--rig-fs-fig-narrow:24px;--rig-fs-fig:28px;--rig-fs-logo:20px;
   /* leading: five whole-pixel steps; a rule picks the one for its type size, never a ratio
      (a ratio of 13 or 14 px drew 17.55, 18.9, 20.02, 21.56 px lines). The lh names are the old ratios' slots. */
@@ -795,6 +795,9 @@ button.rg-chip:hover,a.rg-chip:hover{filter:brightness(1.12)}
   --rig-wait:150ms;--rig-press:.72;
 }
 @media (max-width:767px){.rig{--rig-gutter:var(--rig-s4)}}
+/* in a workspace the section tabs and the dataset line already say where a page is: the pane's head row stays only
+   for what it alone carries (page actions, open documents, a question's trail), as on a phone */
+.rig:has([data-el="workspace-sections"]) .rg-panehead:not(:has(.acts:not(:empty),.rg-docs,.rg-paneswap,[data-el="evidence-chain"])){display:none}
 @media (max-width:767px),(pointer:coarse){.rig{--rig-h-ctl:var(--rig-h-lg);--rig-hit:var(--rig-h-lg);--rig-h-row:44px}}
 
 /* ---------------------------------------------------------------- shared controls read the tokens
@@ -1209,7 +1212,7 @@ body.rg-resizing{cursor:col-resize;user-select:none}
 
 /* ---------------------------------------------------------------- wide ≥1920: one re-point of the type and the chrome */
 @media (min-width:1920px){
-  .rig{--rig-fs-sm:15px;--rig-fs-md:16px;--rig-fs-lg:18px;--rig-fs-xl:25px;--rig-fs-2xl:30px;--rig-gutter:var(--rig-s6);--rig-rail-w:84px;--rig-side-w:248px;--rig-cmd-w:360px}
+  .rig{--rig-fs-2xs:14px;--rig-fs-xs:14px;--rig-fs-sm:16px;--rig-fs-md:16px;--rig-fs-lg:19px;--rig-fs-xl:25px;--rig-fs-2xl:30px;--rig-gutter:var(--rig-s6);--rig-rail-w:84px;--rig-side-w:248px;--rig-cmd-w:360px}
 }
 
 /* ---------------------------------------------------------------- coarse pointers: the chrome's small controls */

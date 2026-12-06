@@ -5,7 +5,8 @@
 .rg-new-head h3{font-size:var(--rig-fs-lg);line-height:var(--rig-lead-lg);font-weight:var(--rig-fw-bold)}
 
 .rig .rg-dpad.rg-new{row-gap:var(--rig-s4)}
-.rg-new-board{display:flex;flex-direction:column;gap:var(--rig-s5);padding:var(--rig-s5);border-radius:var(--rig-r-panel);background-color:var(--rig-board);background-image:radial-gradient(circle at 1px 1px,var(--rig-board-dot) 1px,transparent 1.6px);background-size:22px 22px;min-width:0}
+/* the steps, the doors and the open door sit on the page itself: no second dotted board inside it */
+.rg-new-board{display:flex;flex-direction:column;gap:var(--rig-s5);min-width:0}
 .rig[data-rig-theme^="contrast"] .rg-new-board{background-image:none}
 
 /* progress bar */
@@ -30,7 +31,10 @@
 .rg-new-door strong{font-size:var(--rig-fs-lg);line-height:var(--rig-lead-md);font-weight:var(--rig-fw-bold)}
 .rg-new-lead{color:var(--rig-dim);font-size:var(--rig-fs-sm);line-height:var(--rig-lead-sm)}
 .rg-new-door small{color:var(--rig-mute);font-size:var(--rig-fs-xs);line-height:var(--rig-lead-sm);overflow-wrap:anywhere}
-.rg-new-badge{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2);margin-top:var(--rig-s1)}
+.rg-new-badge{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s2);margin-top:var(--rig-s1)}
+/* on a door the kind is said in words with its icon; the inked badge itself marks a dataset, not a choice */
+.rg-new-badge .rg-dsb.solo{border:0;border-radius:0;overflow:visible}
+.rg-new-badge .rg-dsb.solo .rg-dsb-how{padding:0;background:none;color:var(--rig-text)}
 
 /* the open door's panel */
 .rg-new-panel{position:relative;background:var(--rig-panel);border:1px solid var(--rig-line);border-radius:var(--rig-r-lg);box-shadow:var(--rig-card-shadow);padding:var(--rig-s5);min-width:0;display:flex;flex-direction:column;gap:var(--rig-s4)}
@@ -87,8 +91,13 @@
 /* datasets already here: the Hugging Face door before a pick, and beside the import form */
 .rg-new-herel{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:var(--rig-s3)}
 .rg-new-here{display:flex;flex-direction:column;gap:var(--rig-s6);min-width:0}
-/* wide enough for one row of cards: it stays in view while the Hub's long list beside it scrolls */
-@container rgnew (min-width:1350px){.rg-new-here{position:sticky;top:var(--rig-s4)}}
+/* side by side, the Hub's long list scrolls inside its own column: `contain: size` keeps it from setting the row's
+   height, so the row is as tall as the right side (or the minimum below) and no white hole opens beside the list */
+@container rgnew (min-width:1101px){
+  .rg-new-import:not(.rg-new-import-ro){grid-template-rows:minmax(min(640px,calc(100dvh - 240px)),auto) auto}
+  .rg-new-import:not(.rg-new-import-ro)>.rg-new-side{contain:size;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  .rg-new-here .rg-new-herel{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 .rg-new-here h4,.rg-new-imported h4{font-size:var(--rig-fs-md);line-height:var(--rig-lead-md);font-weight:var(--rig-fw-bold)}
 .rg-new-here p,.rg-new-imported p{margin:0}
 .rg-new-how{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:var(--rig-s3) var(--rig-s5)}

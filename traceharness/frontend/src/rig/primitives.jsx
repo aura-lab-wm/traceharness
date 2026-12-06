@@ -76,11 +76,10 @@ export function PageHeader({ eyebrow, title, subtitle, context, meta, lede, prim
         {eyebrow && <div className="rg-eyebrow">{eyebrow}</div>}
         <H className="rg-ph-title">{title}</H>
         {subtitle && <p className="rg-ph-sub">{subtitle}</p>}
-        {level !== 2 && also && also.length > 0 && <p className="rg-ph-also" data-el="also-called">Also called {also.join(' · ')} in the handout and guides</p>}
         {context && <div className="rg-ph-ctx">{context}</div>}
         {meta && <div className="rg-ph-meta">{meta}</div>}
         {lede && <p className="rg-ph-lede">{lede}</p>}
-        {level !== 2 && <PageHelp />}
+        {level !== 2 && <PageHelp also={also} />}
         {children}
       </div>
       {acts && (
@@ -98,14 +97,16 @@ export function PageHeader({ eyebrow, title, subtitle, context, meta, lede, prim
  *  page (learn/page-links.js; an article not written yet is left out). The page's tour is the Tour button at the top
  *  right of the top bar (TourButton.jsx), on every page. A level-1 PageHeader draws it; a page with a header of its
  *  own (the run page, a question) draws it there. Nothing outside a pane, or where there is no article. */
-export function PageHelp() {
+export function PageHelp({ also = [] }) {
   const { spec } = usePane()
   const { datasets, lab, openTab } = useRig()
   if (!spec) return null
   const originOf = (dir) => ((datasets || []).find((r) => r.name === dir) || {}).origin || null
   const runDir = (id) => (findRunCached(id) || {}).ds || null
   const links = canSee('articles', lab) ? pageArticles(spec, { originOf, runDir }) : []
-  if (!links.length) return null
+  // the page's 0.6.0 name rides on the same line as its articles: one line under the title, not two
+  const alsoLine = also.length > 0 && <span className="rg-ph-also" data-el="also-called">Also called {also.join(' · ')} in the handout and guides</span>
+  if (!links.length) return alsoLine ? <div className="rg-ph-help" data-el="page-help"><p className="rg-ph-learn">{alsoLine}</p></div> : null
   return (
     <div className="rg-ph-help" data-el="page-help">
       {links.length > 0 && (
@@ -115,7 +116,7 @@ export function PageHelp() {
             // a plain click opens the article as a tab, ⌘/Ctrl-click beside; a middle or shift click is the browser's
             const open = (e) => { if (e.button !== 0 || e.shiftKey || e.altKey) return; e.preventDefault(); openTab(to, { side: e.metaKey || e.ctrlKey }) }
             return <span key={a.id}>{i ? ' · ' : ''}<a href={`#/rig/${to}`} className="rg-tlink" data-spec={to} onClick={open}>{a.title}</a></span>
-          })}</p>
+          })}{alsoLine && <> · {alsoLine}</>}</p>
       )}
     </div>
   )

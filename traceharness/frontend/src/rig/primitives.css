@@ -236,11 +236,14 @@
 /* ---------------------------------------------------------------- number chips
    A page's key counts under its title: the number in bold ink, its word in the dim ink, on a quiet pill. A chip that
    opens a page is underlined like every link; the line wraps, never scrolls. Tokens only. */
-.rig .rg-nums{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s2);margin:var(--rig-s2) 0 0;font-size:var(--rig-fs-sm);line-height:var(--rig-lead-md);color:var(--rig-dim)}
-.rig .rg-num-chip{display:inline-flex;align-items:baseline;gap:0;min-height:26px;padding:2px 9px;border:1px solid var(--rig-line);border-radius:var(--rig-r-sm);background:var(--rig-panel);color:var(--rig-dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rig .rg-nums{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--rig-s1) var(--rig-s2);margin:var(--rig-s1) 0 0;font-size:var(--rig-fs-sm);line-height:var(--rig-lead-md);color:var(--rig-dim)}
+/* the counts read as one line of figures, not a row of boxes: bold number, word, a dot between */
+.rig .rg-num-chip{display:inline-flex;align-items:baseline;gap:0;white-space:nowrap;color:var(--rig-dim);font-variant-numeric:tabular-nums}
+.rig .rg-num-chip+.rg-num-chip::before{content:"·";margin-right:var(--rig-s2);color:var(--rig-mute);font-weight:var(--rig-fw-regular)}
 .rig .rg-num-chip>b{margin-right:.28em;color:var(--rig-text);font-weight:var(--rig-fw-bold)}
 .rig a.rg-num-chip{text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:color-mix(in srgb,var(--rig-text) 35%,transparent);text-underline-offset:3px;transition:background-color var(--rig-dur-1) var(--rig-ease),text-decoration-color var(--rig-dur-1) var(--rig-ease)}
-.rig a.rg-num-chip:hover{border-color:var(--rig-line3);text-decoration-color:currentColor}
+.rig a.rg-num-chip:hover{text-decoration-color:currentColor}
 .rig a.rg-num-chip:focus-visible{outline:var(--rig-focus-ring);outline-offset:2px}
 .rig .rg-nums-t{color:var(--rig-mute)}
+.rig .rg-num-chip+.rg-nums-t::before{content:"·";margin-right:var(--rig-s2)}
 .rig .rg-nums-in{display:contents}

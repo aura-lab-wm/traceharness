@@ -389,9 +389,9 @@ describe('type floor (all stylesheets)', () => {
   })
   it('the rule reads relative sizes against the floor, so half an em of anything is caught', () => {
     expect(px('.5em')).toBeLessThan(FLOOR)
-    expect(px('max(var(--rig-fs-2xs),.5em)')).toBe(12)   // --rig-fs-2xs, the Rig's floor
+    expect(px('max(var(--rig-fs-2xs),.5em)')).toBe(13)   // --rig-fs-2xs, the Rig's floor
     expect(px('80%')).toBeLessThan(FLOOR)
-    expect(px('var(--rig-fs-sm)')).toBe(14)
+    expect(px('var(--rig-fs-sm)')).toBe(15)
     expect(shorthandSize('var(--rig-fw-medium) var(--rig-fs-xs)/1 var(--rig-mono)')).toBe('var(--rig-fs-xs)')
     expect(shorthandSize("500 9.5px/1 'X'")).toBe('9.5px')
   })
