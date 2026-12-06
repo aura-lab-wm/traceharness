@@ -67,6 +67,16 @@ function NameEditor({ w, onDone }) {
   )
 }
 
+/** A click on a card or row opens it, unless it landed on a control inside (a button, the rename box, a menu) or
+ *  ends a text selection. The Open button stays as the keyboard's way in. */
+const CONTROL = 'button,a,input,select,textarea,label,[role="menu"],[role="menuitem"],[role="dialog"]'
+const opensOnClick = (open) => (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.target.closest(CONTROL)) return
+  const sel = typeof window !== 'undefined' && window.getSelection ? String(window.getSelection()) : ''
+  if (sel) return
+  open()
+}
+
 function useActions(w) {
   const { toast } = useRig()
   const open = () => openWorkspace(w.id).then((doc) => { if (!doc) toast(`Could not open ${w.name}`) })
@@ -108,7 +118,7 @@ function WorkspaceCard({ w, row, isOpen }) {
   const { open, remove } = useActions(w)
   const links = (w.map && w.map.links) || []
   return (
-    <li className="rg-wsl-card" data-el="workspace-card" data-id={w.id}>
+    <li className="rg-wsl-card rg-wsl-click" data-el="workspace-card" data-id={w.id} onClick={renaming ? undefined : opensOnClick(open)}>
       <div className="rg-wsl-map rg-board-dots" aria-hidden="true"><BoardMap rows={mapRows(w)} links={links} el="workspace-map" box={{ w: 260, h: 170 }} tight /></div>
       <div className="rg-wsl-body">
         <div className="rg-wsl-top">
@@ -139,7 +149,7 @@ function WorkspaceRow({ w, row, isOpen }) {
   const d = w.dataset
   const pass = passOf(row)
   return (
-    <tr data-el="workspace-row" data-id={w.id}>
+    <tr className="rg-wsl-click" data-el="workspace-row" data-id={w.id} onClick={renaming ? undefined : opensOnClick(open)}>
       <th scope="row">{renaming ? <NameEditor w={w} onDone={() => setRenaming(false)} /> : <span className="rg-wsl-rname">{w.name}</span>}
         {isOpen && <span className="rg-wsl-tag" data-el="workspace-open-tag">Open in a tab</span>}</th>
       <td><DatasetBadge dir={w.dir} kind={sourceKind(w.source)} /></td>

@@ -102,6 +102,30 @@ describe('My Workspaces', () => {
     await waitFor(() => expect(getOpen().map((x) => x.id)).toEqual([a.id]))
   })
 
+  it('a click anywhere on a card opens it; its own buttons keep their own jobs', async () => {
+    const server = workspaceServer(FACTS)
+    const a = server.add(MINI, 'Study A')
+    await show(server)
+    const card = await waitFor(() => { const c = cardOf(a.id); expect(c).toBeTruthy(); return c })
+    fireEvent.click(within(card).getByRole('button', { name: 'Rename' }))
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
+    expect(parseHash(location.hash).w).not.toBe(a.id)
+    fireEvent.keyDown(within(card).getByRole('textbox', { name: 'New name for Study A' }), { key: 'Escape' })
+    fireEvent.click(card.querySelector('[data-el="workspace-facts"]'))
+    await waitFor(() => expect(parseHash(location.hash).w).toBe(a.id))
+  })
+
+  it('a click on a list row opens that workspace', async () => {
+    const server = workspaceServer(FACTS)
+    const a = server.add(MINI, 'Study A')
+    await show(server)
+    await waitFor(() => expect(cards().length).toBe(1))
+    fireEvent.click(within(document.querySelector('[data-el="workspaces-view"]')).getByRole('button', { name: 'List' }))
+    const row = await waitFor(() => { const r = document.querySelector(`[data-el="workspace-row"][data-id="${a.id}"]`); expect(r).toBeTruthy(); return r })
+    fireEvent.click(row.querySelector('td.num'))
+    await waitFor(() => expect(parseHash(location.hash).w).toBe(a.id))
+  })
+
   it('Rename changes the name in the store; Escape leaves it as it was', async () => {
     const server = workspaceServer(FACTS)
     const a = server.add(MINI, 'Study A')
