@@ -219,3 +219,10 @@
 .rig .rg-wsc-stack .rg-wsc-card{position:relative;width:auto;cursor:auto}
 .rig .rg-wsc-stack .rg-wsc-extra{position:static}
 .rig .rg-wsc-stack .rg-wsc-extra.k-form{padding:var(--rig-s4)}
+/* a card or list row opens on a click anywhere outside its own controls */
+.rig .rg-wsl-click{cursor:pointer}
+.rig .rg-wsl-click :is(button,input,a){cursor:auto}
+.rig .rg-wsl-click :is(button,a){cursor:pointer}
+.rig li.rg-wsl-click{transition:border-color var(--rig-dur-1) var(--rig-ease),box-shadow var(--rig-dur-1) var(--rig-ease)}
+.rig li.rg-wsl-click:hover{border-color:var(--rig-line3)}
+.rig tr.rg-wsl-click:hover>*{background:var(--rig-row-hover)}
