@@ -1,12 +1,20 @@
 """A model served on another machine (docs/REMOTE.md): jobs that name `<machine>/<model>` run against it at $0, with no
 key, and record the full name."""
+import json
 import os
+import shlex
+import socket
+import subprocess
 import sys
+import tempfile
+import time
 import unittest
+import urllib.request
 from unittest import mock
 
 LAB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, LAB)
+FAKE_OLLAMA = os.path.join(LAB, "tests_agentlab", "fixtures", "fake_ollama.py")
 
 from fastapi.testclient import TestClient                  # noqa: E402
 
@@ -87,6 +95,183 @@ class JobsTest(unittest.TestCase):
         self.assertIn("gpu13/qwen2.5-coder:7b", ids)
         self.assertTrue(ids["gpu13/qwen2.5-coder:7b"]["available"])
         self.assertEqual((ids["gpu13/qwen2.5-coder:7b"]["price_in"], ids["gpu13/qwen2.5-coder:7b"]["price_out"]), (0.0, 0.0))
+
+
+def _bin(folder: str, name: str, body: str) -> None:
+    path = os.path.join(folder, name)
+    with open(path, "w") as f:
+        f.write("#!/bin/sh\n" + body + "\n")
+    os.chmod(path, 0o700)
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _reply(smi, ollama="/usr/bin/ollama", models_dir="/scratch/you/traceharness-models", port=41234) -> str:
+    return "Welcome to the machine\n" + json.dumps({"smi": smi, "ollama": ollama, "models_dir": models_dir, "port": port})
+
+
+class ParseProbeTest(unittest.TestCase):
+    def test_two_gpus_are_read_with_their_free_memory(self):
+        p = models.parse_probe(_reply("0, NVIDIA A100 80GB PCIe, 81920, 0, 0\n1, NVIDIA A100-PCIE-40GB, 40960, 1200, 7\n"))
+        self.assertEqual(p["gpus"], [
+            {"index": 0, "name": "NVIDIA A100 80GB PCIe", "total_mib": 81920, "used_mib": 0, "free_mib": 81920, "util": 0},
+            {"index": 1, "name": "NVIDIA A100-PCIE-40GB", "total_mib": 40960, "used_mib": 1200, "free_mib": 39760, "util": 7}])
+        self.assertTrue(p["ollama"])
+        self.assertEqual((p["models_dir"], p["port"]), ("/scratch/you/traceharness-models", 41234))
+        self.assertIsNone(p["no_gpu"])
+
+    def test_no_devices_found_means_no_gpu_visible_to_the_login(self):
+        p = models.parse_probe(_reply("No devices were found"))
+        self.assertEqual(p["gpus"], [])
+        self.assertIn("No GPU is visible to your login", p["no_gpu"])
+
+    def test_a_machine_without_nvidia_smi_says_so(self):
+        p = models.parse_probe(_reply(None))
+        self.assertEqual(p["gpus"], [])
+        self.assertIn("no nvidia-smi", p["no_gpu"])
+
+    def test_no_ollama_is_false(self):
+        self.assertFalse(models.parse_probe(_reply("0, NVIDIA A100 80GB PCIe, 81920, 0, 0", ollama=""))["ollama"])
+
+    def test_a_reading_it_cannot_give_is_none(self):
+        g = models.parse_probe(_reply("0, NVIDIA GeForce GTX 1080 Ti, 11264, 0, [N/A]"))["gpus"][0]
+        self.assertEqual((g["total_mib"], g["util"]), (11264, None))
+
+    def test_a_reply_with_no_json_is_an_error(self):
+        with self.assertRaises(ValueError):
+            models.parse_probe("bash: python3: command not found")
+
+
+class ProbeScriptTest(unittest.TestCase):
+    """The probe itself, run here with a stand-in nvidia-smi and ollama on the PATH."""
+
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        self.bin = tempfile.mkdtemp()
+        _bin(self.bin, "nvidia-smi", 'case "$*" in *"--query-gpu=index,name,memory.total,memory.used,utilization.gpu"*'
+             '"--format=csv,noheader,nounits"*) echo "0, NVIDIA A100 80GB PCIe, 81920, 3, 0";; *) echo "bad args: $*"; exit 2;; esac')
+        _bin(self.bin, "ollama", "exit 0")
+
+    def run_probe(self, *argv):
+        env = {**os.environ, "HOME": self.home, "PATH": self.bin + os.pathsep + "/usr/bin:/bin"}
+        out = subprocess.run([sys.executable, "-c", models.GPU_PROBE, *argv], env=env, capture_output=True, text=True,
+                             timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return models.parse_probe(out.stdout)
+
+    def test_it_reads_the_gpus_finds_ollama_and_picks_a_free_port(self):
+        p = self.run_probe("/no/such/scratch")
+        self.assertEqual([g["name"] for g in p["gpus"]], ["NVIDIA A100 80GB PCIe"])
+        self.assertTrue(p["ollama"])
+        self.assertGreater(p["port"], 1024)
+        self.assertEqual(p["models_dir"], os.path.join(os.path.realpath(self.home), ".traceharness-remote", "models"))
+
+    def test_a_scratch_it_can_write_holds_the_models(self):
+        scratch = tempfile.mkdtemp()
+        p = self.run_probe(scratch)
+        self.assertTrue(p["models_dir"].startswith(scratch + os.sep))
+        self.assertTrue(p["models_dir"].endswith(os.sep + "traceharness-models"))
+
+
+class ServeArgsTest(unittest.TestCase):
+    def test_the_folder_stays_one_word_there_and_the_port_is_forwarded_here(self):
+        args = models.serve_args("gpu13", 1, "/scratch/you/my models", 41234, 52000, ssh="ssh")
+        self.assertEqual(args[0], "ssh")
+        self.assertIn("127.0.0.1:52000:127.0.0.1:41234", args)
+        self.assertEqual(args[args.index("127.0.0.1:52000:127.0.0.1:41234") - 1], "-L")
+        self.assertIn("ExitOnForwardFailure=yes", args)
+        self.assertIn("LogLevel=ERROR", args)
+        self.assertEqual(shlex.split(args[-1]), ["python3", "-c", models.WATCH, "1", "41234", "/scratch/you/my models"])
+        self.assertEqual(args[-2], "gpu13")
+
+    def test_values_that_could_break_out_are_refused(self):
+        for bad in [dict(gpu="0;id"), dict(gpu=-1), dict(remote_port=22), dict(local_port=70000),
+                    dict(folder="/scratch/a\nb"), dict(folder="")]:
+            kw = {"host": "gpu13", "gpu": 0, "folder": "/scratch/you/m", "remote_port": 41234, "local_port": 52000, **bad}
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                models.serve_args(**kw)
+
+
+class WatchTest(unittest.TestCase):
+    """WATCH run here as the machine would run it, with the stand-in Ollama as `ollama`."""
+
+    def setUp(self):
+        self.bin = tempfile.mkdtemp()
+        _bin(self.bin, "ollama", f'exec "{sys.executable}" "{FAKE_OLLAMA}" "$@"')
+        self.models = os.path.join(tempfile.mkdtemp(), "my models")
+        self.port = _free_port()
+
+    def start(self, *extra, ollama_bin=None):
+        env = {**os.environ, "PATH": (ollama_bin or self.bin) + os.pathsep + os.environ.get("PATH", "")}
+        self.p = subprocess.Popen([sys.executable, "-c", models.WATCH, "1", str(self.port), self.models, *extra],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, text=True)
+        self.addCleanup(self._kill)
+
+    def _kill(self):
+        if self.p.poll() is None:
+            self.p.kill()
+            self.p.wait()
+        for f in (self.p.stdin, self.p.stdout, self.p.stderr):
+            f.close()
+
+    def started(self) -> dict:
+        with open(os.path.join(self.models, "started.json")) as f:
+            return json.load(f)
+
+    def gone_within(self, pid: int, seconds: float) -> bool:
+        end = time.time() + seconds
+        while time.time() < end:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return True
+            time.sleep(0.1)
+        return False
+
+    def test_it_starts_ollama_on_the_one_gpu_and_says_when_it_answers(self):
+        self.start()
+        self.assertEqual(self.p.stdout.readline().strip(), models.READY_LINE)
+        self.assertEqual(self.started()["CUDA_VISIBLE_DEVICES"], "1")
+        self.assertEqual(self.started()["OLLAMA_HOST"], f"127.0.0.1:{self.port}")
+        self.assertEqual(self.started()["OLLAMA_MODELS"], self.models)
+        self.assertEqual(oct(os.stat(self.models).st_mode & 0o777), "0o700")
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/version", timeout=5) as r:
+            self.assertEqual(r.status, 200)
+
+    def test_closing_its_input_stops_ollama(self):
+        self.start()
+        self.p.stdout.readline()
+        pid = self.started()["pid"]
+        self.p.stdin.close()
+        self.assertEqual(self.p.wait(timeout=20), 0)
+        self.assertTrue(self.gone_within(pid, 10))
+
+    def test_silence_stops_ollama(self):
+        self.start("2")
+        self.p.stdout.readline()
+        pid = self.started()["pid"]
+        self.assertEqual(self.p.wait(timeout=20), 0)
+        self.assertTrue(self.gone_within(pid, 10))
+
+    def test_a_heartbeat_keeps_it_running(self):
+        self.start("2")
+        self.p.stdout.readline()
+        for _ in range(4):
+            self.p.stdin.write("\n")
+            self.p.stdin.flush()
+            time.sleep(1)
+        self.assertIsNone(self.p.poll())
+
+    def test_an_ollama_that_cannot_start_reports_why(self):
+        broken = tempfile.mkdtemp()
+        _bin(broken, "ollama", 'echo "Error: listen tcp 127.0.0.1:1: bind: address already in use" >&2; exit 1')
+        self.start(ollama_bin=broken)
+        self.assertEqual(self.p.wait(timeout=30), 1)
+        self.assertIn("address already in use", self.p.stderr.read())
 
 
 if __name__ == "__main__":
