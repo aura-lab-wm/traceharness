@@ -64,7 +64,7 @@ describe('a page tour ends when the page changes', SLOW, () => {
     next()
     go('#/rig/q:mini')
     expect(layer()).toBeNull()
-    expect(screen.getByRole('heading', { level: 1, name: 'Analysis › Questions' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Overview › Questions' })).toBeTruthy()
   })
   it('a selection inside the same page keeps it', () => {
     renderRig('#/rig/an:mini:outcomes')

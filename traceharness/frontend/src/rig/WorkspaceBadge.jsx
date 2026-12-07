@@ -66,8 +66,9 @@ export function WorkspaceBadge({ numbers } = {}) {
   if (!spec) return null
   const { kind, args } = parseSpec(spec)
   // the canvas draws its own
-  if (kind === 'ws' || !inWorkspace(kind, args)) return null
+  if (kind === 'ws') return null
   const ws = state && state.w && active.id === state.w && active.doc ? active.doc : null
+  // a page that names the data its numbers come from (the Sentinel, a Harnesses page) says so wherever it is opened
   if (numbers) {
     const row = numbers.dir ? (datasets || []).find((r) => r.name === numbers.dir) || null : null
     return (
@@ -79,6 +80,7 @@ export function WorkspaceBadge({ numbers } = {}) {
       </div>
     )
   }
+  if (!inWorkspace(kind, args)) return null
   const dir = paneDir || (ws && ws.dir)
   if (!dir) return null
   const row = (datasets || []).find((r) => r.name === dir) || null

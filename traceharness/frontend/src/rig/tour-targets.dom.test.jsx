@@ -31,7 +31,7 @@ describe('the site tour', () => {
   })
   it('names the places of the top bar and of a workspace', () => {
     const body = TOUR_STEPS.find((s) => s.id === 'sidebar').body()
-    for (const place of ['My Workspaces', 'New workspace', 'Data', 'Overview', 'Tasks', 'Runs', 'Results', 'Model × harness', 'Analysis', 'Harnesses', 'Learn', 'Settings']) expect(body, place).toContain(place)
+    for (const place of ['My Workspaces', 'New workspace', 'Data', 'Overview', 'Tasks', 'Runs', 'Results', 'Model × harness', 'My work', 'Harnesses', 'Learn', 'Settings']) expect(body, place).toContain(place)
     expect(body).not.toMatch(/More holds/)
   })
 })

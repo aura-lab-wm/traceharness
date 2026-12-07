@@ -78,14 +78,18 @@
 .rig .rg-strip-name{flex:none;margin-right:var(--rig-s1);padding:0 var(--rig-s1);color:var(--rig-dim);font:var(--rig-fw-semi) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
 .rig .rg-strip .rg-strip-it.on{color:var(--rig-text);font-weight:var(--rig-fw-semi);box-shadow:inset 0 -3px 0 var(--rig-mark);border-radius:var(--rig-r-sm) var(--rig-r-sm) 0 0}
 /* a workspace's sections: Overview · Data · Results · Analysis as tabs, then, past a rule, the pages of the one in view */
-.rig .rg-strip-t{gap:0;padding:0 var(--rig-s4)}
-.rig .rg-strip-t .rg-strip-tabs{flex:none;gap:2px;border-bottom:0}
+.rig .rg-strip-t{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:0;padding:0 var(--rig-s4)}
+.rig .rg-strip-t .rg-strip-tabs{flex:none;gap:2px;border-bottom:1px solid var(--rig-line-soft)}
 .rig .rg-strip-t .rg-strip-tab{height:44px;margin:0;padding:0 var(--rig-s3);color:var(--rig-dim);font-size:var(--rig-fs-md);font-weight:var(--rig-fw-semi)}
 .rig .rg-strip-t .rg-strip-tab:hover{color:var(--rig-text)}
 .rig .rg-strip-t .rg-strip-tab.on{color:var(--rig-text);box-shadow:inset 0 -3px 0 var(--rig-text);border-radius:var(--rig-r-sm) var(--rig-r-sm) 0 0}
-.rig .rg-strip-t .rg-strip-g{gap:var(--rig-s1);margin-left:var(--rig-s3);padding-left:var(--rig-s4);border-left:1px solid var(--rig-line)}
-.rig .rg-strip-t .rg-strip-it{height:30px;padding:0 var(--rig-s3);border-radius:var(--rig-r-full)}
-.rig .rg-strip-t .rg-strip-it.on{color:var(--rig-text);background:var(--rig-panel2);box-shadow:inset 0 0 0 1px var(--rig-line);border-radius:var(--rig-r-full)}
+/* the pages of the section in view: their own row under the tabs, starting under the section's tab (TopBar.jsx
+   sets --rg-sub-x), on a band joined to the tab row, so they read as that section's pages */
+.rig .rg-strip-t .rg-strip-sub{flex-wrap:nowrap;gap:var(--rig-s1);margin:0 calc(-1 * var(--rig-s4));padding:var(--rig-s1) var(--rig-s4) var(--rig-s1) calc(var(--rig-s4) + var(--rg-sub-x, 0px));background:var(--rig-panel2);overflow-x:auto;scrollbar-width:none}
+.rig .rg-strip-t .rg-strip-sub::-webkit-scrollbar{display:none}
+.rig .rg-strip-t .rg-strip-it{height:32px;padding:0 var(--rig-s3);border-radius:var(--rig-r-sm);font-size:var(--rig-fs-sm)}
+.rig .rg-strip-t .rg-strip-it:hover{background:var(--rig-panel)}
+.rig .rg-strip-t .rg-strip-it.on{color:var(--rig-text);background:var(--rig-panel);box-shadow:inset 0 0 0 1px var(--rig-line);border-radius:var(--rig-r-sm)}
 /* phone: the groups are tabs; the pages of one sit under them */
 .rig .rg-strip-m{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0 var(--rig-s2)}
 .rig .rg-strip-tabs{display:flex;min-width:0;border-bottom:1px solid var(--rig-line-soft)}

@@ -41,7 +41,7 @@ const GO_DETAIL = {
   'My Workspaces': ['every saved workspace: its dataset and what you did with it', 'home start workspaces saved open'],
   'New workspace': ['load data on this computer, import a dataset or record a session', 'add data import load trajectories sources capture record hugging face results on disk benchmark'],
   'Model × harness': ['Results · every model under every harness, each against the baseline, and the two-factor fit', 'family matrix comparison experiment delta fit grid'],
-  Canvas: ['Analysis · this workspace’s pinned answers, figures and notes', 'workspace board pins notes'],
+  'My work': ['this workspace’s canvas: pinned answers, figures and notes', 'canvas workspace board pins notes analysis'],
   'Runner jobs': ['Harnesses · the jobs this computer’s runner was given', 'jobs runner recent runs'],
   Learn: ['the articles, the glossary and the guides', 'help docs articles glossary reading'],
   Datasets: ['every dataset on this computer', 'library home all datasets'],
@@ -49,9 +49,8 @@ const GO_DETAIL = {
   Overview: ['Data · where the runs came from, and their counts', 'dataset summary provenance source'],
   Tasks: ['every task and the outcome of its runs', 'trajectory explorer trajectories'],
   Runs: ['every run, with filters', 'trajectories run list field every run span'],
-  Analysis: ['one page per question about this dataset', 'questions analysis steps'],
-  Questions: ['Analysis · plain questions, each with its answer', 'ask why how'],
-  Sentinel: ['Analysis · early warning on a partial run', 'risk detectors'],
+  Questions: ['Overview · the nine questions its findings answer, each in full', 'ask why how analysis findings'],
+  Sentinel: ['Harnesses · early warning on a partial run', 'risk detectors analysis'],
   Harnesses: ['One run: design a harness and run it', 'harness workspace'],
   'One run': ['Harnesses · choose a harness, model and task, then run', 'set up a run composer guide me advanced settings customize'],
   Experiments: ['Harnesses · frozen matrix and paired-arm plans', 'matrix paired arms prompt variants'],
@@ -90,7 +89,7 @@ function usePaletteItems(datasets, condition, { onKeys, onTour, onVoice, env, ra
     for (const r of [...rail.items.filter((x) => !x.parent && !kidSpecs.has(x.spec)), ...rail.bottom, ...rail.items.filter((x) => x.parent)]) {
       const [d, kw] = GO_DETAIL[r.label] || [r.parent ? r.parent : '', '']
       const olds = aliases.filter((a) => a.to === r.spec).map((a) => a.old.toLowerCase())
-      add('go', r.label, ['Overview', 'Tasks', 'Runs', 'Analysis'].includes(r.label) && dir ? `${dir} · ${d}` : d, open(r.spec), `${kw} ${olds.join(' ')}`, { pick: !r.parent, spec: r.spec, aliases: olds })
+      add('go', r.label, ['Overview', 'Tasks', 'Runs', 'My work'].includes(r.label) && dir ? `${dir} · ${d}` : d, open(r.spec), `${kw} ${olds.join(' ')}`, { pick: !r.parent, spec: r.spec, aliases: olds })
     }
     const rowSpecs = new Set(rail.items.map((r) => r.spec))
     for (const a of aliases) if (!rowSpecs.has(a.to)) add('go', a.now, `was “${a.old}” · ${a.why}`, open(a.to), a.old.toLowerCase(), { spec: a.to, aliases: [a.old.toLowerCase()] })

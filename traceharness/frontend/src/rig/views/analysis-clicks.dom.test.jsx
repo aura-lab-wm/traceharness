@@ -139,16 +139,16 @@ describe('Run setup task sets', () => {
 
 describe('the page title names the row that opened it', () => {
   it('names a page by its section and its row where both rows open it', () => {
-    expect(pagePath('q', [MINI])).toEqual(['Analysis', 'Questions'])
+    expect(pagePath('q', [MINI])).toEqual(['Overview', 'Questions'])
     expect(pagePath('harnesses', ['view', 'experiments'])).toEqual(['Harnesses', 'Experiments'])
     expect(pagePath('harnesses', [])).toEqual(['Harnesses', 'One run'])
     expect(pagePath('sources', ['disk'])).toEqual(['Add data', 'Results on disk'])
     expect(pagePath('capture', [])).toEqual(['Add data', 'Session capture'])
     expect(pagePath('tasks', [MINI])).toBeNull()
   })
-  it('the questions page says its place in its title: "Analysis › Questions"', () => {
+  it('the questions page says its place in its title: "Overview › Questions"', () => {
     renderRig('#/rig/q:mini')
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Analysis › Questions')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Overview › Questions')
   })
   it('each Harnesses view names itself under Harnesses', () => {
     renderRig('#/rig/harnesses:view:experiments')

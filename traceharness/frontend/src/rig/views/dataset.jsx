@@ -102,7 +102,7 @@ function Findings({ dir, c, children }) {
         <h2 className="rg-ds-h">Findings <InfoTip label="How the findings are ranked">
           <p>The nine questions are answered from the runs; nothing is typed in. Problems come first: where runs fail, whether the oracles agree, whether runs of one task agree, what moves success, leaks and early warning. A finding whose number reads zero goes after the rest. Each row opens the runs behind its answer.</p>
         </InfoTip></h2>
-        <Go spec={makeSpec('q', dir)} className="rg-tlink rg-ds-cardgo" el="all-questions-line">All nine in Analysis › Questions →</Go>
+        <Go spec={makeSpec('q', dir)} className="rg-tlink rg-ds-cardgo" el="all-questions-line">All nine questions →</Go>
       </div>
       <ol className={landed ? 'rg-ds-finds rg-landed' : 'rg-ds-finds'} data-el="question-stack">
         {top.map((r, i) => <FindingRow key={r.q.id} dir={dir} r={r} i={i} />)}

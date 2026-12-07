@@ -95,9 +95,9 @@ describe('questions', () => {
     const { container } = renderRig('#/rig/q:mini:nope')
     expect(container.querySelector('[data-el="not-found"]')).toBeTruthy()
   })
-  it('the question list has H1 Analysis › Questions and keeps all nine questions', () => {
+  it('the question list has H1 Overview › Questions and keeps all nine questions', () => {
     const { container } = renderRig('#/rig/q:mini')
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Analysis › Questions')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Overview › Questions')
     expect(container.querySelector('[data-el="questions-head"]').textContent).toContain('What do you want to know about mini?')
     expect(container.querySelectorAll('[data-el="question-stack"] > li')).toHaveLength(9)
   })

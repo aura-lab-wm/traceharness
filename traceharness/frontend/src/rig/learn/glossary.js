@@ -37,8 +37,8 @@ export const APP_TERMS = [
   // the words of the harness pages and the narrated tour (tutorial/lessons.json), and the contract's name for capture
   { term: 'stand-in', meaning: 'TraceHarness\'s own copy of how a known app drives its model (its prompt and tools), run by TraceHarness\'s engine instead of the app; listed, for example, as Claude Code (TraceHarness copy) under Fixed harnesses, and you can change one field and run again' },
   { term: 'native agent', meaning: 'the installed app itself (Claude Code, Codex and so on), run or recorded by TraceHarness; it shows what the real product did, but its insides cannot be changed; One run lists it under Native agents' },
-  { term: 'grader', meaning: 'what decides whether a run passes: an oracle (a test suite: visible, hidden or strengthened) or an LLM judge checked against the suites; Analysis › Judge & integrity compares them' },
-  { term: 'family', meaning: 'the model × harness cells of one dataset taken together; Analysis › Family matrix shows every cell\'s pass@1 side by side' },
+  { term: 'grader', meaning: 'what decides whether a run passes: an oracle (a test suite: visible, hidden or strengthened) or an LLM judge checked against the suites; Results › Judge & integrity compares them' },
+  { term: 'family', meaning: 'the model × harness cells of one dataset taken together; Results › Model × harness shows every cell\'s pass@1 side by side' },
   { term: 'Session capture', meaning: 'recording your own coding-agent sessions (Claude Code, Codex, Cursor and others) on this computer and reading them back as runs; private and never exported; find it at New workspace › Record a new session' },
 ]
 

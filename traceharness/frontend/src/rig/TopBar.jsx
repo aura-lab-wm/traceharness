@@ -6,7 +6,7 @@
        group with its pages; under 768 px the groups are tabs over the pages of one;
      * a page of a workspace opened without one says so in one quiet line, with Save as a workspace.
    A place that would open the page in view is inert and says "you are here". */
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useRig } from './context'
 import './topbar.css'
 import { Icon, Kbd, MOD, Menu } from './ui'
@@ -93,7 +93,7 @@ export function SearchButton() {
   )
 }
 
-/** A row of grouped pages. Each group is a section with a page of its own (Overview, Data, Results, Analysis: it has an
+/** A row of grouped pages. Each group is a section with a page of its own (Overview, Data, Results, My work: it has an
  *  `el`) or a name (Run, Make a harness). With `tabs`, and on a phone, the groups are tabs and only the pages of one
  *  are drawn. */
 function Strip({ groups, label, el, onGo, tabs = false }) {
@@ -115,18 +115,7 @@ function Strip({ groups, label, el, onGo, tabs = false }) {
       </nav>
     )
   }
-  if (tabs) {
-    return (
-      <nav className="rg-strip rg-strip-t" aria-label={label} data-el={el}>
-        <div className="rg-strip-tabs" role="group" aria-label={`${label}: sections`}>
-          {groups.map((g) => <Place key={g.id} s={g} onGo={onGo} head className="rg-strip-tab" />)}
-        </div>
-        {cur.children.length > 0 && <div className="rg-strip-g" role="group" aria-label={cur.label} data-section={cur.id} data-kids={cur.id}>
-          {cur.children.map((c) => <Place key={c.id} s={c} onGo={onGo} className="rg-strip-it" />)}
-        </div>}
-      </nav>
-    )
-  }
+  if (tabs) return <SectionTabs groups={groups} cur={cur} label={label} el={el} onGo={onGo} />
   return (
     <nav className="rg-strip" aria-label={label} data-el={el}>
       {groups.map((g) => (
@@ -139,7 +128,42 @@ function Strip({ groups, label, el, onGo, tabs = false }) {
   )
 }
 
-/** Overview, Data, Results and Analysis of the workspace in focus. */
+/** The sections as tabs, and under them a second row with the pages of the section in view, starting under its tab,
+ *  so Tasks and Runs read as Data's own. The row moves left only as far as it must to fit. */
+function SectionTabs({ groups, cur, label, el, onGo }) {
+  const nav = useRef(null)
+  const [x, setX] = useState(0)
+  useLayoutEffect(() => {
+    const place = () => {
+      const box = nav.current
+      const tab = box && box.querySelector('.rg-strip-tab.on')
+      const kids = box && box.querySelector('.rg-strip-sub')
+      if (!tab || !kids) { setX(0); return }
+      const pad = parseFloat(getComputedStyle(box).paddingLeft) || 0
+      const at = tab.getBoundingClientRect().left - box.getBoundingClientRect().left - pad
+      // the row's own width without the shift: its items, not the band it fills
+      const gap = parseFloat(getComputedStyle(kids).columnGap) || 0
+      const items = [...kids.children].reduce((w, k) => w + k.getBoundingClientRect().width, 0) + (kids.children.length - 1) * gap
+      setX(Math.round(Math.max(0, Math.min(at, box.clientWidth - pad * 2 - items))))
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [cur.id, cur.children.length])
+  return (
+    <nav className="rg-strip rg-strip-t" aria-label={label} data-el={el} ref={nav}>
+      <div className="rg-strip-tabs" role="group" aria-label={`${label}: sections`}>
+        {groups.map((g) => <Place key={g.id} s={g} onGo={onGo} head className="rg-strip-tab" />)}
+      </div>
+      {cur.children.length > 0 && <div className="rg-strip-g rg-strip-sub" role="group" aria-label={`${cur.label} pages`} data-section={cur.id} data-kids={cur.id}
+        style={{ '--rg-sub-x': `${x}px` }}>
+        {cur.children.map((c) => <Place key={c.id} s={c} onGo={onGo} className="rg-strip-it" />)}
+      </div>}
+    </nav>
+  )
+}
+
+/** Overview, Data, Results and My work of the workspace in focus. */
 export function SectionBar({ sections, onGo }) {
   if (!sections.length) return null
   return <Strip groups={sections} label="Workspace sections" el="workspace-sections" onGo={onGo} tabs />

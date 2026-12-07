@@ -167,7 +167,7 @@
  },
  "try_it": {
   "clicks": [
-   "Click Analysis › Sentinel under the workspace's tab.",
+   "Click Harnesses, then Sentinel.",
    "Scroll to Detectors and find the rule from the worked example."
   ],
   "links": [

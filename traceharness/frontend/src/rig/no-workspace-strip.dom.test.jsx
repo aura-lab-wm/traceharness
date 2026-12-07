@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /* A dataset page opened with no workspace (the load door's dataset link, ⌘K, About, the Map, a Learn link, an old
-   bookmark) still has the Overview · Data · Results · Analysis strip, for the dataset in focus, beside the quiet "Not
+   bookmark) still has the Overview · Data · Results strip (My work is a saved workspace's own), for the dataset in focus, beside the quiet "Not
    in a workspace · Save as a workspace" line; so every page of the dataset is at most two clicks away. The first-visit tour lights
    that strip, never the quiet line, with and without a workspace. */
 import { afterEach, describe, expect, it } from 'vitest'
@@ -18,22 +18,24 @@ const groups = () => [...strip().querySelectorAll('[data-section]')].map((g) => 
 const tabs = () => [...strip().querySelectorAll('.rg-strip-tab')].map((b) => b.getAttribute('aria-label'))
 
 describe('no workspace open: the strip of the dataset in focus', () => {
-  it('an old address of a dataset page draws the four sections, the pages of the one in view, and keeps Save as a workspace', () => {
+  it('an old address of a dataset page draws the three sections, the pages of the one in view, and keeps Save as a workspace', () => {
     renderRig(`#/rig/ds:${MINI}`)
     expect(strip()).toBeTruthy()
-    expect(tabs()).toEqual(['Overview', 'Data', 'Results', 'Analysis'])
+    expect(tabs()).toEqual(['Overview', 'Data', 'Results'])
     expect(groups()).toEqual([])
     expect(strip().querySelector('[data-el~="outline-overview"]').getAttribute('aria-current')).toBe('page')
     resetRig()
     renderRig(`#/rig/q:${MINI}`)
-    expect(groups()).toEqual([['analysis', ['Questions', 'Trajectory features', 'Sentinel', 'Report']]])
+    // the questions are the Overview's findings in full: Overview holds the page
+    expect(groups()).toEqual([])
+    expect(strip().querySelector('[data-el~="outline-overview"]').getAttribute('aria-current')).toBe('location')
     const line = document.querySelector('[data-el="not-in-workspace"]')
     expect(line.textContent).toMatch(/^Not in a workspace/)
     expect(line.querySelector('[data-el="nav-save-workspace"]').textContent).toBe('Save as a workspace')
   })
   it('each page of the strip opens from its section, for the same dataset, still with no workspace', () => {
     renderRig(`#/rig/tasks:${MINI}`)
-    for (const [el, want] of [['nav-analysis', `q:${MINI}`], ['outline-features', `an:${MINI}:features`], ['nav-sentinel', 'sentinel'], ['outline-report', `an:${MINI}:report`],
+    for (const [el, want] of [['nav-results', `an:${MINI}:family`], ['outline-features', `an:${MINI}:features`], ['outline-report', `an:${MINI}:report`],
       ['nav-data', `tasks:${MINI}`], ['nav-runs', `field:${MINI}`], ['nav-overview', `ds:${MINI}`]]) {
       act(() => { fireEvent.click(strip().querySelector(`[data-el~="${el}"]`)) })
       expect(shown().startsWith(want), `${el}: ${shown()}`).toBe(true)
