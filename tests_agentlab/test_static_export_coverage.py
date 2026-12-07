@@ -24,6 +24,10 @@ from test_no_dead_surface import registered_routes           # noqa: E402
 #: dropped from here is a route _urls() must cover instead -- this file's own test below fails
 #: loudly the moment that stops being true, in either direction.
 EXCLUDED_FROM_EXPORT = {
+    "/api/remote/hosts":
+        "the machines in this computer's ~/.ssh/config: an exported file connects nowhere",
+    "/api/remote/status":
+        "a live SSH connection's steps: an exported file has none",
     "/api/remote/here":
         "which machine a running console is on (docs/REMOTE.md): an exported file runs on none, and the page reads "
         "no answer as this computer",

@@ -95,11 +95,12 @@ def install_args(host: str, folder: str, tag: str, wheel_name: str, ssh: str = "
     return [*ssh_args(host, ssh), cmd]
 
 
-def start_args(host: str, folder: str, tag: str, local_port: int, back: str, ssh: str = "ssh",
+def start_args(host: str, folder: str, tag: str, local_port: int, back: str | None, ssh: str = "ssh",
                home: str | None = None) -> list[str]:
     """One ssh process: runs the helper on the machine and forwards 127.0.0.1:<local_port> here to its socket."""
     L = layout(folder, tag, home)
     forward = ("-o", "ExitOnForwardFailure=yes", "-L", f"127.0.0.1:{int(local_port)}:{L['sock']}")
+    # no way back when started from a terminal (traceharness remote): no console here to return to
     cmd = "exec " + _remote(L["python"], "-m", "traceharness", "serve", "--uds", L["sock"], "--lab", folder,
-                            "--remote-label", host, "--remote-back", back, "--no-browser")
+                            "--remote-label", host, *(("--remote-back", back) if back else ()), "--no-browser")
     return [*ssh_args(host, ssh, forward), cmd]

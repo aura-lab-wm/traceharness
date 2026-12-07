@@ -823,6 +823,9 @@ def main(argv: list[str] | None = None) -> int:
     if argv and argv[0] == "native-prompts":
         from traceharness.runner_service.native_prompt_cli import main as native_prompts_main  # noqa: E402
         return native_prompts_main(argv[1:])
+    if argv and argv[0] == "remote":
+        from traceharness.remote.cli import main as remote_main  # noqa: E402
+        return remote_main(argv[1:])
     if argv and argv[0] == "mcp":
         from traceharness.mcp_server.cli import main as mcp_main  # noqa: E402
         return mcp_main(argv[1:])

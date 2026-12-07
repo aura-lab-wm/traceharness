@@ -1100,8 +1100,12 @@ app.include_router(packaging_router)
 # Keep the SPA catch-all last so /api/export/* stays reachable once frontend/dist exists (stable sort).
 app.router.routes.sort(key=lambda r: 1 if getattr(r, "path", "") == "/{path:path}" else 0)
 
-# --- which machine this console runs on (docs/REMOTE.md) ---
+# --- which machine this console runs on, and connecting to another one (docs/REMOTE.md) ---
+from traceharness.remote.api import router as _remote_router          # noqa: E402
+from traceharness.remote import connect as _remote_connect            # noqa: E402
 app.include_router(_remote_mode.router)
+app.include_router(_remote_router)
+SHUTDOWN_HOOKS.append(_remote_connect.stop_all)   # leaving the console leaves nothing running on another machine
 app.router.routes.sort(key=lambda r: 1 if getattr(r, "path", "") == "/{path:path}" else 0)
 
 # --- importers routes ---
