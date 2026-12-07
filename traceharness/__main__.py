@@ -972,8 +972,18 @@ def _serve_remote(args) -> int:
 
     threading.Thread(target=ready, daemon=True).start()
     threading.Thread(target=watch_stdin, daemon=True).start()
+    def remove_socket():
+        if os.path.lexists(sock):
+            os.unlink(sock)
+
+    # uvicorn re-raises SIGTERM after its graceful shutdown, so the app's shutdown hooks are the last code that runs
+    from traceharness.backend.app import SHUTDOWN_HOOKS  # noqa: E402
+    SHUTDOWN_HOOKS.append(remove_socket)
     import uvicorn
-    uvicorn.run(app, uds=sock, log_level=args.log_level)
+    try:
+        uvicorn.run(app, uds=sock, log_level=args.log_level)
+    finally:
+        remove_socket()
     return 0
 
 

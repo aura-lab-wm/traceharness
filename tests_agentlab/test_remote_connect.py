@@ -1,0 +1,150 @@
+"""Connecting to another machine (docs/REMOTE.md), end to end on this one: a stand-in ssh (fixtures/fake_ssh.py) runs
+the remote side here, so the probe, the helper on its socket, the tunnel, Disconnect and a dropped connection are all
+real processes."""
+import json
+import os
+import signal
+import stat
+import sys
+import tempfile
+import time
+import unittest
+import urllib.request
+
+LAB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, LAB)
+
+from traceharness.remote import connect, package, ssh   # noqa: E402
+
+FAKE = os.path.join(LAB, "tests_agentlab", "fixtures", "fake_ssh.py")
+BACK = "http://127.0.0.1:8765"
+
+
+def alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    # a zombie no one has reaped yet is gone for our purposes
+    try:
+        return os.waitpid(pid, os.WNOHANG) == (0, 0)
+    except ChildProcessError:
+        return True
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.folder = os.path.realpath(tempfile.mkdtemp(dir="/tmp"))
+        os.makedirs(os.path.join(self.folder, "data", "runs", "osworld_holo4"))
+        self.env = {"PYTHONPATH": LAB, "FAKE_SSH_PIDFILE": os.path.join(self.folder, "pid")}
+        self._old = {k: os.environ.get(k) for k in ("PYTHONPATH", "FAKE_SSH_PIDFILE", "FAKE_SSH_FAIL", "FAKE_SSH_PROBE")}
+        os.environ.update(self.env)
+
+    def tearDown(self):
+        connect.stop_all()
+        for k, v in self._old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def installed(self):
+        """What a first connection leaves on the machine: the marker and a python that runs this TraceHarness."""
+        tag = package.local_tag()
+        L = ssh.layout(self.folder, tag, home=os.path.expanduser("~"))
+        os.makedirs(os.path.dirname(L["python"]))
+        with open(L["python"], "w") as f:
+            f.write(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+        os.chmod(L["python"], os.stat(L["python"]).st_mode | stat.S_IEXEC)
+        open(L["marker"], "w").close()
+        return L
+
+    def pid(self) -> int:
+        with open(self.env["FAKE_SSH_PIDFILE"]) as f:
+            return int(f.read())
+
+    def wait(self, c, states=("ready", "failed"), seconds=60):
+        deadline = time.time() + seconds
+        while time.time() < deadline and c.as_dict()["state"] not in states:
+            time.sleep(0.1)
+        return c.as_dict()
+
+
+class CheckTest(Base):
+    def test_it_reports_the_folder_its_datasets_and_that_traceharness_must_be_copied(self):
+        r = connect.check("rocco", self.folder, ssh=FAKE)
+        self.assertEqual(r["host"], "rocco")
+        self.assertTrue(r["exists"] and r["writable"] and r["ok_python"])
+        self.assertEqual(r["datasets"], ["osworld_holo4"])
+        self.assertFalse(r["installed"])
+
+    def test_a_host_that_wants_a_password_says_to_connect_once_in_a_terminal(self):
+        os.environ["FAKE_SSH_FAIL"] = "mhaque@rocco: Permission denied (publickey,password)."
+        r = connect.check("rocco", self.folder, ssh=FAKE)
+        self.assertIn("connect once in a terminal", r["error"].lower())
+        self.assertIn("ssh rocco", r["error"])
+
+
+class ConnectTest(Base):
+    def test_it_starts_the_helper_and_opens_the_tunnel(self):
+        self.installed()
+        c = connect.connect("rocco", self.folder, BACK, ssh=FAKE)
+        d = self.wait(c)
+        self.assertEqual(d["state"], "ready", d)
+        self.assertEqual([s["state"] for s in d["steps"]], ["done", "done", "done", "done"])
+        here = json.load(urllib.request.urlopen(d["url"] + "api/remote/here", timeout=10))
+        self.assertEqual(here["remote"], {"label": "rocco", "folder": self.folder, "back": BACK})
+        self.assertIs(connect.connect("rocco", self.folder, BACK, ssh=FAKE), c)
+        self.assertIs(connect.get(c.id), c)
+
+    def test_disconnect_leaves_nothing_running_there(self):
+        L = self.installed()
+        c = connect.connect("rocco", self.folder, BACK, ssh=FAKE)
+        self.assertEqual(self.wait(c)["state"], "ready")
+        pid = self.pid()
+        c.stop()
+        deadline = time.time() + 10
+        while time.time() < deadline and alive(pid):
+            time.sleep(0.1)
+        self.assertFalse(alive(pid))
+        self.assertFalse(os.path.lexists(L["sock"]))
+        self.assertEqual(c.as_dict()["state"], "stopped")
+        self.assertIsNone(connect.get(c.id))
+
+    def test_a_dropped_connection_also_stops_the_helper(self):
+        self.installed()
+        c = connect.connect("rocco", self.folder, BACK, ssh=FAKE)
+        self.assertEqual(self.wait(c)["state"], "ready")
+        pid = self.pid()
+        os.kill(c.proc.pid, signal.SIGKILL)
+        deadline = time.time() + 5
+        while time.time() < deadline and alive(pid):
+            time.sleep(0.1)
+        self.assertFalse(alive(pid))
+
+    def test_old_python_stops_at_the_check_and_copies_nothing(self):
+        os.environ["FAKE_SSH_PROBE"] = json.dumps({"python": "3.8.10", "ok_python": False, "folder": self.folder, "home": "/h",
+                                                   "exists": True, "writable": True, "datasets": [], "installed": False})
+
+        def no_wheel(*a, **k):
+            raise AssertionError("nothing is copied to a machine that cannot run it")
+        c = connect.connect("rocco", self.folder, BACK, ssh=FAKE, wheel=no_wheel)
+        d = self.wait(c)
+        self.assertEqual(d["state"], "failed")
+        self.assertEqual([s["state"] for s in d["steps"]], ["failed", "todo", "todo", "todo"])
+        self.assertIn("Python 3.10", d["error"])
+
+    def test_a_folder_it_cannot_write_stops_at_the_check(self):
+        locked = os.path.realpath(tempfile.mkdtemp(dir="/tmp"))
+        os.chmod(locked, 0o500)
+        try:
+            c = connect.connect("rocco", os.path.join(locked, "lab"), BACK, ssh=FAKE)
+            d = self.wait(c)
+            self.assertEqual(d["state"], "failed")
+            self.assertIn("cannot write", d["error"])
+        finally:
+            os.chmod(locked, 0o700)
+
+
+if __name__ == "__main__":
+    unittest.main()

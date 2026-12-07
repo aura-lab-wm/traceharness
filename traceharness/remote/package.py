@@ -73,19 +73,26 @@ def _repack(site: Path, info: Path, out: Path) -> Path:
     return wheel
 
 
+def local_tag(pkg_dir: Path | None = None) -> str:
+    """"<version>-<12 hex of the content>" of the TraceHarness in `pkg_dir` (default: the running one), without building."""
+    pkg = Path(pkg_dir) if pkg_dir else _package_dir()
+    root = pkg.parent
+    if (root / "pyproject.toml").exists():
+        return _checkout_tag(root, pkg)
+    info = _dist_info(root)
+    if info is None:
+        raise RuntimeError(f"cannot tell which TraceHarness this is: no pyproject.toml or dist-info beside {pkg}")
+    return re.search(r"(?m)^Version:\s*(\S+)", (info / "METADATA").read_text(encoding="utf-8")).group(1) + "-" \
+        + hashlib.sha256((info / "RECORD").read_bytes()).hexdigest()[:12]
+
+
 def local_wheel(cache: Path = CACHE, *, pkg_dir: Path | None = None, build=subprocess.run) -> tuple[Path, str]:
-    """(wheel path, tag "<version>-<12 hex of the content>") of the TraceHarness in `pkg_dir` (default: the running one)."""
+    """(wheel path, tag) of the TraceHarness in `pkg_dir` (default: the running one)."""
     pkg = Path(pkg_dir) if pkg_dir else _package_dir()
     root = pkg.parent
     checkout = (root / "pyproject.toml").exists()
-    if checkout:
-        tag = _checkout_tag(root, pkg)
-    else:
-        info = _dist_info(root)
-        if info is None:
-            raise RuntimeError(f"cannot tell which TraceHarness this is: no pyproject.toml or dist-info beside {pkg}")
-        tag = re.search(r"(?m)^Version:\s*(\S+)", (info / "METADATA").read_text(encoding="utf-8")).group(1) + "-" \
-            + hashlib.sha256((info / "RECORD").read_bytes()).hexdigest()[:12]
+    info = None if checkout else _dist_info(root)
+    tag = local_tag(pkg)
     target = Path(cache) / tag
     done = sorted(target.glob("traceharness-*.whl")) if target.exists() else []
     if done:
