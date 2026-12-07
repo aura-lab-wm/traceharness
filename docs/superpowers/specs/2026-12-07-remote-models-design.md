@@ -12,8 +12,9 @@ From the console on this computer, **Serve a model on a machine**:
 3. **Start**: Ollama starts on that one GPU on the machine, and its port is forwarded to this computer through SSH.
 4. Download a model by its Ollama name (for example `qwen2.5-coder:7b`), with its download size from the Ollama registry
    and whether it fits the GPU, or pick one already in the folder.
-5. The model appears in Run a model and Experiments as `<machine>/<model>` (`gpu13/qwen2.5-coder:7b`), priced $0, with no
-   key needed. The agent and its runs stay on this computer; only the model runs on the machine.
+5. The model appears in Run a model as `<machine>/<model>` (`gpu13/qwen2.5-coder:7b`), priced $0, with no key needed.
+   The agent and its runs stay on this computer; only the model runs on the machine. (The Experiments workspace reads the
+   container runner's own catalog, which cannot reach the tunnel; served models there are a later change.)
 6. Stop (the badge), disconnecting, or closing the console stops Ollama there and frees the GPU; a dropped network stops
    it within a minute.
 

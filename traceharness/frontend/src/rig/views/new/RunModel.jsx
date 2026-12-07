@@ -159,9 +159,13 @@ export function RunModel({ onUse }) {
     : paid.length && !keyPresent ? 'A paid model needs the OpenRouter key: add it in Settings.' : null
   const mockWords = 'the mock model runs offline. Its runs show a pretend price ($1 / $5 per 1M tokens), so the cost pages have numbers to read'
   const servedWords = () => `${onMachines.join(', ')} ${onMachines.length === 1 ? 'runs' : 'run'} on ${[...new Set(onMachines.map(servedOn))].join(' and ')} at $0`
+  // a harness whose Sentinel asks an LLM does so with the lab key even when the model is free (backend/sentinel.py defaults)
+  const judged = keyPresent ? H.filter((h) => hS.includes(h.id) && h.sentinel?.enabled && h.sentinel.llm?.enabled) : []
+  const asks = (h) => `${h.id}'s Sentinel asks ${h.sentinel.llm.model || 'openai/gpt-5-mini'}, with the lab key, up to ${h.sentinel.llm.max_calls ?? 4} times a run`
+  const billed = judged.length ? ` Only the Sentinel is billed: ${judged.map(asks).join('; ')}.` : ' Nothing is billed.'
   const cost = paid.length ? `Paid: stops once the runs' cost reaches ${usd(capUsd)}.`
-    : onMachines.length ? `Free: ${servedWords()}${mS.some(isFree) ? `; ${mockWords}` : ''}. Nothing is billed.`
-      : `Free: ${mockWords}; nothing is billed.`
+    : onMachines.length ? `Free: ${servedWords()}${mS.some(isFree) ? `; ${mockWords}` : ''}.${billed}`
+      : judged.length ? `Free: ${mockWords}.${billed}` : `Free: ${mockWords}; nothing is billed.`
   const start = async () => {
     setErr('')
     try {

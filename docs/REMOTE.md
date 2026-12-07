@@ -53,7 +53,8 @@ connection.
    says whether it fits the GPU's free memory. That is an estimate: it allows a fifth more than the download for the
    model's working memory. **Download** shows its progress.
 4. Downloaded models appear in **Run a model** as `<machine>/<model>` (`gpu13/qwen2.5-coder:7b`) at $0, and runs record
-   that full name. The Experiments workspace reads the runner's own catalog and does not list them.
+   that full name. The Experiments workspace reads the runner's own catalog and does not list them. A harness whose
+   Sentinel asks an LLM for a second opinion still does that with the lab key; Run a model says so before you start.
 5. **Stop serving**, in the dialog or from the badge, stops Ollama and frees the GPU. A job that names a model no
    longer served is refused with a sentence; start serving again to use it.
 
