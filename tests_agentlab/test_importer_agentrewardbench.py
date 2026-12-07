@@ -8,9 +8,11 @@ stray space, as in the real file); webarena.9 runs out of steps, records no cost
 import json
 import os
 import shutil
+import struct
 import sys
 import tempfile
 import unittest
+import zlib
 
 LAB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, LAB)
@@ -130,6 +132,72 @@ class TestParse(unittest.TestCase):
         (s, _) = list(arb.sessions(tmp))
         self.assertEqual(s.run_extra["expert_labels"], [])
         self.assertNotIn("webarena_verified", s.run_extra)
+
+
+def _png(path, w=8, h=6):
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IEND", b""))
+
+
+class TestScreens(unittest.TestCase):
+    """screenshots/ beside cleaned/ holds the page each step saw; step 2's picture is missing here."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="th-arb-shots-")
+        self.addCleanup(shutil.rmtree, self.root, True)
+        shutil.copytree(ROOT, self.root, dirs_exist_ok=True)
+        shots = os.path.join(self.root, "screenshots", "x")
+        os.makedirs(shots)
+        for n in (0, 1, 3):
+            _png(os.path.join(shots, f"screenshot_step_{n}.png"))
+        self.file = os.path.join(self.root, os.path.relpath(PASS, ROOT))
+
+    def _calls(self, s):
+        return [e for e in s.events if e.kind == "tool_call"]
+
+    def test_each_call_shows_the_page_it_acted_on_and_the_page_after(self):
+        s = arb.parse_file(self.file)
+        screens = [c.raw["screen"] for c in self._calls(s)]
+        self.assertEqual([(x["before"], x["after"]) for x in screens],
+                         [("step0000.png", "step0001.png"), ("step0001.png", None), (None, "step0003.png")])
+        self.assertEqual(screens[0]["image"], [8, 6])
+        self.assertIsNone(screens[0]["click"])
+        self.assertEqual(sorted(s.media), ["step0000.png", "step0001.png", "step0003.png"])
+        self.assertEqual(os.path.realpath(s.media["step0003.png"]),
+                         os.path.realpath(os.path.join(self.root, "screenshots", "x", "screenshot_step_3.png")))
+
+    def test_the_directory_import_finds_them_too(self):
+        (s, _) = list(arb.sessions(self.root))
+        self.assertEqual(len(s.media), 3)
+
+    def test_without_the_screenshots_folder_there_are_no_pictures(self):
+        s = arb.parse_file(PASS)
+        self.assertEqual(s.media, {})
+        self.assertTrue(all("screen" not in (c.raw or {}) for c in self._calls(s)))
+
+    def test_a_path_that_climbs_out_of_the_dataset_is_ignored(self):
+        outside = tempfile.mkdtemp(prefix="th-arb-out-")
+        self.addCleanup(shutil.rmtree, outside, True)
+        _png(os.path.join(outside, "secret.png"))
+        with open(self.file, encoding="utf-8") as f:
+            d = json.load(f)
+        self.assertEqual(os.path.dirname(outside), os.path.dirname(self.root))
+        d["steps"][0]["screenshot_path"] = "trajectories/screenshots/../../" + os.path.basename(outside) + "/secret.png"
+        with open(self.file, "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        s = arb.parse_file(self.file)
+        self.assertEqual(sorted(s.media), ["step0001.png", "step0003.png"])
+        self.assertIsNone(self._calls(s)[0].raw["screen"]["before"])
+
+    def test_the_import_keeps_the_pictures_with_the_run(self):
+        runs = tempfile.mkdtemp(prefix="th-arb-shot-runs-")
+        self.addCleanup(shutil.rmtree, runs, True)
+        I.import_path(self.root, "d", runs_root=runs)
+        run = {x["task_id"]: x for x in _rows(os.path.join(runs, "d", "index.jsonl"))}["webarena-7"]
+        self.assertEqual(sorted(os.listdir(os.path.join(runs, "d", run["run_id"], "screens"))),
+                         ["step0000.png", "step0001.png", "step0003.png"])
 
 
 class TestImport(unittest.TestCase):

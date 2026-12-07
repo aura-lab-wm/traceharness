@@ -1000,7 +1000,8 @@ def convert(sess: Session, out_root: str, task_id: str, harness: dict, model_ove
 
 
 def _copy_screens(media: dict, run_dir: str) -> int:
-    """Copy a computer-use run's step images into <run>/screens/, by the names its spans use."""
+    """Put a computer-use run's step images in <run>/screens/, by the names its spans use: a hard link when the
+    dataset is on the same disk (big sets would double in size otherwise), else a copy."""
     from .screens import NAME_RE, SCREEN_DIR
     if not media:
         return 0
@@ -1010,8 +1011,14 @@ def _copy_screens(media: dict, run_dir: str) -> int:
     for name, src in media.items():
         if not NAME_RE.match(str(name)) or not os.path.isfile(src):
             continue
+        dst = os.path.join(out, name)
         try:
-            shutil.copyfile(src, os.path.join(out, name))
+            if os.path.lexists(dst):
+                os.unlink(dst)       # writing through an old link would change the dataset's own file
+            try:
+                os.link(src, dst)
+            except OSError:
+                shutil.copyfile(src, dst)
             done += 1
         except OSError:
             continue

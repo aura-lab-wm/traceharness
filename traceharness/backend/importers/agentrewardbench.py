@@ -16,6 +16,10 @@ webarena_verified: {hard, revision} to a WebArena run.
 Tokens are per step (stats). A step's error shows on the next step (last_action_error). Cost is kept only when
 the run recorded more than 0; the others record 0 for models that were never priced, so it is unknown. No
 clock per step: the wall time is the run's environment seconds plus agent seconds.
+
+Pictures: a step's screenshot_path (trajectories/screenshots/<benchmark>/<agent>/<task>/screenshot_step_N.png) is
+read from screenshots/ beside cleaned/. Step N's picture is the page action N acted on, and step N+1's the page
+after it.
 """
 from __future__ import annotations
 
@@ -27,6 +31,7 @@ import re
 from typing import Iterator, Optional
 
 from .common import Event, Session
+from .screens import image_size, local_image, screen
 
 NAME = "agentrewardbench"
 DESCRIPTION = "AgentRewardBench trajectories (McGill-NLP/agent-reward-bench): one AgentLab run per cleaned/<benchmark>/<agent>/<exp>/<task>.json"
@@ -143,9 +148,27 @@ def _usage(stats) -> dict:
     return {"input_tokens": int(stats.get("input_tokens") or 0), "output_tokens": int(stats.get("output_tokens") or 0)}
 
 
-def _events(d: dict, sid: str) -> list:
+def _shot(step: dict, root: str) -> Optional[str]:
+    parts = str(step.get("screenshot_path") or "").replace("\\", "/").split("/")
+    if not root or "screenshots" not in parts:
+        return None
+    return local_image(root, "/".join(parts[parts.index("screenshots"):]))
+
+
+def _events(d: dict, sid: str, root: str = "") -> tuple:
+    """(events, media)"""
     events = [Event("user", text=str(d.get("goal") or "").strip())]
     steps = [s for s in d["steps"] if isinstance(s, dict)]
+    shots = [_shot(s, root) for s in steps]
+    media: dict = {}
+
+    def picture(k: int) -> Optional[str]:
+        if k >= len(shots) or not shots[k]:
+            return None
+        name = f"step{k:04d}{os.path.splitext(shots[k])[1].lower() or '.png'}"
+        media[name] = shots[k]
+        return name
+
     for i, s in enumerate(steps):
         req = f"{sid}:{s.get('num', i)}"
         u = _usage(s.get("stats"))
@@ -158,13 +181,16 @@ def _events(d: dict, sid: str) -> list:
             continue
         name, args = _call(action)
         cid = f"{sid}-{i}"
-        events.append(Event("tool_call", call_id=cid, name=name, args=args, usage=u, request_id=req))
+        seen, then = picture(i), picture(i + 1)
+        scr = screen(seen, then, image_size(media[then or seen]) if (then or seen) else None)
+        events.append(Event("tool_call", call_id=cid, name=name, args=args, usage=u, request_id=req,
+                            raw={"screen": scr} if scr else {}))
         after = steps[i + 1] if i + 1 < len(steps) else {}
         err = str(after.get("last_action_error") or "").strip()
         page = str(after.get("url") or "")
         events.append(Event("tool_result", call_id=cid, text="\n".join(x for x in (page, err) if x),
                             ok=(not err) if after else None))
-    return events
+    return events, media
 
 
 def _num(v) -> Optional[float]:
@@ -187,8 +213,8 @@ def parse_file(path: str, labels: Optional[dict] = None, verified: Optional[dict
     d = _load(path)
     if d is None:
         return None
+    root = dataset_root(path)
     if labels is None or verified is None:
-        root = dataset_root(path)
         labels = expert_labels(root) if labels is None else labels
         verified = verified_tasks(root) if verified is None else verified
     task, agent = _task(path), str(d.get("agent") or "")
@@ -211,8 +237,9 @@ def parse_file(path: str, labels: Optional[dict] = None, verified: Optional[dict
     version = next((l.split("==", 1)[1] for l in str(d.get("package_version") or "").splitlines()
                     if l.startswith("agentlab==")), "")
     args = d.get("model_args") if isinstance(d.get("model_args"), dict) else {}
+    events, media = _events(d, sid, root)
     return Session(source=NAME, session_id=sid, path=path, model=str(d.get("model") or args.get("model_name") or ""),
-                   agent="genericagent", agent_version=version, events=_events(d, sid),
+                   agent="genericagent", agent_version=version, events=events, media=media,
                    temperature=_num(args.get("temperature")), task_id_hint=task,
                    hidden_pass=(reward >= 1.0) if reward is not None else None,
                    outcome_source="summary_info.cum_reward (the benchmark's checker)" if reward is not None

@@ -436,6 +436,41 @@ class TestAgentS3Import(unittest.TestCase):
         self.assertAlmostEqual(summary.get("wall_ms") or 0, 79000, delta=1)
 
 
+class TestCopyScreens(unittest.TestCase):
+    """A run's pictures are hard links to the dataset's files when both sit on one disk, copies otherwise."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="th-copy-screens-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.src = os.path.join(self.tmp, "shot.png")
+        png(self.src, 4, 3)
+        self.run = os.path.join(self.tmp, "run")
+
+    def test_same_disk_links_instead_of_copying(self):
+        from traceharness.backend.importers.common import _copy_screens
+        self.assertEqual(_copy_screens({"step0001.png": self.src}, self.run), 1)
+        self.assertEqual(os.stat(os.path.join(self.run, "screens", "step0001.png")).st_ino, os.stat(self.src).st_ino)
+
+    def test_copies_when_a_link_is_refused(self):
+        from unittest import mock
+        from traceharness.backend.importers.common import _copy_screens
+        with mock.patch("os.link", side_effect=OSError("cross-device link")):
+            self.assertEqual(_copy_screens({"step0001.png": self.src}, self.run), 1)
+        out = os.path.join(self.run, "screens", "step0001.png")
+        self.assertNotEqual(os.stat(out).st_ino, os.stat(self.src).st_ino)
+        with open(out, "rb") as a, open(self.src, "rb") as b:
+            self.assertEqual(a.read(), b.read())
+
+    def test_a_second_import_replaces_the_picture(self):
+        from traceharness.backend.importers.common import _copy_screens
+        _copy_screens({"step0001.png": self.src}, self.run)
+        other = os.path.join(self.tmp, "other.png")
+        png(other, 9, 9)
+        self.assertEqual(_copy_screens({"step0001.png": other}, self.run), 1)
+        self.assertEqual(screens.image_size(os.path.join(self.run, "screens", "step0001.png")), (9, 9))
+        self.assertEqual(screens.image_size(self.src), (4, 3))
+
+
 class TestScreenRoute(unittest.TestCase):
     def setUp(self):
         self.src = tempfile.mkdtemp()
