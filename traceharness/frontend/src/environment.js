@@ -49,15 +49,18 @@ export const environmentVersion = () => version
 /** Re-render the calling component when a capability changes (after `runner setup`, say). */
 export function useEnvironment() { return useSyncExternalStore(subscribe, environmentVersion, environmentVersion) }
 
-/** Take the backend's live reasons for the local runner's capabilities. Only the local console
-    applies them, only for the runner capabilities, and only reasons the shared table knows.
+/** Take the backend's live reasons: the local runner's state for the runner capabilities, and remote_off for any
+    capability a console on another machine has off. Only the local console applies them, and only reasons the shared
+    table knows.
     Observers are told only when a capability actually changed. */
 export function applyRuntime(answer) {
   if (MODE !== 'local' || !answer || typeof answer !== 'object' || !answer.capabilities) return
   let changed = false
-  for (const id of RUNNER) {
+  for (const id of Object.keys(capabilities)) {
     const reason = answer.capabilities[id]?.reason
     if (TABLE[id]?.[MODE] !== 'ok' || typeof reason !== 'string') continue
+    // the runner's own state, or a console on another machine turning a capability off
+    if (!RUNNER.has(id) && reason !== 'remote_off') continue
     if (reason !== 'ok' && !Object.hasOwn(MESSAGES, reason)) continue
     if (capabilities[id].reason === reason) continue
     capabilities[id] = Object.freeze({ available: reason === 'ok', reason })

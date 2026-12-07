@@ -41,11 +41,15 @@ CAPABILITIES = (
     "settings.server_key", "assistant.model",
 )
 
-REASONS = ("ok", "export_read_only", "runner_not_ready", "not_configured", "unavailable")
+REASONS = ("ok", "export_read_only", "runner_not_ready", "not_configured", "unavailable", "remote_off")
 
 #: Capabilities that need the local runner (`traceharness runner setup`, Docker). The table says "ok" for the
 #: local console; the backend reports "runner_not_ready" at runtime until the runner is set up.
 RUNNER = ("run.container", "run.native", "run.experiments")
+
+#: Off in a console started on another machine over SSH (docs/REMOTE.md): there it reads and adds datasets only.
+REMOTE_OFF = ("harness.save", "run.local", "run.container", "run.native", "run.experiments", "judge.run",
+              "capture.local", "settings.server_key", "assistant.model")
 
 #: CAPABILITY_TABLE[capability][mode] -> reason; "ok" means available (SPEC 4.2).
 CAPABILITY_TABLE = {cid: {"local": "ok", "export": "ok" if cid == "data.read" else "export_read_only"}
@@ -57,6 +61,7 @@ MESSAGES = {
     "runner_not_ready": "{what} needs the local runner. Run traceharness runner setup (Docker required).",
     "not_configured": "{what} is not set up on this computer.",
     "unavailable": "{what} is not available right now.",
+    "remote_off": "{what} is off on another machine: there TraceHarness reads and adds datasets.",
 }
 
 #: Where saved harnesses live in each mode.
