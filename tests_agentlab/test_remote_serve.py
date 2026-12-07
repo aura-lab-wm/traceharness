@@ -210,10 +210,18 @@ class RoutesTest(Base):
         self.c = TestClient(A.app)
 
     def test_the_gpus_of_a_machine_in_the_ssh_config(self):
-        r = self.c.get("/api/remote/gpus", params={"host": "gpu13"}).json()
+        r = self.c.post("/api/remote/gpus", json={"host": "gpu13"}).json()
         self.assertEqual([g["index"] for g in r["gpus"]], [0, 1])
         self.assertTrue(r["ollama"])
-        self.assertEqual(self.c.get("/api/remote/gpus", params={"host": "elsewhere"}).status_code, 400)
+        self.assertEqual(self.c.post("/api/remote/gpus", json={"host": "elsewhere"}).status_code, 400)
+
+    def test_a_get_cannot_start_a_login_to_a_machine(self):
+        # the cross-site guard covers writes only, so a page elsewhere could send a GET (an <img> is enough)
+        asked = []
+        with mock.patch.object(serve, "probe", lambda host, ssh: asked.append(host) or {}):
+            r = self.c.get("/api/remote/gpus", params={"host": "gpu13"})
+        self.assertEqual(asked, [])
+        self.assertNotIn("application/json", r.headers.get("content-type", ""))
 
     def test_serve_list_download_size_and_stop(self):
         s = self.c.post("/api/remote/serve", json={"host": "gpu13", "gpu": 1}).json()

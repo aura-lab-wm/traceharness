@@ -139,7 +139,7 @@ function serving({ probe = {}, served = [], calls = [] } = {}) {
     const u = String(url)
     const body = opts.body ? JSON.parse(opts.body) : null
     calls.push([opts.method || 'GET', u, body])
-    if (u.includes('/api/remote/gpus?')) return json({ host: 'gpu1', gpus: GPUS, ollama: true, models_dir: '/scratch/m/traceharness-models', port: 41234, no_gpu: null, ...probe })
+    if (u.endsWith('/api/remote/gpus') && opts.method === 'POST') return json({ host: 'gpu1', gpus: GPUS, ollama: true, models_dir: '/scratch/m/traceharness-models', port: 41234, no_gpu: null, ...probe })
     if (u.endsWith('/api/remote/serve')) return json(copy(st))
     if (u.includes('/api/remote/served?id=s1')) {
       Object.assign(st, { state: 'ready', steps: SERVE_STEPS.map((x) => ({ ...x, state: 'done' })), models: [{ name: 'llama3:8b', size: 4_700_000_000 }] })
@@ -179,6 +179,8 @@ describe('serving a model on a machine', () => {
     act(() => { fireEvent.click(within(gpus).getByRole('radio', { name: /GPU 1/ })) })
     await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Start' })) })
     expect(env.calls.find((c) => c[1].endsWith('/api/remote/serve'))[2]).toEqual({ host: 'gpu1', gpu: 1, folder: '/scratch/m/traceharness-models' })
+    // a POST: the cross-site guard covers it, so no other web page can make this console log in to a machine
+    expect(env.calls.filter((c) => c[1].includes('/api/remote/gpus')).map((c) => [c[0], c[2]])).toEqual([['POST', { host: 'gpu1' }]])
     const models = await waitFor(() => { const m = el('serve-models'); expect(m).toBeTruthy(); return m }, { timeout: 3000 })
     expect(models.textContent).toContain('gpu1/llama3:8b')
     // the runner's Experiments read their own catalog, so only Run a model offers served models

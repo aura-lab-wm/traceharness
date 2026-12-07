@@ -6,7 +6,7 @@
   GET  /api/remote/status?id=  the connection's steps, then its address; with no id, every connection still open
   POST /api/remote/disconnect  {id}: stop it, and the helper on the machine
 
-  GET  /api/remote/gpus?host=          the machine's GPUs, whether it has Ollama, where models would go
+  POST /api/remote/gpus                {host}: the machine's GPUs, whether it has Ollama, where models would go
   POST /api/remote/serve               {host, gpu, folder?}: start (or reuse) Ollama on that GPU; its steps
   GET  /api/remote/served?id=          its steps, models and downloads; with no id, every one still serving
   POST /api/remote/served/pull         {id, name}: download a model there
@@ -134,9 +134,9 @@ def _served(sid: str) -> serve.Served:
     return s
 
 
-@router.get("/gpus")
-def gpus(host: str):
-    return serve.probe(_host(host), ssh=_ssh())
+@router.post("/gpus")      # a POST: it logs in to the machine, and the cross-site guard covers writes only
+def gpus(body: HostIn):
+    return serve.probe(_host(body.host), ssh=_ssh())
 
 
 @router.post("/serve")

@@ -67,8 +67,8 @@ Where things go on the machine:
   again before Ollama starts, and a folder that fails it is refused with a sentence. Models stay after you stop, so the
   next start finds them; delete the folder to remove them.
 - Ollama's log: `ollama.log` in the models folder.
-- Ollama listens only on `127.0.0.1` of the machine, on a free port, and reaches this computer through your SSH
-  connection. It runs only while this console serves it: it stops on **Stop serving**, when the console exits, and
+- Ollama listens on `127.0.0.1` of the machine, on a free port, and reaches this computer through your SSH
+  connection (see Safety below for who else can reach it). It runs only while this console serves it: it stops on **Stop serving**, when the console exits, and
   within a minute of the connection dropping. On Linux it also stops if the process that watches it is killed.
 
 ## Safety
@@ -80,3 +80,6 @@ Where things go on the machine:
 - On this computer the tunnel's end is `127.0.0.1:<port>`, like the console itself: anyone logged in to this laptop
   could reach it while you are connected.
 - `Include` files of your SSH config are not read: put the machine's `Host` in `~/.ssh/config` itself.
+- A served model's Ollama listens on `127.0.0.1` of the machine, and anyone else logged in to that machine can reach
+  it while it runs: they could send it prompts, or download or delete models in its folder through Ollama's own API.
+  Serve on a machine only if you trust its other users, and stop serving when you are done.

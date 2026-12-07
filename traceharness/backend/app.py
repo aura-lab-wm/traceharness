@@ -757,13 +757,29 @@ def _expand_harnesses(job: dict) -> list[HarnessConfig]:
     return out
 
 
+_NOT_SERVED = "{} is not being served. Start it again under Serve a model on a machine."
+
+
 def _served_provider(job: dict, cell: dict, temperature):
     """A model served on another machine (docs/REMOTE.md): its endpoint through the tunnel, $0, and never the lab key."""
     served = _remote_models.served_model(cell["model"])
     if served is None:
-        raise ValueError(f"{cell['model']} is not being served")
+        raise ValueError(_NOT_SERVED.format(cell["model"]))
     return make_provider("openai", cell["model"], temperature=temperature, price=(0.0, 0.0), api_key="served",
                          base_url=served["base_url"], api_model=served["api_model"])
+
+
+def _provider_for(job: dict, cell: dict, temperature, seed: int):
+    model = cell["model"]
+    if model.startswith("mock"):
+        # "mock", "mock-b", ...: the offline scripted agent, labelled as given (lets you rehearse multi-model views offline)
+        return make_provider("mock", model, temperature=temperature, seed=seed)
+    # served when the job was made: if it has stopped since, its runs fail here rather than go to the lab endpoint
+    if model in job.get("served", ()) or _remote_models.served_model(model):
+        return _served_provider(job, cell, temperature=temperature)
+    return make_provider("openai", model, temperature=temperature, price=job.get("price"),
+                         api_key=job.get("_api_key") or SETTINGS["openrouter_key"], base_url=SETTINGS["base_url"],
+                         route=job.get("route") or None)
 
 
 def _run_one(job: dict, cell: dict, task: dict, harness: HarnessConfig, repeat: int, rmodel: S.RiskModel):
@@ -773,15 +789,6 @@ def _run_one(job: dict, cell: dict, task: dict, harness: HarnessConfig, repeat: 
     run_id = new_run_id()
     seed = _seed_for(job["seed"], task["id"], harness.id, cell["model"], repeat)
     kw = {}
-    if cell["model"].startswith("mock"):
-        # "mock", "mock-b", ...: the offline scripted agent, labelled as given (lets you rehearse multi-model views offline)
-        provider = make_provider("mock", cell["model"], temperature=harness.temperature, seed=seed)
-    elif _remote_models.served_model(cell["model"]):
-        provider = _served_provider(job, cell, temperature=harness.temperature)
-    else:
-        provider = make_provider("openai", cell["model"], temperature=harness.temperature, price=job.get("price"),
-                                 api_key=job.get("_api_key") or SETTINGS["openrouter_key"], base_url=SETTINGS["base_url"],
-                                 route=job.get("route") or None)
     BUS.publish("run_start", job=job["id"], run_id=run_id, task=task["id"], harness=harness.id, model=cell["model"], repeat=repeat)
     job["running"].append(run_id)
 
@@ -806,6 +813,7 @@ def _run_one(job: dict, cell: dict, task: dict, harness: HarnessConfig, repeat: 
         return True
 
     try:
+        provider = _provider_for(job, cell, harness.temperature, seed)
         # A run paused for a human holds this worker (the pool has 8). That is acceptable only because the
         # wait is bounded by harness.pause["timeout_s"] and ends at once, as an abort, when the job is
         # cancelled or the server shuts down (should_stop below).
@@ -879,7 +887,8 @@ def create_job(j: JobIn):
                 raise HTTPException(400, str(e)) from e
     gone = [m for m in j.models if _remote_models.stopped(m)]
     if gone:
-        raise HTTPException(400, f"{', '.join(gone)} is not being served. Start it again under Serve a model on a machine.")
+        raise HTTPException(400, _NOT_SERVED.format(", ".join(gone)))
+    raw["served"] = [m for m in j.models if _remote_models.served_model(m)]
     if any(not m.startswith("mock") and not _remote_models.served_model(m) for m in j.models) \
             and not secret and not SETTINGS["openrouter_key"]:
         raise HTTPException(400, "This run calls a live model. Paste your own LLM key. The lab does not keep one for you.")

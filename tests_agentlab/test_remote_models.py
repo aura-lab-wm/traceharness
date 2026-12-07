@@ -91,6 +91,36 @@ class JobsTest(unittest.TestCase):
         self.assertEqual(made["price"], (0.0, 0.0))
         self.assertNotEqual(made["api_key"], "sk-or-lab-key")
 
+    def _stopped_before_its_runs(self) -> tuple[dict, list]:
+        with mock.patch.object(A, "_run_job", lambda job: None):
+            r = self.c.post("/api/jobs", json={"out": "served_t", "models": ["gpu13/qwen2.5-coder:7b"], "harnesses": ["baseline"],
+                                               "tasks": ["t01_slugify"], "repeats": 2})
+        job = A.JOBS[r.json()["id"]]
+        models.unregister("gpu13")       # Stop, or the connection dropped, before any of its runs started
+        endpoints, real = [], A.make_provider
+
+        def spy(kind, model, **kw):
+            endpoints.append(kw.get("base_url"))
+            return real(kind, model, **kw)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(A.M, "RUNS_ROOT", tmp), \
+                mock.patch.object(A, "make_provider", spy):
+            A._run_job(job)
+        return job, endpoints
+
+    def test_runs_of_a_model_stopped_after_the_job_started_fail_with_a_sentence(self):
+        job, endpoints = self._stopped_before_its_runs()
+        self.assertEqual(job["status"], "finished")
+        self.assertEqual(len(job["errors"]), 2, job["errors"])
+        for e in job["errors"]:
+            self.assertIn("gpu13/qwen2.5-coder:7b is not being served", e)
+        self.assertEqual(endpoints, [])
+
+    def test_runs_of_a_model_stopped_after_the_job_started_never_go_to_the_lab_endpoint(self):
+        A.SETTINGS["openrouter_key"] = "sk-or-lab-key"
+        job, endpoints = self._stopped_before_its_runs()
+        self.assertNotIn(A.SETTINGS["base_url"], endpoints)
+        self.assertEqual(len(job["errors"]), 2, job["errors"])
+
     def test_the_model_list_offers_served_models(self):
         ids = {m["id"]: m for m in self.c.get("/api/models").json()["models"]}
         self.assertIn("gpu13/qwen2.5-coder:7b", ids)
@@ -177,7 +207,7 @@ class ProbeScriptTest(unittest.TestCase):
         os.mkdir(mine, 0o555)
         self.addCleanup(os.chmod, mine, 0o755)
         p = self.run_probe(scratch)
-        self.assertEqual(p["models_dir"], os.path.join(scratch, "traceharness-" + pwd.getpwuid(os.getuid()).pw_name))
+        self.assertEqual(p["models_dir"], os.path.join(os.path.realpath(scratch), "traceharness-" + pwd.getpwuid(os.getuid()).pw_name))
 
     def test_a_scratch_others_can_write_without_the_sticky_bit_is_not_used(self):
         scratch = tempfile.mkdtemp()
@@ -185,10 +215,16 @@ class ProbeScriptTest(unittest.TestCase):
         p = self.run_probe(scratch)
         self.assertEqual(p["models_dir"], os.path.join(os.path.realpath(self.home), ".traceharness-remote", "models"))
 
+    def test_a_scratch_folder_that_is_a_link_is_offered_as_the_folder_it_leads_to(self):
+        scratch, elsewhere = tempfile.mkdtemp(), tempfile.mkdtemp()
+        os.symlink(elsewhere, os.path.join(scratch, pwd.getpwuid(os.getuid()).pw_name))
+        p = self.run_probe(scratch)
+        self.assertEqual(p["models_dir"], os.path.join(os.path.realpath(elsewhere), "traceharness-models"))
+
     def test_a_scratch_it_can_write_holds_the_models(self):
         scratch = tempfile.mkdtemp()
         p = self.run_probe(scratch)
-        self.assertTrue(p["models_dir"].startswith(scratch + os.sep))
+        self.assertTrue(p["models_dir"].startswith(os.path.realpath(scratch) + os.sep))
         self.assertTrue(p["models_dir"].endswith(os.sep + "traceharness-models"))
 
 
@@ -258,7 +294,7 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(self.p.stdout.readline().strip(), models.READY_LINE)
         self.assertEqual(self.started()["CUDA_VISIBLE_DEVICES"], "1")
         self.assertEqual(self.started()["OLLAMA_HOST"], f"127.0.0.1:{self.port}")
-        self.assertEqual(self.started()["OLLAMA_MODELS"], self.models)
+        self.assertEqual(self.started()["OLLAMA_MODELS"], os.path.realpath(self.models))
         self.assertEqual(oct(os.stat(self.models).st_mode & 0o777), "0o700")
         with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/version", timeout=5) as r:
             self.assertEqual(r.status, 200)
@@ -306,6 +342,31 @@ class WatchTest(unittest.TestCase):
         said = self.p.stderr.read()
         self.assertIn("Cannot make the models folder", said)
         self.assertNotIn("Traceback", said)
+
+    def test_a_link_through_a_folder_others_could_change_is_followed_once_and_never_used_again(self):
+        theirs, mine = tempfile.mkdtemp(), tempfile.mkdtemp()
+        os.chmod(theirs, 0o777)                     # whoever controls it can repoint a link in it at any time
+        os.symlink(mine, os.path.join(theirs, "lnk"))
+        self.models = os.path.join(theirs, "lnk", "models")
+        self.start()
+        self.assertEqual(self.p.stdout.readline().strip(), models.READY_LINE)
+        self.assertEqual(self.started()["OLLAMA_MODELS"], os.path.join(os.path.realpath(mine), "models"))
+
+    def test_folders_it_makes_are_private_whatever_the_umask(self):
+        self.models = os.path.join(tempfile.mkdtemp(), "new", "models")
+        env = {**os.environ, "PATH": self.bin + os.pathsep + os.environ.get("PATH", "")}
+        self.p = subprocess.Popen([sys.executable, "-c", models.WATCH, "1", str(self.port), self.models],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, text=True,
+                                  preexec_fn=lambda: os.umask(0o002))
+        self.addCleanup(self._kill)
+        self.assertEqual(self.p.stdout.readline().strip(), models.READY_LINE, self.p.stderr.read() if self.p.poll() else "")
+        self.assertEqual(oct(os.stat(os.path.dirname(self.models)).st_mode & 0o777), "0o700")
+        self.assertEqual(oct(os.stat(os.path.join(self.models, "ollama.log")).st_mode & 0o777), "0o600")
+
+    def test_the_gpu_is_counted_as_nvidia_smi_counts_it(self):
+        self.start()
+        self.p.stdout.readline()
+        self.assertEqual(self.started()["CUDA_DEVICE_ORDER"], "PCI_BUS_ID")
 
     def test_an_ollama_that_cannot_start_reports_why(self):
         broken = tempfile.mkdtemp()

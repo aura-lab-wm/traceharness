@@ -95,7 +95,7 @@ user = pwd.getpwuid(os.getuid()).pw_name
 home = os.path.join(os.path.realpath(os.path.expanduser("~")), ".traceharness-remote", "models")
 # the big shared disk when a folder of the user's own can be made there, else the home folder
 choices = [os.path.join(scratch, user, "traceharness-models"), os.path.join(scratch, "traceharness-" + user)]
-models = next((c for c in choices if os.path.isdir(scratch) and can_make(c)), home)
+models = os.path.realpath(next((c for c in choices if os.path.isdir(scratch) and can_make(c)), home))
 s = socket.socket()
 s.bind(("127.0.0.1", 0))
 port = s.getsockname()[1]
@@ -107,7 +107,9 @@ print(json.dumps({"smi": smi, "ollama": shutil.which("ollama") or "", "models_di
 # console goes quiet: input closed, or nothing on it for 60 s (argv[4] in tests). Ollama's own log stays in the folder.
 WATCH = OURS + r"""
 import select, shutil, signal, subprocess, sys, time, urllib.request
-gpu, port, folder = sys.argv[1], int(sys.argv[2]), os.path.abspath(os.path.expanduser(sys.argv[3]))
+os.umask(0o077)     # what it makes (folders on the way, the log, the models) stays the user's alone
+# resolved once: a link on the way is followed now and never again, so whoever owns it cannot repoint it later
+gpu, port, folder = sys.argv[1], int(sys.argv[2]), os.path.realpath(os.path.expanduser(sys.argv[3]))
 silence = float(sys.argv[4]) if len(sys.argv) > 4 else 60.0
 exe = shutil.which("ollama")
 if not exe:
@@ -127,9 +129,15 @@ try:
 except OSError as e:
     sys.stderr.write("Cannot make the models folder %s: %s.\n" % (folder, e.strerror or e))
     sys.exit(1)
+if os.path.realpath(folder) != folder:
+    sys.stderr.write("%s turned into a link while it was being made, so TraceHarness will not keep models there. "
+                     "Pick a models folder of your own.\n" % folder)
+    sys.exit(1)
 refuse_unless_ours()
 log_path = os.path.join(folder, "ollama.log")
-env = dict(os.environ, CUDA_VISIBLE_DEVICES=gpu, OLLAMA_HOST="127.0.0.1:%d" % port, OLLAMA_MODELS=folder)
+# CUDA counts the fastest card first unless told otherwise; nvidia-smi, and so the GPU picked, counts by PCI bus
+env = dict(os.environ, CUDA_VISIBLE_DEVICES=gpu, CUDA_DEVICE_ORDER="PCI_BUS_ID", OLLAMA_HOST="127.0.0.1:%d" % port,
+           OLLAMA_MODELS=folder)
 
 def die_with_watch():
     # Linux: if this watchdog is killed outright, Ollama gets SIGTERM instead of holding the GPU on its own

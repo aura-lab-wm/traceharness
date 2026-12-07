@@ -31,8 +31,6 @@ EXCLUDED_FROM_EXPORT = {
     "/api/remote/here":
         "which machine a running console is on (docs/REMOTE.md): an exported file runs on none, and the page reads "
         "no answer as this computer",
-    "/api/remote/gpus":
-        "a machine's GPUs, read over SSH when you ask to serve a model there: an exported file serves none",
     "/api/remote/served":
         "the models this console serves on other machines right now: an exported file serves none",
     "/api/remote/served/size":

@@ -63,5 +63,5 @@ if __name__ == "__main__":
     if sys.argv[1:2] != ["serve"]:
         sys.exit("fake ollama: only `serve`")
     with open(os.path.join(os.environ.get("OLLAMA_MODELS", "."), "started.json"), "w") as f:
-        json.dump({"pid": os.getpid(), **{k: os.environ.get(k) for k in ("CUDA_VISIBLE_DEVICES", "OLLAMA_HOST", "OLLAMA_MODELS")}}, f)
+        json.dump({"pid": os.getpid(), **{k: os.environ.get(k) for k in ("CUDA_VISIBLE_DEVICES", "CUDA_DEVICE_ORDER", "OLLAMA_HOST", "OLLAMA_MODELS")}}, f)
     ThreadingHTTPServer((HOST, int(PORT)), H).serve_forever()
