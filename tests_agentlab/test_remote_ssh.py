@@ -79,6 +79,7 @@ class CommandTest(unittest.TestCase):
     def test_install_quotes_every_path(self):
         a = ssh.install_args("rocco", "/scratch/a'b c", "0.6.0-abc", "traceharness-0.6.0-py3-none-any.whl")
         cmd = a[-1]
+        self.assertTrue(cmd.startswith("umask 077 && "))
         self.assertIn(shlex.quote("/scratch/a'b c/.traceharness-remote/0.6.0-abc"), cmd)
         self.assertIn("venv", cmd)
 
@@ -106,6 +107,20 @@ class ProbeTest(unittest.TestCase):
         os.makedirs(os.path.join(folder, ".traceharness-remote", "0.6.0-abc"))
         open(os.path.join(folder, ".traceharness-remote", "0.6.0-abc", "installed"), "w").close()
         self.assertTrue(self.run_probe(folder)["installed"])
+
+    def test_an_install_others_could_change_is_not_trusted(self):
+        folder = os.path.realpath(tempfile.mkdtemp())
+        root = os.path.join(folder, ".traceharness-remote", "0.6.0-abc")
+        os.makedirs(os.path.join(root, "venv", "bin"))
+        open(os.path.join(root, "installed"), "w").close()
+        open(os.path.join(root, "venv", "bin", "python"), "w").close()
+        for d in (os.path.join(folder, ".traceharness-remote"), root, os.path.join(root, "venv"), os.path.join(root, "venv", "bin")):
+            os.chmod(d, 0o700)
+        self.assertTrue(self.run_probe(folder)["installed"])
+        os.chmod(root, 0o777)
+        r = self.run_probe(folder)
+        self.assertFalse(r["installed"])
+        self.assertIn(root, r["unsafe"])
 
     def test_a_missing_folder_is_reported_as_creatable(self):
         parent = os.path.realpath(tempfile.mkdtemp())

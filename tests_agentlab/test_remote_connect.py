@@ -134,6 +134,15 @@ class ConnectTest(Base):
         self.assertEqual([s["state"] for s in d["steps"]], ["failed", "todo", "todo", "todo"])
         self.assertIn("Python 3.10", d["error"])
 
+    def test_an_install_others_could_change_stops_at_the_check(self):
+        os.environ["FAKE_SSH_PROBE"] = json.dumps({"python": "3.12.3", "ok_python": True, "folder": self.folder, "home": "/h",
+                                                   "exists": True, "writable": True, "datasets": [], "installed": False,
+                                                   "unsafe": self.folder + "/.traceharness-remote"})
+        c = connect.connect("rocco", self.folder, BACK, ssh=FAKE)
+        d = self.wait(c)
+        self.assertEqual(d["state"], "failed")
+        self.assertIn("other users", d["error"])
+
     def test_a_folder_it_cannot_write_stops_at_the_check(self):
         locked = os.path.realpath(tempfile.mkdtemp(dir="/tmp"))
         os.chmod(locked, 0o500)

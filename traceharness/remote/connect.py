@@ -106,6 +106,9 @@ class Connection:
                 return self._fail(sid, info["error"])
             if not info["ok_python"]:
                 return self._fail(sid, f"TraceHarness needs Python 3.10 or newer on {self.host}; it has {info['python']}.")
+            if info.get("unsafe"):
+                return self._fail(sid, f"{info['unsafe']} on {self.host} can be changed by other users, so TraceHarness "
+                                       f"will not run from it. Remove it, or pick a folder only you can write.")
             if not info["writable"]:
                 return self._fail(sid, f"TraceHarness cannot write to {info['folder']} on {self.host}.")
             folder, tag, home = info["folder"], info["tag"], info.get("home")
@@ -179,6 +182,14 @@ class Connection:
                 p.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 p.kill()
+                p.wait(timeout=5)
+        if p:
+            for stream in (p.stdin, p.stdout, p.stderr):
+                try:
+                    if stream:
+                        stream.close()
+                except OSError:
+                    pass
 
     def stop(self) -> None:
         self._kill()

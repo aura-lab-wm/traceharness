@@ -26,10 +26,21 @@ while not os.path.exists(probe) and os.path.dirname(probe) != probe:
 runs = os.path.join(folder, "data", "runs")
 datasets = sorted(d for d in os.listdir(runs) if os.path.isdir(os.path.join(runs, d)) and not d.startswith(".")) if os.path.isdir(runs) else []
 v = sys.version_info
+root = os.path.join(folder, ".traceharness-remote", tag)
+unsafe = None
+# an install is trusted only if no one else could have changed it: every folder on the way ours, no link, not
+# writable by group or others (a shared folder could hold a planted python)
+for p in (os.path.dirname(root), root, os.path.join(root, "venv"), os.path.join(root, "venv", "bin"), os.path.join(root, "installed")):
+    if not os.path.lexists(p):
+        break
+    st = os.lstat(p)
+    if os.path.islink(p) or st.st_uid != os.getuid() or st.st_mode & 0o022:
+        unsafe = p
+        break
+installed = unsafe is None and os.path.exists(os.path.join(root, "installed"))
 print(json.dumps({"python": "%d.%d.%d" % v[:3], "ok_python": v >= (3, 10), "folder": folder, "exists": exists,
-                  "home": os.path.expanduser("~"),
-                  "writable": os.access(probe, os.W_OK), "datasets": datasets,
-                  "installed": os.path.exists(os.path.join(folder, ".traceharness-remote", tag, "installed"))}))
+                  "home": os.path.expanduser("~"), "writable": os.access(probe, os.W_OK), "datasets": datasets,
+                  "installed": installed, "unsafe": unsafe}))
 """
 
 
@@ -85,7 +96,8 @@ def install_args(host: str, folder: str, tag: str, wheel_name: str, ssh: str = "
     """The wheel arrives on stdin; a venv in the folder takes it, dependencies from PyPI."""
     L = layout(folder, tag)
     wheel = f"{L['root']}/{wheel_name}"
-    cmd = " && ".join([
+    # umask 077: the install is the user's alone, even in a folder others can write
+    cmd = "umask 077 && " + " && ".join([
         _remote("mkdir", "-p", L["root"]),
         f"cat > {shlex.quote(wheel)}",
         _remote("python3", "-m", "venv", L["venv"]),
