@@ -3,7 +3,7 @@
   GET  /api/remote/hosts       the Host aliases and patterns of ~/.ssh/config
   POST /api/remote/check       {host, folder?}: what the machine has (Python, the folder, its datasets, the install)
   POST /api/remote/connect     {host, folder?}: start (or reuse) the connection; its steps
-  GET  /api/remote/status?id=  the connection's steps, then its address
+  GET  /api/remote/status?id=  the connection's steps, then its address; with no id, every connection still open
   POST /api/remote/disconnect  {id}: stop it, and the helper on the machine
 
 A console that is itself on another machine answers 404 here: it does not connect further.
@@ -79,8 +79,11 @@ def start(body: HostIn, request: Request):
 
 
 @router.get("/status")
-def status(id: str):
+def status(id: str | None = None):
+    """One connection's steps, or with no id every connection still open (the badge lists them)."""
     _here_only()
+    if id is None:
+        return {"connections": connect.live()}
     c = connect.get(id)
     if c is None:
         raise HTTPException(404, "No such connection.")

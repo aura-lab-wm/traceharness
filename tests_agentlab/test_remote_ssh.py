@@ -51,46 +51,57 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(a[0], "ssh")
         self.assertEqual(a[-1], "rocco")
 
-    def test_layout_under_the_folder(self):
-        L = ssh.layout("/scratch/lab", "0.6.0-abc")
-        self.assertEqual(L["root"], "/scratch/lab/.traceharness-remote/0.6.0-abc")
+    def test_the_helper_lives_in_the_users_own_home_not_the_data_folder(self):
+        L = ssh.layout("/home/u", "0.6.0-abc")
+        self.assertEqual(L["root"], "/home/u/.traceharness-remote/0.6.0-abc")
         self.assertEqual(L["python"], L["root"] + "/venv/bin/python")
-        self.assertTrue(L["sock"].startswith("/scratch/lab/.traceharness-remote/0.6.0-abc/run/"))
+        self.assertEqual(L["sock"], L["root"] + "/run/s")
+        self.assertLessEqual(len(ssh.layout("/home/" + "a" * 40, "0.6.0-abcdef123456")["sock"]), 100)
 
-    def test_a_socket_path_too_long_for_unix_moves_to_the_users_own_home_not_a_shared_tmp(self):
-        L = ssh.layout("/scratch/" + "deep/" * 20, "0.6.0-abc", home="/home/u")
-        self.assertLessEqual(len(L["sock"]), 100)
-        self.assertTrue(L["sock"].startswith("/home/u/.traceharness-run/"))
-        self.assertNotIn("/tmp", L["sock"])
-
-    def test_the_start_command_keeps_a_folder_with_spaces_and_quotes_whole(self):
+    def test_the_start_command_checks_the_install_then_keeps_a_folder_with_spaces_and_quotes_whole(self):
         folder = "/scratch/a'b c"
         a = ssh.start_args("rocco", folder, "0.6.0-abc", 8810, "http://127.0.0.1:8765", home="/home/u")
         self.assertIn("ExitOnForwardFailure=yes", a)
-        L = ssh.layout(folder, "0.6.0-abc", home="/home/u")
+        L = ssh.layout("/home/u", "0.6.0-abc")
         self.assertIn(f"127.0.0.1:8810:{L['sock']}", a)
-        remote = shlex.split(a[-1])
-        self.assertEqual(remote[0], "exec")
+        words = shlex.split(a[-1])
+        # the same safety check as the probe runs right before the helper does
+        self.assertEqual(words[:2], ["python3", "-c"])
+        self.assertEqual(words[2], ssh.CHAIN_CHECK)
+        self.assertEqual(words[3], L["python"])
+        remote = words[words.index("exec"):]
+        self.assertEqual(words[words.index("exec") - 1], "&&")
         self.assertEqual(remote[1], L["python"])
         self.assertEqual(remote[remote.index("--lab") + 1], folder)
         self.assertEqual(remote[remote.index("--remote-label") + 1], "rocco")
         self.assertEqual(remote[remote.index("--remote-back") + 1], "http://127.0.0.1:8765")
 
-    def test_install_quotes_every_path(self):
-        a = ssh.install_args("rocco", "/scratch/a'b c", "0.6.0-abc", "traceharness-0.6.0-py3-none-any.whl")
+    def test_install_goes_to_home_under_umask_077(self):
+        a = ssh.install_args("rocco", "/home/a'b c", "0.6.0-abc", "traceharness-0.6.0-py3-none-any.whl")
         cmd = a[-1]
         self.assertTrue(cmd.startswith("umask 077 && "))
-        self.assertIn(shlex.quote("/scratch/a'b c/.traceharness-remote/0.6.0-abc"), cmd)
+        self.assertIn(shlex.quote("/home/a'b c/.traceharness-remote/0.6.0-abc"), cmd)
         self.assertIn("venv", cmd)
 
 
 class ProbeTest(unittest.TestCase):
-    """The probe is a short Python script run on the other machine; here it runs on this one."""
+    """The probe is a short Python script run on the other machine; here it runs on this one, with a home of its own."""
+
+    def setUp(self):
+        self.home = os.path.realpath(tempfile.mkdtemp())
+        os.chmod(self.home, 0o700)
 
     def run_probe(self, folder, tag="0.6.0-abc"):
         a = ssh.probe_args("rocco", folder, tag)
-        out = subprocess.run(["sh", "-c", a[-1]], capture_output=True, text=True, check=True).stdout
+        out = subprocess.run(["sh", "-c", a[-1]], capture_output=True, text=True, check=True,
+                             env=dict(os.environ, HOME=self.home)).stdout
         return json.loads(out.strip().splitlines()[-1])
+
+    def install(self, tag="0.6.0-abc"):
+        root = os.path.join(self.home, ".traceharness-remote", tag)
+        os.makedirs(os.path.join(root, "venv", "bin"), mode=0o700)
+        open(os.path.join(root, "installed"), "w").close()
+        return root
 
     def test_it_reports_python_the_folder_its_datasets_and_the_install(self):
         folder = os.path.realpath(tempfile.mkdtemp())
@@ -103,24 +114,46 @@ class ProbeTest(unittest.TestCase):
         self.assertTrue(r["writable"])
         self.assertEqual(r["datasets"], ["osworld_holo4", "swe_live"])
         self.assertFalse(r["installed"])
-        self.assertEqual(r["home"], os.path.expanduser("~"))
-        os.makedirs(os.path.join(folder, ".traceharness-remote", "0.6.0-abc"))
-        open(os.path.join(folder, ".traceharness-remote", "0.6.0-abc", "installed"), "w").close()
+        self.assertEqual(r["home"], self.home)
+        self.install()
         self.assertTrue(self.run_probe(folder)["installed"])
 
-    def test_an_install_others_could_change_is_not_trusted(self):
+    def test_a_shared_data_folder_is_fine_because_the_helper_is_not_in_it(self):
         folder = os.path.realpath(tempfile.mkdtemp())
-        root = os.path.join(folder, ".traceharness-remote", "0.6.0-abc")
-        os.makedirs(os.path.join(root, "venv", "bin"))
-        open(os.path.join(root, "installed"), "w").close()
-        open(os.path.join(root, "venv", "bin", "python"), "w").close()
-        for d in (os.path.join(folder, ".traceharness-remote"), root, os.path.join(root, "venv"), os.path.join(root, "venv", "bin")):
-            os.chmod(d, 0o700)
-        self.assertTrue(self.run_probe(folder)["installed"])
-        os.chmod(root, 0o777)
+        os.chmod(folder, 0o777)
+        self.install()
         r = self.run_probe(folder)
+        self.assertTrue(r["installed"])
+        self.assertIsNone(r["unsafe"])
+
+    def test_an_install_others_could_change_is_not_trusted(self):
+        root = self.install()
+        os.chmod(root, 0o777)
+        r = self.run_probe(tempfile.mkdtemp())
         self.assertFalse(r["installed"])
-        self.assertIn(root, r["unsafe"])
+        self.assertEqual(r["unsafe"], root)
+
+    def test_a_home_others_could_write_is_not_trusted_either(self):
+        self.install()
+        os.chmod(self.home, 0o777)
+        self.assertEqual(self.run_probe(tempfile.mkdtemp())["unsafe"], self.home)
+
+    def test_a_sticky_shared_folder_on_the_way_is_fine_when_the_next_one_is_ours(self):
+        self.install()
+        os.chmod(self.home, 0o1777)
+        self.assertIsNone(self.run_probe(tempfile.mkdtemp())["unsafe"])
+
+    def test_the_check_before_the_start_refuses_an_unsafe_install(self):
+        root = self.install()
+        python = os.path.join(root, "venv", "bin", "python")
+        os.symlink(sys.executable, python)   # as a venv makes it
+        env = dict(os.environ, HOME=self.home)
+        ok = subprocess.run([sys.executable, "-c", ssh.CHAIN_CHECK, python], capture_output=True, text=True, env=env)
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        os.chmod(os.path.join(root, "venv"), 0o777)
+        bad = subprocess.run([sys.executable, "-c", ssh.CHAIN_CHECK, python], capture_output=True, text=True, env=env)
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertIn("other users", bad.stderr)
 
     def test_a_missing_folder_is_reported_as_creatable(self):
         parent = os.path.realpath(tempfile.mkdtemp())
@@ -131,7 +164,7 @@ class ProbeTest(unittest.TestCase):
 
     def test_tilde_is_resolved_on_the_machine(self):
         r = self.run_probe("~/x")
-        self.assertEqual(r["folder"], os.path.join(os.path.expanduser("~"), "x"))
+        self.assertEqual(r["folder"], os.path.join(self.home, "x"))
 
 
 if __name__ == "__main__":

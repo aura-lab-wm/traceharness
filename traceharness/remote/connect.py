@@ -123,7 +123,7 @@ class Connection:
                 self._step(sid, "doing")
                 wheel, wtag = self._wheel()
                 with open(wheel, "rb") as f:
-                    r = subprocess.run(S.install_args(self.host, folder, wtag, wheel.name, self._ssh), stdin=f,
+                    r = subprocess.run(S.install_args(self.host, home, wtag, wheel.name, self._ssh), stdin=f,
                                        capture_output=True, text=True, timeout=TIMEOUT["copy"])
                 if r.returncode != 0:
                     return self._fail(sid, _said(self.host, r.stderr))
@@ -209,6 +209,11 @@ def connect(host: str, folder: str, back: str, **kw) -> Connection:
         _ALL[c.id] = c
     c.start()
     return c
+
+
+def live() -> list[dict]:
+    """Every connection connecting or ready, as the page shows them."""
+    return [c.as_dict() for c in list(_ALL.values()) if c.state in ("connecting", "ready")]
 
 
 def get(cid: str) -> Connection | None:

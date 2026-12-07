@@ -71,6 +71,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(r.json()["state"], "connecting")
 
     def test_status_and_disconnect(self):
+        self.assertEqual(self.c.get("/api/remote/status").json(), {"connections": []})
         self.assertEqual(self.c.get("/api/remote/status", params={"id": "nope"}).status_code, 404)
         self.assertEqual(self.c.post("/api/remote/disconnect", json={"id": "nope"}).json(), {"stopped": False})
 

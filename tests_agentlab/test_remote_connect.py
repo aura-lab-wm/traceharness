@@ -36,8 +36,10 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.folder = os.path.realpath(tempfile.mkdtemp(dir="/tmp"))
         os.makedirs(os.path.join(self.folder, "data", "runs", "osworld_holo4"))
-        self.env = {"PYTHONPATH": LAB, "FAKE_SSH_PIDFILE": os.path.join(self.folder, "pid")}
-        self._old = {k: os.environ.get(k) for k in ("PYTHONPATH", "FAKE_SSH_PIDFILE", "FAKE_SSH_FAIL", "FAKE_SSH_PROBE")}
+        # the machine's home: where the helper is installed (the test's own, not the runner's real one)
+        self.home = os.path.realpath(tempfile.mkdtemp(dir="/tmp"))
+        self.env = {"PYTHONPATH": LAB, "FAKE_SSH_PIDFILE": os.path.join(self.folder, "pid"), "HOME": self.home}
+        self._old = {k: os.environ.get(k) for k in ("PYTHONPATH", "FAKE_SSH_PIDFILE", "FAKE_SSH_FAIL", "FAKE_SSH_PROBE", "HOME")}
         os.environ.update(self.env)
 
     def tearDown(self):
@@ -51,7 +53,7 @@ class Base(unittest.TestCase):
     def installed(self):
         """What a first connection leaves on the machine: the marker and a python that runs this TraceHarness."""
         tag = package.local_tag()
-        L = ssh.layout(self.folder, tag, home=os.path.expanduser("~"))
+        L = ssh.layout(self.home, tag)
         os.makedirs(os.path.dirname(L["python"]))
         with open(L["python"], "w") as f:
             f.write(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')

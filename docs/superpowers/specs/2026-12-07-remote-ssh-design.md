@@ -9,8 +9,9 @@ connects to one of them over SSH, the way VS Code does, and you work with the da
    SSH config. Your own keys and ssh-agent make the connection; TraceHarness never asks for or stores a password.
 2. **Choose the folder.** One folder on that machine is the lab TraceHarness may use: its datasets are `<folder>/data/runs/*`.
    Nothing outside it is listed, read or written.
-3. **A helper starts there.** The first time, TraceHarness copies itself into `<folder>/.traceharness-remote/` (a virtual
-   environment, nothing system-wide) and starts from it. One SSH connection runs the helper and carries its pages to the
+3. **A helper starts there.** The first time, TraceHarness copies itself into `~/.traceharness-remote/` in your home on
+   that machine (a virtual environment, nothing system-wide; your home, not the data folder, because a data folder may be
+   shared and the helper runs as you) and starts from it. One SSH connection runs the helper and carries its pages to the
    browser.
 4. **Work as usual.** The remote console opens in the same browser tab. The top bar names the machine (like VS Code's corner
    badge). You open, analyse and **add** datasets: Import files reads from inside the folder, and a Hugging Face download lands
@@ -44,13 +45,16 @@ config. Every `ssh` call is an argument list (no local shell) with `BatchMode=ye
 
 **Install.** The running TraceHarness is packed as a wheel: built with `pip wheel --no-deps` from a checkout, or repacked from
 the installed distribution's `RECORD`. It is cached locally by version and content hash, copied over the SSH connection into
-`<folder>/.traceharness-remote/<version>-<hash>/`, and installed into a venv there with pip (dependencies from PyPI; rocco and
-bg1 reach it). A marker file skips all of this when the same build is already there. Requires Python 3.10+ on the machine.
+`~/.traceharness-remote/<version>-<hash>/` (under `umask 077`), and installed into a venv there with pip (dependencies from
+PyPI; rocco and bg1 reach it). A marker file skips all of this when the same build is already there. An install is trusted
+only when no one else could have changed it: every folder from `/` to its python is not a link, not writable by others
+(unless sticky with the next one ours), and ours from home down; the start command checks this again right before it runs.
+Requires Python 3.10+ on the machine.
 
 **Run.** One `ssh` process per connection:
 `ssh -L 127.0.0.1:<local port>:<socket> <host> <venv python> -m traceharness serve --uds <socket> --lab <folder>
 --remote-label <host> --remote-back <local console URL>`. The helper listens on a Unix socket in a 0700 directory inside the
-folder, so no other user of the machine can connect and no TCP port is opened there. It prints one ready line; the local
+helper's folder in your home, so no other user of the machine can connect and no TCP port is opened there. It prints one ready line; the local
 console waits for it, then sends the browser to `http://127.0.0.1:<local port>/`. The helper exits when its stdin closes, so
 killing the ssh process (Disconnect, the local console stopping, a dropped network) stops it.
 
