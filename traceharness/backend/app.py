@@ -35,6 +35,7 @@ from . import judge_runner as JR                                   # noqa: E402
 from . import token_cache as TC                                    # noqa: E402
 from .private_guard import private_results_guard                   # noqa: E402
 from .guard import security_guard                                  # noqa: E402
+from traceharness.remote import models as _remote_models            # noqa: E402
 from .confine import resolve_under, resolve_relative, log_error                # noqa: E402  (confined name -> path; error ids)
 from .repeats_api import _safe_name                                # noqa: E402  (one name rule for every route)
 
@@ -652,6 +653,10 @@ def models(refresh: bool = False):
             pi, po = price_for(c["id"])
         out.append({**c, "available": bool(m) or c["id"] == "mock" or not live, "price_in": pi, "price_out": po,
                     "context": m.get("context_length"), "name": m.get("name", c["id"]), "supports_tools": "tools" in (m.get("supported_parameters") or ["tools"])})
+    # models served on another machine through this console: $0, no key (docs/REMOTE.md)
+    for mid in _remote_models.served_ids():
+        out.append({"id": mid, "family": mid.split("/")[0], "tier": "served", "available": True, "price_in": 0.0,
+                    "price_out": 0.0, "context": None, "name": mid, "supports_tools": True})
     return {"models": out, "observed": observed_costs(), "catalogue_size": len(live), "error": _MODEL_CACHE.get("error")}
 
 
@@ -752,6 +757,15 @@ def _expand_harnesses(job: dict) -> list[HarnessConfig]:
     return out
 
 
+def _served_provider(job: dict, cell: dict, temperature):
+    """A model served on another machine (docs/REMOTE.md): its endpoint through the tunnel, $0, and never the lab key."""
+    served = _remote_models.served_model(cell["model"])
+    if served is None:
+        raise ValueError(f"{cell['model']} is not being served")
+    return make_provider("openai", cell["model"], temperature=temperature, price=(0.0, 0.0), api_key="served",
+                         base_url=served["base_url"], api_model=served["api_model"])
+
+
 def _run_one(job: dict, cell: dict, task: dict, harness: HarnessConfig, repeat: int, rmodel: S.RiskModel):
     if job.get("cancel"):
         return                                    # every cell is submitted up front; a cancel or a spend cap stops the rest here
@@ -762,6 +776,8 @@ def _run_one(job: dict, cell: dict, task: dict, harness: HarnessConfig, repeat: 
     if cell["model"].startswith("mock"):
         # "mock", "mock-b", ...: the offline scripted agent, labelled as given (lets you rehearse multi-model views offline)
         provider = make_provider("mock", cell["model"], temperature=harness.temperature, seed=seed)
+    elif _remote_models.served_model(cell["model"]):
+        provider = _served_provider(job, cell, temperature=harness.temperature)
     else:
         provider = make_provider("openai", cell["model"], temperature=harness.temperature, price=job.get("price"),
                                  api_key=job.get("_api_key") or SETTINGS["openrouter_key"], base_url=SETTINGS["base_url"],
@@ -861,7 +877,11 @@ def create_job(j: JobIn):
                 inline_config(hid, inline[hid])
             except ValueError as e:
                 raise HTTPException(400, str(e)) from e
-    if any(not m.startswith("mock") for m in j.models) and not secret and not SETTINGS["openrouter_key"]:
+    gone = [m for m in j.models if _remote_models.stopped(m)]
+    if gone:
+        raise HTTPException(400, f"{', '.join(gone)} is not being served. Start it again under Serve a model on a machine.")
+    if any(not m.startswith("mock") and not _remote_models.served_model(m) for m in j.models) \
+            and not secret and not SETTINGS["openrouter_key"]:
         raise HTTPException(400, "This run calls a live model. Paste your own LLM key. The lab does not keep one for you.")
     if not j.out or "/" in j.out or j.out.startswith("."):
         raise HTTPException(400, "bad results dir name")
