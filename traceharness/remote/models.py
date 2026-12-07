@@ -91,9 +91,18 @@ if not exe:
 os.makedirs(folder, mode=0o700, exist_ok=True)
 log_path = os.path.join(folder, "ollama.log")
 env = dict(os.environ, CUDA_VISIBLE_DEVICES=gpu, OLLAMA_HOST="127.0.0.1:%d" % port, OLLAMA_MODELS=folder)
+
+def die_with_watch():
+    # Linux: if this watchdog is killed outright, Ollama gets SIGTERM instead of holding the GPU on its own
+    try:
+        import ctypes
+        ctypes.CDLL(None).prctl(1, signal.SIGTERM)   # PR_SET_PDEATHSIG
+    except Exception:
+        pass
+
 with open(log_path, "w") as log:
     p = subprocess.Popen([exe, "serve"], env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-                         start_new_session=True)
+                         start_new_session=True, preexec_fn=die_with_watch if sys.platform.startswith("linux") else None)
 
 def stop():
     for sig, wait in ((signal.SIGTERM, 10), (signal.SIGKILL, None)):

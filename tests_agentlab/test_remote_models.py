@@ -212,11 +212,17 @@ class WatchTest(unittest.TestCase):
         self.addCleanup(self._kill)
 
     def _kill(self):
-        if self.p.poll() is None:
+        # closing its input is how WATCH is told to stop; a kill would leave the stand-in Ollama running
+        try:
+            self.p.stdin.close()
+            self.p.wait(timeout=20)
+        except (OSError, subprocess.TimeoutExpired):
             self.p.kill()
             self.p.wait()
-        for f in (self.p.stdin, self.p.stdout, self.p.stderr):
+        for f in (self.p.stdout, self.p.stderr):
             f.close()
+        if os.path.exists(os.path.join(self.models, "started.json")):
+            self.assertTrue(self.gone_within(self.started()["pid"], 10), "the stand-in Ollama is still running")
 
     def started(self) -> dict:
         with open(os.path.join(self.models, "started.json")) as f:

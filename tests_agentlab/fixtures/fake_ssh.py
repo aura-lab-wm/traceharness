@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """A stand-in for `ssh` in the remote tests: runs the remote command on this machine with `sh -c`, serves
-`-L 127.0.0.1:<port>:<socket>` with a small TCP to Unix socket relay, and, like a real ssh connection, closes the
-command's input when it goes away.
+`-L 127.0.0.1:<port>:<socket>` and `-L 127.0.0.1:<port>:127.0.0.1:<port>` with a small relay, and, like a real ssh
+connection, closes the command's input when it goes away.
 
 FAKE_SSH_FAIL      print it to stderr and exit 255 (a host that wants a password, say)
-FAKE_SSH_PROBE     answer the probe with this JSON line instead of running it
+FAKE_SSH_PROBE     answer a command with no forward (the probe) with this JSON line instead of running it
 FAKE_SSH_PIDFILE   write the remote command's pid here
 """
 import os
@@ -15,7 +15,8 @@ import threading
 import time
 
 
-def relay(port: int, sock_path: str) -> None:
+def relay(port: int, target) -> None:
+    """target: a Unix socket path, or (host, port)."""
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind(("127.0.0.1", port))
@@ -38,9 +39,9 @@ def relay(port: int, sock_path: str) -> None:
                     pass
 
     def serve(client):
-        u = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        u = socket.socket(socket.AF_UNIX if isinstance(target, str) else socket.AF_INET, socket.SOCK_STREAM)
         try:
-            u.connect(sock_path)
+            u.connect(target)
         except OSError:
             client.close()
             return
@@ -69,12 +70,13 @@ def main(argv):
         print(os.environ["FAKE_SSH_FAIL"], file=sys.stderr)
         return 255
     command = " ".join(rest[1:])
-    if os.environ.get("FAKE_SSH_PROBE") and "python3 -c" in command:
+    if os.environ.get("FAKE_SSH_PROBE") and "python3 -c" in command and not forward:
         print(os.environ["FAKE_SSH_PROBE"])
         return 0
     if forward:
-        host, port, path = forward.split(":", 2)
-        threading.Thread(target=relay, args=(int(port), path), daemon=True).start()
+        parts = forward.split(":")
+        target = (parts[2], int(parts[3])) if len(parts) == 4 else forward.split(":", 2)[2]
+        threading.Thread(target=relay, args=(int(parts[1]), target), daemon=True).start()
     child = subprocess.Popen(["sh", "-c", command], stdin=subprocess.PIPE)
     if os.environ.get("FAKE_SSH_PIDFILE"):
         with open(os.environ["FAKE_SSH_PIDFILE"], "w") as f:

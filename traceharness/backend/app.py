@@ -1126,6 +1126,8 @@ from traceharness.remote import connect as _remote_connect            # noqa: E4
 app.include_router(_remote_mode.router)
 app.include_router(_remote_router)
 SHUTDOWN_HOOKS.append(_remote_connect.stop_all)   # leaving the console leaves nothing running on another machine
+from traceharness.remote import serve as _remote_serve                  # noqa: E402
+SHUTDOWN_HOOKS.append(_remote_serve.stop_all)     # nor Ollama holding a GPU there
 app.router.routes.sort(key=lambda r: 1 if getattr(r, "path", "") == "/{path:path}" else 0)
 
 # --- importers routes ---
