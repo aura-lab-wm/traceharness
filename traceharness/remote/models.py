@@ -52,9 +52,34 @@ def served_ids() -> list[str]:
         return [f"{m}/{n}" for m, s in _SERVED.items() for n in s["models"]]
 
 
+# Who could change the models folder? From / down to it, every folder must be the user's or root's, and none writable by
+# others unless it has the sticky bit (as /scratch has). A folder someone else owns, even one named after the user,
+# would let them swap the model files Ollama loads. Parts not made yet are fine: they will be the user's.
+OURS = r"""
+import os, stat
+def not_ours_on_the_way(target):
+    uid, path = os.getuid(), os.sep
+    for name in [""] + [n for n in os.path.realpath(os.path.expanduser(target)).split(os.sep) if n]:
+        path = os.path.join(path, name) if name else os.sep
+        if not os.path.lexists(path):
+            return None
+        st = os.lstat(path)
+        if st.st_uid not in (uid, 0) or (st.st_mode & 0o022 and not st.st_mode & stat.S_ISVTX):
+            return path
+    return None
+
+def can_make(target):
+    if not_ours_on_the_way(target):
+        return False
+    probe = os.path.realpath(os.path.expanduser(target))
+    while not os.path.exists(probe) and os.path.dirname(probe) != probe:
+        probe = os.path.dirname(probe)
+    return os.access(probe, os.W_OK)
+"""
+
 # One JSON line. argv[1] (tests only) stands in for /scratch.
-GPU_PROBE = r"""
-import json, os, pwd, shutil, socket, subprocess, sys
+GPU_PROBE = OURS + r"""
+import json, pwd, shutil, socket, subprocess, sys
 scratch = sys.argv[1] if len(sys.argv) > 1 else "/scratch"
 smi = None
 exe = shutil.which("nvidia-smi")
@@ -66,11 +91,11 @@ if exe:
         smi = r.stdout.strip()
     except (OSError, subprocess.TimeoutExpired) as e:
         smi = "nvidia-smi did not answer: %s" % e
-mine = os.path.join(scratch, pwd.getpwuid(os.getuid()).pw_name)
-if (os.path.isdir(mine) and os.access(mine, os.W_OK)) or (os.path.isdir(scratch) and os.access(scratch, os.W_OK)):
-    models = os.path.join(mine, "traceharness-models")
-else:
-    models = os.path.join(os.path.realpath(os.path.expanduser("~")), ".traceharness-remote", "models")
+user = pwd.getpwuid(os.getuid()).pw_name
+home = os.path.join(os.path.realpath(os.path.expanduser("~")), ".traceharness-remote", "models")
+# the big shared disk when a folder of the user's own can be made there, else the home folder
+choices = [os.path.join(scratch, user, "traceharness-models"), os.path.join(scratch, "traceharness-" + user)]
+models = next((c for c in choices if os.path.isdir(scratch) and can_make(c)), home)
 s = socket.socket()
 s.bind(("127.0.0.1", 0))
 port = s.getsockname()[1]
@@ -80,15 +105,29 @@ print(json.dumps({"smi": smi, "ollama": shutil.which("ollama") or "", "models_di
 
 # Runs `ollama serve` on one GPU, says READY_LINE once it answers, and stops it (and the runners it started) when this
 # console goes quiet: input closed, or nothing on it for 60 s (argv[4] in tests). Ollama's own log stays in the folder.
-WATCH = r"""
-import os, select, shutil, signal, subprocess, sys, time, urllib.request
+WATCH = OURS + r"""
+import select, shutil, signal, subprocess, sys, time, urllib.request
 gpu, port, folder = sys.argv[1], int(sys.argv[2]), os.path.abspath(os.path.expanduser(sys.argv[3]))
 silence = float(sys.argv[4]) if len(sys.argv) > 4 else 60.0
 exe = shutil.which("ollama")
 if not exe:
     sys.stderr.write("Ollama is not installed on this machine (no ollama on the PATH).\n")
     sys.exit(1)
-os.makedirs(folder, mode=0o700, exist_ok=True)
+
+def refuse_unless_ours():
+    bad = not_ours_on_the_way(folder)
+    if bad:
+        sys.stderr.write("%s is a folder other users can change, so TraceHarness will not keep models under it. "
+                         "Pick a models folder of your own.\n" % bad)
+        sys.exit(1)
+
+refuse_unless_ours()
+try:
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+except OSError as e:
+    sys.stderr.write("Cannot make the models folder %s: %s.\n" % (folder, e.strerror or e))
+    sys.exit(1)
+refuse_unless_ours()
 log_path = os.path.join(folder, "ollama.log")
 env = dict(os.environ, CUDA_VISIBLE_DEVICES=gpu, OLLAMA_HOST="127.0.0.1:%d" % port, OLLAMA_MODELS=folder)
 

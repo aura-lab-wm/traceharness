@@ -2,6 +2,7 @@
 key, and record the full name."""
 import json
 import os
+import pwd
 import shlex
 import socket
 import subprocess
@@ -170,6 +171,20 @@ class ProbeScriptTest(unittest.TestCase):
         self.assertGreater(p["port"], 1024)
         self.assertEqual(p["models_dir"], os.path.join(os.path.realpath(self.home), ".traceharness-remote", "models"))
 
+    def test_a_scratch_folder_named_for_you_that_you_cannot_write_is_passed_over(self):
+        scratch = tempfile.mkdtemp()
+        mine = os.path.join(scratch, pwd.getpwuid(os.getuid()).pw_name)
+        os.mkdir(mine, 0o555)
+        self.addCleanup(os.chmod, mine, 0o755)
+        p = self.run_probe(scratch)
+        self.assertEqual(p["models_dir"], os.path.join(scratch, "traceharness-" + pwd.getpwuid(os.getuid()).pw_name))
+
+    def test_a_scratch_others_can_write_without_the_sticky_bit_is_not_used(self):
+        scratch = tempfile.mkdtemp()
+        os.chmod(scratch, 0o777)
+        p = self.run_probe(scratch)
+        self.assertEqual(p["models_dir"], os.path.join(os.path.realpath(self.home), ".traceharness-remote", "models"))
+
     def test_a_scratch_it_can_write_holds_the_models(self):
         scratch = tempfile.mkdtemp()
         p = self.run_probe(scratch)
@@ -271,6 +286,26 @@ class WatchTest(unittest.TestCase):
             self.p.stdin.flush()
             time.sleep(1)
         self.assertIsNone(self.p.poll())
+
+    def test_a_models_folder_others_could_change_is_refused_and_nothing_starts(self):
+        shared = tempfile.mkdtemp()
+        os.chmod(shared, 0o777)
+        self.models = os.path.join(shared, "models")
+        self.start()
+        self.assertEqual(self.p.wait(timeout=20), 1)
+        self.assertIn("other users can change", self.p.stderr.read())
+        self.assertFalse(os.path.exists(os.path.join(self.models, "started.json")))
+
+    def test_a_models_folder_it_cannot_make_is_a_sentence_not_a_traceback(self):
+        locked = tempfile.mkdtemp()
+        os.chmod(locked, 0o555)
+        self.addCleanup(os.chmod, locked, 0o755)
+        self.models = os.path.join(locked, "models")
+        self.start()
+        self.assertEqual(self.p.wait(timeout=20), 1)
+        said = self.p.stderr.read()
+        self.assertIn("Cannot make the models folder", said)
+        self.assertNotIn("Traceback", said)
 
     def test_an_ollama_that_cannot_start_reports_why(self):
         broken = tempfile.mkdtemp()
