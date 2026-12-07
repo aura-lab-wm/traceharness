@@ -26,9 +26,13 @@ TIMEOUT = {"check": 40, "start": 150, "tunnel": 15}
 MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*){0,2}(:[A-Za-z0-9][A-Za-z0-9._-]*)?")
 FITS_FACTOR = 1.2      # weights plus room for the context, a rough estimate the page labels as one
 _LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # the tunnel is on this computer: no proxy
-
 _LOCK = threading.Lock()
 _ALL: dict[str, "Served"] = {}
+
+
+def model_name_ok(name) -> bool:
+    # length first, so the pattern never runs on a long string
+    return isinstance(name, str) and len(name) <= 200 and MODEL_NAME.fullmatch(name) is not None
 
 
 def probe(host: str, *, ssh: str = "ssh") -> dict:
@@ -144,7 +148,7 @@ class Served(Tunnel):
 
     def pull(self, name: str) -> dict:
         """Start downloading `name` there (a second ask while it downloads is the same download)."""
-        if not isinstance(name, str) or len(name) > 200 or not MODEL_NAME.fullmatch(name):
+        if not model_name_ok(name):
             raise ValueError("That is not an Ollama model name (for example qwen2.5-coder:7b).")
         if self.state != "ready":
             raise ValueError(f"Ollama on {self.host} is not running.")
@@ -241,7 +245,7 @@ def _fetch_manifest(url: str) -> dict:
 def registry_size(name: str, fetch=_fetch_manifest) -> int | None:
     """Bytes to download for `name`: the sum of its layers in the Ollama registry. None when the registry does not
     say (an unknown name, a model from elsewhere, no network)."""
-    if not isinstance(name, str) or not MODEL_NAME.fullmatch(name):
+    if not model_name_ok(name):
         return None
     base, _, tag = name.partition(":")
     if base.count("/") > 1:

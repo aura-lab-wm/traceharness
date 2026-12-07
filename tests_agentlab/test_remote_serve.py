@@ -199,6 +199,11 @@ class SizeTest(unittest.TestCase):
         self.assertIsNone(serve.registry_size("no-such-model:1b", fetch=fetch))
         self.assertIsNone(serve.registry_size("../x", fetch=fetch))
 
+    def test_a_name_longer_than_a_download_allows_is_not_looked_up(self):
+        asked = []
+        self.assertIsNone(serve.registry_size("x" * 300, fetch=lambda url: asked.append(url) or {"layers": [{"size": 1}]}))
+        self.assertEqual(asked, [])
+
 
 class RoutesTest(Base):
     def setUp(self):
