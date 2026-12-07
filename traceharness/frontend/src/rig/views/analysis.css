@@ -249,17 +249,18 @@ button.rg-an-shift:focus-visible{outline:var(--rig-focus-ring);outline-offset:va
 
 /* ---------- outcomes: per task, repeats in order */
 .rg-an-tlist{display:flex;flex-direction:column}
-/* one set of columns for every row (the ribbon takes the slack), so the counts and the chips line up down the list */
-.rg-an-trep{display:grid;grid-template-columns:minmax(9rem,14rem) minmax(0,1fr) 4rem minmax(10rem,15rem);gap:var(--rig-s4);align-items:center;min-height:var(--rig-s7);padding:var(--rig-s2) var(--rig-s4);border-bottom:1px solid var(--rig-line)}
+/* one set of columns for every row, so the counts and the chips line up down the list; the count follows the
+   widest ribbon and the chips take the slack, so no row has an empty band between its marks and its count */
+.rg-an-trep{display:grid;grid-template-columns:minmax(9rem,16rem) minmax(0,max-content) 4rem minmax(0,1fr);gap:var(--rig-s4);align-items:center;min-height:var(--rig-s7);padding:var(--rig-s2) var(--rig-s4);border-bottom:1px solid var(--rig-line)}
 /* the head stays in view while the list scrolls under it, and says what each row's marks and count are of */
-.rg-an-thead{position:sticky;top:0;z-index:var(--rig-z-sticky);display:grid;grid-template-columns:minmax(8rem,13rem) minmax(0,1fr);gap:var(--rig-s4);padding:var(--rig-s2) var(--rig-s4);border-bottom:1px solid var(--rig-line);background:var(--rig-panel);color:var(--rig-mute);font:var(--rig-fw-medium) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans);border-radius:var(--rig-r-md) var(--rig-r-md) 0 0}
+.rg-an-thead{position:sticky;top:0;z-index:var(--rig-z-sticky);display:grid;grid-template-columns:minmax(9rem,16rem) minmax(0,1fr);gap:var(--rig-s4);padding:var(--rig-s2) var(--rig-s4);border-bottom:1px solid var(--rig-line);background:var(--rig-panel);color:var(--rig-mute);font:var(--rig-fw-medium) var(--rig-fs-2xs)/var(--rig-lead-xs) var(--rig-sans);border-radius:var(--rig-r-md) var(--rig-r-md) 0 0}
 .rg-an-trep:last-child{border-bottom:0}
 .rg-an-trep .rg-an-tname{min-width:0;line-height:var(--rig-lead-sm);overflow-wrap:break-word}
 .rg-an-chkm{overflow-wrap:break-word}
 .rg-an-tags{display:flex;flex-wrap:wrap;gap:var(--rig-s2);align-items:center;min-width:0}
 .rg-an-modes{gap:var(--rig-s2)}
 .rg-an-cnt{text-align:right;white-space:nowrap}
-@container (max-width:900px){
+@container (max-width:700px){
   .rg-an-thead{grid-template-columns:minmax(0,1fr)}
   .rg-an-trep{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--rig-s2);padding:var(--rig-s3) var(--rig-s4)}
   .rg-an-trep .rg-an-rib{grid-column:1/-1;grid-row:2}
@@ -314,7 +315,7 @@ button.rg-an-shift:focus-visible{outline:var(--rig-focus-ring);outline-offset:va
 .rg-an-o2 .rg-an-p{margin:0}
 .rg-an-2x2{margin:0}
 .rg-an-o2>.rg-an-2x2 :is(th,td):first-child{padding-left:0}
-@container (max-width:900px){.rg-an-o2{grid-template-columns:minmax(0,1fr)}.rg-an-o2>.rg-an-2x2,.rg-an-o2>.rg-an-p{grid-column:1;width:100%}}
+@container (max-width:700px){.rg-an-o2{grid-template-columns:minmax(0,1fr)}.rg-an-o2>.rg-an-2x2,.rg-an-o2>.rg-an-p{grid-column:1;width:100%}}
 @container (max-width:640px){.rg-stats.rg-an-j4{grid-template-columns:repeat(2,minmax(0,1fr))!important}.rg-an-j4 .rg-stat{border-bottom:0;padding-bottom:var(--rig-s3)}.rg-an-oracle{padding:var(--rig-s4)}}
 .rg-an-flags{gap:var(--rig-s3);max-width:56rem}
 .rg-an-flags .rg-note{margin:0;padding:var(--rig-s3) var(--rig-s4);font-size:var(--rig-fs-sm);line-height:var(--rig-lead-md)}
@@ -639,3 +640,41 @@ button.rg-an-shift:focus-visible{outline:var(--rig-focus-ring);outline-offset:va
 .rg-an-trun .n{color:var(--rig-mute)}
 .rg-an-trun .o{gap:var(--rig-s1)}
 @container (max-width:800px){.rg-an-trun{grid-template-columns:4rem minmax(0,1fr) max-content;row-gap:2px;padding-block:var(--rig-s1)}.rg-an-trun .t-mode,.rg-an-trun .rg-num{grid-column:2}}
+/* the head under the key keeps square corners: the key is the top of the panel */
+.rg-an-legend-in+.rg-an-tlist>.rg-an-thead{border-radius:0}
+
+/* ---------- workbench (Outcomes, Judge & integrity): the page's long list or table on the left and its companion
+   sections in a side column that stays in view while the list scrolls, as on the Overview, so neither column
+   ends over an empty band beside the other. Narrower, one column in the order the sections are read. */
+.rg-an-wb{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--rig-gap-sec);align-items:start;min-width:0;margin-top:var(--rig-gap-sec)}
+.rg-an-wb>:is(.rg-an-wbm,.rg-an-rail){display:contents}
+.rg-an-wb .rg-an-sec{margin-top:0}
+@container (min-width:1180px){
+  .rg-an-wb{grid-template-columns:minmax(0,1fr) minmax(330px,400px)}
+  .rg-an-wb>.rg-an-wbm{display:flex;flex-direction:column;gap:var(--rig-gap-sec);min-width:0;container-type:inline-size}
+  .rg-an-wb>.rg-an-rail{position:sticky;top:var(--rig-s3);display:flex;flex-direction:column;gap:var(--rig-gap-sec);max-height:calc(100dvh - 176px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;min-width:0;container-type:inline-size}
+}
+/* the side column's sections keep their height (the column scrolls, its sections never squeeze); unconditional,
+   since a rule inside the query above would be asked of the side column's own width */
+.rg-an-rail>*{flex:none}
+/* one column: the figures and how they are counted before the per-task list, as the answer to the sentence */
+@container rgdoc (max-width:1179px){
+  .rg-an-wb>.rg-an-rail>:is([data-el~="outcomes-figures"],[data-el~="outcomes-counted"]){order:-1}
+}
+/* in the side column the figures sit two to a row, the lead one alone on top */
+.rg-an-rail .rg-an-kpis,.rg-an-rail .rg-an-more{margin:0}
+/* flat: two short sections side by side (Judge: the oracle comparison and visible against hidden); the side one
+   is as tall as its content, not a scrolling column */
+@container (min-width:1180px){
+  .rg-an-wb.flat>.rg-an-rail{position:static;max-height:none;overflow:visible}
+}
+/* two or more integrity flags read in two balanced columns on a wide page, not one long stack */
+@container (min-width:1000px){
+  .rg-an-flags.cols{display:block;max-width:none;columns:2;column-gap:var(--rig-s4)}
+  .rg-an-flags.cols>.rg-note{break-inside:avoid;margin:0 0 var(--rig-s3)}
+}
+/* Model × harness with one or two harnesses: the matrix on the left, its three figures stacked beside it */
+.rg-an-famwb.side{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:var(--rig-s6);align-items:start}
+.rg-an-famwb.side>.rg-an-kpis{grid-column:2;grid-row:1;flex-direction:column;margin:0}
+.rg-an-famwb.side>.rg-an-kpis>.rg-kpi{flex:none}
+.rg-an-famwb.side>[data-el~="family-matrix"]{grid-column:1;grid-row:1;min-width:0;margin-top:0}
