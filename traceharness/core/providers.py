@@ -166,8 +166,10 @@ class OpenAIProvider(Provider):
     name = "openai"
 
     def __init__(self, model: str, temperature: float = 0.0, price=None, api_key: Optional[str] = None,
-                 base_url: Optional[str] = None, route: Optional[list] = None):
+                 base_url: Optional[str] = None, route: Optional[list] = None, api_model: Optional[str] = None):
         super().__init__(model, temperature, price)
+        # the name the endpoint knows (a served model's "qwen2.5-coder:7b"); `model` stays what the run records
+        self.api_model = api_model or model
         self.base_url = (base_url or os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
         host = (urlsplit(self.base_url).hostname or "").lower()
         self.openrouter = host == "openrouter.ai" or host.endswith(".openrouter.ai")
@@ -202,7 +204,7 @@ class OpenAIProvider(Provider):
                 oai_msgs.append({"role": "tool", "tool_call_id": m["tool_call_id"], "content": m["content"]})
             else:
                 oai_msgs.append({"role": m["role"], "content": m["content"]})
-        payload = {"model": self.model, "messages": oai_msgs,
+        payload = {"model": self.api_model, "messages": oai_msgs,
                    "tools": [{"type": "function", "function": t} for t in tools]}
         if self.openrouter:
             payload["max_tokens"] = max_tokens

@@ -35,6 +35,7 @@ from . import judge_runner as JR                                   # noqa: E402
 from . import token_cache as TC                                    # noqa: E402
 from .private_guard import private_results_guard                   # noqa: E402
 from .guard import security_guard                                  # noqa: E402
+from traceharness.remote import models as _remote_models            # noqa: E402
 from .confine import resolve_under, resolve_relative, log_error                # noqa: E402  (confined name -> path; error ids)
 from .repeats_api import _safe_name                                # noqa: E402  (one name rule for every route)
 
@@ -652,6 +653,10 @@ def models(refresh: bool = False):
             pi, po = price_for(c["id"])
         out.append({**c, "available": bool(m) or c["id"] == "mock" or not live, "price_in": pi, "price_out": po,
                     "context": m.get("context_length"), "name": m.get("name", c["id"]), "supports_tools": "tools" in (m.get("supported_parameters") or ["tools"])})
+    # models served on another machine through this console: $0, no key (docs/REMOTE.md)
+    for mid in _remote_models.served_ids():
+        out.append({"id": mid, "family": mid.split("/")[0], "tier": "served", "available": True, "price_in": 0.0,
+                    "price_out": 0.0, "context": None, "name": mid, "supports_tools": True})
     return {"models": out, "observed": observed_costs(), "catalogue_size": len(live), "error": _MODEL_CACHE.get("error")}
 
 
@@ -752,6 +757,31 @@ def _expand_harnesses(job: dict) -> list[HarnessConfig]:
     return out
 
 
+_NOT_SERVED = "{} is not being served. Start it again under Serve a model on a machine."
+
+
+def _served_provider(job: dict, cell: dict, temperature):
+    """A model served on another machine (docs/REMOTE.md): its endpoint through the tunnel, $0, and never the lab key."""
+    served = _remote_models.served_model(cell["model"])
+    if served is None:
+        raise ValueError(_NOT_SERVED.format(cell["model"]))
+    return make_provider("openai", cell["model"], temperature=temperature, price=(0.0, 0.0), api_key="served",
+                         base_url=served["base_url"], api_model=served["api_model"])
+
+
+def _provider_for(job: dict, cell: dict, temperature, seed: int):
+    model = cell["model"]
+    if model.startswith("mock"):
+        # "mock", "mock-b", ...: the offline scripted agent, labelled as given (lets you rehearse multi-model views offline)
+        return make_provider("mock", model, temperature=temperature, seed=seed)
+    # served when the job was made: if it has stopped since, its runs fail here rather than go to the lab endpoint
+    if model in job.get("served", ()) or _remote_models.served_model(model):
+        return _served_provider(job, cell, temperature=temperature)
+    return make_provider("openai", model, temperature=temperature, price=job.get("price"),
+                         api_key=job.get("_api_key") or SETTINGS["openrouter_key"], base_url=SETTINGS["base_url"],
+                         route=job.get("route") or None)
+
+
 def _run_one(job: dict, cell: dict, task: dict, harness: HarnessConfig, repeat: int, rmodel: S.RiskModel):
     if job.get("cancel"):
         return                                    # every cell is submitted up front; a cancel or a spend cap stops the rest here
@@ -759,13 +789,6 @@ def _run_one(job: dict, cell: dict, task: dict, harness: HarnessConfig, repeat: 
     run_id = new_run_id()
     seed = _seed_for(job["seed"], task["id"], harness.id, cell["model"], repeat)
     kw = {}
-    if cell["model"].startswith("mock"):
-        # "mock", "mock-b", ...: the offline scripted agent, labelled as given (lets you rehearse multi-model views offline)
-        provider = make_provider("mock", cell["model"], temperature=harness.temperature, seed=seed)
-    else:
-        provider = make_provider("openai", cell["model"], temperature=harness.temperature, price=job.get("price"),
-                                 api_key=job.get("_api_key") or SETTINGS["openrouter_key"], base_url=SETTINGS["base_url"],
-                                 route=job.get("route") or None)
     BUS.publish("run_start", job=job["id"], run_id=run_id, task=task["id"], harness=harness.id, model=cell["model"], repeat=repeat)
     job["running"].append(run_id)
 
@@ -790,6 +813,7 @@ def _run_one(job: dict, cell: dict, task: dict, harness: HarnessConfig, repeat: 
         return True
 
     try:
+        provider = _provider_for(job, cell, harness.temperature, seed)
         # A run paused for a human holds this worker (the pool has 8). That is acceptable only because the
         # wait is bounded by harness.pause["timeout_s"] and ends at once, as an abort, when the job is
         # cancelled or the server shuts down (should_stop below).
@@ -861,7 +885,12 @@ def create_job(j: JobIn):
                 inline_config(hid, inline[hid])
             except ValueError as e:
                 raise HTTPException(400, str(e)) from e
-    if any(not m.startswith("mock") for m in j.models) and not secret and not SETTINGS["openrouter_key"]:
+    gone = [m for m in j.models if _remote_models.stopped(m)]
+    if gone:
+        raise HTTPException(400, _NOT_SERVED.format(", ".join(gone)))
+    raw["served"] = [m for m in j.models if _remote_models.served_model(m)]
+    if any(not m.startswith("mock") and not _remote_models.served_model(m) for m in j.models) \
+            and not secret and not SETTINGS["openrouter_key"]:
         raise HTTPException(400, "This run calls a live model. Paste your own LLM key. The lab does not keep one for you.")
     if not j.out or "/" in j.out or j.out.startswith("."):
         raise HTTPException(400, "bad results dir name")
@@ -1106,6 +1135,8 @@ from traceharness.remote import connect as _remote_connect            # noqa: E4
 app.include_router(_remote_mode.router)
 app.include_router(_remote_router)
 SHUTDOWN_HOOKS.append(_remote_connect.stop_all)   # leaving the console leaves nothing running on another machine
+from traceharness.remote import serve as _remote_serve                  # noqa: E402
+SHUTDOWN_HOOKS.append(_remote_serve.stop_all)     # nor Ollama holding a GPU there
 app.router.routes.sort(key=lambda r: 1 if getattr(r, "path", "") == "/{path:path}" else 0)
 
 # --- importers routes ---

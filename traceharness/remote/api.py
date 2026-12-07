@@ -6,6 +6,13 @@
   GET  /api/remote/status?id=  the connection's steps, then its address; with no id, every connection still open
   POST /api/remote/disconnect  {id}: stop it, and the helper on the machine
 
+  POST /api/remote/gpus                {host}: the machine's GPUs, whether it has Ollama, where models would go
+  POST /api/remote/serve               {host, gpu, folder?}: start (or reuse) Ollama on that GPU; its steps
+  GET  /api/remote/served?id=          its steps, models and downloads; with no id, every one still serving
+  POST /api/remote/served/pull         {id, name}: download a model there
+  GET  /api/remote/served/size?id=&name=  its download size from the Ollama registry, and whether it fits the GPU
+  POST /api/remote/served/stop         {id}: stop Ollama there; its models leave the model list
+
 A console that is itself on another machine answers 404 here: it does not connect further.
 """
 from __future__ import annotations
@@ -15,7 +22,7 @@ import os
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from . import connect, mode, ssh as S
+from . import connect, mode, serve, ssh as S
 
 DEFAULT_FOLDER = "~/traceharness-lab"
 router = APIRouter(prefix="/api/remote")
@@ -28,6 +35,17 @@ class HostIn(BaseModel):
 
 class IdIn(BaseModel):
     id: str
+
+
+class ServeIn(BaseModel):
+    host: str
+    gpu: int
+    folder: str | None = None
+
+
+class PullIn(BaseModel):
+    id: str
+    name: str
 
 
 def _here_only() -> None:
@@ -48,14 +66,22 @@ def _ssh() -> str:
     return os.environ.get("TRACEHARNESS_SSH", "ssh")
 
 
-def _checked(body: HostIn) -> tuple[str, str]:
+def _host(host: str) -> str:
     _here_only()
-    if not S.valid_host(body.host, _hosts()):
+    if not S.valid_host(host, _hosts()):
         raise HTTPException(400, "That machine is not in your SSH config.")
-    folder = (body.folder or DEFAULT_FOLDER).strip()
+    return host
+
+
+def _folder(folder: str) -> str:
+    folder = folder.strip()
     if not folder or len(folder) > 1024 or any(c in folder for c in "\x00\n\r"):
         raise HTTPException(400, "That folder name cannot be used.")
-    return body.host, folder
+    return folder
+
+
+def _checked(body: HostIn) -> tuple[str, str]:
+    return _host(body.host), _folder(body.folder or DEFAULT_FOLDER)
 
 
 @router.get("/hosts")
@@ -97,4 +123,63 @@ def disconnect(body: IdIn):
     if c is None:
         return {"stopped": False}
     c.stop()
+    return {"stopped": True}
+
+
+def _served(sid: str) -> serve.Served:
+    _here_only()
+    s = serve.get(sid)
+    if s is None:
+        raise HTTPException(404, "Nothing is being served under that id.")
+    return s
+
+
+@router.post("/gpus")      # a POST: it logs in to the machine, and the cross-site guard covers writes only
+def gpus(body: HostIn):
+    return serve.probe(_host(body.host), ssh=_ssh())
+
+
+@router.post("/serve")
+def start_serving(body: ServeIn):
+    host = _host(body.host)
+    folder = _folder(body.folder) if body.folder else None
+    try:
+        return serve.serve(host, body.gpu, folder, ssh=_ssh()).as_dict()
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+
+
+@router.get("/served")
+def served(id: str | None = None):
+    _here_only()
+    return {"served": serve.live()} if id is None else _served(id).as_dict()
+
+
+@router.post("/served/pull")
+def pull(body: PullIn):
+    s = _served(body.id)
+    try:
+        return s.pull(body.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@router.get("/served/size")
+def size(id: str, name: str):
+    """`fits` compares the download, plus room for the context, with the GPU's free memory when it was checked: an
+    estimate, which the page says."""
+    s = _served(id)
+    got = serve.registry_size(name)
+    free = (s.card or {}).get("free_mib")
+    fits = None if got is None or free is None else got * serve.FITS_FACTOR <= free * 2 ** 20
+    return {"name": name, "bytes": got, "fits": fits, "estimate": True}
+
+
+@router.post("/served/stop")
+def stop_serving(body: IdIn):
+    _here_only()
+    s = serve.get(body.id)
+    if s is None:
+        return {"stopped": False}
+    s.stop()
     return {"stopped": True}

@@ -77,13 +77,14 @@ def _free_port(start: int = FIRST_PORT) -> int:
     raise RuntimeError("no free port for the tunnel")
 
 
-class Connection:
-    def __init__(self, host: str, folder: str, back: str, *, ssh: str = "ssh", wheel=package.local_wheel):
+class Tunnel:
+    """One ssh process that runs something on the machine and forwards a port here, shown as steps. It hears from
+    this computer every HEARTBEAT seconds; a stop, or the ssh process ending, ends what it runs there."""
+
+    def __init__(self, host: str, steps: tuple, ssh: str = "ssh"):
         self.id = secrets.token_hex(6)
-        self.host, self.folder, self.back = host, folder, back
-        self.asked = folder        # as typed (~/lab); folder becomes the machine's absolute path after the check
-        self._ssh, self._wheel = ssh, wheel
-        self.steps = [{"id": i, "label": label, "state": "todo", "detail": ""} for i, label in STEPS]
+        self.host, self._ssh = host, ssh
+        self.steps = [{"id": i, "label": label, "state": "todo", "detail": ""} for i, label in steps]
         self.url: str | None = None
         self.error: str | None = None
         self.proc: subprocess.Popen | None = None
@@ -91,9 +92,8 @@ class Connection:
         self.state = "connecting"
         self._tail: list[str] = []
 
-    def as_dict(self) -> dict:
-        return {"id": self.id, "host": self.host, "folder": self.folder, "url": self.url, "error": self.error,
-                "state": self.state, "steps": [dict(s) for s in self.steps]}
+    def alive(self) -> bool:
+        return self.state in ("connecting", "ready") and (self.proc is None or self.proc.poll() is None)
 
     def start(self) -> None:
         threading.Thread(target=self._run, daemon=True).start()
@@ -116,6 +116,78 @@ class Connection:
             self._kill()
             return True
         return False
+
+    def _launch(self, args: list[str], ready_line: str, seconds: float) -> bool:
+        """Start the ssh process, keep talking to it, and wait for its ready line. False when it ended first, took
+        too long, or was stopped meanwhile."""
+        self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                     text=True)
+        if self._cancelled():
+            return False
+        threading.Thread(target=self._heartbeat, daemon=True).start()
+        lines: queue.Queue = queue.Queue()
+        threading.Thread(target=self._drain, args=(self.proc.stdout, lines), daemon=True).start()
+        threading.Thread(target=self._drain, args=(self.proc.stderr, None), daemon=True).start()
+        deadline = time.time() + seconds
+        while not self._stopped.is_set():
+            try:
+                if lines.get(timeout=0.2).strip() == ready_line:
+                    return True
+            except queue.Empty:
+                pass
+            if self.proc.poll() is not None or time.time() > deadline:
+                return False
+        return False
+
+    def _why(self, otherwise: str) -> str:
+        """What the machine said as the ssh process ended, else `otherwise`."""
+        return _said(self.host, "\n".join(self._tail), self.proc.poll() if self.proc else None) if self._tail else otherwise
+
+    def _heartbeat(self) -> None:
+        p = self.proc
+        while p and p.poll() is None and not self._stopped.is_set():
+            try:
+                p.stdin.write("\n")
+                p.stdin.flush()
+            except (OSError, ValueError):
+                return
+            self._stopped.wait(HEARTBEAT)
+
+    def _drain(self, stream, lines) -> None:
+        for line in stream:
+            if lines is not None:
+                lines.put(line)
+            self._tail = (self._tail + [line.rstrip()])[-20:]
+
+    def _kill(self) -> None:
+        p = self.proc
+        if p and p.poll() is None:
+            p.terminate()
+            try:
+                p.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.wait(timeout=5)
+        if p:
+            for stream in (p.stdin, p.stdout, p.stderr):
+                try:
+                    if stream:
+                        stream.close()
+                except OSError:
+                    pass
+
+
+
+class Connection(Tunnel):
+    def __init__(self, host: str, folder: str, back: str, *, ssh: str = "ssh", wheel=package.local_wheel):
+        super().__init__(host, STEPS, ssh)
+        self.folder, self.back = folder, back
+        self.asked = folder        # as typed (~/lab); folder becomes the machine's absolute path after the check
+        self._wheel = wheel
+
+    def as_dict(self) -> dict:
+        return {"id": self.id, "host": self.host, "folder": self.folder, "url": self.url, "error": self.error,
+                "state": self.state, "steps": [dict(s) for s in self.steps]}
 
     def _run(self) -> None:
         sid = "check"
@@ -157,25 +229,9 @@ class Connection:
                 return
             self._step(sid, "doing")
             port = _free_port()
-            self.proc = subprocess.Popen(S.start_args(self.host, folder, tag, port, self.back, self._ssh, home=home,
-                                                      sock_name=self.id),
-                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-            if self._cancelled():
-                return
-            threading.Thread(target=self._heartbeat, daemon=True).start()
-            lines: queue.Queue = queue.Queue()
-            threading.Thread(target=self._drain, args=(self.proc.stdout, lines), daemon=True).start()
-            threading.Thread(target=self._drain, args=(self.proc.stderr, None), daemon=True).start()
-            deadline = time.time() + TIMEOUT["start"]
-            while True:
-                try:
-                    if lines.get(timeout=0.2).strip() == READY_LINE:
-                        break
-                except queue.Empty:
-                    pass
-                if self.proc.poll() is not None or time.time() > deadline:
-                    return self._fail(sid, _said(self.host, "\n".join(self._tail), self.proc.poll()) if self._tail
-                                      else f"TraceHarness did not start on {self.host}.")
+            if not self._launch(S.start_args(self.host, folder, tag, port, self.back, self._ssh, home=home,
+                                             sock_name=self.id), READY_LINE, TIMEOUT["start"]):
+                return self._fail(sid, self._why(f"TraceHarness did not start on {self.host}."))
             self._step(sid, "done")
 
             sid = "tunnel"
@@ -200,39 +256,6 @@ class Connection:
         except Exception as e:   # nothing is left running; the details go to the server log
             self._fail(sid, f"Connecting to {self.host} failed (error id {log_error('remote connect', e)}).")
 
-    def _heartbeat(self) -> None:
-        p = self.proc
-        while p and p.poll() is None and not self._stopped.is_set():
-            try:
-                p.stdin.write("\n")
-                p.stdin.flush()
-            except (OSError, ValueError):
-                return
-            self._stopped.wait(HEARTBEAT)
-
-    def _drain(self, stream, lines) -> None:
-        for line in stream:
-            if lines is not None:
-                lines.put(line)
-            self._tail = (self._tail + [line.rstrip()])[-20:]
-
-    def _kill(self) -> None:
-        p = self.proc
-        if p and p.poll() is None:
-            p.terminate()
-            try:
-                p.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                p.kill()
-                p.wait(timeout=5)
-        if p:
-            for stream in (p.stdin, p.stdout, p.stderr):
-                try:
-                    if stream:
-                        stream.close()
-                except OSError:
-                    pass
-
     def stop(self) -> None:
         self._stopped.set()
         self._kill()
@@ -246,8 +269,7 @@ def connect(host: str, folder: str, back: str, **kw) -> Connection:
     folder = folder.rstrip("/") or "/"
     with _LOCK:
         for c in _ALL.values():
-            if c.host == host and folder in (c.asked, c.folder) and c.state in ("connecting", "ready") \
-                    and (c.proc is None or c.proc.poll() is None):
+            if c.host == host and folder in (c.asked, c.folder) and c.alive():
                 return c
         c = Connection(host, folder, back, **kw)
         _ALL[c.id] = c

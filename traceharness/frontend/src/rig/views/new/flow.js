@@ -148,6 +148,9 @@ export function runOutName(models = [], taken = []) {
 }
 /** The mock models run offline and bill nothing; every other model is a paid call. */
 export const isFree = (model) => String(model).startsWith('mock')
+/** A model served on one of your machines (docs/REMOTE.md): $0 and no key; its id is <machine>/<model>. */
+export const isServed = (m) => !!m && m.tier === 'served'
+export const servedOn = (id) => String(id).split('/')[0]
 
 /* ---------------------------------------------------------------- import */
 export const MAX_ROWS = 10_000_000          // the load route's limit (hf_workspace_api.MAX_LIMIT)

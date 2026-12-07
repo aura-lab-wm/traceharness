@@ -31,6 +31,10 @@ EXCLUDED_FROM_EXPORT = {
     "/api/remote/here":
         "which machine a running console is on (docs/REMOTE.md): an exported file runs on none, and the page reads "
         "no answer as this computer",
+    "/api/remote/served":
+        "the models this console serves on other machines right now: an exported file serves none",
+    "/api/remote/served/size":
+        "a model's download size, asked before downloading it to a machine: an exported file downloads nothing",
     "/api/results/{name}":
         "one dataset's row by name, read only for the captured store, which no export carries: every exported "
         "dataset's row is in /api/overview",

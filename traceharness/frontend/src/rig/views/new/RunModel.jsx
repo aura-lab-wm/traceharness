@@ -1,15 +1,16 @@
 /* Rig · views/new/RunModel.jsx — the Record door's "Run a model": models, harnesses and the lab's tasks, run by the
    console itself (POST /api/jobs, no Docker), each run written to data/runs/<name> as it finishes (ledger.jsonl,
    messages.json, patch.diff, summary.json). Once one run is written the workspace can be named on that dataset and
-   keeps up as the rest land. The mock models run offline; any other model needs the OpenRouter key from Settings,
-   and the job stops once its ledger cost reaches the cap set here. */
+   keeps up as the rest land. The mock models run offline, and a model served on one of your machines costs $0 with no
+   key; any other model needs the OpenRouter key from Settings, and the job stops once its ledger cost reaches the cap
+   set here. */
 import { useEffect, useState } from 'react'
 import { api } from '../../../api'
 import { useRig, useTabState } from '../../context'
 import { useModels, useOverview, useSettings, useJobs, datasetChanged, fmt } from '../../data'
 import { Loading, ErrorState, ConfirmAction, Icon } from '../../ui'
 import { NumberField } from '../../NumberField'
-import { FLOW, cleanOut, runOutName, isFree } from './flow'
+import { FLOW, cleanOut, runOutName, isFree, isServed, servedOn } from './flow'
 
 const PARALLEL = 3
 const REPEATS = [1, 20]
@@ -33,6 +34,7 @@ function Step({ n, head, el, children }) {
 
 function price(m, key) {
   if (isFree(m.id)) return 'free · offline'
+  if (isServed(m)) return `$0 · on ${servedOn(m.id)}, no key`
   const p = Number.isFinite(m.price_in) ? `$${m.price_in} / $${m.price_out} per 1M tokens` : 'price not listed'
   return key ? p : `${p} · needs the key`
 }
@@ -41,17 +43,18 @@ function Models({ list, chosen, onChange, keyPresent, onSettings, locked }) {
   return (
     <Step n={1} head="Model" el="models">
       <ul className="rg-new-agents">{list.map((m) => {
-        const off = !isFree(m.id) && !keyPresent
+        const nothing = isFree(m.id) || isServed(m)
+        const off = !nothing && !keyPresent
         return (
           <li key={m.id} data-el="run-model-row" data-model={m.id}>
             <label className={off ? 'off' : undefined}>
               <input type="checkbox" checked={chosen.includes(m.id)} disabled={locked || (off && !chosen.includes(m.id))} onChange={() => onChange(toggle(chosen, m.id))} />
               <span className="rg-mono">{m.id}</span>
-              <span className={isFree(m.id) ? 'rg-small rg-new-ok' : 'rg-small rg-dim'}>{price(m, keyPresent)}</span>
+              <span className={nothing ? 'rg-small rg-new-ok' : 'rg-small rg-dim'}>{price(m, keyPresent)}</span>
             </label>
           </li>)
       })}</ul>
-      {!keyPresent && <p className="rg-small rg-dim" data-el="run-key">The mock model needs nothing. The others are called through OpenRouter with your key: <button type="button" className="rg-tlink" data-el="run-settings" onClick={onSettings}>add it in Settings</button>. It stays in this console and never enters a run.</p>}
+      {!keyPresent && <p className="rg-small rg-dim" data-el="run-key">{list.some(isServed) ? 'The mock model and the models served on your machines need nothing.' : 'The mock model needs nothing.'} The others are called through OpenRouter with your key: <button type="button" className="rg-tlink" data-el="run-settings" onClick={onSettings}>add it in Settings</button>. It stays in this console and never enters a run.</p>}
     </Step>
   )
 }
@@ -136,13 +139,17 @@ export function RunModel({ onUse }) {
   if (mo.error) return <ErrorState error={mo.error} onRetry={mo.reload} what="The model list" />
   if (!ov.data || !mo.data) return <Loading label="Reading the models, harnesses and tasks…" />
   const keyPresent = !!(st.data && st.data.key_present)
-  const list = (mo.data.models || []).filter((m) => m.available !== false && m.supports_tools !== false).sort((a, b) => isFree(b.id) - isFree(a.id))
+  // the mock models first, then the ones served on your machines, then the paid ones
+  const rank = (m) => (isFree(m.id) ? 0 : isServed(m) ? 1 : 2)
+  const list = (mo.data.models || []).filter((m) => m.available !== false && m.supports_tools !== false).sort((a, b) => rank(a) - rank(b))
+  const served = new Set(list.filter(isServed).map((m) => m.id))
   const H = ov.data.harnesses || []
   const T = ov.data.tasks || []
   const mS = models.filter((m) => list.some((x) => x.id === m))
   const hS = (harnesses || (H.some((h) => h.id === 'baseline') ? ['baseline'] : H.slice(0, 1).map((h) => h.id))).filter((h) => H.some((x) => x.id === h))
   const tS = (tasks || T.filter((t) => (t.suite || 'core') === 'core').map((t) => t.id)).filter((t) => T.some((x) => x.id === t))
-  const paid = mS.filter((m) => !isFree(m))
+  const paid = mS.filter((m) => !isFree(m) && !served.has(m))
+  const onMachines = mS.filter((m) => served.has(m))
   const n = mS.length * hS.length * tS.length * rep
   const taken = (ov.data.results || []).map((r) => r.name)
   const out = job ? job.out : outTyped == null ? runOutName(mS, taken) : outTyped
@@ -150,7 +157,15 @@ export function RunModel({ onUse }) {
   const missing = [!mS.length && 'a model', !hS.length && 'a harness', !tS.length && 'a task'].filter(Boolean)
   const why = missing.length ? `Choose ${missing.join(', ')}.` : !out ? 'Name the dataset.' : exists ? `data/runs/${out} already exists: choose a new name.`
     : paid.length && !keyPresent ? 'A paid model needs the OpenRouter key: add it in Settings.' : null
-  const cost = paid.length ? `Paid: stops once the runs' cost reaches ${usd(capUsd)}.` : 'Free: the mock model runs offline. Its runs show a pretend price ($1 / $5 per 1M tokens), so the cost pages have numbers to read; nothing is billed.'
+  const mockWords = 'the mock model runs offline. Its runs show a pretend price ($1 / $5 per 1M tokens), so the cost pages have numbers to read'
+  const servedWords = () => `${onMachines.join(', ')} ${onMachines.length === 1 ? 'runs' : 'run'} on ${[...new Set(onMachines.map(servedOn))].join(' and ')} at $0`
+  // a harness whose Sentinel asks an LLM does so with the lab key even when the model is free (backend/sentinel.py defaults)
+  const judged = keyPresent ? H.filter((h) => hS.includes(h.id) && h.sentinel?.enabled && h.sentinel.llm?.enabled) : []
+  const asks = (h) => `${h.id}'s Sentinel asks ${h.sentinel.llm.model || 'openai/gpt-5-mini'}, with the lab key, up to ${h.sentinel.llm.max_calls ?? 4} times a run`
+  const billed = judged.length ? ` Only the Sentinel is billed: ${judged.map(asks).join('; ')}.` : ' Nothing is billed.'
+  const cost = paid.length ? `Paid: stops once the runs' cost reaches ${usd(capUsd)}.`
+    : onMachines.length ? `Free: ${servedWords()}${mS.some(isFree) ? `; ${mockWords}` : ''}.${billed}`
+      : judged.length ? `Free: ${mockWords}.${billed}` : `Free: ${mockWords}; nothing is billed.`
   const start = async () => {
     setErr('')
     try {

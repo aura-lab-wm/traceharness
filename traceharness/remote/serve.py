@@ -1,0 +1,258 @@
+"""Serving a model on another machine (docs/REMOTE.md).
+
+probe() asks the machine for its GPUs and Ollama in one ssh call. A Served then starts Ollama on one GPU there through
+one ssh process that also forwards its port here, lists and downloads models through Ollama's own API, and offers
+them to runs as `<machine>/<model>` until it stops. One Ollama per machine, so a model name says where it runs.
+"""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import threading
+import time
+import urllib.error
+import urllib.request
+
+from traceharness.backend.confine import log_error
+from . import models
+from .connect import Tunnel, _free_port, _said
+
+FIRST_PORT = 11500
+STEPS = (("check", "Checking the machine's GPUs"), ("start", "Starting Ollama on the GPU"),
+         ("tunnel", "Opening the private tunnel"))
+TIMEOUT = {"check": 40, "start": 150, "tunnel": 15}
+# library names (qwen2.5-coder:7b), a namespace (someone/tool), or a hub path (hf.co/someone/model:Q4_K_M)
+MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*){0,2}(:[A-Za-z0-9][A-Za-z0-9._-]*)?")
+FITS_FACTOR = 1.2      # weights plus room for the context, a rough estimate the page labels as one
+_LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # the tunnel is on this computer: no proxy
+_LOCK = threading.Lock()
+_ALL: dict[str, "Served"] = {}
+
+
+def model_name_ok(name) -> bool:
+    # length first, so the pattern never runs on a long string
+    return isinstance(name, str) and len(name) <= 200 and MODEL_NAME.fullmatch(name) is not None
+
+
+def probe(host: str, *, ssh: str = "ssh") -> dict:
+    """The machine's GPUs, whether it has Ollama, a models folder and a free port there, or {"error": sentence}."""
+    try:
+        r = subprocess.run(models.probe_args(host, ssh), capture_output=True, text=True, timeout=TIMEOUT["check"],
+                           stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        return {"host": host, "error": f"{host} did not answer within {TIMEOUT['check']} seconds."}
+    except OSError as e:
+        return {"host": host, "error": f"Could not run ssh on this computer (error id {log_error('remote gpus', e)})."}
+    if r.returncode != 0:
+        return {"host": host, "error": _said(host, r.stderr, r.returncode)}
+    try:
+        return {**models.parse_probe(r.stdout), "host": host}
+    except (ValueError, KeyError, TypeError):
+        return {"host": host, "error": f"{host} answered something unexpected; is python3 installed there?"}
+
+
+def _get_json(url: str, timeout: float = 5) -> dict:
+    with _LOCAL.open(url, timeout=timeout) as r:
+        return json.loads(r.read().decode())
+
+
+class Served(Tunnel):
+    def __init__(self, host: str, gpu: int, folder: str | None = None, *, ssh: str = "ssh"):
+        super().__init__(host, STEPS, ssh)
+        self.gpu, self.folder = gpu, folder
+        self.card: dict | None = None          # the GPU as the probe saw it
+        self.models: list[dict] = []
+        self.pulls: dict[str, dict] = {}
+        self._mine = threading.Lock()
+
+    def as_dict(self) -> dict:
+        with self._mine:
+            return {"id": self.id, "host": self.host, "gpu": dict(self.card or {"index": self.gpu}),
+                    "folder": self.folder, "url": self.url, "error": self.error, "state": self.state,
+                    "steps": [dict(s) for s in self.steps], "models": [dict(m) for m in self.models],
+                    "pulls": {k: dict(v) for k, v in self.pulls.items()}}
+
+    def _run(self) -> None:
+        sid = "check"
+        try:
+            self._step(sid, "doing")
+            info = probe(self.host, ssh=self._ssh)
+            if info.get("error"):
+                return self._fail(sid, info["error"])
+            if info["no_gpu"]:
+                return self._fail(sid, info["no_gpu"])
+            if not info["ollama"]:
+                return self._fail(sid, f"Ollama is not installed on {self.host}, so it cannot serve models there.")
+            card = next((g for g in info["gpus"] if g["index"] == self.gpu), None)
+            if card is None:
+                return self._fail(sid, f"{self.host} has no GPU {self.gpu}.")
+            self.card, self.folder = card, self.folder or info["models_dir"]
+            if self._cancelled():
+                return
+            self._step(sid, "done", f"GPU {self.gpu}: {card['name']}")
+
+            sid = "start"
+            self._step(sid, "doing")
+            port = _free_port(FIRST_PORT)
+            if not self._launch(models.serve_args(self.host, self.gpu, self.folder, info["port"], port, self._ssh),
+                                models.READY_LINE, TIMEOUT["start"]):
+                return self._fail(sid, self._why(f"Ollama did not start on {self.host}."))
+            self._step(sid, "done")
+
+            sid = "tunnel"
+            self._step(sid, "doing")
+            url = f"http://127.0.0.1:{port}"
+            deadline = time.time() + TIMEOUT["tunnel"]
+            while True:
+                try:
+                    tags = _get_json(url + "/api/tags", timeout=3)
+                    break
+                except (OSError, ValueError):
+                    if time.time() > deadline:
+                        return self._fail(sid, f"The tunnel to Ollama on {self.host} did not answer.")
+                    time.sleep(0.2)
+            if self._cancelled():
+                return
+            self.url = url
+            self._take(tags)
+            self.state = "ready"
+            self._step(sid, "done", url)
+            threading.Thread(target=self._watch, daemon=True).start()
+        except Exception as e:   # nothing is left running; the details go to the server log
+            self._fail(sid, f"Serving on {self.host} failed (error id {log_error('remote serve', e)}).")
+
+    def _take(self, tags: dict) -> None:
+        """Ollama's list of pulled models becomes this machine's models for runs here."""
+        found = [{"name": m["name"], "size": m.get("size")} for m in tags.get("models") or [] if m.get("name")]
+        with self._mine:
+            self.models = found
+        models.register(self.host, self.url + "/v1", [m["name"] for m in found])
+
+    def refresh(self) -> None:
+        try:
+            self._take(_get_json(self.url + "/api/tags"))
+        except (OSError, ValueError, TypeError) as e:
+            log_error("remote served models", e)
+
+    def _watch(self) -> None:
+        """The ssh process ending by itself (the network, the machine) takes the models away from runs here."""
+        p = self.proc
+        if p:
+            p.wait()
+        if not self._stopped.is_set():
+            models.unregister(self.host)
+            self.error = f"The connection to {self.host} dropped, so Ollama there stopped."
+            self.state = "dropped"
+            self._kill()
+
+    def pull(self, name: str) -> dict:
+        """Start downloading `name` there (a second ask while it downloads is the same download)."""
+        if not model_name_ok(name):
+            raise ValueError("That is not an Ollama model name (for example qwen2.5-coder:7b).")
+        if self.state != "ready":
+            raise ValueError(f"Ollama on {self.host} is not running.")
+        with self._mine:
+            if self.pulls.get(name, {}).get("state") == "pulling":
+                return dict(self.pulls[name])
+            self.pulls[name] = {"name": name, "state": "pulling", "status": "starting", "completed": 0, "total": None,
+                                "error": None}
+            first = dict(self.pulls[name])
+        threading.Thread(target=self._pull, args=(name,), daemon=True).start()
+        return first
+
+    def _pull_set(self, name: str, **kw) -> None:
+        with self._mine:
+            self.pulls[name] = {**self.pulls[name], **kw}
+
+    def _pull(self, name: str) -> None:
+        body = json.dumps({"model": name, "name": name, "stream": True}).encode()
+        req = urllib.request.Request(self.url + "/api/pull", data=body, headers={"Content-Type": "application/json"})
+        totals: dict[str, int] = {}
+        done: dict[str, int] = {}
+        try:
+            with _LOCAL.open(req, timeout=300) as r:
+                for raw in r:
+                    if self._stopped.is_set():
+                        return self._pull_set(name, state="failed", error="Stopped before the download finished.")
+                    line = json.loads(raw)
+                    if line.get("error"):
+                        return self._pull_set(name, state="failed", error=f"Ollama: {line['error']}")
+                    key = line.get("digest") or line.get("status") or ""
+                    if line.get("total"):
+                        totals[key], done[key] = int(line["total"]), int(line.get("completed") or 0)
+                    state = "done" if line.get("status") == "success" else "pulling"
+                    if state == "done":
+                        self.refresh()      # listed first, so a page that sees "done" also sees the model
+                    self._pull_set(name, state=state, status=line.get("status") or "", total=sum(totals.values()) or None,
+                                   completed=sum(done.values()))
+                    if state == "done":
+                        return
+            self._pull_set(name, state="failed", error="The download ended before it finished.")
+        except urllib.error.HTTPError as e:
+            try:
+                said = json.loads(e.read().decode()).get("error") or f"HTTP {e.code}"
+            except ValueError:
+                said = f"HTTP {e.code}"
+            self._pull_set(name, state="failed", error=f"Ollama: {said}")
+        except (OSError, ValueError) as e:
+            self._pull_set(name, state="failed", error=f"The download stopped (error id {log_error('remote pull', e)}).")
+
+    def stop(self) -> None:
+        self._stopped.set()
+        self._kill()
+        models.unregister(self.host)
+        self.state = "stopped"
+        with _LOCK:
+            _ALL.pop(self.id, None)
+
+
+def serve(host: str, gpu: int, folder: str | None = None, *, ssh: str = "ssh") -> Served:
+    """The Ollama serving on `host`, if it runs on `gpu`, or a new one, started. Another GPU of a machine already
+    serving is a ValueError with the sentence to show."""
+    with _LOCK:
+        for s in _ALL.values():
+            if s.host == host and s.alive():
+                if s.gpu == gpu:
+                    return s
+                raise ValueError(f"{host} is already serving models on GPU {s.gpu}. Stop that first: one Ollama per "
+                                 f"machine keeps each model's name pointing at one place.")
+        s = Served(host, gpu, folder, ssh=ssh)
+        _ALL[s.id] = s
+    s.start()
+    return s
+
+
+def live() -> list[dict]:
+    return [s.as_dict() for s in list(_ALL.values()) if s.alive()]
+
+
+def get(sid: str) -> Served | None:
+    return _ALL.get(sid)
+
+
+def stop_all() -> None:
+    for s in list(_ALL.values()):
+        s.stop()
+
+
+def _fetch_manifest(url: str) -> dict:
+    req = urllib.request.Request(url, headers={"Accept": "application/vnd.docker.distribution.manifest.v2+json"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return json.loads(r.read().decode())
+
+
+def registry_size(name: str, fetch=_fetch_manifest) -> int | None:
+    """Bytes to download for `name`: the sum of its layers in the Ollama registry. None when the registry does not
+    say (an unknown name, a model from elsewhere, no network)."""
+    if not model_name_ok(name):
+        return None
+    base, _, tag = name.partition(":")
+    if base.count("/") > 1:
+        return None
+    path = base if "/" in base else f"library/{base}"
+    try:
+        layers = fetch(f"https://registry.ollama.ai/v2/{path}/manifests/{tag or 'latest'}").get("layers")
+        return sum(int(x["size"]) for x in layers) if isinstance(layers, list) and layers else None
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None

@@ -27,3 +27,11 @@ export const checkMachine = (host, folder) => api('/remote/check', { method: 'PO
 export const connectMachine = (host, folder) => api('/remote/connect', { method: 'POST', body: { host, folder } })
 export const connectionStatus = (id) => api(`/remote/status?id=${encodeURIComponent(id)}`)
 export const disconnectMachine = (id) => api('/remote/disconnect', { method: 'POST', body: { id } })
+
+/* Serving a model on a machine: Ollama on one GPU there, its models run here as <machine>/<model> at $0. */
+export const machineGpus = (host) => api('/remote/gpus', { method: 'POST', body: { host } })
+export const serveModel = (host, gpu, folder) => api('/remote/serve', { method: 'POST', body: { host, gpu, folder } })
+export const servedStatus = (id) => api(`/remote/served?id=${encodeURIComponent(id)}`)
+export const modelSize = (id, name) => api(`/remote/served/size?id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`)
+export const pullModel = (id, name) => api('/remote/served/pull', { method: 'POST', body: { id, name } })
+export const stopServed = (id) => api('/remote/served/stop', { method: 'POST', body: { id } })

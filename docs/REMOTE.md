@@ -37,6 +37,41 @@ From a terminal: `traceharness remote rocco --folder /scratch/you/lab` prints th
   No network port is opened on the machine. It stops when you disconnect, and within a minute of the connection dropping
   (this computer sends it a heartbeat; silence stops it).
 
+## Serve a model on a machine
+
+Run an open model on a GPU of a lab machine and use it from this computer, at $0 and with no key. Only the model runs
+on the machine; the agent, its tools and its runs stay here. This does not need **Connect**: it opens its own SSH
+connection.
+
+1. The machine needs [Ollama](https://ollama.com) installed and a GPU your login can see (`nvidia-smi` lists it after
+   `ssh <machine>`). A machine that lends GPUs through a queue or a lease, where you ask for a GPU before you can see
+   one, is not supported yet; **Find GPUs** says so.
+2. Open the machine badge and choose **Serve a model on a machine…**. Pick the machine (set up for SSH as in step 1 of Connect) and press **Find GPUs**: each GPU
+   is listed with its free memory and how busy it is. Pick one (none is picked for you, since the machines are shared)
+   and press **Start**.
+3. Type an Ollama model name, such as `qwen2.5-coder:7b`. **Size** reads the download size from the Ollama registry and
+   says whether it fits the GPU's free memory. That is an estimate: it allows a fifth more than the download for the
+   model's working memory. **Download** shows its progress.
+4. Downloaded models appear in **Run a model** as `<machine>/<model>` (`gpu13/qwen2.5-coder:7b`) at $0, and runs record
+   that full name. The Experiments workspace reads the runner's own catalog and does not list them. A harness whose
+   Sentinel asks an LLM for a second opinion still does that with the lab key; Run a model says so before you start.
+5. **Stop serving**, in the dialog or from the badge, stops Ollama and frees the GPU. A job that names a model no
+   longer served is refused with a sentence; start serving again to use it.
+
+One machine serves from one GPU at a time. To move to another GPU, stop and start again.
+
+Where things go on the machine:
+
+- Models: by default the first of `/scratch/<you>/traceharness-models`, `/scratch/traceharness-<you>` and
+  `~/.traceharness-remote/models` that no other user could change. Every folder from `/` down must be yours or root's,
+  and none may be writable by others unless it is sticky like `/tmp`. You can type another folder; the same check runs
+  again before Ollama starts, and a folder that fails it is refused with a sentence. Models stay after you stop, so the
+  next start finds them; delete the folder to remove them.
+- Ollama's log: `ollama.log` in the models folder.
+- Ollama listens on `127.0.0.1` of the machine, on a free port, and reaches this computer through your SSH
+  connection (see Safety below for who else can reach it). It runs only while this console serves it: it stops on **Stop serving**, when the console exits, and
+  within a minute of the connection dropping. On Linux it also stops if the process that watches it is killed.
+
 ## Safety
 
 - Your SSH keys, the OpenRouter key and any token stay on this computer.
@@ -46,3 +81,6 @@ From a terminal: `traceharness remote rocco --folder /scratch/you/lab` prints th
 - On this computer the tunnel's end is `127.0.0.1:<port>`, like the console itself: anyone logged in to this laptop
   could reach it while you are connected.
 - `Include` files of your SSH config are not read: put the machine's `Host` in `~/.ssh/config` itself.
+- A served model's Ollama listens on `127.0.0.1` of the machine, and anyone else logged in to that machine can reach
+  it while it runs: they could send it prompts, or download or delete models in its folder through Ollama's own API.
+  Serve on a machine only if you trust its other users, and stop serving when you are done.
