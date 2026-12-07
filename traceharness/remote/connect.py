@@ -16,6 +16,7 @@ import threading
 import time
 import urllib.request
 
+from traceharness.backend.confine import log_error
 from . import package, ssh as S
 from .mode import READY_LINE
 
@@ -54,7 +55,8 @@ def check(host: str, folder: str, *, ssh: str = "ssh", tag: str | None = None) -
     except subprocess.TimeoutExpired:
         return {"host": host, "error": f"{host} did not answer within {TIMEOUT['check']} seconds."}
     except OSError as e:
-        return {"host": host, "error": f"Could not run ssh: {e}"}
+        # the details go to the server log; the page gets a sentence and the id to find them
+        return {"host": host, "error": f"Could not run ssh on this computer (error id {log_error('remote check', e)})."}
     if r.returncode != 0:
         return {"host": host, "error": _said(host, r.stderr, r.returncode)}
     try:
@@ -195,8 +197,8 @@ class Connection:
                 return
             self.url, self.state = url, "ready"
             self._step(sid, "done", url)
-        except Exception as e:   # the page shows why; nothing is left running
-            self._fail(sid, f"{type(e).__name__}: {e}")
+        except Exception as e:   # nothing is left running; the details go to the server log
+            self._fail(sid, f"Connecting to {self.host} failed (error id {log_error('remote connect', e)}).")
 
     def _heartbeat(self) -> None:
         p = self.proc

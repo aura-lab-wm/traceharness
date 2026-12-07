@@ -126,7 +126,7 @@ class ProbeTest(unittest.TestCase):
 
     def test_a_shared_data_folder_is_fine_because_the_helper_is_not_in_it(self):
         folder = os.path.realpath(tempfile.mkdtemp())
-        os.chmod(folder, 0o777)
+        os.chmod(folder, 0o770)
         self.install()
         r = self.run_probe(folder)
         self.assertTrue(r["installed"])
@@ -134,19 +134,19 @@ class ProbeTest(unittest.TestCase):
 
     def test_an_install_others_could_change_is_not_trusted(self):
         root = self.install()
-        os.chmod(root, 0o777)
+        os.chmod(root, 0o770)
         r = self.run_probe(tempfile.mkdtemp())
         self.assertFalse(r["installed"])
         self.assertEqual(r["unsafe"], root)
 
     def test_a_home_others_could_write_is_not_trusted_either(self):
         self.install()
-        os.chmod(self.home, 0o777)
+        os.chmod(self.home, 0o770)
         self.assertEqual(self.run_probe(tempfile.mkdtemp())["unsafe"], self.home)
 
     def test_a_sticky_shared_folder_on_the_way_is_fine_when_the_next_one_is_ours(self):
         self.install()
-        os.chmod(self.home, 0o1777)
+        os.chmod(self.home, 0o1770)
         self.assertIsNone(self.run_probe(tempfile.mkdtemp())["unsafe"])
 
     def test_the_check_before_the_start_refuses_an_unsafe_install(self):
@@ -157,12 +157,12 @@ class ProbeTest(unittest.TestCase):
         base = os.path.join(os.path.realpath(tempfile.mkdtemp()), "python3")
         with open(base, "w") as f:
             f.write("#!/bin/sh\n")
-        os.chmod(base, 0o755)
+        os.chmod(base, 0o700)
         os.symlink(base, python)
         env = dict(os.environ, HOME=self.home)
         ok = subprocess.run([sys.executable, "-c", ssh.CHAIN_CHECK, python], capture_output=True, text=True, env=env)
         self.assertEqual(ok.returncode, 0, ok.stderr)
-        os.chmod(os.path.join(root, "venv"), 0o777)
+        os.chmod(os.path.join(root, "venv"), 0o770)
         bad = subprocess.run([sys.executable, "-c", ssh.CHAIN_CHECK, python], capture_output=True, text=True, env=env)
         self.assertNotEqual(bad.returncode, 0)
         self.assertIn("other users", bad.stderr)

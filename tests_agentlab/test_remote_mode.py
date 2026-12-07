@@ -105,7 +105,7 @@ class PrivateDirTest(unittest.TestCase):
         d = os.path.join(tempfile.mkdtemp(), "run")
         mode.private_dir(d)
         self.assertEqual(os.stat(d).st_mode & 0o777, 0o700)
-        os.chmod(d, 0o755)
+        os.chmod(d, 0o750)
         mode.private_dir(d)
         self.assertEqual(os.stat(d).st_mode & 0o777, 0o700)
 
