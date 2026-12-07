@@ -12,7 +12,21 @@ from fastapi.testclient import TestClient                  # noqa: E402
 from traceharness.backend.app import app                    # noqa: E402
 from traceharness.remote import api, cli, connect, mode     # noqa: E402
 
-FAKE = os.path.join(LAB, "tests_agentlab", "fixtures", "fake_ssh.py")
+STAND_IN = os.path.join(LAB, "tests_agentlab", "fixtures", "fake_ssh.py")
+
+
+def _runnable_stand_in() -> str:
+    """The stand-in ssh as a command: a wrapper made now that runs it with this Python, since a copy of the repo
+    (the school package's zip) may not keep its execute bit."""
+    d = tempfile.mkdtemp()
+    path = os.path.join(d, "ssh")
+    with open(path, "w") as f:
+        f.write(f'#!/bin/sh\nexec "{sys.executable}" "{STAND_IN}" "$@"\n')
+    os.chmod(path, 0o700)
+    return path
+
+
+FAKE = _runnable_stand_in()
 
 
 class ApiTest(unittest.TestCase):
