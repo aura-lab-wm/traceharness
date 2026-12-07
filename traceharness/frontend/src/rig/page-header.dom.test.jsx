@@ -10,7 +10,7 @@ import { resetCache } from './data'
 afterEach(() => { cleanup(); resetCache() })
 
 describe('PageHeader', () => {
-  it('H1, then the context sentence, then a one-line subtitle; outline actions, a More menu, one primary last', () => {
+  it('H1 with its one-line subtitle on the same line, then the context sentence; outline actions, a More menu, one primary last', () => {
     const compare = vi.fn(), fork = vi.fn()
     const { container } = render(
       <PageHeader title="Runs" subtitle="Every run, with filters." context={<p className="rg-asking">Asking mini</p>}
@@ -20,7 +20,9 @@ describe('PageHeader', () => {
     const header = container.querySelector('header')
     expect(header.getAttribute('data-tour')).toBe('page-header')
     const main = header.querySelector('.rg-ph-main')
-    expect([...main.children].map((n) => n.tagName + (n.className ? '.' + n.className : ''))).toEqual(['H1.rg-ph-title', 'P.rg-ph-sub', 'DIV.rg-ph-ctx'])
+    const tag = (n) => n.tagName + (n.className ? '.' + n.className : '')
+    expect([...main.children].map(tag)).toEqual(['DIV.rg-ph-tl', 'DIV.rg-ph-ctx'])
+    expect([...main.querySelector('.rg-ph-tl').children].map(tag)).toEqual(['H1.rg-ph-title', 'P.rg-ph-sub'])
     expect(screen.getByRole('heading', { level: 1, name: 'Runs' })).toBeTruthy()
     const acts = header.querySelector('.rg-ph-actions')
     expect(acts.querySelectorAll('.rg-btn.pri')).toHaveLength(1)

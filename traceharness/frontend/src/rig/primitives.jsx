@@ -74,8 +74,8 @@ export function PageHeader({ eyebrow, title, subtitle, context, meta, lede, prim
       <div className="rg-ph-main">
         {level !== 2 && badge && <WorkspaceBadge numbers={badge === true ? undefined : badge} />}
         {eyebrow && <div className="rg-eyebrow">{eyebrow}</div>}
-        <H className="rg-ph-title">{title}</H>
-        {subtitle && <p className="rg-ph-sub">{subtitle}</p>}
+        {/* the page's question rides beside its title while both fit on the line, and wraps under it when not */}
+        {subtitle ? <div className="rg-ph-tl"><H className="rg-ph-title">{title}</H><p className="rg-ph-sub">{subtitle}</p></div> : <H className="rg-ph-title">{title}</H>}
         {context && <div className="rg-ph-ctx">{context}</div>}
         {meta && <div className="rg-ph-meta">{meta}</div>}
         {lede && <p className="rg-ph-lede">{lede}</p>}

@@ -307,6 +307,8 @@ function ShiftChips({ dir, model, harness, base, shift }) {
  *  still, it is one card per model ('cards'). An open slide-over adds its width to `min`, so a column under it
  *  can be scrolled clear. Width 0 (not measured yet) keeps the table. Returns { mode, c0: px, min: px }. */
 const COL_MIN = 112, COL_FIT = 92, C0_FIT = 104
+// from this page width a matrix of one or two harnesses has its figures beside it rather than above
+const FAM_SIDE_MIN = 1100
 // in 'fit' the model column keeps its natural width while every harness column still gets this much
 const COL_ROOM = 100
 // an open slide-over covers this much of the matrix's right edge (its 360px less the page's padding)
@@ -510,6 +512,9 @@ function FamilyDoc({ spec, dir, row, c }) {
           <p>Select a cell to see its interval, its sample, its paired change against {base || 'the baseline'} and its runs; double-click opens the runs. “Inspect a harness” shows every model under one harness with its recorded configuration.</p>
           <p>{plural(R.data.length, 'run')} · {plural(nObserved, 'observed condition')} · {plural(row.models.length, 'model')} × {plural(row.harnesses.length, 'harness', 'harnesses')}.</p>
         </>} />
+      {/* a matrix of one or two harnesses leaves most of a wide page empty beside it: its figures stand there
+          instead of in a band above it. A wider matrix keeps the full width and the band. */}
+      <div className={cx('rg-an-famwb', fams.length > 1 && H.length <= 2 && outerW >= FAM_SIDE_MIN && 'side')} data-el="family-workbench">
       {fams.length > 1 && (
         <Kpis label="The conditions in numbers" className="rg-an-kpis" el="family-kpis">
           <Kpi el="family-measured" label="conditions measured" scope={scopeWords({ kind: 'pooled', models: row.models.length, harnesses: H.length })} value={int(fams.length)} unit={`of ${int(row.models.length * H.length)}`} hint={`${plural(row.models.length, 'model')} × ${plural(H.length, 'harness', 'harnesses')}; a condition counts once it has a known grade`} />
@@ -566,6 +571,7 @@ function FamilyDoc({ spec, dir, row, c }) {
           <Go spec={makeSpec('field', dir)} className="rg-tlink">Every run, every step →</Go>
           <button type="button" className="rg-tlink" data-el="family-pin" aria-pressed={matrixPinned} onClick={() => { const on = isPinned(pinFigure.id); togglePin(pinFigure); pinToast(pinFigure, on) }}>{matrixPinned ? 'Pinned this matrix · unpin' : 'Pin this matrix'}</button>
         </div>
+      </div>
       </div>
       {H.includes(c.harness) && <ModelTable dir={dir} runs={R.data} row={row} c={c} oracle={oracle} />}
     </AnalysisLayout>
@@ -645,6 +651,7 @@ function Outcomes({ spec, dir, c }) {
     })
     return { cell, list, rows, o: tally(list, oracle) }
   }, [M.data, R.data, c.model, c.harness, oracle])
+  const [tp, setTp] = usePage(d ? d.rows.length : 0)
   if (M.error) return <ErrorState error={M.error} onRetry={M.reload} what={`/api/results/${dir}/metrics`} />
   if (R.error) return <ErrorState error={R.error} onRetry={R.reload} what={`The run index of ${dir}`} />
   if (!d) return <Loading label={`Reading /api/results/${dir}/metrics…`} />
@@ -694,7 +701,38 @@ function Outcomes({ spec, dir, c }) {
     {oracle !== 'hidden' && (
       <Note tone="amb"><span className="rg-amb" aria-hidden="true">▲</span><div><b>The interval and pass^k are hidden-oracle estimates.</b> Under the {oracle} oracle this condition passes {nOf(d.o.p, d.o.known)} known runs ({pct(d.o.rate)}); the per-task strips use the {oracle} oracle.</div></Note>
     )}
-    <Kpis label="Outcomes of this condition" className="rg-an-kpis">
+    {/* the long per-task list on the left; the figures and the retries ladder beside it stay in view while it
+        scrolls. In one column the figures come first, as the answer to the sentence above. */}
+    <div className="rg-an-wb" data-el="outcomes-workbench">
+    <div className="rg-an-wbm">
+    <Sec title="Per task · runs in order" info={PER_TASK_INFO(oracle)} meta={`${oracle} oracle · ${repeats.rate == null ? 'run comparison unavailable' : `${nOf(repeats.mixed, repeats.eligible)} eligible tasks flip`}`} el="per-task-repeats">
+      <div className="rg-pnl">
+        {/* the key above the rows it reads, not 368 rows down */}
+        <div className="rg-row rg-wrap rg-small rg-an-legend rg-an-legend-in" data-el="per-task-legend">
+          <span className="rg-row rg-an-lg"><Verdict v={true} /> Pass</span><span className="rg-row rg-an-lg"><Verdict v={false} /> Fail</span><span className="rg-row rg-an-lg"><StatusIcon status="cutoff" className="rg-v" decorative /> Cut off</span>
+          <span className="rg-row rg-an-lg"><Verdict v={null} /> Ungraded, never a Fail</span><span><span className="rg-amb">◆</span> task carries a <Term slug="probe">probe</Term></span>
+          <span data-el="failure-summary">{failureSummary(d.list, oracle) || 'no failures in this condition'}</span>
+        </div>
+        <div className="rg-an-tlist">
+          <div className="rg-an-thead" data-el="per-task-head"><span>task · {plural(nT, 'task')}</span><span>one mark per run, first to last · pass / known grades ({oracle} oracle) · flips and how runs failed</span></div>
+          {d.rows.slice(tp * PAGE, tp * PAGE + PAGE).map((x) => {
+          const fl = x.o.p > 0 && x.o.f > 0
+          const pr = probe[x.t]
+          return (
+            <div key={x.t} className="rg-an-trep">
+              <Go spec={makeSpec('task', ...cs, x.t)} className="rg-an-tname rg-elink" tip={x.t}>{pr && pr !== 'none' && <span className="rg-amb" data-hint={`probe: ${pr}`}>◆ </span>}{breakable(x.t)}</Go>
+              <Ribbon list={x.l} oracle={oracle} specOf={(i) => makeSpec('task', ...cs, x.t, i)} />
+              <span className="rg-mono rg-small rg-an-cnt">{frac(x.o.p, x.o.known)}{x.o.u ? <span className="rg-mute"> · {int(x.o.u)}?</span> : null}</span>
+              <span className="rg-an-tags">{fl && <Tag tone="amb">flips</Tag>}<ModeChips list={x.l} oracle={oracle} dir={dir} /></span>
+            </div>
+          )
+        })}</div>
+        <Pager p={tp} n={nT} onPage={setTp} el="per-task-pages" />
+      </div>
+    </Sec>
+    </div>
+    <div className="rg-an-rail" data-el="outcomes-rail">
+    <Kpis label="Outcomes of this condition" className="rg-an-kpis" el="outcomes-figures">
       <Kpi lead el="outcomes-headline" label="pass@1 · hidden oracle" scope={scopeWords({ kind: 'cell', model: c.model, harness: c.harness })} value={p1 == null ? null : (p1 * 100).toFixed(1)} unit={rate.pm ? <>% <span className="rg-rate-pm">{rate.pm}</span></> : '%'}>
         {p1 != null && <IntervalBar rate={p1} lo={rate.lo} hi={rate.hi} label={rate.words} className="rg-an-ratebar" />}
         <span className="rg-mono rg-small">95% CI {ciText(cell.ci95)}{lo != null && hi != null && <> · <b className="rg-amb">{((hi - lo) * 100).toFixed(0)} points wide</b></>}</span>
@@ -728,29 +766,6 @@ function Outcomes({ spec, dir, c }) {
         {!hasStrong && <p className="rg-small rg-dim" data-el="strengthened-why"><Term slug="strengthened">Strengthened</Term> oracle: not graded, because no run in this <Term slug="condition">condition</Term> has a strengthened grade.</p>}
       </div>
     </details>
-    <Sec title="Per task · runs in order" info={PER_TASK_INFO(oracle)} meta={`${oracle} oracle · ${repeats.rate == null ? 'run comparison unavailable' : `${nOf(repeats.mixed, repeats.eligible)} eligible tasks flip`}`} el="per-task-repeats">
-      <div className="rg-pnl">
-        <div className="rg-an-tlist">
-          <div className="rg-an-thead" data-el="per-task-head"><span>task · {plural(nT, 'task')}</span><span>one mark per run, first to last · pass / known grades ({oracle} oracle) · flips and how runs failed</span></div>
-          {d.rows.map((x) => {
-          const fl = x.o.p > 0 && x.o.f > 0
-          const pr = probe[x.t]
-          return (
-            <div key={x.t} className="rg-an-trep">
-              <Go spec={makeSpec('task', ...cs, x.t)} className="rg-an-tname rg-elink" tip={x.t}>{pr && pr !== 'none' && <span className="rg-amb" data-hint={`probe: ${pr}`}>◆ </span>}{breakable(x.t)}</Go>
-              <Ribbon list={x.l} oracle={oracle} specOf={(i) => makeSpec('task', ...cs, x.t, i)} />
-              <span className="rg-mono rg-small rg-an-cnt">{frac(x.o.p, x.o.known)}{x.o.u ? <span className="rg-mute"> · {int(x.o.u)}?</span> : null}</span>
-              <span className="rg-an-tags">{fl && <Tag tone="amb">flips</Tag>}<ModeChips list={x.l} oracle={oracle} dir={dir} /></span>
-            </div>
-          )
-        })}</div>
-      </div>
-      <div className="rg-row rg-wrap rg-small rg-mute rg-an-legend">
-        <span className="rg-row rg-an-lg"><Verdict v={true} /> Pass</span><span className="rg-row rg-an-lg"><Verdict v={false} /> Fail</span><span className="rg-row rg-an-lg"><StatusIcon status="cutoff" className="rg-v" decorative /> Cut off</span>
-        <span className="rg-row rg-an-lg"><Verdict v={null} /> Ungraded, never a Fail</span><span><span className="rg-amb">◆</span> task carries a <Term slug="probe">probe</Term></span>
-        <span data-el="failure-summary">{failureSummary(d.list, oracle) || 'no failures in this condition'}</span>
-      </div>
-    </Sec>
     <Sec title="Retries against consistency" info={LADDER_INFO} meta="pass@k and pass^k · hidden oracle" el="passk-ladder"
       actions={full.length > 1 && <Seg label="Show the ladder as" el="ladder-view" value={ladder} onChange={(v) => setVs({ ladder: v })} options={[['chart', 'Chart'], ['table', 'Table']]} />}>
       {full.length > 1 && ladder === 'chart' ? (
@@ -769,6 +784,8 @@ function Outcomes({ spec, dir, c }) {
         </Empty>
       )}
     </Sec>
+    </div>
+    </div>
   </>)
 }
 
@@ -777,18 +794,28 @@ function Outcomes({ spec, dir, c }) {
  *  column), else one card per row with its columns in a wrapping grid: it never scrolls sideways. An unknown
  *  width (0) keeps the table. */
 const DELTA_COL = 156, DELTA_C0 = 180
+// a card in the card form: its least width (9.75rem, as in analysis.css), the gap between cards and the card's side padding
+const CARD_MIN = 156, CARD_GAP = 8, CARD_PAD = 34
+/** Cards per row for `n` cards in a box `width` px wide: as many rows as they need, shared evenly, so nine cards
+ *  that fit eight to a row are 5 + 4, not 8 + 1. 0 while the width is unknown (the CSS auto-fill then applies). */
+export function cardsPerRow(width, n) {
+  if (!width || !n) return 0
+  const fit = Math.max(1, Math.floor((width - CARD_PAD + CARD_GAP) / (CARD_MIN + CARD_GAP)))
+  return Math.ceil(n / Math.ceil(n / fit))
+}
 export const deltaLayout = (width, nH) => (!width || width >= DELTA_C0 + nH * DELTA_COL ? 'table' : 'cards')
 function MatrixOrCards({ rows, cols, rowHead, colHead, corner, label, cardsLabel, cardsEl, tableClass, cell }) {
   const ref = useRef(null)
   const { width } = useSize(ref)
   const layout = deltaLayout(width, cols.length)
+  const perRow = cardsPerRow(width, cols.length)
   return (
     <div className="rg-pnl rg-an-mxp" ref={ref} data-layout={layout}>
       {layout === 'cards' ? (
         <ul className="rg-an-dcards" aria-label={cardsLabel} data-el={cardsEl}>{rows.map((m) => (
           <li key={m} className="rg-an-dcard">
             <h3 className="rg-mono rg-an-mname">{rowHead(m)}</h3>
-            <ul className="rg-an-dgrid">{cols.map((h) => <li key={h} className="rg-an-dcell" data-h={h}>{colHead(h)}{cell(m, h)}</li>)}</ul>
+            <ul className="rg-an-dgrid" style={perRow ? { gridTemplateColumns: `repeat(${perRow},minmax(0,1fr))` } : undefined}>{cols.map((h) => <li key={h} className="rg-an-dcell" data-h={h}>{colHead(h)}{cell(m, h)}</li>)}</ul>
           </li>))}</ul>
       ) : (
         <TableScroll label={label}>
@@ -1009,6 +1036,7 @@ function Judge({ dir, c }) {
   const I = useIntegrity(dir, c.harness)
   const alt = useAlt(dir, 'models')
   const AO = useOracle(O.data && !O.data.n_eligible && alt ? alt.name : null)   // only asked when this dataset has no oracle pair
+  const [lp, setLp] = usePage(((I.data && I.data.leakage) || []).length)
   if (O.error) return <ErrorState error={O.error} onRetry={O.reload} what={`/api/results/${dir}/oracle`} />
   if (!O.data) return <Loading label={`Reading /api/results/${dir}/oracle…`} />
   const o = O.data
@@ -1032,6 +1060,10 @@ function Judge({ dir, c }) {
         <p>This comparison uses runs with both hidden and strengthened grades. The 2×2 table shows passes lost and gained; the rate difference is their net change, and κ measures agreement beyond chance. Other views follow their stated grade basis.</p>
         <p>Integrity flags come from <span className="rg-mono">/integrity</span> for the <span className="rg-mono">{harness}</span> harness: a contamination probe (the issue text carries the fix), weak hidden tests (passes that the strengthened oracle rejects), and harnesses whose agent claims a pass the hidden oracle does not confirm.</p>
       </>} />
+    {/* the comparison and the cell's visible-against-hidden check side by side: about the same height, so neither
+        ends over an empty band; the flags, the per-task table and the judge run the full width under them */}
+    <div className="rg-an-wb flat" data-el="judge-workbench">
+    <div className="rg-an-wbm">
     <Sec title="Oracle comparison · hidden vs strengthened" meta={`${int(o.n_eligible)} runs · ${int(o.n_excluded)} excluded`} el="oracle-comparison"
       actions={both ? <PinButton compact item={{ id: `figure:${dir}:oracle`, kind: 'figure', label: `Oracle comparison · ${dir}`, value: `hidden ${pct(ra)} → strengthened ${pct(rb)} (Δ ${pp(dd)}), κ ${fx(o.kappa)}`, spec: makeSpec('an', dir, 'judge'), dir }} /> : null}>
       {!both ? (
@@ -1057,16 +1089,17 @@ function Judge({ dir, c }) {
         </div></div>
       )}
     </Sec>
-    {/* two short sections side by side when the page is wide, rather than two narrow ones over an empty half */}
-    <div className="rg-an-pair">
+    </div>
+    <div className="rg-an-rail" data-el="judge-rail">
     <VisibleHidden dir={dir} c={c} />
+    </div>
+    </div>
     <Sec title="Integrity flags" meta={I.data ? <Tag tone={flags.length ? 'red' : undefined}>{int(flags.length)} open</Tag> : null} el="integrity-flags">
       {I.error ? <ErrorState error={I.error} onRetry={I.reload} what={`/api/results/${dir}/integrity`} /> : !I.data ? <Skeleton lines={2} label="Reading the integrity flags" />
-        : flags.length ? <div className="rg-col rg-an-flags">{flags.map((f) => <Note key={f.k} tone="red"><span className="rg-red rg-an-flagmark" role="img" aria-label="flag"><Icon name="flag" size={14} /></span><div><div className="rg-lbl rg-an-fk">{f.k}</div>{f.body}</div></Note>)}</div>
+        : flags.length ? <div className={cx('rg-col rg-an-flags', flags.length > 1 && 'cols')}>{flags.map((f) => <Note key={f.k} tone="red"><span className="rg-red rg-an-flagmark" role="img" aria-label="flag"><Icon name="flag" size={14} /></span><div><div className="rg-lbl rg-an-fk">{f.k}</div>{f.body}</div></Note>)}</div>
           : <p className="rg-an-p">No contamination <Term slug="probe">probe</Term>{both ? ', weak-test' : ''} or over-claiming flag in {dir}.</p>}
       {I.data && !both && <p className="rg-small rg-mute rg-an-mt">The weak-test check is skipped: it compares hidden passes with <Term slug="strengthened">strengthened</Term> grades, and no run here has one.</p>}
     </Sec>
-    </div>
     {/* while the integrity answer is out the page ends at its placeholder above, so what lands only adds below it */}
     {I.data && <Sec title="Per task · hidden vs strengthened, with probes" meta={I.data ? `pass@1 · ${harness} harness · all models · ${plural(leak.length, 'task')}` : null} el="per-task-oracle leakage-evidence">
       {!leak.length ? (
@@ -1076,7 +1109,7 @@ function Judge({ dir, c }) {
       ) : (
         <div className="rg-pnl"><TableScroll label="Per-task hidden and strengthened pass rates, with probes"><table className="rg-tbl rg-an-tbl rg-an-ptbl">
           <thead><tr><th>task</th><th><Term slug="probe">probe</Term></th><th className="rg-num">hidden</th><th className="rg-num"><Term slug="strengthened">strengthened</Term></th><th className="rg-num">Δ</th><th className="rg-num rg-cq-hide-sm">patch↔issue</th><th className="rg-num rg-cq-hide-md">steps</th><th className="rg-num rg-cq-hide-md">tokens</th></tr></thead>
-          <tbody>{leak.map((x) => {
+          <tbody>{leak.slice(lp * PAGE, lp * PAGE + PAGE).map((x) => {
             const dl = !both || x.pass1_strong == null || x.pass1 == null ? null : x.pass1_strong - x.pass1
             return (
               <tr key={x.task}><td className="rg-mono"><Id value={x.task} max={30} head={16} tail={8} /></td><td><ProbeTag probe={x.probe} /></td>
@@ -1084,7 +1117,7 @@ function Judge({ dir, c }) {
                 <td className={cx('rg-num', dl != null && dl < -0.005 ? 'rg-red' : 'rg-mute')}>{pp(dl, 0)}</td>
                 <td className={cx('rg-num rg-cq-hide-sm', x.patch_issue_similarity > 0.2 && 'rg-red')}>{share(x.patch_issue_similarity)}</td><td className="rg-num rg-cq-hide-md">{fx(x.steps, 1)}</td><td className="rg-num rg-cq-hide-md">{int(x.tokens)}</td></tr>
             )
-          })}</tbody></table></TableScroll></div>
+          })}</tbody></table></TableScroll><Pager p={lp} n={leak.length} onPage={setLp} el="per-task-oracle-pages" /></div>
       )}
     </Sec>}
     {(I.data || I.error) && <LlmJudge canCompare={both} />}
@@ -1781,6 +1814,21 @@ const BODY = { family: Family, outcomes: Outcomes, tokens: Tokens, delta: Delta,
 
 /* ------------------------------------------------------------------ tasks: the task list of a condition */
 const PAGE = 40
+/** "41–80 of 368 tasks" with Previous and Next, under a list of `n` rows shown PAGE at a time; nothing when one page holds them. */
+function Pager({ p, n, onPage, el }) {
+  if (n <= PAGE) return null
+  const pages = Math.ceil(n / PAGE)
+  return (
+    <div className="rg-row rg-wrap rg-an-pager" data-el={el}><span className="rg-small rg-mono rg-mute">{int(p * PAGE + 1)}–{int(Math.min(n, p * PAGE + PAGE))} of {int(n)} tasks</span><span className="rg-grow" />
+      {p > 0 && <button type="button" className="rg-btn" onClick={() => onPage(p - 1)}>← Previous {PAGE}</button>}
+      {p < pages - 1 && <button type="button" className="rg-btn" onClick={() => onPage(p + 1)}>Next {Math.min(PAGE, n - (p + 1) * PAGE)} →</button>}</div>
+  )
+}
+/** The page of a list that is on screen, kept inside the list as it shrinks. */
+function usePage(n) {
+  const [pg, setPg] = useState(0)
+  return [Math.min(pg, Math.max(0, Math.ceil(n / PAGE) - 1)), setPg]
+}
 /** The rows of a condition's task list: one per task, its runs in repeat order, their tally, tokens, spread and
  *  failure modes; how many runs failed each way; with `vs`, the tasks better or worse than under `vsBase`. */
 export function useTaskRows(runs, c, oracle, vs = null, vsBase = null) {
@@ -1927,11 +1975,7 @@ export function TaskList({ dir, c, d, mem, vs = null, vsBase = null, allSpec, sp
                 </Fragment>
               )
             })}
-            {rows.length > PAGE && (
-              <div className="rg-row rg-wrap rg-an-pager" data-el="task-pages"><span className="rg-small rg-mono rg-mute">{int(p * PAGE + 1)}–{int(Math.min(rows.length, p * PAGE + PAGE))} of {int(rows.length)} tasks</span><span className="rg-grow" />
-                {p > 0 && <button type="button" className="rg-btn" onClick={() => setPg(p - 1)}>← Previous {PAGE}</button>}
-                {p < pages - 1 && <button type="button" className="rg-btn" onClick={() => setPg(p + 1)}>Next {Math.min(PAGE, rows.length - (p + 1) * PAGE)} →</button>}</div>
-            )}
+            <Pager p={p} n={rows.length} onPage={setPg} el="task-pages" />
           </>) : (
             <div className="rg-pnl-b"><Empty title="No task matches these filters." actions={(() => {
               // with no filter of the page set, only the link's "better / worse" narrows the list: Show all tasks lifts it

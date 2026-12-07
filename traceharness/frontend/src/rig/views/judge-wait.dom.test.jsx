@@ -21,7 +21,10 @@ describe('Judge while the integrity answer is out', () => {
   })
   it('once it is in, every section is there, in order', () => {
     const { container } = renderRig(`#/rig/an:${MINI}:judge`, { data: rigFixture() })
-    const order = [...container.querySelectorAll('.rg-an-main > section, .rg-an-main > .rg-an-pair > section')].map((s) => s.dataset.el.split(' ')[0])
+    const order = [...container.querySelectorAll('.rg-an-main > section, .rg-an-main > .rg-an-wb > div > section')].map((s) => s.dataset.el.split(' ')[0])
     expect(order).toEqual(['oracle-comparison', 'visible-hidden', 'integrity-flags', 'per-task-oracle', 'llm-judge'])
+    // the comparison and the cell's visible-against-hidden check share the top row; the rest run full width under it
+    expect(el(container, 'judge-workbench').querySelector('.rg-an-wbm [data-el~="oracle-comparison"]')).toBeTruthy()
+    expect(el(container, 'judge-rail').querySelector('[data-el~="visible-hidden"]')).toBeTruthy()
   })
 })
