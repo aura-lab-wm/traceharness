@@ -178,10 +178,12 @@ class Served(Tunnel):
                     if line.get("total"):
                         totals[key], done[key] = int(line["total"]), int(line.get("completed") or 0)
                     state = "done" if line.get("status") == "success" else "pulling"
+                    if state == "done":
+                        self.refresh()      # listed first, so a page that sees "done" also sees the model
                     self._pull_set(name, state=state, status=line.get("status") or "", total=sum(totals.values()) or None,
                                    completed=sum(done.values()))
                     if state == "done":
-                        return self.refresh()
+                        return
             self._pull_set(name, state="failed", error="The download ended before it finished.")
         except urllib.error.HTTPError as e:
             try:

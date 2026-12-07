@@ -107,6 +107,18 @@ class ServeTest(Base):
         self.assertEqual((r.input_tokens, r.output_tokens), (20, 2))
         self.assertEqual(provider.cost(r.input_tokens, r.output_tokens), 0.0)
 
+    def test_a_download_says_done_only_once_its_model_is_listed(self):
+        s = self.served()
+        reread = serve.Served.refresh
+
+        def slowly(this):
+            time.sleep(0.5)
+            reread(this)
+        with mock.patch.object(serve.Served, "refresh", slowly):
+            p = self.pulled(s, "qwen2.5-coder:7b")
+            self.assertEqual(p["state"], "done")
+            self.assertIn("qwen2.5-coder:7b", [m["name"] for m in s.as_dict()["models"]])
+
     def test_a_name_ollama_does_not_have_reports_ollamas_error(self):
         p = self.pulled(self.served(), "missing-model:1b")
         self.assertEqual(p["state"], "failed")
