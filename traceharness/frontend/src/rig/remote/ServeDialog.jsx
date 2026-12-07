@@ -70,7 +70,7 @@ function Serving({ s, onPull }) {
       {s.models.length ? <ul className="rg-rem-said">{s.models.map((m) => (
         <li key={m.name}><span className="rg-mono">{s.host}/{m.name}</span>{m.size ? <span className="rg-mute"> · {gib(m.size)}</span> : null}</li>))}</ul>
         : <p className="rg-small rg-dim">None yet: download one below.</p>}
-      <p className="rg-small rg-dim rg-rem-note">Run a model and Experiments list them under these names, at $0 and with no key. The agent and its runs stay on this computer; only the model runs on {s.host}.</p>
+      <p className="rg-small rg-dim rg-rem-note">Run a model lists them under these names, at $0 and with no key. The agent and its runs stay on this computer; only the model runs on {s.host}.</p>
     </div>
     <div className="rg-rem-fields">
       <label className="rg-fld rg-rem-span">Model to download

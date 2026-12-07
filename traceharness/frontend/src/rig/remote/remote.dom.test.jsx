@@ -181,6 +181,9 @@ describe('serving a model on a machine', () => {
     expect(env.calls.find((c) => c[1].endsWith('/api/remote/serve'))[2]).toEqual({ host: 'gpu1', gpu: 1, folder: '/scratch/m/traceharness-models' })
     const models = await waitFor(() => { const m = el('serve-models'); expect(m).toBeTruthy(); return m }, { timeout: 3000 })
     expect(models.textContent).toContain('gpu1/llama3:8b')
+    // the runner's Experiments read their own catalog, so only Run a model offers served models
+    expect(models.textContent).toContain('Run a model lists them under these names')
+    expect(models.textContent).not.toContain('Experiments')
   })
 
   it('a machine with no GPU visible says so, and nothing can start', async () => {
