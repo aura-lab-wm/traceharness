@@ -29,7 +29,9 @@ def runner_reasons() -> dict:
 
 @router.get("/environment")
 def get_environment():
-    return environment("local", runner_reasons())
+    from traceharness.remote import mode
+    # on another machine the runner capabilities are off anyway: no Docker probe there
+    return environment("local", mode.reasons() if mode.REMOTE else runner_reasons())
 
 
 @router.get("/version")

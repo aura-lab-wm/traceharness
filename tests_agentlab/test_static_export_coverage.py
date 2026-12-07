@@ -24,6 +24,9 @@ from test_no_dead_surface import registered_routes           # noqa: E402
 #: dropped from here is a route _urls() must cover instead -- this file's own test below fails
 #: loudly the moment that stops being true, in either direction.
 EXCLUDED_FROM_EXPORT = {
+    "/api/remote/here":
+        "which machine a running console is on (docs/REMOTE.md): an exported file runs on none, and the page reads "
+        "no answer as this computer",
     "/api/results/{name}":
         "one dataset's row by name, read only for the captured store, which no export carries: every exported "
         "dataset's row is in /api/overview",
