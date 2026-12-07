@@ -123,6 +123,129 @@ describe('on this computer', () => {
   })
 })
 
+const copy = (x) => JSON.parse(JSON.stringify(x))   // each answer its own object, as over the wire
+const SERVE_STEPS = ['check', 'start', 'tunnel'].map((id) => ({ id, label: id, state: 'todo', detail: '' }))
+const GPUS = [
+  { index: 0, name: 'NVIDIA A100 80GB PCIe', total_mib: 81920, used_mib: 2048, free_mib: 79872, util: 35 },
+  { index: 1, name: 'NVIDIA A100-PCIE-40GB', total_mib: 40960, used_mib: 0, free_mib: 40960, util: 0 },
+]
+
+/** A console here that can serve a model on gpu1: its GPUs, a start that goes ready, one download, a stop. */
+function serving({ probe = {}, served = [], calls = [] } = {}) {
+  const base = local({ calls })
+  const st = { id: 's1', host: 'gpu1', gpu: GPUS[1], folder: '/scratch/m/traceharness-models', url: 'http://127.0.0.1:11500', error: null, state: 'connecting', steps: SERVE_STEPS, models: [], pulls: {} }
+  const data = { ...base.data, '/remote/served': { served } }
+  const fetchImpl = vi.fn(async (url, opts = {}) => {
+    const u = String(url)
+    const body = opts.body ? JSON.parse(opts.body) : null
+    calls.push([opts.method || 'GET', u, body])
+    if (u.includes('/api/remote/gpus?')) return json({ host: 'gpu1', gpus: GPUS, ollama: true, models_dir: '/scratch/m/traceharness-models', port: 41234, no_gpu: null, ...probe })
+    if (u.endsWith('/api/remote/serve')) return json(copy(st))
+    if (u.includes('/api/remote/served?id=s1')) {
+      Object.assign(st, { state: 'ready', steps: SERVE_STEPS.map((x) => ({ ...x, state: 'done' })), models: [{ name: 'llama3:8b', size: 4_700_000_000 }] })
+      if (st.pulls['qwen2.5-coder:7b']) st.pulls = { ...st.pulls, 'qwen2.5-coder:7b': { name: 'qwen2.5-coder:7b', state: 'done', status: 'success', completed: 100, total: 100, error: null } }
+      if (st.pulls['missing:1b']) st.pulls = { ...st.pulls, 'missing:1b': { name: 'missing:1b', state: 'failed', status: '', completed: 0, total: null, error: 'Ollama: pull model manifest: file does not exist' } }
+      return json(copy(st))
+    }
+    if (u.includes('/api/remote/served/size?')) return json({ name: 'qwen2.5-coder:7b', bytes: 4_683_000_000, fits: true, estimate: true })
+    if (u.endsWith('/api/remote/served/pull')) {
+      st.pulls = { ...st.pulls, [body.name]: { name: body.name, state: 'pulling', status: 'pulling manifest', completed: 0, total: null, error: null } }
+      return json(st.pulls[body.name])
+    }
+    if (u.endsWith('/api/remote/served/stop')) return json({ stopped: true })
+    return base.fetchImpl(url, opts)
+  })
+  return { data, fetchImpl, calls }
+}
+
+async function openServe(env) {
+  renderRig('#/rig/workspaces', env)
+  const badge = await waitFor(() => { const b = el('machine-badge'); expect(b).toBeTruthy(); return b })
+  act(() => { fireEvent.click(within(badge).getByRole('button')) })
+  act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Serve a model on a machine…' })) })
+  return el('serve-dialog')
+}
+
+describe('serving a model on a machine', () => {
+  it('lists the GPUs with their free memory, starts Ollama on the one picked and shows its models', async () => {
+    const env = serving()
+    const dlg = await openServe(env)
+    act(() => { fireEvent.change(within(dlg).getByRole('combobox', { name: 'Machine' }), { target: { value: 'gpu1' } }) })
+    await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Find GPUs' })) })
+    const gpus = await waitFor(() => { const g = el('serve-gpus'); expect(g).toBeTruthy(); return g })
+    expect(gpus.textContent).toContain('GPU 0 · NVIDIA A100 80GB PCIe · 78.0 GiB free of 80.0 GiB · 35% busy')
+    expect(within(dlg).getByRole('textbox', { name: 'Models folder on that machine' }).value).toBe('/scratch/m/traceharness-models')
+    expect(within(dlg).getByRole('button', { name: 'Start' }).disabled).toBe(true)
+    act(() => { fireEvent.click(within(gpus).getByRole('radio', { name: /GPU 1/ })) })
+    await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Start' })) })
+    expect(env.calls.find((c) => c[1].endsWith('/api/remote/serve'))[2]).toEqual({ host: 'gpu1', gpu: 1, folder: '/scratch/m/traceharness-models' })
+    const models = await waitFor(() => { const m = el('serve-models'); expect(m).toBeTruthy(); return m }, { timeout: 3000 })
+    expect(models.textContent).toContain('gpu1/llama3:8b')
+  })
+
+  it('a machine with no GPU visible says so, and nothing can start', async () => {
+    const env = serving({ probe: { gpus: [], no_gpu: 'No GPU is visible to your login on this machine.' } })
+    const dlg = await openServe(env)
+    await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Find GPUs' })) })
+    await waitFor(() => expect(dlg.textContent).toContain('No GPU is visible to your login'))
+    expect(within(dlg).getByRole('button', { name: 'Start' }).disabled).toBe(true)
+  })
+
+  it('a machine without Ollama says so, and nothing can start', async () => {
+    const env = serving({ probe: { ollama: false } })
+    const dlg = await openServe(env)
+    await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Find GPUs' })) })
+    await waitFor(() => expect(dlg.textContent).toContain('Ollama is not installed on rocco'))
+    expect(within(dlg).getByRole('button', { name: 'Start' }).disabled).toBe(true)
+  })
+
+  it('a download shows its size, whether it fits, its progress, and what Ollama said when it fails', async () => {
+    const env = serving()
+    const dlg = await openServe(env)
+    act(() => { fireEvent.change(within(dlg).getByRole('combobox', { name: 'Machine' }), { target: { value: 'gpu1' } }) })
+    await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Find GPUs' })) })
+    await waitFor(() => expect(el('serve-gpus')).toBeTruthy())
+    act(() => { fireEvent.click(within(el('serve-gpus')).getByRole('radio', { name: /GPU 1/ })) })
+    await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Start' })) })
+    await waitFor(() => expect(el('serve-models')).toBeTruthy(), { timeout: 3000 })
+    const name = within(dlg).getByRole('textbox', { name: 'Model to download' })
+    act(() => { fireEvent.change(name, { target: { value: 'qwen2.5-coder:7b' } }) })
+    await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Size' })) })
+    await waitFor(() => expect(el('serve-size').textContent).toBe('4.4 GiB to download · fits the free memory of GPU 1 (an estimate)'))
+    await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Download' })) })
+    expect(env.calls.find((c) => c[1].endsWith('/api/remote/served/pull'))[2]).toEqual({ id: 's1', name: 'qwen2.5-coder:7b' })
+    await waitFor(() => expect(el('serve-pulls').textContent).toContain('qwen2.5-coder:7b · done'), { timeout: 3000 })
+    act(() => { fireEvent.change(name, { target: { value: 'missing:1b' } }) })
+    await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Download' })) })
+    await waitFor(() => expect(el('serve-pulls').textContent).toContain('file does not exist'), { timeout: 3000 })
+  })
+
+  it('Stop serving ends it on the machine', async () => {
+    const env = serving()
+    const dlg = await openServe(env)
+    act(() => { fireEvent.change(within(dlg).getByRole('combobox', { name: 'Machine' }), { target: { value: 'gpu1' } }) })
+    await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Find GPUs' })) })
+    await waitFor(() => expect(el('serve-gpus')).toBeTruthy())
+    act(() => { fireEvent.click(within(el('serve-gpus')).getByRole('radio', { name: /GPU 1/ })) })
+    await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Start' })) })
+    await waitFor(() => expect(el('serve-models')).toBeTruthy(), { timeout: 3000 })
+    await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Stop serving' })) })
+    expect(env.calls.some((c) => c[1].endsWith('/api/remote/served/stop') && c[2].id === 's1')).toBe(true)
+  })
+
+  it('the badge lists what this tab serves, to see its models or stop it', async () => {
+    sessionStorage.setItem('rig.remote.used', '1')
+    const env = serving({ served: [{ id: 's1', host: 'gpu1', gpu: GPUS[1], state: 'ready', steps: [], models: [], pulls: {} }] })
+    renderRig('#/rig/workspaces', env)
+    const badge = await waitFor(() => { const b = el('machine-badge'); expect(b).toBeTruthy(); return b })
+    act(() => { fireEvent.click(within(badge).getByRole('button')) })
+    expect(screen.getByRole('menuitem', { name: 'Models on gpu1 · GPU 1' })).toBeTruthy()
+    await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Stop serving on gpu1' })) })
+    expect(env.calls.some((c) => c[1].endsWith('/api/remote/served/stop') && c[2].id === 's1')).toBe(true)
+  })
+})
+
+// last: a console on another machine stays one (remote_off cannot be undone), so these run after the rest
 describe('on another machine', () => {
   it('the badge names it and its folder, and Disconnect goes back to this computer', async () => {
     env.applyRuntime({ capabilities: { 'capture.local': { reason: 'remote_off' } } })

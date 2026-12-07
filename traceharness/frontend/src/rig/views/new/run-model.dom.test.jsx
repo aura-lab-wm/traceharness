@@ -110,6 +110,26 @@ describe('Run a model', () => {
     expect(srv.posts[0]).toMatchObject({ models: ['openai/gpt-5-mini'], max_cost_usd: 2, out: 'gpt-5-mini_runs' })
   })
 
+  it('a model served on a machine runs with no key and no spend cap', async () => {
+    const srv = server()
+    const d = data(false)
+    const served = { id: 'gpu1/qwen2.5-coder:7b', tier: 'served', available: true, supports_tools: true, price_in: 0, price_out: 0 }
+    d['/models'] = { ...MODELS, models: [...MODELS.models, served] }
+    renderRig('#/rig/new:record:run', { data: d, fetchImpl: srv.fetch })
+    await ready()
+    const row = document.querySelector('[data-model="gpu1/qwen2.5-coder:7b"]')
+    expect(row.textContent).toContain('$0 · on gpu1, no key')
+    expect(row.querySelector('input').disabled).toBe(false)
+    fireEvent.click(document.querySelector('[data-model="mock"] input'))
+    fireEvent.click(row.querySelector('input'))
+    await waitFor(() => expect(q('run-cost').textContent).toMatch(/runs on gpu1/))
+    expect(q('run-cap')).toBeNull()
+    await start()
+    await waitFor(() => expect(srv.posts).toHaveLength(1))
+    expect(srv.posts[0].models).toEqual(['gpu1/qwen2.5-coder:7b'])
+    expect(srv.posts[0].max_cost_usd).toBeUndefined()
+  })
+
   it('refuses a dataset name that is already here', async () => {
     const srv = server()
     renderRig('#/rig/new:record:run', { data: data(), fetchImpl: srv.fetch })

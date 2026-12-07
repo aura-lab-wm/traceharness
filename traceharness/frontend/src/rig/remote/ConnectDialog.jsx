@@ -2,12 +2,11 @@
    folder TraceHarness may use there, Check what it has, then Connect: each step ticks, and the tab moves to the
    console on that machine. */
 import { useEffect, useState } from 'react'
-import { useApi, fmt } from '../data'
+import { fmt } from '../data'
 import { Modal } from '../ui'
+import { MachineFields, NoHosts, Steps, useMachine } from './Machine'
 import * as R from './remoteApi'
 import './remote.css'
-
-const MARK = { todo: '○', doing: '…', done: '✓', failed: '✗' }
 
 function CheckLines({ c, host }) {
   if (c.error) return <p className="rg-rem-err" role="alert">{c.error}</p>
@@ -25,17 +24,12 @@ function CheckLines({ c, host }) {
 }
 
 export function ConnectDialog({ open, onClose, onStart }) {
-  const hosts = useApi(open ? '/remote/hosts' : null)
-  const aliases = (hosts.data && hosts.data.aliases) || []
-  const patterns = (hosts.data && hosts.data.patterns) || []
-  const [pick, setPick] = useState(null)
-  const [typed, setTyped] = useState('')
+  const m = useMachine(open)
   const [folder, setFolder] = useState(R.DEFAULT_FOLDER)
   const [said, setSaid] = useState(null)
   const [busy, setBusy] = useState(false)
   const [conn, setConn] = useState(null)
-  const chosen = pick === null ? aliases[0] || '' : pick
-  const host = chosen || typed.trim()
+  const host = m.host
 
   // a connection under way: ask for its steps until it is ready (then go there) or failed
   useEffect(() => {
@@ -81,29 +75,14 @@ export function ConnectDialog({ open, onClose, onStart }) {
       </div>}>
       <p className="rg-small rg-dim">Work with the datasets of one folder on a lab machine, over your own SSH connection. Only that folder is read or written; your keys and API key stay on this computer.</p>
       <div className="rg-rem-fields">
-        <label className="rg-fld">Machine
-          <select className="rg-selc" aria-label="Machine" value={chosen} onChange={(e) => { setPick(e.target.value); setSaid(null) }}>
-            {aliases.map((h) => <option key={h} value={h}>{h}</option>)}
-            <option value="">Another machine…</option>
-          </select>
-        </label>
-        {chosen === '' && (
-          <label className="rg-fld">Machine name
-            <input className="rg-inp" aria-label="Machine name" value={typed} placeholder={patterns.length ? `e.g. a name like ${patterns.join(', ')}` : 'a Host of your ~/.ssh/config'}
-              onChange={(e) => { setTyped(e.target.value); setSaid(null) }} />
-          </label>
-        )}
+        <MachineFields m={m} onChange={() => setSaid(null)} />
         <label className="rg-fld rg-rem-span">Folder on that machine
           <input className="rg-inp rg-mono" aria-label="Folder on that machine" value={folder} onChange={(e) => { setFolder(e.target.value); setSaid(null) }} />
         </label>
       </div>
-      {hosts.data && !aliases.length && !patterns.length && <p className="rg-small rg-amb" data-el="connect-no-hosts">No machine is in ~/.ssh/config yet: add a Host there, connect once in a terminal, then come back.</p>}
+      <NoHosts m={m} />
       {said && <div className="rg-rem-check" data-el="connect-check"><CheckLines c={said} host={host} /></div>}
-      {conn && (conn.steps || []).length > 0 && (
-        <ol className="rg-rem-steps" data-el="connect-steps">{conn.steps.map((s) => (
-          <li key={s.id} className={`rg-rem-step ${s.state}`}><span className="rg-rem-mark" aria-hidden="true">{MARK[s.state] || '○'}</span>
-            <span>{s.label}{s.detail && <span className="rg-mute"> · {s.detail}</span>}</span></li>))}</ol>
-      )}
+      {conn && <Steps steps={conn.steps} el="connect-steps" />}
       {conn && conn.error && <p className="rg-rem-err" role="alert" data-el="connect-error">{conn.error}</p>}
     </Modal>
   )
