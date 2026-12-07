@@ -947,9 +947,12 @@ def _serve_remote(args) -> int:
         print("traceharness: --remote-label needs --uds", file=sys.stderr)
         return 2
     sock = os.path.abspath(args.uds)
-    os.makedirs(os.path.dirname(sock), mode=0o700, exist_ok=True)
-    os.chmod(os.path.dirname(sock), 0o700)
-    if os.path.exists(sock):
+    try:
+        mode.private_dir(os.path.dirname(sock))
+    except ValueError as e:
+        print(f"traceharness: {e}", file=sys.stderr)
+        return 2
+    if os.path.lexists(sock):
         os.unlink(sock)
 
     def ready():

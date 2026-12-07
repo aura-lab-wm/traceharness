@@ -98,6 +98,24 @@ class EnableTest(unittest.TestCase):
         self.assertTrue(mode.allowed("POST", "/api/settings/key"))
 
 
+class PrivateDirTest(unittest.TestCase):
+    """The socket's folder must be the user's own, a real directory, 0700, before the helper listens in it."""
+
+    def test_a_new_or_open_folder_is_made_private(self):
+        d = os.path.join(tempfile.mkdtemp(), "run")
+        mode.private_dir(d)
+        self.assertEqual(os.stat(d).st_mode & 0o777, 0o700)
+        os.chmod(d, 0o755)
+        mode.private_dir(d)
+        self.assertEqual(os.stat(d).st_mode & 0o777, 0o700)
+
+    def test_a_link_in_its_place_is_refused(self):
+        base = tempfile.mkdtemp()
+        os.symlink(tempfile.mkdtemp(), os.path.join(base, "run"))
+        with self.assertRaises(ValueError):
+            mode.private_dir(os.path.join(base, "run"))
+
+
 class ServeOnASocketTest(unittest.TestCase):
     """`traceharness serve --uds ... --remote-label ...`: what the SSH connection starts on the other machine."""
 

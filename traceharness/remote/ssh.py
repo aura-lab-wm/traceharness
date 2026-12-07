@@ -27,6 +27,7 @@ runs = os.path.join(folder, "data", "runs")
 datasets = sorted(d for d in os.listdir(runs) if os.path.isdir(os.path.join(runs, d)) and not d.startswith(".")) if os.path.isdir(runs) else []
 v = sys.version_info
 print(json.dumps({"python": "%d.%d.%d" % v[:3], "ok_python": v >= (3, 10), "folder": folder, "exists": exists,
+                  "home": os.path.expanduser("~"),
                   "writable": os.access(probe, os.W_OK), "datasets": datasets,
                   "installed": os.path.exists(os.path.join(folder, ".traceharness-remote", tag, "installed"))}))
 """
@@ -60,12 +61,13 @@ def ssh_args(host: str, ssh: str = "ssh", extra: tuple = ()) -> list[str]:
     return [ssh, *OPTIONS, *extra, host]
 
 
-def layout(folder: str, tag: str) -> dict:
-    """Where the helper lives on the machine, for an absolute `folder` and a build `tag`."""
+def layout(folder: str, tag: str, home: str | None = None) -> dict:
+    """Where the helper lives on the machine, for an absolute `folder`, a build `tag` and the user's `home` there.
+    A socket path too long for Unix goes to the user's own home, never a shared /tmp another user could claim first."""
     root = f"{folder}/.traceharness-remote/{tag}"
     sock_dir = f"{root}/run"
-    if len(sock_dir) + 2 > SOCK_MAX:
-        sock_dir = f"/tmp/traceharness-{hashlib.sha256(root.encode()).hexdigest()[:12]}"
+    if len(sock_dir) + 2 > SOCK_MAX and home:
+        sock_dir = f"{home}/.traceharness-run/{hashlib.sha256(root.encode()).hexdigest()[:12]}"
     return {"root": root, "venv": f"{root}/venv", "python": f"{root}/venv/bin/python", "sock_dir": sock_dir,
             "sock": f"{sock_dir}/s", "marker": f"{root}/installed"}
 
@@ -93,9 +95,10 @@ def install_args(host: str, folder: str, tag: str, wheel_name: str, ssh: str = "
     return [*ssh_args(host, ssh), cmd]
 
 
-def start_args(host: str, folder: str, tag: str, local_port: int, back: str, ssh: str = "ssh") -> list[str]:
+def start_args(host: str, folder: str, tag: str, local_port: int, back: str, ssh: str = "ssh",
+               home: str | None = None) -> list[str]:
     """One ssh process: runs the helper on the machine and forwards 127.0.0.1:<local_port> here to its socket."""
-    L = layout(folder, tag)
+    L = layout(folder, tag, home)
     forward = ("-o", "ExitOnForwardFailure=yes", "-L", f"127.0.0.1:{int(local_port)}:{L['sock']}")
     cmd = "exec " + _remote(L["python"], "-m", "traceharness", "serve", "--uds", L["sock"], "--lab", folder,
                             "--remote-label", host, "--remote-back", back, "--no-browser")

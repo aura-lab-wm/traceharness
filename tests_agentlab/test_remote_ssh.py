@@ -57,16 +57,17 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(L["python"], L["root"] + "/venv/bin/python")
         self.assertTrue(L["sock"].startswith("/scratch/lab/.traceharness-remote/0.6.0-abc/run/"))
 
-    def test_a_socket_path_too_long_for_unix_moves_to_a_short_private_one(self):
-        L = ssh.layout("/scratch/" + "deep/" * 20, "0.6.0-abc")
+    def test_a_socket_path_too_long_for_unix_moves_to_the_users_own_home_not_a_shared_tmp(self):
+        L = ssh.layout("/scratch/" + "deep/" * 20, "0.6.0-abc", home="/home/u")
         self.assertLessEqual(len(L["sock"]), 100)
-        self.assertTrue(L["sock"].startswith("/tmp/traceharness-"))
+        self.assertTrue(L["sock"].startswith("/home/u/.traceharness-run/"))
+        self.assertNotIn("/tmp", L["sock"])
 
     def test_the_start_command_keeps_a_folder_with_spaces_and_quotes_whole(self):
         folder = "/scratch/a'b c"
-        a = ssh.start_args("rocco", folder, "0.6.0-abc", 8810, "http://127.0.0.1:8765")
+        a = ssh.start_args("rocco", folder, "0.6.0-abc", 8810, "http://127.0.0.1:8765", home="/home/u")
         self.assertIn("ExitOnForwardFailure=yes", a)
-        L = ssh.layout(folder, "0.6.0-abc")
+        L = ssh.layout(folder, "0.6.0-abc", home="/home/u")
         self.assertIn(f"127.0.0.1:8810:{L['sock']}", a)
         remote = shlex.split(a[-1])
         self.assertEqual(remote[0], "exec")
@@ -101,6 +102,7 @@ class ProbeTest(unittest.TestCase):
         self.assertTrue(r["writable"])
         self.assertEqual(r["datasets"], ["osworld_holo4", "swe_live"])
         self.assertFalse(r["installed"])
+        self.assertEqual(r["home"], os.path.expanduser("~"))
         os.makedirs(os.path.join(folder, ".traceharness-remote", "0.6.0-abc"))
         open(os.path.join(folder, ".traceharness-remote", "0.6.0-abc", "installed"), "w").close()
         self.assertTrue(self.run_probe(folder)["installed"])

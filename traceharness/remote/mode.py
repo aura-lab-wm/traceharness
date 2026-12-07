@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+import stat
 
 from fastapi import APIRouter
 from starlette.requests import Request
@@ -47,6 +48,16 @@ def enable(label: str, folder: str, back: str | None) -> None:
 def disable() -> None:
     global REMOTE, _ROOT
     REMOTE, _ROOT = None, None
+
+
+def private_dir(path: str) -> None:
+    """Make `path` a directory only this user can enter, or refuse: a link in its place, or a folder someone else owns
+    (on a shared machine another user could have made it first), raises ValueError."""
+    os.makedirs(path, mode=0o700, exist_ok=True)
+    st = os.lstat(path)
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
+        raise ValueError(f"{path} is not a folder of this user's; remove it and connect again")
+    os.chmod(path, 0o700)
 
 
 def reasons() -> dict:
