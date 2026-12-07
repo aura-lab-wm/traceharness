@@ -16,10 +16,10 @@ from traceharness.remote import ssh   # noqa: E402
 CONFIG = """# lab machines
 Host rocco
     HostName rocco.example.edu
-Host bg1 bg6
+Host gpu1 gpu6
   User x
-Host=astral
-Host bg*
+Host=box
+Host gpu*
 Host *
 Match host foo
 Host !nothere
@@ -31,15 +31,15 @@ class HostsTest(unittest.TestCase):
         self.h = ssh.read_hosts(CONFIG)
 
     def test_aliases_and_patterns(self):
-        self.assertEqual(self.h, {"aliases": ["rocco", "bg1", "bg6", "astral"], "patterns": ["bg*"]})
+        self.assertEqual(self.h, {"aliases": ["rocco", "gpu1", "gpu6", "box"], "patterns": ["gpu*"]})
 
     def test_a_name_is_an_alias_or_matches_a_pattern(self):
         self.assertTrue(ssh.valid_host("rocco", self.h))
-        self.assertTrue(ssh.valid_host("bg13", self.h))
+        self.assertTrue(ssh.valid_host("gpu13", self.h))
         self.assertFalse(ssh.valid_host("gulf", self.h))
 
     def test_nothing_that_could_be_an_option_or_a_command(self):
-        for bad in ("-oProxyCommand=x", "rocco;id", "rocco id", "", "bg1\n", "$(id)", "a" * 64):
+        for bad in ("-oProxyCommand=x", "rocco;id", "rocco id", "", "gpu1\n", "$(id)", "a" * 64):
             self.assertFalse(ssh.valid_host(bad, {"aliases": [bad], "patterns": ["*"]}), repr(bad))
 
 

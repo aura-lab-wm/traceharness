@@ -20,7 +20,7 @@ class ApiTest(unittest.TestCase):
         self.home = tempfile.mkdtemp()
         os.makedirs(os.path.join(self.home, ".ssh"))
         with open(os.path.join(self.home, ".ssh", "config"), "w") as f:
-            f.write("Host rocco\nHost bg1 bg6\nHost bg*\n")
+            f.write("Host rocco\nHost gpu1 gpu6\nHost gpu*\n")
         self._home, self._ssh = os.environ.get("HOME"), os.environ.get("TRACEHARNESS_SSH")
         os.environ["HOME"] = self.home
         os.environ["TRACEHARNESS_SSH"] = FAKE
@@ -36,7 +36,7 @@ class ApiTest(unittest.TestCase):
         connect.stop_all()
 
     def test_hosts_come_from_the_ssh_config(self):
-        self.assertEqual(self.c.get("/api/remote/hosts").json(), {"aliases": ["rocco", "bg1", "bg6"], "patterns": ["bg*"]})
+        self.assertEqual(self.c.get("/api/remote/hosts").json(), {"aliases": ["rocco", "gpu1", "gpu6"], "patterns": ["gpu*"]})
 
     def test_no_ssh_config_is_no_machines(self):
         os.remove(os.path.join(self.home, ".ssh", "config"))
@@ -50,8 +50,8 @@ class ApiTest(unittest.TestCase):
 
     def test_check_asks_the_machine(self):
         folder = tempfile.mkdtemp()
-        r = self.c.post("/api/remote/check", json={"host": "bg13", "folder": folder}).json()
-        self.assertEqual(r["host"], "bg13")
+        r = self.c.post("/api/remote/check", json={"host": "gpu13", "folder": folder}).json()
+        self.assertEqual(r["host"], "gpu13")
         self.assertTrue(r["exists"])
 
     def test_connect_names_this_console_as_the_way_back(self):

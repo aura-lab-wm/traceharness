@@ -7,7 +7,7 @@ its pages in the same browser tab. Only the page you look at crosses the network
 ## Connect
 
 1. Make sure `ssh <machine>` works in a terminal without a password prompt (a key in `~/.ssh`, loaded with `ssh-add`).
-   The machine must be a `Host` in `~/.ssh/config`, or a name one of its patterns takes (`bg*` takes `bg6`).
+   The machine must be a `Host` in `~/.ssh/config`, or a name one of its patterns takes (`gpu*` takes `gpu6`).
 2. In the console, open the machine badge at the right of the top bar (**This computer**) and choose
    **Connect to a machine…**, or **New workspace › Load existing data › On another machine (SSH)**.
 3. Pick the machine and the folder TraceHarness may use there (default `~/traceharness-lab`). **Check** shows the

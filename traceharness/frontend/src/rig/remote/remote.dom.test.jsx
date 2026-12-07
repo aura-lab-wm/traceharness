@@ -14,7 +14,7 @@ const STEPS = ['check', 'copy', 'start', 'tunnel'].map((id) => ({ id, label: id,
 
 /** A console here: no machine of its own, two machines in the ssh config, a check and a connection that answer. */
 function local({ connections = [], calls = [] } = {}) {
-  const data = { ...rigFixture(), '/remote/here': { remote: null }, '/remote/hosts': { aliases: ['rocco', 'bg1'], patterns: ['bg*'] }, '/remote/status': { connections } }
+  const data = { ...rigFixture(), '/remote/here': { remote: null }, '/remote/hosts': { aliases: ['rocco', 'gpu1'], patterns: ['gpu*'] }, '/remote/status': { connections } }
   const fetchImpl = vi.fn(async (url, opts = {}) => {
     const u = String(url)
     calls.push([opts.method || 'GET', u, opts.body ? JSON.parse(opts.body) : null])
@@ -47,7 +47,7 @@ describe('on this computer', () => {
     act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Connect to a machine…' })) })
     const dlg = el('connect-dialog')
     const host = within(dlg).getByRole('combobox', { name: 'Machine' })
-    expect([...host.options].map((o) => o.value)).toEqual(['rocco', 'bg1', ''])
+    expect([...host.options].map((o) => o.value)).toEqual(['rocco', 'gpu1', ''])
     expect(within(dlg).getByRole('textbox', { name: 'Folder on that machine' }).value).toBe('~/traceharness-lab')
     await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Check' })) })
     const said = await waitFor(() => { const s = el('connect-check'); expect(s).toBeTruthy(); return s })
@@ -81,9 +81,9 @@ describe('on this computer', () => {
     act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Connect to a machine…' })) })
     const dlg = el('connect-dialog')
     act(() => { fireEvent.change(within(dlg).getByRole('combobox', { name: 'Machine' }), { target: { value: '' } }) })
-    act(() => { fireEvent.change(within(dlg).getByRole('textbox', { name: 'Machine name' }), { target: { value: 'bg13' } }) })
+    act(() => { fireEvent.change(within(dlg).getByRole('textbox', { name: 'Machine name' }), { target: { value: 'gpu13' } }) })
     await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Check' })) })
-    expect(calls.find((c) => c[1].endsWith('/api/remote/check'))[2].host).toBe('bg13')
+    expect(calls.find((c) => c[1].endsWith('/api/remote/check'))[2].host).toBe('gpu13')
   })
 
   it('asks nothing of the server on a page here, until this tab has connected somewhere', async () => {

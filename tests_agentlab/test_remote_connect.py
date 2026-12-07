@@ -81,7 +81,7 @@ class CheckTest(Base):
         self.assertFalse(r["installed"])
 
     def test_a_host_that_wants_a_password_says_to_connect_once_in_a_terminal(self):
-        os.environ["FAKE_SSH_FAIL"] = "mhaque@rocco: Permission denied (publickey,password)."
+        os.environ["FAKE_SSH_FAIL"] = "you@rocco: Permission denied (publickey,password)."
         r = connect.check("rocco", self.folder, ssh=FAKE)
         self.assertIn("connect once in a terminal", r["error"].lower())
         self.assertIn("ssh rocco", r["error"])
@@ -192,7 +192,7 @@ class ReviewFixesTest(Base):
         self.assertFalse(os.path.exists(self.env["FAKE_SSH_PIDFILE"]) and alive(self.pid()))
 
     def test_only_ssh_failing_to_log_in_is_called_a_login_problem(self):
-        login = connect._said("rocco", "mhaque@rocco: Permission denied (publickey,password).", 255)
+        login = connect._said("rocco", "you@rocco: Permission denied (publickey,password).", 255)
         self.assertIn("connect once in a terminal", login.lower())
         for stderr, code in (("PermissionError: [Errno 13] Permission denied: '/scratch/lab/data/runs'", 1),
                              ("mkdir: cannot create directory '/home/u/.traceharness-remote': Permission denied", 1),

@@ -1,6 +1,6 @@
 """The ssh commands that reach another machine (docs/REMOTE.md). Pure: they build argument lists, nothing runs here.
 
-A machine is a Host alias of ~/.ssh/config, or a name a Host pattern there matches (bg* takes bg6). Every call is an
+A machine is a Host alias of ~/.ssh/config, or a name a Host pattern there matches (gpu* takes gpu6). Every call is an
 argument list for the local ssh (no local shell) and every path in the remote command goes through shlex.quote.
 """
 from __future__ import annotations

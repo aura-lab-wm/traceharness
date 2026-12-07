@@ -1,11 +1,11 @@
 # Work on another machine over SSH
 
-Agreed with Alvi on 2026-12-07. The laptop is short of disk; the lab machines (rocco, the bg machines) have room. TraceHarness
+Agreed with Alvi on 2026-12-07. The laptop is short of disk; the lab machines (rocco, the lab's GPU machines) have room. TraceHarness
 connects to one of them over SSH, the way VS Code does, and you work with the datasets kept there as if they were local.
 
 ## What it does
 
-1. **Connect to a machine.** From the top bar (or New workspace › Load existing data), pick `rocco` or a `bg` machine from your
+1. **Connect to a machine.** From the top bar (or New workspace › Load existing data), pick `rocco` or a GPU machine from your
    SSH config. Your own keys and ssh-agent make the connection; TraceHarness never asks for or stores a password.
 2. **Choose the folder.** One folder on that machine is the lab TraceHarness may use: its datasets are `<folder>/data/runs/*`.
    Nothing outside it is listed, read or written.
@@ -39,14 +39,14 @@ connects to one of them over SSH, the way VS Code does, and you work with the da
 ## Design
 
 **Hosts.** The local console lists the `Host` aliases of `~/.ssh/config` (skipping wildcard patterns, which are offered as
-patterns: `bg*` accepts `bg6`). A host name must match `^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$` and an alias or pattern of the
+patterns: `gpu*` accepts `gpu6`). A host name must match `^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$` and an alias or pattern of the
 config. Every `ssh` call is an argument list (no local shell) with `BatchMode=yes`, `ConnectTimeout=10`,
 `ServerAliveInterval=15`; the remote command is built with `shlex.quote` for every path.
 
 **Install.** The running TraceHarness is packed as a wheel: built with `pip wheel --no-deps` from a checkout, or repacked from
 the installed distribution's `RECORD`. It is cached locally by version and content hash, copied over the SSH connection into
 `~/.traceharness-remote/<version>-<hash>/` (under `umask 077`), and installed into a venv there with pip (dependencies from
-PyPI; rocco and bg1 reach it). A marker file skips all of this when the same build is already there. An install is trusted
+PyPI; rocco and gpu1 reach it). A marker file skips all of this when the same build is already there. An install is trusted
 only when no one else could have changed it: every folder from `/` to its python is not a link, not writable by others
 (unless sticky with the next one ours), and ours from home down; the start command checks this again right before it runs.
 Requires Python 3.10+ on the machine.

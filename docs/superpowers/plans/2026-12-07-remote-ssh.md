@@ -18,7 +18,7 @@ Disconnect.
 - Host names: `^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$` and an alias or a `Host` pattern of `~/.ssh/config`.
 - Every ssh call: an argument list, `-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15`; every remote path
   through `shlex.quote`.
-- Remote files only under `<folder>/.traceharness-remote/` (helper) and `<folder>/data/` (lab); socket dir mode 0700.
+- Remote files only under `~/.traceharness-remote/` (helper, in the user's home there) and `<folder>/data/` (lab); socket dir mode 0700.
 - Off in remote mode, reason `remote_off`: run.local, run.container, run.native, run.experiments, judge.run, capture.local,
   settings.server_key, assistant.model, harness.save. Message: "{what} is off on another machine: there TraceHarness reads
   and adds datasets."
@@ -111,8 +111,8 @@ Disconnect.
 - The probe prints one JSON line: `{"python": "3.12.3", "ok_python": true, "exists": bool, "writable": bool,
   "datasets": [names], "installed": bool}` (a short `python3 -c` script, folder passed as `sys.argv[1]`).
 
-- [ ] **Step 1: Failing tests:** `read_hosts("Host rocco\nHost bg1 bg6\nHost bg*\nHost *\n")` →
-  aliases `["rocco", "bg1", "bg6"]`, patterns `["bg*"]`; `valid_host("bg13", h)` True (pattern), `"gulf"` False,
+- [ ] **Step 1: Failing tests:** `read_hosts("Host rocco\nHost gpu1 gpu6\nHost gpu*\nHost *\n")` →
+  aliases `["rocco", "gpu1", "gpu6"]`, patterns `["gpu*"]`; `valid_host("gpu13", h)` True (pattern), `"gulf"` False,
   `"-oProxyCommand=x"` False, `"rocco;id"` False; `start_args(..., folder="/scratch/a'b c", ...)` → the last element
   round-trips through `shlex.split` to the remote argv with the folder intact, contains `-L 127.0.0.1:8810:<sock>`,
   `BatchMode=yes`, `ExitOnForwardFailure=yes`; `layout("/scratch/lab", "0.6.0-abc")["sock"]` starts with
@@ -200,7 +200,7 @@ Disconnect.
 - Produces: `<MachineBadge/>` (`data-el="machine-badge"`), `<ConnectDialog open onClose/>` (`data-el="connect-dialog"`).
 
 - [ ] **Step 1: Failing tests:** local (`/api/remote/here` → `{remote: null}`): badge reads "This computer", its menu has
-  *Connect to a machine…*; the dialog lists `rocco`, `bg1` and accepts a typed `bg13`; *Check* shows "Python 3.12.3",
+  *Connect to a machine…*; the dialog lists `rocco`, `gpu1` and accepts a typed `gpu13`; *Check* shows "Python 3.12.3",
   "2 datasets" and "TraceHarness will be copied"; *Connect* shows the four steps and, on `url`, sets `location.href`;
   remote (`{label: 'rocco', folder: '/scratch/x', back: 'http://127.0.0.1:8765'}`): badge reads "rocco", menu shows
   `/scratch/x` and *Disconnect*, which goes to `back + '/#/rig/workspaces?disconnect=<id>'`; a `remote_off` capability's
