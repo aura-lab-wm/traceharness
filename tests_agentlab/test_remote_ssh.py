@@ -152,7 +152,13 @@ class ProbeTest(unittest.TestCase):
     def test_the_check_before_the_start_refuses_an_unsafe_install(self):
         root = self.install()
         python = os.path.join(root, "venv", "bin", "python")
-        os.symlink(sys.executable, python)   # as a venv makes it
+        # a venv's python is a link to the base interpreter; link to a private stand-in, since a CI runner's own
+        # interpreter may be writable by others (which the check rightly refuses)
+        base = os.path.join(os.path.realpath(tempfile.mkdtemp()), "python3")
+        with open(base, "w") as f:
+            f.write("#!/bin/sh\n")
+        os.chmod(base, 0o755)
+        os.symlink(base, python)
         env = dict(os.environ, HOME=self.home)
         ok = subprocess.run([sys.executable, "-c", ssh.CHAIN_CHECK, python], capture_output=True, text=True, env=env)
         self.assertEqual(ok.returncode, 0, ok.stderr)
