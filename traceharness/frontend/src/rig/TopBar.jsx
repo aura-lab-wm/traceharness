@@ -10,6 +10,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useRig } from './context'
 import './topbar.css'
 import { Icon, Kbd, MOD, Menu } from './ui'
+import { MachineBadge } from './remote/MachineBadge'
 import { NEW_MENU } from './navTree'
 import { createWorkspace } from './workspaces'
 
@@ -71,6 +72,7 @@ export function TopBar({ model, onGo, onHome, onMenu, end, homeHere }) {
         </nav>
       )}
       <div className="rg-top-end">
+        <MachineBadge />
         {end}
         {!rig.isMobile && <Place s={settings} onGo={onGo} className="rg-top-it rg-top-set" icon="gear" />}
         {rig.isMobile && (

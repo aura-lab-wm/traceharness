@@ -1,0 +1,29 @@
+/* Rig · remote/remoteApi.js — the console's calls for working on another machine over SSH (docs/REMOTE.md). */
+import { api } from '../../api'
+import { reasonFor } from '../../environment'
+
+/** Is this console the one on another machine? /api/environment says so before the first paint: there the capabilities
+ *  remote mode leaves off read remote_off. No request of its own, so pages here ask nothing more. */
+export const onAnotherMachine = () => reasonFor('capture.local') === 'remote_off'
+/** Set once this tab has started a connection: only then does the badge ask which connections are open. */
+export const USED_KEY = 'rig.remote.used'
+export function usedHere() { try { return sessionStorage.getItem(USED_KEY) === '1' } catch { return false } }
+export function markUsed() { try { sessionStorage.setItem(USED_KEY, '1') } catch { /* private window */ } }
+
+/** Where this tab keeps the connection it came through, so Disconnect can name it to the console it returns to. */
+export const CONNECTION_KEY = 'rig.remote.connection'
+export const DEFAULT_FOLDER = '~/traceharness-lab'
+
+/** Leave for another console (the one on the machine, or this computer's again). A function of its own so a test can
+ *  watch it instead of navigating. */
+export function goTo(url) { window.location.assign(url) }
+
+/** The console on the machine, told which connection it came through. */
+export const remoteUrl = (url, id) => `${url}?connection=${encodeURIComponent(id)}#/rig/workspaces`
+/** This computer's console, told which connection to end. */
+export const backUrl = (back, id) => (id ? `${back}/?disconnect=${encodeURIComponent(id)}#/rig/workspaces` : `${back}/#/rig/workspaces`)
+
+export const checkMachine = (host, folder) => api('/remote/check', { method: 'POST', body: { host, folder } })
+export const connectMachine = (host, folder) => api('/remote/connect', { method: 'POST', body: { host, folder } })
+export const connectionStatus = (id) => api(`/remote/status?id=${encodeURIComponent(id)}`)
+export const disconnectMachine = (id) => api('/remote/disconnect', { method: 'POST', body: { id } })

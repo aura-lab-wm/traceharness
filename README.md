@@ -21,7 +21,9 @@
 You work in workspaces: one dataset each, with the pages you had open, the results you pinned and your notes, kept on
 this computer. The top bar holds My Workspaces, New workspace, Harnesses and Learn. New workspace loads data already on
 this computer, imports a dataset (a file or Hugging Face), or records a new session. Inside a workspace the pages sit
-under Overview, Data (Tasks, Runs), Results and My work (your pins and notes). **Tour**, at the top right of every page, walks through that page. **Learn** has 14 short articles on reading
+under Overview, Data (Tasks, Runs), Results and My work (your pins and notes). Datasets too big for your laptop can stay on
+a lab machine: the machine badge at the top right connects over SSH and opens them there ([docs/REMOTE.md](docs/REMOTE.md)).
+**Tour**, at the top right of every page, walks through that page. **Learn** has 14 short articles on reading
 runs and comparing harnesses, with figures drawn from the included runs, their sources and a short quiz.
 
 | | |

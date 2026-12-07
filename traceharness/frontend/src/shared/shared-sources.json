@@ -21,7 +21,7 @@
   },
   "sha256": "2a0a4423c5e91052ec8b49d22fd194df8bbdeaed16c73825e356bf358a3dd9e3"
  },
- "content_sha256": "625b5a929b9ed6cb8e7be2593f80e4864ac0c95652cf0182aa209fa37e23d93d",
+ "content_sha256": "be40ad702a9284767277e65fba0e36d160ab45dbfa31101be38ecd34dc76ed84",
  "datasets": {
   "school": [
    "llma4se_live",
@@ -90,6 +90,7 @@
   "messages": {
    "export_read_only": "{what} is not available in a read-only export. Start the local console: {command}",
    "not_configured": "{what} is not set up on this computer.",
+   "remote_off": "{what} is off on another machine: there TraceHarness reads and adds datasets.",
    "runner_not_ready": "{what} needs the local runner. Run traceharness runner setup (Docker required).",
    "unavailable": "{what} is not available right now."
   },

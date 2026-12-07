@@ -48,6 +48,16 @@ describe('environment: one console, two modes', () => {
     expect(env.can('run.native')).toBe(true)
   })
 
+  it('takes remote_off for any capability the table allows, so a console on another machine says what is off', async () => {
+    const env = await load({})
+    env.applyRuntime({ capabilities: { 'capture.local': { reason: 'remote_off' }, 'settings.server_key': { reason: 'remote_off' },
+      'data.read': { reason: 'invented' } } })
+    expect(env.can('capture.local')).toBe(false)
+    expect(env.reasonFor('capture.local')).toBe('remote_off')
+    expect(env.why('settings.server_key', 'Saving a key')).toBe('Saving a key is off on another machine: there TraceHarness reads and adds datasets.')
+    expect(env.can('data.read')).toBe(true)
+  })
+
   it('is a read-only export when a snapshot is embedded, whatever else the page carries', async () => {
     for (const win of [{ __TRACEHARNESS_DATA__: snapshot },
       { __TRACEHARNESS_DATA__: snapshot, __TRACEHARNESS_MEMBER__: { version: 1, scope: 'a1'.repeat(12) } }]) {

@@ -305,7 +305,8 @@ describe('the shell frame', () => {
     renderRig('#/rig/home')
     expect(document.querySelector('footer.rg-sb')).toBeNull()
     const end = document.querySelector('[data-el="topbar"] .rg-top-end')
-    expect([...end.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Open command palette', 'Tour this page', 'Help', 'More actions', 'Settings'])   // Tour: a tour of the page in view
+    // first the machine this console works on (docs/REMOTE.md), then search, Tour (a tour of the page in view), Help, More, Settings
+    expect([...end.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Which machine this console works on', 'Open command palette', 'Tour this page', 'Help', 'More actions', 'Settings'])
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Open command palette' })) })
     expect(screen.getByRole('dialog', { name: 'Command palette' })).toBeTruthy()
   })

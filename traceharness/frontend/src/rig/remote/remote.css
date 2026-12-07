@@ -1,0 +1,22 @@
+/* Rig · remote/remote.css — the machine badge and the Connect dialog (docs/REMOTE.md) */
+.rg-rem-badge{display:inline-flex;align-items:center;min-width:0}
+.rig .rg-rem-btn{display:inline-flex;align-items:center;gap:var(--rig-s2);height:var(--rig-h-ctl);max-width:16rem;padding:0 var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-sm);background:var(--rig-panel);color:var(--rig-dim);font:var(--rig-fw-medium) var(--rig-fs-sm)/1 var(--rig-sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.rig .rg-rem-btn:hover{color:var(--rig-text);background:var(--rig-panel2)}
+/* on another machine the badge is filled, as VS Code's corner is: the ink of a primary button */
+.rig .rg-rem-badge.on .rg-rem-btn{border-color:var(--rig-text);background:var(--rig-text);color:var(--rig-panel)}
+.rg-rem-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.rg-rem-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--rig-s3);margin-top:var(--rig-s3)}
+.rg-rem-fields .rg-rem-span{grid-column:1/-1}
+.rg-rem-check{margin-top:var(--rig-s4);padding:var(--rig-s3) var(--rig-s4);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel2)}
+.rg-rem-said{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--rig-s1);font-size:var(--rig-fs-sm)}
+.rg-rem-steps{margin:var(--rig-s4) 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--rig-s2);font-size:var(--rig-fs-sm)}
+.rg-rem-step{display:flex;gap:var(--rig-s2);align-items:baseline;color:var(--rig-mute)}
+.rg-rem-step.doing,.rg-rem-step.done{color:var(--rig-text)}
+.rg-rem-step.failed{color:var(--rig-red-t)}
+.rg-rem-mark{width:1.25em;flex:none;text-align:center}
+.rg-rem-err{margin:var(--rig-s3) 0 0;color:var(--rig-red-t);font-size:var(--rig-fs-sm)}
+.rg-rem-foot{width:100%;gap:var(--rig-s2)}
+@container (max-width:480px){.rg-rem-fields{grid-template-columns:minmax(0,1fr)}}
+/* a narrower top bar keeps this computer's badge to its icon (the name stays for screen readers); another machine's name
+   always shows, as it is the point of the badge */
+@media (max-width:1279px){.rig .rg-rem-badge:not(.on) .rg-rem-lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}

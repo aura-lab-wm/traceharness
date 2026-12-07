@@ -48,6 +48,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--lab", default=None, metavar="DIR",
                    help="lab root holding harnesses/, tasks/ and data/runs/. Defaults to the "
                         "checkout when running from one, else ~/.traceharness (seeded on first run).")
+    # what the SSH connection starts on another machine (docs/REMOTE.md); not for typing by hand
+    p.add_argument("--uds", default=None, metavar="PATH", help=argparse.SUPPRESS)
+    p.add_argument("--remote-label", default=None, metavar="NAME", help=argparse.SUPPRESS)
+    p.add_argument("--remote-back", default=None, metavar="URL", help=argparse.SUPPRESS)
+    p.add_argument("--remote-idle", type=int, default=60, metavar="SECONDS", help=argparse.SUPPRESS)
     p.add_argument("--no-browser", action="store_true",
                    help="do not open a browser window on startup")
     p.add_argument("--log-level", default="warning", choices=["critical", "error", "warning", "info", "debug"])
@@ -819,6 +824,9 @@ def main(argv: list[str] | None = None) -> int:
     if argv and argv[0] == "native-prompts":
         from traceharness.runner_service.native_prompt_cli import main as native_prompts_main  # noqa: E402
         return native_prompts_main(argv[1:])
+    if argv and argv[0] == "remote":
+        from traceharness.remote.cli import main as remote_main  # noqa: E402
+        return remote_main(argv[1:])
     if argv and argv[0] == "mcp":
         from traceharness.mcp_server.cli import main as mcp_main  # noqa: E402
         return mcp_main(argv[1:])
@@ -876,6 +884,9 @@ def main(argv: list[str] | None = None) -> int:
     from traceharness.backend.guard import set_bound_host  # noqa: E402
     set_bound_host(args.host)
 
+    if args.remote_label:
+        return _serve_remote(args)
+
     port = _pick_port(args.host, args.port, explicit=_port_is_explicit(argv))
     if port is None:
         return 1
@@ -919,6 +930,70 @@ def main(argv: list[str] | None = None) -> int:
 
     import uvicorn
     uvicorn.run(app, host=args.host, port=args.port, log_level=args.log_level)
+    return 0
+
+
+
+def _serve_remote(args) -> int:
+    """The console on another machine: one folder, a Unix socket only its owner can reach, ready line, and a stop
+    when the SSH connection that started it goes away (its stdin closes)."""
+    import signal
+    import threading
+    from traceharness.backend import paths  # noqa: E402
+    from traceharness.backend.app import app  # noqa: E402
+    from traceharness.remote import mode  # noqa: E402
+    try:
+        mode.enable(args.remote_label, os.path.realpath(paths.LAB_ROOT), args.remote_back)
+    except ValueError as e:
+        print(f"traceharness: {e}", file=sys.stderr)
+        return 2
+    if not args.uds:
+        print("traceharness: --remote-label needs --uds", file=sys.stderr)
+        return 2
+    sock = os.path.abspath(args.uds)
+    try:
+        mode.private_dir(os.path.dirname(sock))
+    except ValueError as e:
+        print(f"traceharness: {e}", file=sys.stderr)
+        return 2
+    if os.path.lexists(sock):
+        os.unlink(sock)
+
+    def ready():
+        for _ in range(600):
+            if os.path.exists(sock):
+                print(mode.READY_LINE, flush=True)
+                return
+            time.sleep(0.05)
+
+    def watch_stdin():
+        # the computer sends a byte every few seconds; its end of input, or a silence as long as --remote-idle (a network
+        # that dropped without closing anything), stops the helper
+        import select
+        fd = sys.stdin.fileno()
+        try:
+            while True:
+                ready, _, _ = select.select([fd], [], [], max(1, args.remote_idle))
+                if not ready or not os.read(fd, 4096):
+                    break
+        except (OSError, ValueError):
+            pass
+        os.kill(os.getpid(), signal.SIGTERM)
+
+    threading.Thread(target=ready, daemon=True).start()
+    threading.Thread(target=watch_stdin, daemon=True).start()
+    def remove_socket():
+        if os.path.lexists(sock):
+            os.unlink(sock)
+
+    # uvicorn re-raises SIGTERM after its graceful shutdown, so the app's shutdown hooks are the last code that runs
+    from traceharness.backend.app import SHUTDOWN_HOOKS  # noqa: E402
+    SHUTDOWN_HOOKS.append(remove_socket)
+    import uvicorn
+    try:
+        uvicorn.run(app, uds=sock, log_level=args.log_level)
+    finally:
+        remove_socket()
     return 0
 
 

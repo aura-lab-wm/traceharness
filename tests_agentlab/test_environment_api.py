@@ -163,5 +163,23 @@ class TestExportEmbedsTheExportAnswers(unittest.TestCase):
         self.assertIn("/app/shallow?plain=1", banner)
 
 
+
+class RemoteOffReasonTest(unittest.TestCase):
+    """On another machine (docs/REMOTE.md) runs, recording and keys are off; reading and adding datasets are not."""
+
+    def test_the_nine_capabilities_are_off_with_their_own_reason(self):
+        self.assertEqual(C.REMOTE_OFF, ("harness.save", "run.local", "run.container", "run.native", "run.experiments",
+                                        "judge.run", "capture.local", "settings.server_key", "assistant.model"))
+        env = C.environment("local", {c: "remote_off" for c in C.REMOTE_OFF})
+        for c in C.REMOTE_OFF:
+            self.assertEqual(env["capabilities"][c], {"available": False, "reason": "remote_off"}, c)
+        for c in ("data.read", "data.import", "harness.compile"):
+            self.assertTrue(env["capabilities"][c]["available"], c)
+
+    def test_its_sentence(self):
+        self.assertEqual(C.MESSAGES["remote_off"],
+                         "{what} is off on another machine: there TraceHarness reads and adds datasets.")
+
+
 if __name__ == "__main__":
     unittest.main()

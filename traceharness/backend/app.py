@@ -51,7 +51,8 @@ def _stop_paused_runs():
 async def _lifespan(_app):
     _SHUTDOWN.clear()          # a fresh start (and a test that enters the app twice) begins un-stopped
     try:                       # own the runner state and migrate recorded grades, with or without Docker
-        RUNNER.claim_state_and_migrate()
+        if not _remote_mode.REMOTE:    # another machine's console runs nothing
+            RUNNER.claim_state_and_migrate()
     except Exception:
         pass                   # never stops the console; the runner app retries at its first build
     yield
@@ -71,6 +72,9 @@ SHUTDOWN_HOOKS: list = []
 from traceharness.__main__ import __version__ as _VERSION   # one version for the API docs and the package
 app = FastAPI(title="traceharness", version=_VERSION, lifespan=_lifespan)
 app.middleware("http")(private_results_guard(lambda: M.RUNS_ROOT))
+# a console on another machine (docs/REMOTE.md) refuses what remote mode leaves off, after the Host and Origin checks
+from traceharness.remote import mode as _remote_mode                  # noqa: E402
+app.middleware("http")(_remote_mode.guard())
 # Registered SECOND: FastAPI/Starlette wrap middleware so the most-recently-registered one runs
 # OUTERMOST (first). This must run before private_results_guard, so a request from an untrusted
 # Host or a cross-site write never reaches the private-results check, the SPA catch-all, or a route.
@@ -1094,6 +1098,14 @@ app.router.routes.sort(key=lambda r: 1 if getattr(r, "path", "") == "/{path:path
 from traceharness.backend.export import router as packaging_router
 app.include_router(packaging_router)
 # Keep the SPA catch-all last so /api/export/* stays reachable once frontend/dist exists (stable sort).
+app.router.routes.sort(key=lambda r: 1 if getattr(r, "path", "") == "/{path:path}" else 0)
+
+# --- which machine this console runs on, and connecting to another one (docs/REMOTE.md) ---
+from traceharness.remote.api import router as _remote_router          # noqa: E402
+from traceharness.remote import connect as _remote_connect            # noqa: E402
+app.include_router(_remote_mode.router)
+app.include_router(_remote_router)
+SHUTDOWN_HOOKS.append(_remote_connect.stop_all)   # leaving the console leaves nothing running on another machine
 app.router.routes.sort(key=lambda r: 1 if getattr(r, "path", "") == "/{path:path}" else 0)
 
 # --- importers routes ---

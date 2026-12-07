@@ -99,9 +99,17 @@ def sources():
     return {"sources": list_sources(), "runs_root": RUNS_ROOT}
 
 
+def _inside_or_403(path: str) -> None:
+    """On another machine (docs/REMOTE.md) only the console's own folder is read."""
+    from traceharness.remote import mode
+    if mode.REMOTE and not mode.inside(path):
+        raise HTTPException(403, f"On another machine TraceHarness reads only {mode.REMOTE['folder']}; {path} is outside it.")
+
+
 @router.get("/detect")
 def detect_route(path: str):
     """Sniff a file or directory: the winning adapter, per-adapter confidence, session count."""
+    _inside_or_403(path)
     return detect_detail(path)
 
 
@@ -119,6 +127,8 @@ def start(body: ImportIn):
         p = os.path.expanduser(body.path or "")
         # The import source is a local file the operator names (that is the feature); the writes go
         # to a confined results dir name, checked below.
+        if p and "\x00" not in p:
+            _inside_or_403(p)
         if not p or "\x00" in p or not os.path.exists(p):
             raise HTTPException(400, f"no such path: {body.path}")
         rd = (body.results_dir or "").strip()
