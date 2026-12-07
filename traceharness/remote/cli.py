@@ -38,14 +38,14 @@ def main(argv: list[str]) -> int:
             for s in d["steps"]:
                 if s["state"] in ("done", "failed") and s["id"] not in said:
                     said.add(s["id"])
-                    print(f"  {'✓' if s['state'] == 'done' else '✗'} {s['label']}{(': ' + s['detail']) if s['detail'] else ''}")
+                    print(f"  {'✓' if s['state'] == 'done' else '✗'} {s['label']}{(': ' + s['detail']) if s['detail'] else ''}", flush=True)
             if d["state"] == "failed":
                 print(f"traceharness remote: {d['error']}", file=sys.stderr)
                 return 1
             if d["state"] == "ready":
                 break
             time.sleep(0.2)
-        print(f"traceharness on {a.host} -> {c.url}   (Ctrl-C disconnects)")
+        print(f"traceharness on {a.host} -> {c.url}   (Ctrl-C disconnects)", flush=True)
         while c.proc and c.proc.poll() is None:
             time.sleep(0.5)
         print(f"traceharness remote: the connection to {a.host} closed", file=sys.stderr)
