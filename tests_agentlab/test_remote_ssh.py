@@ -76,6 +76,12 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(remote[remote.index("--remote-label") + 1], "rocco")
         self.assertEqual(remote[remote.index("--remote-back") + 1], "http://127.0.0.1:8765")
 
+    def test_each_connection_has_its_own_socket(self):
+        a = ssh.start_args("rocco", "/lab/a", "0.6.0-abc", 8810, None, home="/home/u", sock_name="c1")
+        b = ssh.start_args("rocco", "/lab/b", "0.6.0-abc", 8811, None, home="/home/u", sock_name="c2")
+        self.assertIn("127.0.0.1:8810:/home/u/.traceharness-remote/0.6.0-abc/run/c1", a)
+        self.assertIn("127.0.0.1:8811:/home/u/.traceharness-remote/0.6.0-abc/run/c2", b)
+
     def test_install_goes_to_home_under_umask_077(self):
         a = ssh.install_args("rocco", "/home/a'b c", "0.6.0-abc", "traceharness-0.6.0-py3-none-any.whl")
         cmd = a[-1]

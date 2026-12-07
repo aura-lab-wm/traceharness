@@ -31,10 +31,11 @@ From a terminal: `traceharness remote rocco --folder /scratch/you/lab` prints th
 
 - Datasets and workspaces: `<folder>/data/`.
 - TraceHarness itself: `~/.traceharness-remote/<version>-<build>/` in your home there (a virtual environment, about
-  150 MB with its packages from PyPI; nothing system-wide). Your home, not the data folder, because a data folder may be
+  60 MB with its packages from PyPI; nothing system-wide). Your home, not the data folder, because a data folder may be
   shared and TraceHarness runs as you. Remove that folder to remove it; the next connection copies it again.
-- While connected, TraceHarness listens on a Unix socket in that folder, which only you can open. No network port is
-  opened on the machine, and nothing keeps running after you disconnect or the connection drops.
+- While connected, TraceHarness listens on a Unix socket in that folder, which only you can open (one per connection).
+  No network port is opened on the machine. It stops when you disconnect, and within a minute of the connection dropping
+  (this computer sends it a heartbeat; silence stops it).
 
 ## Safety
 

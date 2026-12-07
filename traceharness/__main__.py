@@ -52,6 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--uds", default=None, metavar="PATH", help=argparse.SUPPRESS)
     p.add_argument("--remote-label", default=None, metavar="NAME", help=argparse.SUPPRESS)
     p.add_argument("--remote-back", default=None, metavar="URL", help=argparse.SUPPRESS)
+    p.add_argument("--remote-idle", type=int, default=60, metavar="SECONDS", help=argparse.SUPPRESS)
     p.add_argument("--no-browser", action="store_true",
                    help="do not open a browser window on startup")
     p.add_argument("--log-level", default="warning", choices=["critical", "error", "warning", "info", "debug"])
@@ -966,9 +967,15 @@ def _serve_remote(args) -> int:
             time.sleep(0.05)
 
     def watch_stdin():
+        # the computer sends a byte every few seconds; its end of input, or a silence as long as --remote-idle (a network
+        # that dropped without closing anything), stops the helper
+        import select
+        fd = sys.stdin.fileno()
         try:
-            while sys.stdin.buffer.read(4096):
-                pass
+            while True:
+                ready, _, _ = select.select([fd], [], [], max(1, args.remote_idle))
+                if not ready or not os.read(fd, 4096):
+                    break
         except (OSError, ValueError):
             pass
         os.kill(os.getpid(), signal.SIGTERM)

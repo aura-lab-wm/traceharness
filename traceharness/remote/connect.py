@@ -28,13 +28,21 @@ _LOCK = threading.Lock()
 _ALL: dict[str, "Connection"] = {}
 
 
-def _said(host: str, stderr: str) -> str:
-    text = (stderr or "").strip()
+# what ssh itself prints when it cannot log in without a prompt (it then exits 255)
+LOGIN = ("Permission denied (", "Host key verification failed", "Too many authentication failures")
+HEARTBEAT = 15   # seconds between the bytes that tell the helper this computer is still there
+
+
+def _said(host: str, text: str, code: int | None) -> str:
+    """A failure in words. Only ssh failing to log in is a login problem; anything the machine itself said is its own."""
+    text = (text or "").strip()
     last = text.splitlines()[-1] if text else "no answer"
-    if any(k in text for k in ("Permission denied", "Host key verification failed", "passphrase", "password")):
+    if code == 255 and any(k in text for k in LOGIN):
         return (f"Could not log in to {host} without a prompt. Connect once in a terminal (ssh {host}) and make sure "
                 f"your key is loaded (ssh-add), then try again.")
-    return f"Could not reach {host}: {last}"
+    if code == 255:
+        return f"Could not reach {host}: {last}"
+    return f"{host} answered with an error: {last}"
 
 
 def check(host: str, folder: str, *, ssh: str = "ssh", tag: str | None = None) -> dict:
@@ -48,7 +56,7 @@ def check(host: str, folder: str, *, ssh: str = "ssh", tag: str | None = None) -
     except OSError as e:
         return {"host": host, "error": f"Could not run ssh: {e}"}
     if r.returncode != 0:
-        return {"host": host, "error": _said(host, r.stderr)}
+        return {"host": host, "error": _said(host, r.stderr, r.returncode)}
     try:
         info = json.loads(r.stdout.strip().splitlines()[-1])
     except (ValueError, IndexError):
@@ -77,6 +85,7 @@ class Connection:
         self.url: str | None = None
         self.error: str | None = None
         self.proc: subprocess.Popen | None = None
+        self._stopped = threading.Event()
         self.state = "connecting"
         self._tail: list[str] = []
 
@@ -93,9 +102,18 @@ class Connection:
                 s["state"], s["detail"] = state, detail
 
     def _fail(self, sid: str, why: str) -> None:
+        if self._stopped.is_set():
+            return self._kill()
         self._step(sid, "failed", why)
         self.error, self.state = why, "failed"
         self._kill()
+
+    def _cancelled(self) -> bool:
+        """Stopped while connecting: whatever was started is ended, and nothing more starts."""
+        if self._stopped.is_set():
+            self._kill()
+            return True
+        return False
 
     def _run(self) -> None:
         sid = "check"
@@ -113,6 +131,8 @@ class Connection:
                 return self._fail(sid, f"TraceHarness cannot write to {info['folder']} on {self.host}.")
             folder, tag, home = info["folder"], info["tag"], info.get("home")
             self.folder = folder
+            if self._cancelled():
+                return
             n = len(info["datasets"])
             self._step(sid, "done", f"Python {info['python']} · {n} dataset{'' if n == 1 else 's'}")
 
@@ -126,15 +146,21 @@ class Connection:
                     r = subprocess.run(S.install_args(self.host, home, wtag, wheel.name, self._ssh), stdin=f,
                                        capture_output=True, text=True, timeout=TIMEOUT["copy"])
                 if r.returncode != 0:
-                    return self._fail(sid, _said(self.host, r.stderr))
+                    return self._fail(sid, _said(self.host, (r.stdout or "") + "\n" + (r.stderr or ""), r.returncode))
                 tag = wtag
                 self._step(sid, "done", f"{wheel.stat().st_size / 1e6:.1f} MB")
 
             sid = "start"
+            if self._cancelled():
+                return
             self._step(sid, "doing")
             port = _free_port()
-            self.proc = subprocess.Popen(S.start_args(self.host, folder, tag, port, self.back, self._ssh, home=home),
+            self.proc = subprocess.Popen(S.start_args(self.host, folder, tag, port, self.back, self._ssh, home=home,
+                                                      sock_name=self.id),
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            if self._cancelled():
+                return
+            threading.Thread(target=self._heartbeat, daemon=True).start()
             lines: queue.Queue = queue.Queue()
             threading.Thread(target=self._drain, args=(self.proc.stdout, lines), daemon=True).start()
             threading.Thread(target=self._drain, args=(self.proc.stderr, None), daemon=True).start()
@@ -146,7 +172,8 @@ class Connection:
                 except queue.Empty:
                     pass
                 if self.proc.poll() is not None or time.time() > deadline:
-                    return self._fail(sid, _said(self.host, "\n".join(self._tail)) if self._tail else f"TraceHarness did not start on {self.host}.")
+                    return self._fail(sid, _said(self.host, "\n".join(self._tail), self.proc.poll()) if self._tail
+                                      else f"TraceHarness did not start on {self.host}.")
             self._step(sid, "done")
 
             sid = "tunnel"
@@ -155,18 +182,31 @@ class Connection:
             deadline = time.time() + TIMEOUT["tunnel"]
             while True:
                 try:
-                    here = json.load(urllib.request.urlopen(url + "api/remote/here", timeout=3))
-                    if (here.get("remote") or {}).get("label") == self.host:
+                    here = json.load(urllib.request.urlopen(url + "api/remote/here", timeout=3)).get("remote") or {}
+                    # this connection's own helper: its machine and its folder
+                    if here.get("label") == self.host and here.get("folder") == folder:
                         break
                 except (OSError, ValueError):
                     pass
                 if time.time() > deadline:
                     return self._fail(sid, f"The tunnel to {self.host} did not answer.")
                 time.sleep(0.2)
+            if self._cancelled():
+                return
             self.url, self.state = url, "ready"
             self._step(sid, "done", url)
         except Exception as e:   # the page shows why; nothing is left running
             self._fail(sid, f"{type(e).__name__}: {e}")
+
+    def _heartbeat(self) -> None:
+        p = self.proc
+        while p and p.poll() is None and not self._stopped.is_set():
+            try:
+                p.stdin.write("\n")
+                p.stdin.flush()
+            except (OSError, ValueError):
+                return
+            self._stopped.wait(HEARTBEAT)
 
     def _drain(self, stream, lines) -> None:
         for line in stream:
@@ -192,6 +232,7 @@ class Connection:
                     pass
 
     def stop(self) -> None:
+        self._stopped.set()
         self._kill()
         self.state = "stopped"
         with _LOCK:
@@ -200,6 +241,7 @@ class Connection:
 
 def connect(host: str, folder: str, back: str, **kw) -> Connection:
     """The live connection to `host` and `folder`, or a new one, started."""
+    folder = folder.rstrip("/") or "/"
     with _LOCK:
         for c in _ALL.values():
             if c.host == host and folder in (c.asked, c.folder) and c.state in ("connecting", "ready") \

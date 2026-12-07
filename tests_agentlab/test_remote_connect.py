@@ -157,5 +157,53 @@ class ConnectTest(Base):
             os.chmod(locked, 0o700)
 
 
+
+class ReviewFixesTest(Base):
+    """Found by the final review: two helpers of one build sharing a socket, a stop while connecting, and errors from the
+    machine read as login failures."""
+
+    def test_two_folders_on_one_machine_each_serve_their_own(self):
+        self.installed()
+        other = os.path.realpath(tempfile.mkdtemp(dir="/tmp"))
+        a = connect.connect("rocco", self.folder, BACK, ssh=FAKE)
+        self.assertEqual(self.wait(a)["state"], "ready")
+        b = connect.connect("rocco", other, BACK, ssh=FAKE)
+        self.assertEqual(self.wait(b)["state"], "ready")
+        self.assertIsNot(a, b)
+        here = lambda c: json.load(urllib.request.urlopen(c.url + "api/remote/here", timeout=10))["remote"]["folder"]
+        self.assertEqual(here(a), self.folder)
+        self.assertEqual(here(b), other)
+        b.stop()
+        self.assertEqual(here(a), self.folder)
+
+    def test_the_same_folder_typed_with_a_slash_is_the_same_connection(self):
+        self.installed()
+        a = connect.connect("rocco", self.folder, BACK, ssh=FAKE)
+        self.assertIs(connect.connect("rocco", self.folder + "/", BACK, ssh=FAKE), a)
+
+    def test_a_stop_while_connecting_starts_nothing(self):
+        self.installed()
+        c = connect.connect("rocco", self.folder, BACK, ssh=FAKE)
+        c.stop()
+        time.sleep(4)
+        d = c.as_dict()
+        self.assertEqual(d["state"], "stopped")
+        self.assertIsNone(d["url"])
+        self.assertFalse(os.path.exists(self.env["FAKE_SSH_PIDFILE"]) and alive(self.pid()))
+
+    def test_only_ssh_failing_to_log_in_is_called_a_login_problem(self):
+        login = connect._said("rocco", "mhaque@rocco: Permission denied (publickey,password).", 255)
+        self.assertIn("connect once in a terminal", login.lower())
+        for stderr, code in (("PermissionError: [Errno 13] Permission denied: '/scratch/lab/data/runs'", 1),
+                             ("mkdir: cannot create directory '/home/u/.traceharness-remote': Permission denied", 1),
+                             ("Never share your password.\nbash: python3: command not found", 127)):
+            said = connect._said("rocco", stderr, code)
+            self.assertNotIn("connect once in a terminal", said.lower(), stderr)
+            self.assertIn(stderr.splitlines()[-1], said)
+
+    def test_ssh_quiets_login_banners(self):
+        self.assertIn("LogLevel=ERROR", ssh.ssh_args("rocco"))
+
+
 if __name__ == "__main__":
     unittest.main()

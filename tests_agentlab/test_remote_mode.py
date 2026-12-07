@@ -116,6 +116,33 @@ class PrivateDirTest(unittest.TestCase):
             mode.private_dir(os.path.join(base, "run"))
 
 
+class SilenceTest(unittest.TestCase):
+    """A dropped network closes nothing on the machine: the helper stops when the computer's heartbeat goes quiet."""
+
+    def start(self, idle):
+        folder = os.path.realpath(tempfile.mkdtemp(dir="/tmp"))
+        sock = os.path.join(folder, "run", "s")
+        p = subprocess.Popen([sys.executable, "-m", "traceharness", "serve", "--uds", sock, "--lab", folder,
+                              "--remote-label", "rocco", "--remote-idle", str(idle)],
+                             cwd=LAB, env=dict(os.environ, HOME=folder, PYTHONPATH=LAB), stdin=subprocess.PIPE,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(lambda: (p.poll() is None and p.kill(), p.stdin.close()))
+        return p
+
+    def test_silence_stops_it(self):
+        p = self.start(2)
+        p.wait(timeout=20)
+        self.assertIsNotNone(p.returncode)
+
+    def test_a_heartbeat_keeps_it(self):
+        p = self.start(2)
+        for _ in range(10):
+            p.stdin.write(b"\n")
+            p.stdin.flush()
+            time.sleep(0.5)
+        self.assertIsNone(p.poll())
+
+
 class ServeOnASocketTest(unittest.TestCase):
     """`traceharness serve --uds ... --remote-label ...`: what the SSH connection starts on the other machine."""
 

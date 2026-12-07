@@ -10,7 +10,9 @@ import re
 import shlex
 
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
-OPTIONS = ("-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3")
+# LogLevel=ERROR keeps a machine's login banner out of what the page reads as its answer or its error
+OPTIONS = ("-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
+           "-o", "LogLevel=ERROR")
 
 # Who could change the path to the helper? Every folder from / down: none a link; none writable by others unless it
 # has the sticky bit and the next one is ours or root's; and from home down, all ours. A shared folder on the way could
@@ -132,12 +134,16 @@ def install_args(host: str, home: str, tag: str, wheel_name: str, ssh: str = "ss
 
 
 def start_args(host: str, folder: str, tag: str, local_port: int, back: str | None, ssh: str = "ssh",
-               home: str | None = None) -> list[str]:
+               home: str | None = None, sock_name: str = "s") -> list[str]:
     """One ssh process: checks no one else could have changed the helper, runs it on the machine, and forwards
     127.0.0.1:<local_port> here to its socket. `home` is the user's home there, as the probe reported it."""
     if not home:
         raise ValueError("start_args needs the machine's home (from the probe)")
+    if not re.fullmatch(r"[a-z0-9]{1,16}", sock_name):
+        raise ValueError(f"not a socket name: {sock_name!r}")
     L = layout(home, tag)
+    # one socket per connection: two helpers of one build (two folders, a reconnect) never share one
+    L["sock"] = f"{L['sock_dir']}/{sock_name}"
     forward = ("-o", "ExitOnForwardFailure=yes", "-L", f"127.0.0.1:{int(local_port)}:{L['sock']}")
     # no way back when started from a terminal (traceharness remote): no console here to return to
     cmd = _remote("python3", "-c", CHAIN_CHECK, L["python"]) + " && exec " + _remote(L["python"], "-m", "traceharness", "serve", "--uds", L["sock"], "--lab", folder,

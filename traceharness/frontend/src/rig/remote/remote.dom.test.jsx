@@ -60,6 +60,19 @@ describe('on this computer', () => {
     expect(calls.find((c) => c[1].endsWith('/api/remote/connect'))[2]).toEqual({ host: 'rocco', folder: '~/traceharness-lab' })
   })
 
+  it('Cancel while connecting ends that connection, so nothing starts on the machine after it', async () => {
+    vi.spyOn(R, 'goTo').mockImplementation(() => {})
+    const { data, fetchImpl, calls } = local()
+    renderRig('#/rig/workspaces', { data, fetchImpl })
+    const badge = await waitFor(() => { const b = el('machine-badge'); expect(b).toBeTruthy(); return b })
+    act(() => { fireEvent.click(within(badge).getByRole('button')) })
+    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Connect to a machine…' })) })
+    const dlg = el('connect-dialog')
+    await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Connect' })) })
+    await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Cancel' })) })
+    expect(calls.some((c) => c[1].endsWith('/api/remote/disconnect') && c[2].id === 'abc')).toBe(true)
+  })
+
   it('another machine a pattern takes can be typed', async () => {
     const { data, fetchImpl, calls } = local()
     renderRig('#/rig/workspaces', { data, fetchImpl })

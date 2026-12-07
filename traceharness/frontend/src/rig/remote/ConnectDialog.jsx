@@ -65,7 +65,11 @@ export function ConnectDialog({ open, onClose, onStart }) {
     } catch (e) { setConn({ state: 'failed', error: e.message, steps: [] }) }
     setBusy(false)
   }
-  const close = () => { setConn(null); setSaid(null); onClose() }
+  // closing while it connects ends that connection: nothing is left to start on the machine afterwards
+  const close = () => {
+    if (conn && conn.id && conn.state === 'connecting') R.disconnectMachine(conn.id).catch(() => {})
+    setConn(null); setSaid(null); onClose()
+  }
   const connecting = conn && conn.state === 'connecting'
   return (
     <Modal open={open} onClose={close} title="Connect to a machine" el="connect-dialog" width="36rem"
