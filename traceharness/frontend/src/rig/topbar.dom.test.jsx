@@ -77,20 +77,23 @@ describe('the top bar replaces the left list', () => {
   })
 })
 
-describe('inside a workspace: Overview, Data, Results and Analysis, with the pages of one', () => {
+describe('inside a workspace: Overview, Data, Results and My work, with the pages of one', () => {
   const tabs = (s) => [...s.querySelectorAll('.rg-strip-tab')].map((b) => b.getAttribute('aria-label'))
   const groups = (s) => [...s.querySelectorAll('[data-section]')].map((g) => [g.getAttribute('data-section'), [...g.querySelectorAll('.rg-nav-it')].map((b) => b.getAttribute('aria-label'))])
   it('draws the four sections as tabs and only the pages of the section in view, the page in view marked', async () => {
     inWorkspace(`an:${MINI}:outcomes`)
     const s = await waitFor(() => { expect(strip()).toBeTruthy(); return strip() })
-    expect(tabs(s)).toEqual(['Overview', 'Data', 'Results', 'Analysis'])
-    expect(groups(s)).toEqual([['results', ['Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity']]])
+    expect(tabs(s)).toEqual(['Overview', 'Data', 'Results', 'My work'])
+    expect(groups(s)).toEqual([['results', ['Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity', 'Trajectory features', 'Report']]])
+    // the pages of the section in view are a row of their own under the tabs, named as that section's pages
+    expect(s.querySelector('.rg-strip-sub').getAttribute('aria-label')).toBe('Results pages')
+    expect(s.querySelector('.rg-strip-tabs').contains(s.querySelector('.rg-strip-sub'))).toBe(false)
     expect(marked(s)).toEqual(['Results:location', 'Outcomes:page'])
-    for (const el of ['nav-overview', 'outline-overview', 'nav-data', 'nav-results', 'outline-family', 'outline-tokens', 'nav-analysis'])
+    for (const el of ['nav-overview', 'outline-overview', 'nav-data', 'nav-results', 'outline-family', 'outline-tokens', 'nav-work'])
       expect(s.querySelector(`[data-el~="${el}"]`), el).toBeTruthy()
     expect(s.querySelector('[data-el~="nav-tasks"]')).toBeNull()
   })
-  it('each section draws its own pages: Overview none, Data Tasks and Runs, Analysis its five', async () => {
+  it('each section draws its own pages: Overview none, Data Tasks and Runs, My work none (it is the canvas)', async () => {
     inWorkspace(`ds:${MINI}`)
     let s = await waitFor(() => { expect(strip()).toBeTruthy(); return strip() })
     expect(groups(s)).toEqual([])
@@ -99,8 +102,9 @@ describe('inside a workspace: Overview, Data, Results and Analysis, with the pag
     expect(shown()).toMatch(/^tasks:mini/)
     s = strip()
     expect(groups(s)).toEqual([['data', ['Tasks', 'Runs']]])
-    act(() => { fireEvent.click(s.querySelector('[data-el~="nav-analysis"]')) })
-    expect(groups(strip())).toEqual([['analysis', ['Canvas', 'Questions', 'Trajectory features', 'Sentinel', 'Report']]])
+    act(() => { fireEvent.click(s.querySelector('[data-el~="nav-work"]')) })
+    expect(shown()).toMatch(/^ws:w-/)
+    expect(groups(strip())).toEqual([])
   })
   it('a page of another section is two clicks away, and the workspace stays in focus', async () => {
     const { w } = inWorkspace(`ds:${MINI}`)
@@ -161,7 +165,7 @@ describe('the Harnesses pages', () => {
     renderRig('#/rig/blocks')
     const s = document.querySelector('[data-el="harness-pages"]')
     expect([...s.querySelectorAll('.rg-nav-it')].map((b) => b.getAttribute('aria-label'))).toEqual(
-      ['One run', 'Experiments', 'Runner jobs', 'Minimal harness', 'Fixed harnesses', 'Build a harness', 'One prompt, six shells', 'Configuration file', 'Saved versions'])
+      ['One run', 'Experiments', 'Runner jobs', 'Sentinel', 'Minimal harness', 'Fixed harnesses', 'Build a harness', 'One prompt, six shells', 'Configuration file', 'Saved versions'])
     expect(marked(s)).toEqual(['Build a harness:page'])
     fireEvent.click(s.querySelector('[data-el~="nav-runner-jobs"]'))
     expect(shown()).toBe('harnesses:view:runs')

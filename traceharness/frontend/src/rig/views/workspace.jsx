@@ -1673,7 +1673,7 @@ export const views = {
     crumbs: (a) => [['Add data', addTabOf(a[0]) === 'import' ? null : 'sources'], [ADD_TABS.find(([k]) => k === addTabOf(a[0]))[1]]] },
   capture: { tag: 'cap', title: () => 'Add data', render: CaptureDoc,
     crumbs: () => [['Add data', 'sources'], [LABELS.capture_local]] },
-  sentinel: { tag: 'sent', title: () => 'Sentinel', render: Sentinel, crumbs: () => [['Analysis'], ['Sentinel']], outsideGuided: () => true,
+  sentinel: { tag: 'sent', title: () => 'Sentinel', render: Sentinel, crumbs: () => [['Harnesses', 'harnesses'], ['Sentinel']], outsideGuided: () => true,
     palette: () => [{ title: 'Sentinel', detail: 'early warning on a partial trajectory', spec: 'sentinel' }] },
   canvas: { tag: 'cv', title: () => 'Map', render: Canvas, crumbs: () => [['New workspace', 'new:load'], ['Map']], outsideGuided: () => true,
     palette: () => [{ title: 'Map', detail: 'Datasets · node canvas of datasets, models, conditions', spec: 'canvas', keywords: 'canvas graph' }] },

@@ -2,12 +2,14 @@
 
    Shared (the top bar): My Workspaces (the app opens on it), New workspace, Harnesses, Learn, Settings.
    Inside the workspace in focus (the hash's w=; without one, the dataset in focus), the strip under its tab holds
-   Overview, then three groups, one job each:
-     Overview  the dataset at a glance: its figures, findings, where the runs came from (opening a dataset lands here)
+   four sections, one job each:
+     Overview  the dataset at a glance: its figures, findings, where the runs came from (opening a dataset lands here),
+               and the nine questions those findings answer in full
      Data      what happened: the tasks, every run, one run step by step
      Results   how well it went and at what cost: each number has one page (Model × harness, Outcomes,
-               Tokens, Judge & integrity)
-     Analysis  what it means: the canvas, the questions, trajectory features, the Sentinel, the report
+               Tokens, Judge & integrity, Trajectory features, Report)
+     My work   what you make of it: the saved workspace's canvas of pins and notes (a dataset with no workspace has none)
+   The Sentinel watches runs for every dataset, so it is a Harnesses page, not a workspace's.
    Every route kind has one home here, or in the frame (About TraceHarness, in Help); a retired address
    is sent to its new home by redirects.js. */
 import { makeSpec } from './route'
@@ -28,31 +30,26 @@ export const NAV = [
   { id: 'workspaces', label: 'My Workspaces', short: 'Workspaces', icon: 'home', el: 'nav-workspaces', kinds: ['workspaces'], children: [] },
   // the three doors (load, import, record) are inside the page; the old Add data pages and Datasets live behind them
   { id: 'new', label: 'New workspace', short: 'New', icon: 'plus', el: 'nav-new', tour: 'add-data', kinds: ['new', 'home', 'canvas', 'sources', 'capture', 'recommend'], add: true, children: [] },
-  { id: 'overview', label: 'Overview', icon: 'mark', el: 'nav-overview outline-overview', tour: 'nav-overview', kinds: ['ds'], dataset: true, children: [] },
+  { id: 'overview', label: 'Overview', icon: 'mark', el: 'nav-overview outline-overview', tour: 'nav-overview', kinds: ['ds', 'q'], dataset: true, children: [] },
   { id: 'data', label: 'Data', icon: 'database', el: 'nav-data', tour: 'nav-data', kinds: ['tasks', 'task', 'lanes', 'field', 'run', 'span', 'cmp', 'fork'], dataset: true,
     children: [
       { id: 'tasks', label: 'Tasks', kinds: ['tasks', 'task', 'lanes'], el: 'outline-tasks nav-tasks', tour: 'nav-tasks', needs: true },
       { id: 'runs', label: 'Runs', kinds: ['field', 'run', 'span', 'cmp', 'fork'], el: 'outline-runs nav-runs', tour: 'nav-runs', needs: true },
     ] },
-  { id: 'results', label: 'Results', icon: 'chart', el: 'nav-results', tour: 'nav-results', kinds: [], views: [...GRID_VIEWS, 'outcomes', 'tokens', 'judge'], dataset: true,
+  { id: 'results', label: 'Results', icon: 'chart', el: 'nav-results', tour: 'nav-results', kinds: [], views: [...GRID_VIEWS, 'outcomes', 'tokens', 'judge', 'features', 'report'], dataset: true,
     children: [
       { ...an('family'), views: GRID_VIEWS },
-      an('outcomes'), an('tokens'), an('judge'),
+      an('outcomes'), an('tokens'), an('judge'), an('features'), an('report'),
     ] },
-  { id: 'analysis', label: 'Analysis', icon: 'compass', el: 'nav-analysis', tour: 'nav-analysis', kinds: ['ws', 'q', 'sentinel'], views: ['features', 'report'], dataset: true,
-    children: [
-      { id: 'canvas', label: 'Canvas', kinds: ['ws'], el: 'nav-ws-canvas', ws: true },
-      { id: 'questions', label: 'Questions', kinds: ['q'], el: 'outline-questions', needs: true },
-      an('features'),
-      { id: 'sentinel', label: 'Sentinel', spec: 'sentinel', kinds: ['sentinel'], el: 'nav-sentinel' },
-      an('report'),
-    ] },
-  { id: 'harnesses', label: 'Harnesses', icon: 'sliders', el: 'nav-harnesses', kinds: ['harnesses', 'shallowCards', 'shallowWizard', 'shallowApply', 'blocks', 'paused'], views: ['setup'], rule: true,
+  // only a saved workspace has a canvas, so only a saved workspace shows this section
+  { id: 'work', label: 'My work', icon: 'compass', el: 'nav-work nav-ws-canvas', tour: 'nav-work', kinds: ['ws'], dataset: true, ws: true, children: [] },
+  { id: 'harnesses', label: 'Harnesses', icon: 'sliders', el: 'nav-harnesses', kinds: ['harnesses', 'shallowCards', 'shallowWizard', 'shallowApply', 'blocks', 'paused', 'sentinel'], views: ['setup'], rule: true,
     children: [
       { id: 'one', group: 'Run', label: 'One run', view: 'setup', el: 'nav-one-run' },
       // Run setup (planning many runs of a dataset) is part of Experiments
       { id: 'experiments', group: 'Run', label: 'Experiments', view: 'experiments', el: 'nav-experiments nav-run-setup' },
       { id: 'runs', group: 'Run', label: 'Runner jobs', view: 'runs', el: 'nav-runner-jobs nav-recent-runs' },
+      { id: 'sentinel', group: 'Run', label: 'Sentinel', spec: 'sentinel', kinds: ['sentinel'], el: 'nav-sentinel' },
       { id: 'minimal', group: 'Make a harness', label: 'Minimal harness', spec: 'shallowWizard', kinds: ['shallowWizard'], el: 'nav-minimal' },
       { id: 'fixed', group: 'Make a harness', label: 'Fixed harnesses', spec: 'shallowCards', kinds: ['shallowCards'], el: 'nav-fixed' },
       { id: 'build', group: 'Make a harness', label: 'Build a harness', spec: 'blocks', el: 'nav-build' },
@@ -66,8 +63,8 @@ export const NAV = [
 export const NAV_BY_ID = Object.fromEntries(NAV.map((s) => [s.id, s]))
 
 /** The sections a workspace holds; every other place is shared by all workspaces. */
-export const WORKSPACE_SECTIONS = ['overview', 'data', 'results', 'analysis']
-/** Is this page one of a workspace's own (Overview, Data, Results, Analysis)? */
+export const WORKSPACE_SECTIONS = ['overview', 'data', 'results', 'work']
+/** Is this page one of a workspace's own (Overview, Data, Results, My work)? */
 export function inWorkspace(kind, args = []) { return WORKSPACE_SECTIONS.includes(sectionOf(kind, args)) }
 
 /** Kinds that live in the frame, not the left list: the old Home, now About TraceHarness in Help. */
@@ -110,15 +107,16 @@ export function homeOf(kind, args = []) {
   return FRAME_KINDS[kind] ? { frame: FRAME_KINDS[kind] } : null
 }
 
-/** A page that both its section's row and one of its child rows open (Analysis and Questions, without a workspace;
- *  Harnesses and its views) names both in its
+/** A page that both its section's row and one of its child rows open (Harnesses and its views) names both in its
  *  title, so either row lands on a page that says its name: [section label, child label], e.g. ['Harnesses',
  *  'Experiments']. null for any other page. */
-const SHARED_PAGES = new Set(['q', 'harnesses'])
+const SHARED_PAGES = new Set(['harnesses'])
 /** The Add data tabs, by the names their page still says while it is drawn (New workspace's doors take them in). */
 const ADD_TABS = { import: 'Import files', sample: 'Public sample', capture: LABELS.capture_local, disk: 'Results on disk' }
 export function pagePath(kind, args = []) {
   if (kind === 'sources' || kind === 'capture') return ['Add data', ADD_TABS[kind === 'capture' ? 'capture' : args[0]] || ADD_TABS.import]
+  // the questions have no row of their own: their title says they are the Overview's, whose findings they answer in full
+  if (kind === 'q' && !args[1]) return ['Overview', 'Questions']
   if (!SHARED_PAGES.has(kind)) return null
   const home = homeOf(kind, args)
   const s = home && home.section ? NAV_BY_ID[home.section] : null
@@ -145,9 +143,7 @@ function rowSpec(row, dir, condition, here = {}, workspace = null) {
     case 'data': case 'tasks': return dir ? makeSpec('tasks', dir, ...cs) : 'workspaces'
     case 'runs': return dir ? makeSpec('field', dir, ...(mine ? [condition.model, condition.harness] : [])) : 'workspaces'
     case 'results': return dir ? makeSpec('an', dir, 'family', ...cs) : 'workspaces'
-    case 'canvas': return workspace ? makeSpec('ws', workspace.id) : 'workspaces'
-    case 'analysis': return workspace ? makeSpec('ws', workspace.id) : dir ? makeSpec('q', dir) : 'workspaces'
-    case 'questions': return dir ? makeSpec('q', dir) : 'workspaces'
+    case 'work': return workspace ? makeSpec('ws', workspace.id) : 'workspaces'
     default: return 'workspaces'
   }
 }
@@ -157,13 +153,14 @@ function rowSpec(row, dir, condition, here = {}, workspace = null) {
  *  other section is open by that choice, else while it holds the page. A section is `has` when it holds the
  *  page and `on` when its own row is the page. A child is `on` when it is the page; a closed section still
  *  draws that one row, so the page in view is always marked. `workspace` is the saved workspace in focus
- *  ({ id, name, dir }) or null: its canvas is a row of Analysis, and its dataset is the one the rows open. */
+ *  ({ id, name, dir }) or null: its canvas is My work, and its dataset is the one the rows open. */
 export function navModel({ kind, args = [], dir, condition, expanded = {}, waiting = false, workspace: ws = null }) {
   // a workspace's canvas names its workspace, in focus or not
   const workspace = ws || (kind === 'ws' && args[0] ? { id: args[0] } : null)
   const curSection = sectionOf(kind, args)
   const curChild = childOf(kind, args)
-  const sections = NAV.map((s) => {
+  // a section only a saved workspace has (My work) is left out without one
+  const sections = NAV.filter((s) => !s.ws || workspace).map((s) => {
     const has = s.id === curSection
     // while the library loads (`waiting`) a dataset's pages are drawn in place, not yet pressable, so an open
     // section has its full height from the first paint and nothing below it moves when they arrive
@@ -199,8 +196,8 @@ export const NEW_HOME = 'new'
 
 /** What the top bar and the strip under it draw for the page in view (navModel's rows):
  *  `places` My Workspaces, New workspace, Harnesses, Learn; `settings`;
- *  `sections` Overview, Data, Results and Analysis of the workspace in focus, else of the dataset in focus (a page opened
- *  with no workspace, or a read-only snapshot, which keeps none), [] with neither;
+ *  `sections` Overview, Data, Results and My work of the workspace in focus, else Overview, Data and Results of the
+ *  dataset in focus (a page opened with no workspace, or a read-only snapshot, which keeps none), [] with neither;
  *  `strip` the Harnesses section while one of its pages is in view, else null. */
 export function topModel({ kind, args = [], dir = null, condition = null, workspace = null, waiting = false }) {
   const d = workspace ? workspace.dir : dir
@@ -211,7 +208,7 @@ export function topModel({ kind, args = [], dir = null, condition = null, worksp
     places: [by.workspaces, add, by.harnesses, by.learn],
     settings: by.settings,
     // while the library loads they are drawn in place, not yet pressable
-    sections: workspace || d || waiting ? WORKSPACE_SECTIONS.map((id) => (d ? by[id] : { ...by[id], spec: null, wait: true })) : [],
+    sections: workspace || d || waiting ? WORKSPACE_SECTIONS.filter((id) => by[id]).map((id) => (d ? by[id] : { ...by[id], spec: null, wait: true })) : [],
     strip: sectionOf(kind, args) === 'harnesses' ? by.harnesses : null,
   }
 }
@@ -262,6 +259,11 @@ export const NAV_ALIASES = [
   { old: 'native', now: 'Harnesses', spec: 'harnesses', why: 'a native agent is the installed app itself: One run lists it under Native agents' },
   { old: 'grader', now: 'Judge & integrity', an: 'judge', why: 'what grades a run: the oracle against a stronger one, and the LLM judge' },
   { old: 'family', now: 'Model × harness', an: 'family', why: 'every model × harness cell of the dataset, side by side' },
+  { old: 'Analysis', now: 'My work', spec: null, why: 'the workspace section for what you pin and write (the canvas); its other pages moved: Questions to the Overview, Trajectory features and Report to Results, the Sentinel to Harnesses' },
+  { old: 'Analysis › Questions', now: 'Overview › Questions', q: true, why: 'the nine questions the Overview’s findings answer, each in full' },
+  { old: 'Analysis › Trajectory features', now: 'Results › Trajectory features', an: 'features', why: 'which habits go with failure, a page of Results' },
+  { old: 'Analysis › Report', now: 'Results › Report', an: 'report', why: 'the report card and its export, a page of Results' },
+  { old: 'Analysis › Sentinel', now: 'Harnesses › Sentinel', spec: 'sentinel', why: 'the Sentinel watches runs of every dataset, so it is a Harnesses page' },
 ]
 
 /** The names a page had before, said under its title ("also called"), because the handout and the guides still
@@ -279,6 +281,7 @@ export function alsoCalled(kind, args = []) {
 /** The spec an alias opens for the dataset in focus, or null (a control, or a dataset page with no dataset). */
 export function aliasSpec(a, dir, condition) {
   if (a.an) return dir ? rowSpec({ id: a.an, an: a.an }, dir, condition) : null
+  if (a.q) return dir ? makeSpec('q', dir) : null
   if (a.ds) return dir ? rowSpec({ id: a.ds === 'field' ? 'runs' : 'tasks' }, dir, condition) : null
   return a.spec || null
 }

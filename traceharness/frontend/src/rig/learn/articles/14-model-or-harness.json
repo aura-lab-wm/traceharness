@@ -161,8 +161,8 @@
   },
   "open": [
    "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
-   "Click Analysis, then Family matrix, and read all 27 cells.",
-   "Click Analysis, then Experiment, and read the ANOVA table of sums of squares."
+   "Click Results, then Model × harness, and read all 27 cells.",
+   "Click Results, then Model × harness › Variance and holds, and read the ANOVA table of sums of squares."
   ],
   "links": [
    "ds:study_v04",
@@ -181,7 +181,7 @@
  "try_it": {
   "clicks": [
    "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
-   "Click Analysis, then Experiment.",
+   "Click Results, then Model × harness › Variance and holds.",
    "Read the share column of the ANOVA table, then its SS column."
   ],
   "links": [

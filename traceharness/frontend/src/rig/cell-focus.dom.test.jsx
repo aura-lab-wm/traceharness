@@ -36,8 +36,8 @@ describe('Results › Model × harness › a selected cell', () => {
     expect(within(el('inspector')).getByRole('button', { name: /cell in focus/i }).getAttribute('aria-disabled')).toBe('true')
     await act(async () => { await flushWorkspace() })
     expect(server.docs.get(id).state.args.c).toBe(`${MINI}:${M2}:terse`)
-    // the canvas header: Analysis opens the workspace's canvas
-    act(() => { fireEvent.click(document.querySelector('[data-el~="nav-analysis"]')) })
+    // the canvas header: My work opens the workspace's canvas
+    act(() => { fireEvent.click(document.querySelector('[data-el~="nav-work"]')) })
     const head = await waitFor(() => { const h = el('workspace-cell'); expect(h).toBeTruthy(); return h })
     expect(head.textContent).toContain('beta-2')
     expect(head.textContent).toContain('terse')

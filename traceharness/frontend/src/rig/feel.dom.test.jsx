@@ -147,7 +147,7 @@ describe('a snapshot\'s sections while the library loads', () => {
   const sections = (o) => topModel({ kind: 'ds', args: [], snapshot: true, ...o }).sections
   it('draws the dataset’s pages in their places, not yet pressable', () => {
     const { container } = render(<SectionBar sections={sections({ waiting: true })} onGo={vi.fn()} />)
-    const pages = container.querySelectorAll('[data-el~="outline-overview"], [data-el~="nav-analysis"]')
+    const pages = container.querySelectorAll('[data-el~="outline-overview"], [data-el~="nav-results"]')
     expect(pages).toHaveLength(2)
     for (const p of pages) expect(p.disabled).toBe(true)
     cleanup()

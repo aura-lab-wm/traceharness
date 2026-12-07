@@ -151,8 +151,8 @@
   },
   "open": [
    "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
-   "Click Analysis, then Run setup, and read the plan's estimate.",
-   "Click Analysis, then Comparison, and read the gemini-2.5-flash-lite row."
+   "Click Harnesses, then Experiments, and read the plan's estimate.",
+   "Click Results, then Model × harness › Against the baseline, and read the gemini-2.5-flash-lite row."
   ],
   "links": [
    "ds:study_v04",
@@ -171,7 +171,7 @@
  "try_it": {
   "clicks": [
    "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
-   "Click Analysis, then Run setup.",
+   "Click Harnesses, then Experiments.",
    "Read the detectable value of the first plan. Then click Change the plan, raise Runs per task from 3 to 5, and read it again."
   ],
   "links": [

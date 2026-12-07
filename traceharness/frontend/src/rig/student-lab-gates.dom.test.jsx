@@ -14,9 +14,9 @@ const banner = () => document.querySelector('[data-el="outside-guided-state"]')
 const marked = () => [...document.querySelectorAll('[data-el="topbar"] [aria-current], .rg-strip [aria-current]')].map((b) => b.getAttribute('aria-label'))
 
 describe('student-lab.md:23, outside guided analysis', () => {
-  // with no workspace open, a workspace's own page (Sentinel, a fork) marks no place of the top bar, only its section and
-  // page in the strip of the dataset in focus
-  it.each([['sentinel', ['Analysis', 'Sentinel']], ['canvas', ['New workspace']], ['fork:a00000', ['Data', 'Runs']]])('%s keeps the banner in its new home', (spec, rows) => {
+  // the Sentinel marks Harnesses and its own row there; with no workspace open, a workspace's own page (a fork) marks no
+  // place of the top bar, only its section and page in the strip of the dataset in focus
+  it.each([['sentinel', ['Harnesses', 'Sentinel']], ['canvas', ['New workspace']], ['fork:a00000', ['Data', 'Runs']]])('%s keeps the banner in its new home', (spec, rows) => {
     renderRig('#/rig/' + spec, { storage: LAB })
     expect(banner(), spec).toBeTruthy()
     expect(banner().textContent).toContain('Outside guided analysis')

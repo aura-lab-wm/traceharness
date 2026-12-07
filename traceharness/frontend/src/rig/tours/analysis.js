@@ -1,4 +1,4 @@
-/* Rig · tours/analysis.js — the page tours of Results and Analysis: Questions, a question, the runs behind an answer,
+/* Rig · tours/analysis.js — the page tours of Results and of the Overview's Questions: a question, the runs behind an answer,
    Model × harness (its three tabs: the pass@1 grid, against the baseline, variance and holds), Outcomes, Judge &
    integrity, Tokens, Trajectory features, Report and the Sentinel. PURE. Each walks its page top to bottom (pageTours.js
    says how a step is written). Run setup is part of Harnesses › Experiments (tours/harnesses.js). */
@@ -8,7 +8,7 @@ const EMPTY = (sel) => `${sel} [data-el="empty-state"]`
 /** The first step of each Model × harness tab: the one page and its three tabs. */
 const GRID_TABS = { id: 'tabs', title: 'Model × harness', spots: [['[data-tour="page-header"], [data-el="grid-tabs"]']],
   body: ({ q }) => `One page, three tabs: the pass@1 grid, each harness against the baseline, and the two-factor fit with its holds.${aboveTitle(q)}` }
-/** The header of a Results or Analysis page: what it answers, the cell it asks about, and the badge above the title. */
+/** The header of a Results page or of Questions: what it answers, the cell it asks about, and the badge above the title. */
 const head = (title, what) => ({ id: 'head', title, spots: [[HEAD]], body: ({ q }) => `${what}${when(q, '[data-el="asking-sentence"]', ' The Asking line names the cell; Change switches it.')}${aboveTitle(q)}` })
 
 export const ANALYSIS_TOURS = {

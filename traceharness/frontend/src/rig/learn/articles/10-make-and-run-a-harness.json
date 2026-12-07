@@ -23,13 +23,14 @@
   {
    "heading": "Which Harnesses page for which job",
    "body": [
-    "Harnesses has nine pages in the strip under the top bar, in two groups. Pick by what you want to do.",
-    "The Run group starts and plans runs:",
+    "Harnesses has ten pages in the strip under the top bar, in two groups. Pick by what you want to do.",
+    "The Run group starts, plans and watches runs:",
     {
      "list": [
       "One run: choose a harness, a model and a task, review them and run.",
       "Experiments: run harness snapshots across models and tasks as one experiment, on the local runner. Its Run setup plans many runs of a dataset, with their cost and power.",
-      "Runner jobs: the runs started on this computer in this server session."
+      "Runner jobs: the runs started on this computer in this server session.",
+      "Sentinel: an early warning that scores a run at every step and can stop a submit it expects to fail. Its numbers come from the dataset it was trained on, which its page names."
      ]
     },
     "The Make a harness group makes or changes a harness:",
@@ -143,7 +144,7 @@
   },
   "open": [
    "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
-   "Click Analysis, then Family matrix, and compare the baseline and tight_budget columns.",
+   "Click Results, then Model × harness, and compare the baseline and tight_budget columns.",
    "Click Runs, and choose gemini-2.5-flash-lite and baseline in the model and harness menus. The line above the table gives the passes and the mean tokens per run.",
    "Type max_steps in the search box: the line now counts the runs that ended at the step limit.",
    "Change the harness menu to tight_budget and read the line again, with and without the search.",

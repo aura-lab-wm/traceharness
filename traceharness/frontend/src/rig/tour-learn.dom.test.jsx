@@ -20,7 +20,7 @@ describe('the top bar step', () => {
     const rows = [...document.querySelectorAll('[data-el="topbar"] .rg-nav-it')].map((b) => b.getAttribute('aria-label'))
     expect(rows).toEqual(['My Workspaces', 'New workspace', 'Harnesses', 'Learn', 'Settings'])
     for (const row of rows) expect(body, row).toContain(row)
-    for (const page of ['Data', 'Overview', 'Results', 'Outcomes', 'Analysis', 'Report']) expect(body, page).toContain(page)
+    for (const page of ['Data', 'Overview', 'Results', 'Outcomes', 'My work', 'Report', 'Trajectory features']) expect(body, page).toContain(page)
   })
   it('the page tour of any page claims no count either', () => {
     expect(GENERAL_PAGE_TOUR.find((s) => s.id === 'list').body).not.toMatch(/\bseven\b/i)
