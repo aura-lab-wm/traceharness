@@ -86,6 +86,10 @@ class EnableTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             mode.enable("rocco;id", tempfile.mkdtemp(), None)
         with self.assertRaises(ValueError):
+            mode.enable("rocco\n", tempfile.mkdtemp(), None)
+        with self.assertRaises(ValueError):
+            mode.enable("rocco", tempfile.mkdtemp(), "http://127.0.0.1:8765\n")
+        with self.assertRaises(ValueError):
             mode.enable("rocco", "relative/path", None)
 
     def test_without_enable_here_is_null_and_nothing_is_refused(self):

@@ -34,11 +34,11 @@ _ROOT: str | None = None
 def enable(label: str, folder: str, back: str | None) -> None:
     """Put this server in remote mode for `folder` (absolute), named `label`, with `back` the console to return to."""
     global REMOTE, _ROOT
-    if not LABEL.match(label or ""):
+    if not LABEL.fullmatch(label or ""):
         raise ValueError(f"not a machine name: {label!r}")
     if not folder or not os.path.isabs(folder):
         raise ValueError(f"the folder must be an absolute path: {folder!r}")
-    if back is not None and not BACK.match(back):
+    if back is not None and not BACK.fullmatch(back):
         raise ValueError(f"the way back must be this computer's console (http://127.0.0.1:<port>): {back!r}")
     REMOTE = {"label": label, "folder": folder, "back": back}
     _ROOT = os.path.realpath(folder)
