@@ -207,6 +207,15 @@ class UseTest(Base):
             self.assertEqual(c.post("/api/remote/machine/unuse", json={"id": f["id"]}, headers=h).json(), {"stopped": True})
         self.assertEqual(self.models.served_ids(), [])
 
+    def test_a_port_that_is_not_your_jobs_is_refused(self):
+        job, port = self.ollama_job("acme-coder")
+        other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        self.kids.append(other)
+        f = machine.use("rocco", other.pid, port, ssh=self.ssh)
+        self.assertEqual(f["state"], "failed")
+        self.assertIn("is not a job of yours", f["error"])
+        self.assertEqual(self.models.served_ids(), [])
+
     def test_a_machine_already_serving_a_model_is_refused(self):
         from traceharness.remote import serve
         with mock.patch.object(serve, "live", return_value=[{"host": "rocco", "state": "ready"}]):
@@ -253,6 +262,10 @@ class RouteTest(unittest.TestCase):
 
     def test_stop_refuses_a_pid_that_cannot_be_a_job(self):
         r = self.post("/api/remote/machine/stop", {"host": "rocco", "pid": 1, "started": "1", "cmd": "init"})
+        self.assertEqual(r.status_code, 400)
+
+    def test_use_refuses_a_pid_that_cannot_be_a_job(self):
+        r = self.post("/api/remote/machine/use", {"host": "rocco", "pid": 1, "port": 8080})
         self.assertEqual(r.status_code, 400)
 
     def test_an_unknown_host_is_refused(self):

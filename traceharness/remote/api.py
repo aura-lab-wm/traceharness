@@ -193,8 +193,8 @@ class UseIn(BaseModel):
 @router.post("/machine/use")
 def machine_use(body: UseIn):
     host = _machine(body.host)
-    if not (1024 <= body.port <= 65535):
-        raise HTTPException(400, "That port cannot be a model server's.")
+    if body.pid <= 1 or not (1024 <= body.port <= 65535):
+        raise HTTPException(400, "That is not a model server TraceHarness can use.")
     return machine.use(host, body.pid, body.port, ssh=_ssh())
 
 

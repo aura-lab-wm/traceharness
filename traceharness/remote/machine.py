@@ -196,6 +196,55 @@ print(json.dumps({"stopped": True}))
 """.replace("@CHANGED@", CHANGED)
 
 
+# Is the server on argv[2] a job of the user's (argv[1], or its parent, as with vLLM's engine)? On a shared machine
+# any user can listen on a port; runs must not send prompts to someone else's server.
+PORT_OWNER = HELPERS + r"""
+pid, port = int(sys.argv[1]), int(sys.argv[2])
+
+def listens(pid):
+    if os.path.isdir("/proc/%d" % pid):
+        inodes = set()
+        for name in ("/proc/net/tcp", "/proc/net/tcp6"):
+            try:
+                with open(name) as f:
+                    for line in list(f)[1:]:
+                        parts = line.split()
+                        if len(parts) > 9 and parts[3] == "0A" and int(parts[1].rsplit(":", 1)[1], 16) == port:
+                            inodes.add(parts[9])
+            except (OSError, ValueError):
+                pass
+        try:
+            fds = os.listdir("/proc/%d/fd" % pid)
+        except OSError:
+            return False
+        for fd in fds:
+            try:
+                link = os.readlink("/proc/%d/fd/%s" % (pid, fd))
+            except OSError:
+                continue
+            if link.startswith("socket:[") and link[8:-1] in inodes:
+                return True
+        return False
+    out = run(["lsof", "-a", "-p", str(pid), "-iTCP:%d" % port, "-sTCP:LISTEN", "-t"])
+    return str(pid) in (out or "").split()
+
+def parent(pid):
+    try:
+        with open("/proc/%d/stat" % pid) as f:
+            return int(f.read().rsplit(")", 1)[1].split()[1])
+    except (OSError, ValueError, IndexError):
+        return num(run(["ps", "-o", "ppid=", "-p", str(pid)]))
+
+ok = False
+for candidate in (pid, parent(pid)):
+    p = proc(candidate) if candidate and candidate > 1 else None
+    if p is not None and p[0] == ME and listens(candidate):
+        ok = True
+        break
+print(json.dumps({"ok": ok}))
+"""
+
+
 def parse_machine(text: str) -> dict:
     """The probe's JSON line (a login banner before it is skipped)."""
     raw = _last_json(text)
@@ -332,6 +381,15 @@ class Forward(Tunnel):
         _FORWARDS.pop(self.id, None)
 
 
+def _owns_port(host: str, pid: int, port: int, ssh: str) -> bool:
+    try:
+        r = subprocess.run(_cmd(host, ssh, PORT_OWNER, str(pid), str(port)), capture_output=True, text=True,
+                           timeout=40, stdin=subprocess.DEVNULL)
+        return r.returncode == 0 and _last_json(r.stdout).get("ok") is True
+    except (subprocess.TimeoutExpired, ValueError):
+        return False
+
+
 def short_name(name: str) -> str:
     """A served model's name for runs: llama.cpp lists the file it loaded, so a path keeps only its file name."""
     if "/" in name and (name.startswith("/") or name.endswith(".gguf")):
@@ -346,6 +404,9 @@ def use(host: str, pid: int, port: int, *, ssh: str = "ssh") -> dict:
     if busy:
         return {"id": None, "host": host, "pid": pid, "port": port, "url": None, "models": [], "state": "failed",
                 "error": f"Stop the model served on {host} first.", "steps": []}
+    if not _owns_port(host, pid, port, ssh):
+        return {"id": None, "host": host, "pid": pid, "port": port, "url": None, "models": [], "state": "failed",
+                "error": f"The server on port {port} is not a job of yours on {host}; refresh the page.", "steps": []}
     f = Forward(host, pid, port, ssh)
     _FORWARDS[f.id] = f
     f._run()
