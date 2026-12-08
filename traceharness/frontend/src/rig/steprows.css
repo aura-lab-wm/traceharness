@@ -83,7 +83,7 @@
 @media (prefers-reduced-motion:reduce){.rig .rg-sl-ghb .rg-ico{transition:none}}
 
 /* the run page's band, under the facts row */
-.rig .rg-sl-runband{margin-top:var(--rig-s3);min-width:0}
+.rig .rg-sl-runband{margin-top:var(--rig-s2);min-width:0}
 .rig .rg-sl-runband-h{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s3);margin-bottom:10px;font-size:var(--rig-fs-xs);color:var(--rig-mute);min-width:0}
 .rig .rg-sl-runband-h .t{color:var(--rig-text);font-weight:var(--rig-fw-semi)}
 .rig .rg-sl-runband-h .lg{display:inline-flex;flex-wrap:wrap;gap:var(--rig-s1) var(--rig-s3)}

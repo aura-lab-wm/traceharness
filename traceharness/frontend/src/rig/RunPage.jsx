@@ -407,7 +407,7 @@ export function RunDoc({ spec, args }) {
                 {afterStat}
               </KpiStrip>
               {afterStat && <InfoTip label="What after the fix counts" el="after-fix-info"><p>{AFTER_FIX_DEF}</p></InfoTip>}
-              <button type="button" className="rg-btn" data-el="run-facts-open inspector-toggle" aria-expanded={factsOpen}
+              <button type="button" className="rg-btn sm" data-el="run-facts-open inspector-toggle" aria-expanded={factsOpen}
                 data-hint="Every number of the run, Sentinel, the oracles and the recorded setup (i)" onClick={() => select(factsOpen ? null : 'facts')}>Run facts<Icon name={factsOpen ? 'x' : 'right'} size={12} /></button>
             </div>
           </div>

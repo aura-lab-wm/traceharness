@@ -24,6 +24,10 @@ describe('the run page header', () => {
     const sub = el('run-sub', head)
     for (const k of ['run-meta', 'run-numbers', 'run-facts-open']) expect(sub.contains(el(k, head)), k).toBe(true)
   })
+  it('opens Run facts from a small button, so the figures row stays a line of text high', () => {
+    renderRig(`#/rig/run:${F}`, { data: withRun({ summary: {}, spans: fspans, patch: '', messages: [], issue: '', replay: [] }) })
+    expect(el('run-facts-open').classList.contains('sm')).toBe(true)
+  })
 })
 
 describe('a run page with nothing to show yet', () => {
@@ -35,5 +39,17 @@ describe('a run page with nothing to show yet', () => {
   it('a run whose ledger is still loading has none either', () => {
     renderRig(`#/rig/run:${F}`, { data: tok3Data({}), fetchImpl: () => new Promise(() => {}) })
     expect(document.querySelector('.rg-run-below')).toBeNull()
+  })
+})
+
+describe('the steps toolbar', () => {
+  it('keeps its info tips beside Find and puts the layers last, so a narrow column wraps only the layers', () => {
+    renderRig(`#/rig/run:${F}`, { data: withRun({ summary: {}, spans: fspans, patch: '', messages: [], issue: '', replay: [] }) })
+    const bar = el('steps-toolbar')
+    const kids = [...bar.children]
+    const at = (sel) => kids.findIndex((k) => k.matches(sel) || k.querySelector(sel))
+    expect(at('[data-el~="step-find"]')).toBeGreaterThanOrEqual(0)
+    expect(at('[data-el~="run-keys-info"]')).toBeGreaterThan(at('[data-el~="step-find"]'))
+    expect(at('[data-el~="step-layers"]')).toBe(kids.length - 1)
   })
 })

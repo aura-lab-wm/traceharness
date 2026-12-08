@@ -715,7 +715,7 @@ export function RunConsole({ run, spans, replay, sel, onSel, verdictOf, messages
           <span className="rg-grow" />
           <span className="rg-cx-ct" data-hint="Wall time of the run">{timing ? wallText(run.wall) : 'time unknown'}</span>
         </div>
-        {/* one toolbar for the steps: replay, find, the layers, what the counts count and the keys */}
+        {/* one toolbar for the steps: replay, find, what the counts count, the keys, then the layers */}
         <div className="rg-cx-tools" data-el="steps-toolbar" role="toolbar" aria-label="Step tools">
           <button type="button" className="rg-btn ghost sm rg-cx-replay" disabled={!N} onClick={onReplay} data-el="console-replay"
             data-hint={reduce ? 'Reduced motion is on: each press moves the playhead one step' : replaying ? 'Stop the replay: the playhead stays on the step it reached' : 'Move the playhead through the steps'}>
@@ -725,7 +725,6 @@ export function RunConsole({ run, spans, replay, sel, onSel, verdictOf, messages
           {!rp && rpDone && st && st.seq === rpDone.seq && <span className="rg-cx-ct" role="status" data-el="console-replayed">{rpDone.text}</span>}
           {N > 0 && <div className="rg-cx-find" onKeyDown={onFindKey}><SearchBox value={q} onChange={setQ} placeholder="Find a step" el="step-find" /></div>}
           {N > 0 && matches && <span className="rg-cx-ct" data-el="step-find-count">{matches.size} of {plural(N, 'step')}</span>}
-          {N > 0 && onLayers && <LayerToggles layers={layers} onChange={onLayers} counts={counts} />}
           <InfoTip label="What the step, model call and event counts count"><p data-el="run-counts-note">{countsNote({ calls: modelCallsOf(spans), steps: N, events: spans.length })}.</p>
             <p>The letter on each step says what it did: <LetterKey letters={shapeL.map((x) => x.letter)} /></p></InfoTip>
           {keys && N > 0 && <InfoTip label="Keys on this page" el="run-keys-info">
@@ -735,6 +734,8 @@ export function RunConsole({ run, spans, replay, sel, onSel, verdictOf, messages
               <span><Kbd>/</Kbd> find a step · <Kbd>Esc</Kbd> close the step, then back to the task</span>
             </span>
           </InfoTip>}
+          {/* the layers last: they wrap to a line of their own in a narrow column, the info tips stay up beside Find */}
+          {N > 0 && onLayers && <LayerToggles layers={layers} onChange={onLayers} counts={counts} />}
         </div>
         {line && <StepTimeline line={line} />}
         <ol className="rg-cx-steps" aria-label="Steps" onKeyDown={onKey}>

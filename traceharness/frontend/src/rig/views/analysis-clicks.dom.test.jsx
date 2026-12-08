@@ -235,8 +235,9 @@ describe('Failure mode filter on Tasks', () => {
     const { container } = renderRig('#/rig/tasks:mini:alpha-1:terse')
     const sel = screen.getByRole('combobox', { name: 'Failure mode filter' })
     expect(sel.disabled).toBe(true)
-    expect(sel.textContent).toBe('any outcome')
-    expect(el(container, 'failure-filter-none').textContent).toBe('No run here failed, so the failure mode filter has nothing to pick.')
+    // the select says it in place; no note line under the toolbar
+    expect(sel.textContent).toBe('no failures to pick')
+    expect(el(container, 'failure-filter-none')).toBeNull()
   })
   it('a mode every task shows says it matches every task, so the unchanged list is explained', () => {
     const { container } = renderRig('#/rig/tasks:mock_ctl:mock:baseline')

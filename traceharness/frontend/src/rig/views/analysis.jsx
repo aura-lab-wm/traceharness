@@ -301,12 +301,14 @@ function ShiftChips({ dir, model, harness, base, shift }) {
 
 /* ------------------------------------------------------------------ 1 · family matrix */
 /** Every harness is a column of at least 112px (104 in a narrow pane) beside the model column, whose
- *  width follows the longest model id (Plex Mono 13px: 1ch ≈ 7.8px), between 140 and 220px ('table').
+ *  width follows the longest model id (Plex Mono 13px: 1ch ≈ 7.8px) and its marks, between 140 and 220px ('table').
  *  When the box is narrower than that but holds 92px per harness beside a model column of 104px, the columns
  *  share the width and the model names wrap ('fit'): the whole matrix is in view, nothing is cut. Narrower
  *  still, it is one card per model ('cards'). An open slide-over adds its width to `min`, so a column under it
  *  can be scrolled clear. Width 0 (not measured yet) keeps the table. Returns { mode, c0: px, min: px }. */
 const COL_MIN = 112, COL_FIT = 92, C0_FIT = 104
+// a model name's dot and logo, and the gaps beside them, so the name keeps to one line
+const NAME_MARKS = 28
 // from this page width a matrix of one or two harnesses has its figures beside it rather than above
 const FAM_SIDE_MIN = 1100
 // in 'fit' the model column keeps its natural width while every harness column still gets this much
@@ -315,7 +317,7 @@ const COL_ROOM = 100
 export const SLIDE_COVER = 328
 export function familyLayout(width, longest, n, slide = false) {
   const narrow = width > 0 && width <= 640
-  const c0 = Math.round(Math.max(narrow ? 120 : 140, Math.min(220, longest * 7.8 + 34)))
+  const c0 = Math.round(Math.max(narrow ? 120 : 140, Math.min(220, longest * 7.8 + 34 + NAME_MARKS)))
   const min = c0 + n * (narrow ? 104 : COL_MIN)
   if (!width || width >= min) return { mode: 'table', c0, min }
   const fit = C0_FIT + n * COL_FIT
@@ -516,15 +518,9 @@ function FamilyDoc({ spec, dir, row, c }) {
       {/* a matrix of one or two harnesses leaves most of a wide page empty beside it: its figures stand there
           instead of in a band above it. A wider matrix keeps the full width and the band. */}
       <div className={cx('rg-an-famwb', fams.length > 1 && H.length <= 2 && outerW >= FAM_SIDE_MIN && 'side')} data-el="family-workbench">
-      {fams.length > 1 && (
-        <Kpis label="The conditions in numbers" className="rg-an-kpis" el="family-kpis">
-          <Kpi el="family-measured" label="conditions measured" scope={scopeWords({ kind: 'pooled', models: row.models.length, harnesses: H.length })} value={int(fams.length)} unit={`of ${int(row.models.length * H.length)}`} hint={`${plural(row.models.length, 'model')} × ${plural(H.length, 'harness', 'harnesses')}; a condition counts once it has a known grade`} />
-          <Kpi el="family-spread" label="spread · highest − lowest" scope={scopeWords({ kind: 'conditions', n: fams.length })} value={((hi.o.rate - lo.o.rate) * 100).toFixed(1)} unit="points" hint={`pass@1, ${oracle} oracle, among known grades`} />
-          <Kpi el="family-median" label="median condition · pass@1" scope={scopeWords({ kind: 'conditions', n: fams.length })} value={pct(famMid)} hint={`the middle of ${plural(fams.length, 'condition')}’ pass@1`} />
-        </Kpis>
-      )}
       <div data-el="family-matrix" className="rg-cq rg-an-fam" ref={mxRef}>
-        <div className="rg-an-sech"><h2>pass@1 of known grades, model × harness<InfoTip label="How pass@1 of known grades, model × harness is worked out" el="sec-info">{MATRIX_INFO(oracle)}</InfoTip></h2></div>
+        {/* the heading, what a cell holds and the grid's controls share one row while it fits */}
+        <div className="rg-an-sech"><h2>pass@1 of known grades, model × harness<InfoTip label="How pass@1 of known grades, model × harness is worked out" el="sec-info">{MATRIX_INFO(oracle)}</InfoTip></h2>
         <p className="rg-an-constants" data-el="family-constants">{constants}</p>
         <Toolbar label="Family matrix view" className="rg-an-tbar rg-an-ftbar">
           {row.models.length === 1
@@ -542,6 +538,7 @@ function FamilyDoc({ spec, dir, row, c }) {
               {inView.left > 0 && <> · <button type="button" className="rg-tlink" data-el="family-less" onClick={scrollCols(-1)} data-hint="Scroll the matrix one column left">← scroll left · {plural(inView.left, 'earlier column')}</button></>}
               {inView.right > 0 && <> · <button type="button" className="rg-tlink" data-el="family-more" onClick={scrollCols(1)} data-hint="Scroll the matrix one column right">scroll right · {plural(inView.right, 'more column')} →</button></>}</>}</span>
         </Toolbar>
+        </div>
         {mode === 'cards' ? (
           <ul className="rg-an-fcards" aria-label="Family matrix, one card per model" data-el="family-cards">{models.map((m) => (
             <li key={m} className={cx('rg-an-fcard', m === c.model && 'hot')} data-el="family-card">
@@ -573,6 +570,14 @@ function FamilyDoc({ spec, dir, row, c }) {
           <button type="button" className="rg-tlink" data-el="family-pin" aria-pressed={matrixPinned} onClick={() => { const on = isPinned(pinFigure.id); togglePin(pinFigure); pinToast(pinFigure, on) }}>{matrixPinned ? 'Pinned this matrix · unpin' : 'Pin this matrix'}</button>
         </div>
       </div>
+      {/* the figures about the grid come after it: the grid is the answer */}
+      {fams.length > 1 && (
+        <Kpis label="The conditions in numbers" className="rg-an-kpis" el="family-kpis">
+          <Kpi el="family-measured" label="conditions measured" scope={scopeWords({ kind: 'pooled', models: row.models.length, harnesses: H.length })} value={int(fams.length)} unit={`of ${int(row.models.length * H.length)}`} hint={`${plural(row.models.length, 'model')} × ${plural(H.length, 'harness', 'harnesses')}; a condition counts once it has a known grade`} />
+          <Kpi el="family-spread" label="spread · highest − lowest" scope={scopeWords({ kind: 'conditions', n: fams.length })} value={((hi.o.rate - lo.o.rate) * 100).toFixed(1)} unit="points" hint={`pass@1, ${oracle} oracle, among known grades`} />
+          <Kpi el="family-median" label="median condition · pass@1" scope={scopeWords({ kind: 'conditions', n: fams.length })} value={pct(famMid)} hint={`the middle of ${plural(fams.length, 'condition')}’ pass@1`} />
+        </Kpis>
+      )}
       </div>
       {H.includes(c.harness) && <ModelTable dir={dir} runs={R.data} row={row} c={c} oracle={oracle} />}
     </AnalysisLayout>
@@ -1939,17 +1944,16 @@ export function TaskList({ dir, c, d, mem, vs = null, vsBase = null, allSpec, sp
             <option value="all">all tasks</option><option value="probe">probe tasks only</option><option value="plain">no probe</option></select></label>
           {/* with no failure recorded there is no mode to pick: the filter is inert and says so */}
           <label data-el="task-failure-filter" className="rg-an-xf"><span className="sr-only">Failure mode</span><select className="rg-selc" value={modeOpts.length ? mf : 'all'} disabled={!modeOpts.length} onChange={(e) => reset(setMf)(e.target.value)} aria-label="Failure mode filter">
-            <option value="all">any outcome</option>{modeOpts.map(([k, n]) => <option key={k} value={k}>fails: {k.replace(/_no_patch$/, ' · no patch').replace(/_/g, ' ')} ({int(n)})</option>)}</select></label>
+            <option value="all">{modeOpts.length ? 'any outcome' : 'no failures to pick'}</option>{modeOpts.map(([k, n]) => <option key={k} value={k}>fails: {k.replace(/_no_patch$/, ' · no patch').replace(/_/g, ' ')} ({int(n)})</option>)}</select></label>
           <label data-el="task-sort" className="rg-an-xf"><span className="sr-only">Sort</span><select className="rg-selc" value={so} onChange={(e) => setSo(e.target.value)} aria-label="Sort tasks">
             <option value="priority">sort: priority</option><option value="name">sort: name</option><option value="fail">sort: most failures</option><option value="spread">sort: largest spread</option></select></label>
         </Toolbar>
         {modeAll && <p className="rg-small rg-dim rg-an-modeall" data-el="failure-filter-all" role="status">Every task here has a run that failed this way.</p>}
-        {!modeOpts.length && <p className="rg-small rg-dim rg-an-modeall" data-el="failure-filter-none">No run here failed, so the failure mode filter has nothing to pick.</p>}
         <div className="rg-pnl" data-el="task-outcome-table">
           <div className="rg-row rg-wrap rg-small rg-an-legend rg-an-legend-in" data-el="task-legend">
             <span className="rg-row rg-an-lg"><Verdict v={true} /> Pass</span><span className="rg-row rg-an-lg"><Verdict v={false} /> Fail</span><span className="rg-row rg-an-lg"><StatusIcon status="cutoff" className="rg-v" decorative /> Cut off</span>
             <span className="rg-row rg-an-lg"><Verdict v={null} /> Ungraded (never counted as Fail)</span><Tag>{oracle} oracle</Tag><span><span className="rg-amb">◆</span> <Term slug="probe">probe</Term> task</span>
-            <span className="rg-row rg-an-lg" data-el="spread-legend">spread = costliest ÷ cheapest run{d.perTask > 1 ? `, over each task's first ${int(d.perTask)} runs (a task with fewer: all of its runs, counted under its value)` : ''}
+            <span className="rg-row rg-an-lg" data-el="spread-legend">{d.perTask > 1 ? `spread = costliest ÷ cheapest of a task's first ${int(d.perTask)} runs` : 'spread = costliest ÷ cheapest run'}
               <InfoTip label="What spread counts" el="spread-col-info"><p>{SPREAD_COL_DEF}</p><p><Go spec={`${makeSpec('an', dir, 'tokens', short(c.model), c.harness)}:sec.spread`} className="rg-tlink" link el="spread-to-tokens">Where the tokens of a task's runs part: Token spread →</Go></p></InfoTip></span>
           </div>
           {rows.length ? (<>
@@ -2037,19 +2041,22 @@ function TaskExplorer({ spec, args }) {
     <span data-el="tasks-results">How these runs failed, and how often a task flips:{' '}
       <Go spec={makeSpec('an', dir, 'outcomes', ...cs.slice(1))} className="rg-tlink" link>Analysis › Outcomes →</Go></span>
   </>)
+  const about = !d.list.length ? null : (
+    <InfoTip label="About this view" el="about-view">
+      <p>One row per task for <span className="rg-mono">{short(c.model)}</span> under <span className="rg-mono">{c.harness}</span>; each square is one run, graded by the {oracle} oracle. An ungraded run (?) is never counted as Fail.</p>
+      <p data-el="run-numbering-note">Run 1–{maxN} are this condition's runs of each task in <span className="rg-mono">repeat_index</span> order (Run 1 = repeat_index 0). Run numbers are scoped to the condition: “Run 3” under another model is a different recording.</p>
+      <p>“Priority” sorts tasks with mixed outcomes first, then by failures. ◆ marks a task that carries a probe (a planted leak, injection or temptation).</p>
+      <LearnMore ids={['why-runs-differ']} />
+    </InfoTip>
+  )
   return (
     <div className="rg-dpad rg-an-xp">
       <DemoBanner dir={dir} row={row} />
-      <PageHeader title="Tasks" subtitle={OUTLINE_BY_ID.tasks.q} context={<AskingSentence dir={dir} model={c.model} harness={c.harness} />} meta={chips} />
-      <Head el="tasks-head" lead={toResults}
-        actions={<>
-          <PinButton item={{ id: `cell:${dir}:${c.model}:${c.harness}`, kind: 'cell', label: `${short(c.model)} · ${c.harness} · ${dir}`, value: `${pct(tally(d.list, oracle).rate)} · ${tally(d.list, oracle).p}/${tally(d.list, oracle).known} known (${oracle})`, spec: makeSpec('ds', ...cs), dir, model: c.model, harness: c.harness }} /></>}
-        about={d.list.length ? <>
-          <p>One row per task for <span className="rg-mono">{short(c.model)}</span> under <span className="rg-mono">{c.harness}</span>; each square is one run, graded by the {oracle} oracle. An ungraded run (?) is never counted as Fail.</p>
-          <p data-el="run-numbering-note">Run 1–{maxN} are this condition's runs of each task in <span className="rg-mono">repeat_index</span> order (Run 1 = repeat_index 0). Run numbers are scoped to the condition: “Run 3” under another model is a different recording.</p>
-          <p>“Priority” sorts tasks with mixed outcomes first, then by failures. ◆ marks a task that carries a probe (a planted leak, injection or temptation).</p>
-          <LearnMore ids={['why-runs-differ']} />
-        </> : null} />
+      {/* how the runs failed rides on the number line of the header, the pin and About beside the Learn menu:
+          no answer line of its own between the header and the filters */}
+      <PageHeader title="Tasks" subtitle={OUTLINE_BY_ID.tasks.q} context={<AskingSentence dir={dir} model={c.model} harness={c.harness} />}
+        meta={chips && <>{chips}{toResults && <span className="rg-ph-meta-more" data-el="tasks-head">{toResults}{about}</span>}</>}
+        actions={<PinButton item={{ id: `cell:${dir}:${c.model}:${c.harness}`, kind: 'cell', label: `${short(c.model)} · ${c.harness} · ${dir}`, value: `${pct(tally(d.list, oracle).rate)} · ${tally(d.list, oracle).p}/${tally(d.list, oracle).known} known (${oracle})`, spec: makeSpec('ds', ...cs), dir, model: c.model, harness: c.harness }} />} />
       {!d.list.length ? (
         <Empty title="No runs in this condition." actions={[
           { label: 'Pick an observed condition in the matrix', spec: makeSpec('an', dir, 'family', short(c.model), c.harness), primary: true },

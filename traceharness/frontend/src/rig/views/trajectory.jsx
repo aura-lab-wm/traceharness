@@ -1599,22 +1599,24 @@ function FieldDoc({ spec, args }) {
           <select className="rg-selc" aria-label="Model scope" value={mf} onChange={(e) => reset(setMf)(e.target.value)}><option value="all">All models</option>{row.models.map((m) => <option key={m} value={m}>{short(m)}</option>)}</select>
           <select className="rg-selc" aria-label="Harness scope" value={hf} onChange={(e) => reset(setHf)(e.target.value)}><option value="all">All harnesses</option>{row.harnesses.map((h) => <option key={h} value={h}>{harnessOption(h, row, ov && ov.harnesses)}</option>)}</select>
         </Toolbar>
-        <FilterChips label="Outcome" value={vf} onChange={reset(setVf)} el="outcome-filter" options={[
-          { value: 'all', label: 'All', count: int(found.length) },
-          { value: 'p', label: 'Pass', count: int(o.p) },
-          { value: 'f', label: 'Fail', count: int(o.f) },
-          { value: 'c', label: 'Cut off', count: int(o.c) },
-          { value: 'u', label: 'Ungraded', count: int(o.u) },
-        ]} />
-        {modes.length > 0 && (
-          <div className="rg-cluster rg-traj-mrow">
-            <span className="rg-small rg-mute">Failure mode</span>
-            <FilterChips label="Failure mode filter" value={fm} el="failure-mode-filter" onChange={(v) => reset(setFm)(v === fm ? 'all' : v)} options={[
-              { value: 'all', label: 'any' },
-              ...modes.map(([m, n]) => ({ value: m, label: label(m), count: int(n) })),
-            ]} />
-          </div>
-        )}
+        <div className="rg-cluster rg-traj-frow">
+          <FilterChips label="Outcome" value={vf} onChange={reset(setVf)} el="outcome-filter" options={[
+            { value: 'all', label: 'All', count: int(found.length) },
+            { value: 'p', label: 'Pass', count: int(o.p) },
+            { value: 'f', label: 'Fail', count: int(o.f) },
+            { value: 'c', label: 'Cut off', count: int(o.c) },
+            { value: 'u', label: 'Ungraded', count: int(o.u) },
+          ]} />
+          {modes.length > 0 && (
+            <div className="rg-cluster rg-traj-mrow">
+              <span className="rg-small rg-mute">Failure mode</span>
+              <FilterChips label="Failure mode filter" value={fm} el="failure-mode-filter" onChange={(v) => reset(setFm)(v === fm ? 'all' : v)} options={[
+                { value: 'all', label: 'any' },
+                ...modes.map(([m, n]) => ({ value: m, label: label(m), count: int(n) })),
+              ]} />
+            </div>
+          )}
+        </div>
         <div className="rg-cluster rg-mono rg-small rg-traj-totals" data-el="field-totals">
           {/* one fact per cluster item (the gap separates them): no line ever starts with a "·" */}
           <span className="rg-nw">{q.trim() ? `${int(found.length)} of ${int(scope.length)} match “${q.trim()}”` : `${int(scope.length)} in scope`}</span><span className="rg-sky rg-nw"><StatusIcon status="pass" decorative />{int(o.p)} Pass</span><span className="rg-red rg-nw"><StatusIcon status="fail" decorative />{int(o.f)} Fail</span><span className="rg-red rg-nw"><StatusIcon status="cutoff" decorative />{int(o.c)} Cut off</span><span className="rg-mute rg-nw"><StatusIcon status="ungraded" decorative />{int(o.u)} Ungraded</span>

@@ -1,5 +1,5 @@
 /* Rig · RunPage.css — the run page's header and Facts extras (RunPage.jsx):
-   the head 14/20 padding on the main panel; row 1 the title 20/600 with the outcome pill, the copyable id and the
+   the head 10/20 padding on the main panel; row 1 the title 20/600 with the outcome pill, the copyable id and the
    actions at the right; row 2 the meta, the figures and Run facts; the band and the one line of "How it failed".
    The page is the pane's height: the columns fill the rest (views/console.css), and only the step list and the step
    detail scroll. Tokens only. */
@@ -9,7 +9,8 @@
    calls and the harness follow below it and scroll into view */
 .rig .rg-run{display:flex;flex-direction:column;height:100%;min-height:0;min-width:0}
 .rig .rg-run>.rg-demo{flex:none;margin:var(--rig-s3) 20px 0}
-.rig .rg-run-head{flex:none;padding:14px 20px;min-width:0}
+.rig .rg-run-head{flex:none;padding:10px 20px;min-width:0}
+.rig .rg-run-head>.rg-wsb{margin-bottom:var(--rig-s1)}
 .rig .rg-run-top{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2) var(--rig-s3);min-width:0}
 /* the task name, its outcome and the run id share one baseline */
 .rig .rg-run-title{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;min-width:0}

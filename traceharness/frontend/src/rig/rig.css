@@ -439,7 +439,7 @@ button.rg-stat:hover{background:var(--rig-panel2)}
 .rig .rg-dpad{row-gap:0}
 .rig .rg-dpad>*{margin-block:0}
 .rig .rg-dpad>*+*{margin-top:var(--rig-gap-sec)}
-.rig .rg-dpad>:is(.rg-ph,.rg-q-ask,.rg-demo,.rg-ask,.rg-q-verdict,.rg-q-answer,.rg-an-head,.rg-scope,.rg-learn-lede,.rg-learn-gfind,.rg-toolbar,.rg-q-tog,.rg-ws-tabs,.rg-scrollx,:has(>.rg-ph))+*{margin-top:var(--rig-gap-in)}
+.rig .rg-dpad>:is(.rg-ph,.rg-q-ask,.rg-demo,.rg-ask,.rg-q-verdict,.rg-q-answer,.rg-an-head,.rg-scope,.rg-learn-lede,.rg-learn-gfind,.rg-toolbar,.rg-q-tog,.rg-ws-tabs,.rg-an-gtabs,.rg-scrollx,:has(>.rg-ph))+*{margin-top:var(--rig-gap-in)}
 /* a tab's panel, a footnote under a table and an "About this" line belong to the block above them */
 .rig .rg-dpad>*+:is(.rg-composer-view,.rg-ws-tabp,.rg-an-after,details.rg-about){margin-top:var(--rig-gap-in)}
 .rg-dh{margin-bottom:var(--rig-s5);gap:var(--rig-s4)}
