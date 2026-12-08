@@ -7,7 +7,11 @@ them to runs as `<machine>/<model>` until it stops. One Ollama per machine, so a
 from __future__ import annotations
 
 import json
+import os
 import re
+import secrets
+import shutil
+import signal
 import subprocess
 import threading
 import time
@@ -273,6 +277,127 @@ def serve(host: str, gpu: int, folder: str | None = None, *, ssh: str = "ssh") -
                 raise ValueError(f"{host} is already serving models on GPU {s.gpu}. Stop that first: one Ollama per "
                                  f"machine keeps each model's name pointing at one place.")
         s = Served(host, gpu, folder, ssh=ssh)
+        _ALL[s.id] = s
+    s.start()
+    return s
+
+
+GGUF_REPO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}/[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")
+QUANT = re.compile(r"^[A-Za-z0-9_]{1,20}$")
+TIMEOUT_HERE = 1800       # llama-server downloads the file before it answers
+
+
+class LocalServed:
+    """llama.cpp's llama-server on this computer, serving one GGUF pick: it downloads the file, then answers. Same
+    as_dict() as Served, so the page and stop treat both alike. It ends when this console ends."""
+
+    def __init__(self, gguf: str, quant: str, exe: str):
+        self.id = secrets.token_hex(6)
+        self.host, self.gpu, self.gguf, self.quant, self.exe = "here", 0, gguf, quant, exe
+        base = gguf.rsplit("/", 1)[1]
+        self.alias = f"{base[:-5] if base.lower().endswith('-gguf') else base}:{quant}"
+        self.url: str | None = None
+        self.error: str | None = None
+        self.state = "connecting"
+        self.tools = "checking"
+        self.proc: subprocess.Popen | None = None
+        self._tail: list[str] = []
+        self._stopped = threading.Event()
+
+    def alive(self) -> bool:
+        return self.state in ("connecting", "ready") and (self.proc is None or self.proc.poll() is None)
+
+    def as_dict(self) -> dict:
+        step = {"id": "start", "label": f"Starting llama.cpp with {self.gguf}:{self.quant}",
+                "state": {"connecting": "doing", "ready": "done"}.get(self.state, "failed"),
+                "detail": self._tail[-1] if self._tail and self.state == "connecting" else ""}
+        return {"id": self.id, "host": "here", "gpu": {"index": 0, "name": "This computer"}, "folder": None,
+                "url": self.url, "error": self.error, "state": self.state, "steps": [step],
+                "models": [{"name": self.alias, "size": None, "tools": self.tools}], "pulls": {}}
+
+    def start(self) -> None:
+        port = _free_port(FIRST_PORT)
+        self.url = f"http://127.0.0.1:{port}"
+        self.proc = subprocess.Popen([self.exe, "-hf", f"{self.gguf}:{self.quant}", "--alias", self.alias, "--jinja",
+                                      "-c", "32768", "--parallel", "1", "--host", "127.0.0.1", "--port", str(port)],
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                     text=True, start_new_session=True)
+        threading.Thread(target=self._drain, daemon=True).start()
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _drain(self) -> None:
+        for line in self.proc.stderr:
+            if line.strip():
+                self._tail = (self._tail + [line.strip()[:200]])[-20:]
+
+    def _fail(self, why: str) -> None:
+        if not self._stopped.is_set():
+            self.error, self.state = why, "failed"
+        self._kill()
+
+    def _run(self) -> None:
+        deadline = time.time() + TIMEOUT_HERE
+        while not self._stopped.is_set():
+            if self.proc.poll() is not None:
+                return self._fail("llama.cpp stopped: " + (self._tail[-1] if self._tail else "no reason given"))
+            try:
+                _get_json(self.url + "/v1/models", timeout=3)
+                break
+            except (OSError, ValueError):
+                if time.time() > deadline:
+                    return self._fail("llama.cpp did not answer within 30 minutes.")
+                time.sleep(1)
+        if self._stopped.is_set():
+            return
+        said = tool_check(self.url + "/v1", self.alias)
+        self.tools = "ok" if said is None else said
+        if said:
+            return self._fail(said)
+        models.register("here", self.url + "/v1", [self.alias])
+        self.state = "ready"
+        threading.Thread(target=self._watch, daemon=True).start()
+
+    def _watch(self) -> None:
+        self.proc.wait()
+        if not self._stopped.is_set():
+            models.unregister("here")
+            self.error, self.state = "llama.cpp stopped on its own.", "dropped"
+
+    def _kill(self) -> None:
+        p = self.proc
+        if p and p.poll() is None:
+            try:
+                os.killpg(p.pid, signal.SIGTERM)
+                p.wait(timeout=10)
+            except (OSError, subprocess.TimeoutExpired):
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)
+                except OSError:
+                    pass
+                p.wait(timeout=5)
+
+    def stop(self) -> None:
+        self._stopped.set()
+        self._kill()
+        if self.state == "ready":
+            models.unregister("here")
+        self.state = "stopped"
+        with _LOCK:
+            _ALL.pop(self.id, None)
+
+
+def serve_here(gguf: str, quant: str, *, exe: str | None = None) -> LocalServed:
+    """A GGUF pick served on this computer with llama.cpp. One served model here at a time."""
+    if not GGUF_REPO.match(gguf or "") or ".." in gguf or not QUANT.match(quant or ""):
+        raise ValueError("That is not a Hugging Face GGUF repository and quantization (for example "
+                         "unsloth/Qwen2.5-Coder-7B-Instruct-GGUF and Q4_K_M).")
+    exe = exe or shutil.which("llama-server")
+    if not exe:
+        raise ValueError("Install llama.cpp (brew install llama.cpp) to serve a model on this computer.")
+    with _LOCK:
+        if any(s.host == "here" and s.alive() for s in _ALL.values()):
+            raise ValueError("Stop the model served on this computer first.")
+        s = LocalServed(gguf, quant, exe)
         _ALL[s.id] = s
     s.start()
     return s

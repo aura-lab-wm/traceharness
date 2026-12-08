@@ -270,3 +270,68 @@ class RoutesTest(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+FAKE_LLAMA = os.path.join(LAB, "tests_agentlab", "fixtures", "fake_llama_server.py")
+
+
+class HereTest(unittest.TestCase):
+    """This computer serves a pick with llama.cpp: no ssh, no Ollama."""
+
+    def setUp(self):
+        self.bin = tempfile.mkdtemp()
+        self.exe = _bin(self.bin, "llama-server", f'exec "{sys.executable}" "{FAKE_LLAMA}" "$@"') or \
+            os.path.join(self.bin, "llama-server")
+        self.args = os.path.join(self.bin, "args.json")
+        os.environ["FAKE_LLAMA_ARGS"] = self.args
+        self.addCleanup(os.environ.pop, "FAKE_LLAMA_ARGS", None)
+        self.addCleanup(serve.stop_all)
+
+    def ready(self, s):
+        deadline = time.time() + 30
+        while time.time() < deadline and s.state not in ("ready", "failed"):
+            time.sleep(0.1)
+        return s.as_dict()
+
+    def test_this_computer_serves_a_gguf_pick_with_llama_cpp(self):
+        d = self.ready(serve.serve_here("acme/coder-7b-instruct-GGUF", "Q4_K_M", exe=self.exe))
+        self.assertEqual(d["state"], "ready", d)
+        with open(self.args) as f:
+            args = json.load(f)["args"]
+        for a in ("--jinja", "-c", "32768", "--parallel", "1", "-hf", "acme/coder-7b-instruct-GGUF:Q4_K_M"):
+            self.assertIn(a, args)
+        self.assertEqual([m["name"] for m in d["models"]], ["coder-7b-instruct:Q4_K_M"])
+        self.assertIsNotNone(models.served_model("here/coder-7b-instruct:Q4_K_M"))
+        self.assertIn(d["id"], [x["id"] for x in serve.live()])
+
+    def test_stop_all_ends_llama_server(self):
+        s = serve.serve_here("acme/coder-7b-instruct-GGUF", "Q4_K_M", exe=self.exe)
+        self.assertEqual(self.ready(s)["state"], "ready")
+        with open(self.args) as f:
+            pid = json.load(f)["pid"]
+        serve.stop_all()
+        self.assertTrue(gone_within(pid, 15))
+        self.assertEqual(models.served_ids(), [])
+
+    def test_a_model_that_cannot_call_tools_fails_with_the_reason(self):
+        d = self.ready(serve.serve_here("acme/notools-GGUF", "Q4_K_M", exe=self.exe))
+        self.assertEqual(d["state"], "failed")
+        self.assertIn("--jinja", d["error"])
+
+    def test_a_name_that_is_not_a_hugging_face_repo_is_refused(self):
+        with self.assertRaises(ValueError):
+            serve.serve_here("../etc", "Q4_K_M", exe=self.exe)
+        with self.assertRaises(ValueError):
+            serve.serve_here("acme/coder-GGUF", "Q4 K", exe=self.exe)
+
+    def test_a_second_model_here_is_refused(self):
+        self.ready(serve.serve_here("acme/coder-7b-instruct-GGUF", "Q4_K_M", exe=self.exe))
+        with self.assertRaisesRegex(ValueError, "Stop the model served on this computer first"):
+            serve.serve_here("acme/coder-14b-instruct-GGUF", "Q4_K_M", exe=self.exe)
+
+    def test_the_route_refuses_a_bad_name_with_the_sentence(self):
+        r = TestClient(A.app).post("/api/remote/serve-here", json={"gguf": "../x", "quant": "Q4"},
+                                   headers={"Origin": "http://testserver"})
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("Hugging Face GGUF repository", r.text)
+

@@ -37,6 +37,11 @@ class IdIn(BaseModel):
     id: str
 
 
+class HereServeIn(BaseModel):
+    gguf: str
+    quant: str
+
+
 class ServeIn(BaseModel):
     host: str
     gpu: int
@@ -203,6 +208,15 @@ def machine_used():
 def machine_unuse(body: IdIn):
     _here_only()
     return {"stopped": machine.stop_forward(body.id)}
+
+
+@router.post("/serve-here")
+def serve_here(body: HereServeIn):
+    _here_only()
+    try:
+        return serve.serve_here(body.gguf, body.quant).as_dict()
+    except ValueError as e:
+        raise HTTPException(409, str(e))
 
 
 @router.post("/gpus")      # a POST: it logs in to the machine, and the cross-site guard covers writes only
