@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { HarnessJson, RecordedHarnessJson } from './HarnessJson'
-import { prepareHarnessJSON, recordedHarnessSnapshot } from './harness-json'
+import { HarnessJson } from './HarnessJson'
+import { prepareHarnessJSON } from './harness-json'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 const doc = (value) => [{ id: 'harness', label: 'Configuration file', value, filename: 'harness.json' }]
@@ -91,25 +91,6 @@ it('does not report a stale clipboard request as copying a newly selected docume
   expect(screen.queryByText('JSON copied.')).toBeNull()
 })
 
-it('keeps a selected run’s configuration independent of the preset and rejects another run’s recording', () => {
-  const run = { id: 'run-one', raw: { provider: 'import:codex' } }
-  const detail = { summary: { run_id: 'run-one' }, spans: [{ span: 'invoke_agent', status: 'start', harness: { observed_config: { native: true }, future: 9 } }] }
-  expect(recordedHarnessSnapshot(run, detail)).toMatchObject({ config: { observed_config: { native: true }, future: 9 }, source: 'Importer reconstruction' })
-  const { rerender } = render(<RecordedHarnessJson run={run} detail={detail} />);open()
-  expect(JSON.parse(source().textContent).future).toBe(9)
-  rerender(<RecordedHarnessJson run={{ id: 'different' }} detail={detail} />)
-  expect(screen.queryByRole('textbox')).toBeNull()
-  expect(screen.getByText('Recording identity mismatch')).toBeTruthy()
-})
-
-it.each(['nebius','imported','SWE-bench/experiments'])('labels %s source settings as a reconstruction rather than original recorded runtime settings', provider => {
- const snapshot=recordedHarnessSnapshot({id:'r',raw:{provider}},{spans:[{span:'invoke_agent',status:'start',harness:{max_steps:2}}]})
- expect(snapshot.source).toBe('Importer reconstruction')
-})
-it('tolerates malformed provider metadata and marks missing configuration provenance unknown', () => {
- expect(recordedHarnessSnapshot({id:'r',raw:{provider:42}},{spans:[{span:'invoke_agent',status:'start',harness:{}}]}).config).toEqual({})
- expect(recordedHarnessSnapshot({id:'r'},{spans:[]}).source).toBe('Source not recorded')
-})
 it('redacts generic token and key credential fields while retaining token-budget settings', () => {
  const file=JSON.parse(prepareHarnessJSON({token:'private-token',key:'private-key',max_tokens_per_call:123}).json)
  expect(file).toEqual({token:'[REDACTED]',key:'[REDACTED]',max_tokens_per_call:123})

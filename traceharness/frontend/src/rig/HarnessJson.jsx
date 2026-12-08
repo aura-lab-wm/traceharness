@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { downloadText } from './caseFile'
-import { prepareHarnessJSON, recordedHarnessSnapshot } from './harness-json'
+import { prepareHarnessJSON } from './harness-json'
 import './harness-json.css'
 
 /** Every document is the complete source object, not a table's selected fields. */
@@ -50,13 +50,4 @@ export function HarnessJson({ documents = [], source, description, identity, loa
     </div>}
     {notice && <p role="status" className="rg-hjson-notice">{notice}</p>}
   </section>
-}
-
-export function RecordedHarnessJson({ run, detail, loading, error, errorText, onRetry }) {
-  const snapshot = recordedHarnessSnapshot(run, detail)
-  const reconstructed = snapshot.source === 'Importer reconstruction' || snapshot.source === 'Captured session'
-  return <HarnessJson key={run.id} source={snapshot.source} loading={loading} error={error} errorText={errorText} onRetry={onRetry}
-    identity={`Run ${run.id}${snapshot.hash ? ' · harness hash ' + snapshot.hash : ''}`}
-    description={reconstructed ? 'Every supplied field is shown. Imported or captured metadata can be partial; it does not recover unrecorded native settings.' : 'Every field from this run’s start-of-run harness snapshot. It is independent of the current preset and editor draft.'}
-    documents={[{ id: 'harness', label: 'Recorded harness', value: snapshot.config, filename: `harness-${run.id}.json` }]} />
 }

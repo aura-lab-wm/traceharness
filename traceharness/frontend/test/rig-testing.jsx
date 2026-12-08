@@ -117,6 +117,7 @@ export function rigFixture() {
 export function renderRig(hash = '#/rig/', { data = rigFixture(), storage, Root = RigApp, fetchImpl, tour = false } = {}) {
   resetCache(); resetTabState()
   if (!tour) localStorage.setItem('rig.tour.v1', 'done')   // the first-visit tour only where a test asks for it
+  localStorage.setItem('rig.nav', 'open')   // jsdom has no width: the sidebar open, as on a laptop; a test may fold it
   if (storage) for (const [k, v] of Object.entries(storage)) localStorage.setItem(k, v)
   reloadCase()
   prime(data)

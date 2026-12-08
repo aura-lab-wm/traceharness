@@ -32,17 +32,3 @@ export function prepareHarnessJSON(value) {
   }
   return { json: encode(value) + '\n', redactions }
 }
-
-export function recordedHarnessSnapshot(run, detail) {
-  if (!detail) return { config: null, source: 'Recorded ledger', hash: null }
-  const start = detail.spans?.find((span) => span?.span === 'invoke_agent' && span.status === 'start')
-  if (detail.summary?.run_id && detail.summary.run_id !== run.id || start?.run_id && start.run_id !== run.id) {
-    return { config: null, source: 'Recording identity mismatch', hash: null }
-  }
-  const config = start?.harness && typeof start.harness === 'object' && !Array.isArray(start.harness) ? start.harness : null
-  const rawProvider = run.raw?.provider || detail.summary?.provider
-  const provider = typeof rawProvider === 'string' ? rawProvider : ''
-  const imported = provider.startsWith('import:') || ['imported', 'nebius', 'nebius/SWE-agent-trajectories', 'SWE-bench/experiments'].includes(provider) || !!start?.import_source
-  return { config, hash: start?.harness_hash || run.raw?.harness_hash || null,
-    source: config === null ? 'Source not recorded' : provider.startsWith('capture:') ? 'Captured session' : imported ? 'Importer reconstruction' : 'Recorded ledger' }
-}

@@ -152,10 +152,10 @@ describe('the bar over a page on a laptop', () => {
 })
 
 describe('the run page on a laptop window', () => {
-  it('grows past the pane when its head and its columns need more room, so the columns never run under the next section', () => {
+  it('is the pane\'s height, so only its step list and step detail scroll', () => {
     const run = rulesFor(read('RunPage.css'), '.rig .rg-run')
-    expect(run).not.toMatch(/(^|;)height:100%/)
-    expect(run).toMatch(/min-height:max\(560px,100%\)/)
+    expect(run).toMatch(/(^|;)height:100%/)
+    expect(run).not.toMatch(/max\(560px/)
   })
   it('wraps the notes of the steps column head instead of cutting them', () => {
     expect(rulesFor(read('views/console.css'), '.rig .rg-cx-colh>.rg-cx-ct')).not.toMatch(CUT)

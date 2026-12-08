@@ -23,7 +23,7 @@
   {
    "heading": "Which Harnesses page for which job",
    "body": [
-    "Harnesses has ten pages in the strip under the top bar, in two groups. Pick by what you want to do.",
+    "Harnesses has ten pages in the sidebar, in two groups. Pick by what you want to do.",
     "The Run group starts, plans and watches runs:",
     {
      "list": [
@@ -144,7 +144,7 @@
   },
   "open": [
    "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
-   "Click Results, then Model × harness, and compare the baseline and tight_budget columns.",
+   "Click Analysis, then Model × harness, and compare the baseline and tight_budget columns.",
    "Click Runs, and choose gemini-2.5-flash-lite and baseline in the model and harness menus. The line above the table gives the passes and the mean tokens per run.",
    "Type max_steps in the search box: the line now counts the runs that ended at the step limit.",
    "Change the harness menu to tight_budget and read the line again, with and without the search.",

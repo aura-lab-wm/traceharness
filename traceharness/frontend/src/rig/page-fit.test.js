@@ -1,0 +1,78 @@
+/* The spacing and widths that keep workspace pages to a laptop window, read from the style sheets
+   (scripts/console_width_check.py --fit measures the pages themselves in a browser). */
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+
+const sheet = (n) => readFileSync(new URL(n, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const body = (n, sel) => { const m = sheet(n).match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{([^}]*)\\}')); return m ? m[1] : null }
+
+describe('Runs', () => {
+  it('has one gap between its header and its filters, not three', () => {
+    expect(body('views/trajectory.css', '.rig .rg-dpad.rg-traj-field-doc')).toContain('row-gap:0')
+    expect(body('views/trajectory.css', '.rig .rg-traj-field-doc>.rg-traj-stack-s:first-child>.rg-ph')).toContain('margin-bottom:0')
+  })
+  it('keeps a filter select to its words, so the search and both selects share a line', () => {
+    expect(body('primitives.css', '.rg-toolbar-2up>.rg-selc')).toMatch(/max-width:\d+rem/)
+  })
+  it('lets the outcome chips and the failure modes share a line', () => {
+    expect(body('views/trajectory.css', '.rig .rg-traj-frow.rg-cluster')).toMatch(/gap:/)
+  })
+})
+
+describe('every page header', () => {
+  it('keeps no margin under its Asking line (the line is the header\'s own row)', () => {
+    expect(body('primitives.css', '.rig .rg-ph-ctx>.rg-asking')).toContain('margin:0')
+  })
+})
+
+describe('tabs', () => {
+  it('are a control\'s height: 32px with a mouse, 44 by touch', () => {
+    expect(body('primitives.css', '.rig .rg-tabs-tab')).toContain('min-height:var(--rig-h-ctl);')
+  })
+  it('stand as close to their panel as a page head\'s own parts do', () => {
+    expect(sheet('rig.css')).toMatch(/\.rig \.rg-dpad>:is\([^{]*\.rg-an-gtabs[^{]*\)\+\*\{margin-top:var\(--rig-gap-in\)\}/)
+  })
+})
+
+describe('the run page', () => {
+  it('keeps its header to tight padding: 10px above and below, the dataset line 4px over the title', () => {
+    expect(body('RunPage.css', '.rig .rg-run-head')).toContain('padding:10px 20px')
+    expect(body('RunPage.css', '.rig .rg-run-head>.rg-wsb')).toContain('margin-bottom:var(--rig-s1)')
+  })
+  it('sets the step band 8px under the figures', () => {
+    expect(body('steprows.css', '.rig .rg-sl-runband')).toContain('margin-top:var(--rig-s2)')
+  })
+  it('keeps the steps toolbar to 6px padding and gaps', () => {
+    expect(body('views/console.css', '.rig .rg-cx-tools')).toMatch(/gap:6px var\(--rig-s2\);padding:6px var\(--rig-s3\)/)
+  })
+  it('is at least 640px tall, so on a short window the page scrolls a little instead of squeezing the steps', () => {
+    expect(body('RunPage.css', '.rig .rg-run-page')).toContain('min-height:640px')
+    // a narrow page is as tall as its content, floor or not
+    expect(sheet('RunPage.css')).toMatch(/@container rgdoc \(max-width:820px\)\{\s*\.rig \.rg-run-page,\.rig \.rg-run\{height:auto;min-height:0\}/)
+  })
+  it('grows with a live replay, so the replay pushes the Model calls table down instead of painting over it', () => {
+    expect(body('RunPage.css', '.rig .rg-run-page:has(>.rg-run>.rg-run-pad),.rig .rg-run:has(>.rg-run-pad)')).toContain('height:auto')
+  })
+})
+
+describe('narrow windows', () => {
+  it('a grid cell in the snug fit keeps within its 92px column: 4px padding and gap, a band of at least 24px', () => {
+    expect(body('views/analysis.css', '.rig .rg-an-cmx.fit button.rg-an-mc')).toMatch(/padding:0 var\(--rig-s1\);gap:var\(--rig-s1\)/)
+    expect(body('views/analysis.css', '.rig .rg-an-cmx.fit .rg-an-mc>.rg-an-ci')).toContain('min-width:24px')
+  })
+  it('the step search gives way first, so the steps toolbar keeps Replay, Find and both (i) on one row at 1024', () => {
+    expect(body('views/console.css', '.rig .rg-cx-find')).toContain('flex:1 1 9rem;min-width:8rem')
+  })
+  it('a header line after the number chips is set apart by space, not a dot that would start a wrapped line', () => {
+    expect(body('primitives.css', '.rg-ph-meta-more::before')).toBeNull()
+    expect(body('primitives.css', '.rg-ph-meta:has(>.rg-ph-meta-more)')).toContain('column-gap:var(--rig-s5)')
+  })
+})
+
+describe('the open sidebar', () => {
+  it('marks the section page a run, a task or a view sits under: ink words on the soft mark bar', () => {
+    const rule = body('sidebar.css', '.rig .rg-wsnav .rg-wsnav-it.on[aria-current="location"]')
+    expect(rule).toContain('color:var(--rig-text)')
+    expect(rule).toContain('box-shadow:inset 3px 0 0 var(--rig-mark-line)')
+  })
+})

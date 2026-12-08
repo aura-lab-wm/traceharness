@@ -1,25 +1,29 @@
 /* ====================================================================================
    Rig · RunPage.jsx — the run page, run:<id>[:s<n> | :<seq>].
 
-     header   the task as H1, the outcome under the current oracle, the run id (plain text: More actions › Copy run id copies it);
-              Compare with the run of this condition that ended the other way (primary, with the
-              other runs in its menu), Replay as live, Design a harness, Pin, More (Replay run,
-              Sentinel replay, Fork at a step, Task investigator)
-     meta     model, harness, ‹ › Run n of N, seed, start time, the oracle (opens the status-bar menu)
-     figures  tokens in / out, cached, thinking, cost, wall time, steps of max, tool calls, edits, exit
-     story    "How it failed" with its evidence and the step to look at
+     header   two rows. 1: the task as H1, the outcome under the current oracle, the run id (plain text: More
+              actions › Copy run id copies it); Learn, Compare with the run of this condition that ended the
+              other way (primary, with the other runs in its menu), More (Replay as live, Replay run, Design a
+              harness, Pin, Sentinel replay, Fork at a step, Task investigator).
+              2: model, harness, ‹ › Run n of N, the oracle (opens the status-bar menu), then the figures (model
+              calls, tokens, cost, wall time) and Run facts. The harness name opens Model × harness on this run's
+              cell, where its recorded settings are, once for all its runs; a line under the row says when this
+              run's recorded settings differ from the other runs of its harness under its model
+     story    "How it failed" on one line; Why opens its evidence, Show step n opens the step
      body     Steps | Step detail | Facts (views/console.jsx); the Facts column ends with the oracles,
               the runs of the same condition, the run's recorded facts and where it came from
-     below    the broker's model calls (container runs) and the recorded harness
+     below    the broker's model calls (container runs); the page is the pane's height, so only they scroll the
+              page, and only once the steps are shown
 
    The link's third part picks the step: s<n> is step n; a bare number is an EVENT seq (the older
    form), which opens the step that holds it and marks the event. j / k or ↓ / ↑ move the step,
    Shift-J / Shift-K the run (next / previous run of the same task, model and harness).
    ==================================================================================== */
 import { Fragment, memo, startTransition, useEffect, useMemo, useRef, useState } from 'react'
-import { makeSpec, parseSpec } from './route'
+import { makeSel, makeSpec, parseSpec } from './route'
+import { withVS } from './viewState'
 import { withEvidenceOrigin } from './shallowEvidence'
-import { useOverview, useOutcomes, short, sfx, verdict, fmt } from './data'
+import { useOverview, useOutcomes, useHarnessVersions, short, sfx, verdict, fmt } from './data'
 import { useRig, useTabState, usePane } from './context'
 import { WorkspaceBadge } from './WorkspaceBadge'
 import { ErrorState, LedgerError, Go, HumanChip, Icon, KpiStat, KpiStrip, Loading, Menu, Note, OutcomePill, outcomeWord, PageHelp, EntityName, usePinToast } from './ui'
@@ -34,11 +38,12 @@ import { costText } from './truth'
 import { stepShape, bandSegments, fixOf, lookupOf, afterFixWords, afterFixText, parseLayers, layersArg, asFailed, fixWord, AFTER_FIX_DEF } from './run-shape'
 import { InfoTip } from './Inspector'
 import { RunBand } from './StepRows'
+import { configurationCohort, harnessDiffers } from './FamilyConfigurations'
 const runTok = (r) => (r && (r.in != null || r.out != null) ? (r.in || 0) + (r.out || 0) : null)
 import { isCallIndexed, ledgerSteps, modelCallsOf, resolveStepArg, stepArg, stepOfSeq } from './views/steps'
 import {
   useRunBundle, attemptsOf, harnessOf, seedOf, servedByOf, containerFacts, sentOf, sentText, finishOf,
-  WhyFailed, runPin, taskSpecOf, ReplayLanes, NoSuchRun, NoLedger, ModelCalls, HarnessSection, issueTitle, importExtraOf, recordRows,
+  WhyFailed, runPin, taskSpecOf, ReplayLanes, NoSuchRun, NoLedger, ModelCalls, issueTitle, importExtraOf, recordRows,
 } from './views/trajectory'
 import './RunPage.css'
 
@@ -229,6 +234,9 @@ export function RunDoc({ spec, args }) {
   const fixAny = useMemo(() => fixOf(det.data, steps), [det.data, steps])
   const lookup = useMemo(() => lookupOf(det.data, steps), [det.data, steps])
   const att = useMemo(() => (run ? attemptsOf(runs, run.model, run.harness, run.task) : []), [runs, run])
+  const versions = useHarnessVersions(run ? run.ds : null)
+  const differs = useMemo(() => !!(run && runs && versions.data)
+    && harnessDiffers(configurationCohort(versions.data.versions, runs.filter((x) => x.model === run.model), run.harness), run.id), [run, runs, versions.data])
   const ai = run ? att.findIndex((x) => x.id === run.id) : -1
   const keyRef = useRef(null)
   keyRef.current = (e) => {
@@ -275,6 +283,12 @@ export function RunDoc({ spec, args }) {
   const onSel = (seq) => goStep(stepOfSeq(steps, seq))
   const onPickSeq = (seq) => goStep(stepOfSeq(steps, seq), true)
   const onLayers = (set) => replaceTab(makeSpec('run', run.id, pickArg ?? '', layersArg(set)))
+  // the harness's recorded settings live once, on Model × harness; its name opens that page on this run's cell
+  const harnessLink = (kids, className, el) => (
+    // every model shown: a model filter the grid remembers could hide the run's own cell
+    <Go spec={withVS(makeSpec('an', run.ds, 'family', short(run.model), run.harness), 'mf.all')} sel={makeSel('cell', run.model, run.harness)} className={className} el={el}
+      tip="Its recorded settings, on Model × harness with this run's cell selected">{kids}</Go>
+  )
   const v = verdict(run, oracle)
   const fix = asFailed(fixAny, v)
   const other = att.find((x) => x.id !== run.id && verdict(x, oracle) != null && verdict(x, oracle) !== v) || att.find((x) => x.id !== run.id)
@@ -356,6 +370,7 @@ export function RunDoc({ spec, args }) {
               <span className="rg-run-id" data-el="run-id" data-hint="Run id · More actions › Copy run id copies it">{run.id}</span>
             </div>
             <div className="rg-run-acts" role="group" aria-label="Run actions" data-el="run-actions">
+              <PageHelp />
               {other && <CompareSplit run={run} att={att} other={other} oracle={oracle} />}
               <Menu label={<Icon name="more" size={14} />} caret={false} buttonLabel="More actions" buttonClassName="rg-btn ico" el="run-more" items={[
                 { label: 'Copy run id', onClick: copyId, el: 'copy-run-id', title: run.id },
@@ -370,35 +385,38 @@ export function RunDoc({ spec, args }) {
               ]} />
             </div>
           </div>
-          <div className="rg-run-meta" data-el="run-meta" role="toolbar" aria-label="This run among its condition's runs, and its oracle">
-            <span className="rg-run-kv">Model <span className="rg-mono v" data-hint={run.model}><EntityName kind="model" name={run.model} /></span></span>
-            <span className="rg-run-kv">Harness <span className="rg-mono v"><EntityName kind="harness" name={run.harness} /></span></span>
-            <span className="rg-run-kv">
-              <span className="rg-run-nav">
-                <button type="button" className="rg-btn ghost ico" disabled={!prev} aria-label="Previous run" data-hint={prev ? `Run ${ai} · ${prev.id} (Shift-K)` : 'This is the first run of the condition'} onClick={() => prev && replaceTab(makeSpec('run', prev.id, '', tail))}><Icon name="chevl" size={12} /></button>
-                <button type="button" className="rg-btn ghost ico" disabled={!next} aria-label="Next run" data-hint={next ? `Run ${ai + 2} · ${next.id} (Shift-J)` : 'This is the last run of the condition'} onClick={() => next && replaceTab(makeSpec('run', next.id, '', tail))}><Icon name="chevr" size={12} /></button>
+          {/* row 2: the run among its condition's runs, its oracle, its figures and Run facts, one wrapping row */}
+          <div className="rg-run-sub" data-el="run-sub">
+            <div className="rg-run-meta" data-el="run-meta" role="toolbar" aria-label="This run among its condition's runs, and its oracle">
+              <span className="rg-run-kv">Model <span className="rg-mono v" data-hint={run.model}><EntityName kind="model" name={run.model} /></span></span>
+              <span className="rg-run-kv">Harness {harnessLink(<EntityName kind="harness" name={run.harness} />, 'rg-elink rg-mono v', 'run-harness-link')}</span>
+              <span className="rg-run-kv">
+                <span className="rg-run-nav">
+                  <button type="button" className="rg-btn ghost ico" disabled={!prev} aria-label="Previous run" data-hint={prev ? `Run ${ai} · ${prev.id} (Shift-K)` : 'This is the first run of the condition'} onClick={() => prev && replaceTab(makeSpec('run', prev.id, '', tail))}><Icon name="chevl" size={12} /></button>
+                  <button type="button" className="rg-btn ghost ico" disabled={!next} aria-label="Next run" data-hint={next ? `Run ${ai + 2} · ${next.id} (Shift-J)` : 'This is the last run of the condition'} onClick={() => next && replaceTab(makeSpec('run', next.id, '', tail))}><Icon name="chevr" size={12} /></button>
+                </span>
+                <span className="v" data-el="run-index">{ai >= 0 ? `Run ${ai + 1} of ${att.length}` : 'Run —'}</span>
+                {att.length > 1 && <Go spec={makeSpec('lanes', run.ds, short(run.model), run.harness, run.task)} className="rg-elink" el="open-lanes" tip="Every run of this task, step by step, side by side">See all runs of this task</Go>}
               </span>
-              <span className="v" data-el="run-index">{ai >= 0 ? `Run ${ai + 1} of ${att.length}` : 'Run —'}</span>
-              {att.length > 1 && <Go spec={makeSpec('lanes', run.ds, short(run.model), run.harness, run.task)} className="rg-elink" el="open-lanes" tip="Every run of this task, step by step, side by side">See all runs of this task</Go>}
-            </span>
-            <span className="rg-run-kv">Oracle <OracleButton el="run-oracle" /></span>
+              <span className="rg-run-kv">Oracle <OracleButton el="run-oracle" /></span>
+            </div>
+            <div className="rg-run-numrow">
+              <KpiStrip label="Run numbers" el="run-numbers" className="rg-run-kpis">
+                {callsStat}
+                <KpiStat label={swe ? 'Tokens (est.)' : 'Tokens'} value={run.in != null && run.out != null ? int(run.in + run.out) : null} tip="Tokens in plus tokens out; the split is in Run facts" />
+                <KpiStat label="Cost" value={costText(run.cost, runTok(run), usdSig)} />
+                <KpiStat label="Wall time" value={wall.value} unit={wall.unit} tip={timing ? undefined : 'This recording measured no wall time'} />
+                {afterStat}
+              </KpiStrip>
+              {afterStat && <InfoTip label="What after the fix counts" el="after-fix-info"><p>{AFTER_FIX_DEF}</p></InfoTip>}
+              <button type="button" className="rg-btn sm" data-el="run-facts-open inspector-toggle" aria-expanded={factsOpen}
+                data-hint="Every number of the run, Sentinel, the oracles and the recorded setup (i)" onClick={() => select(factsOpen ? null : 'facts')}>Run facts<Icon name={factsOpen ? 'x' : 'right'} size={12} /></button>
+            </div>
           </div>
-          <PageHelp />
-          <div className="rg-run-numrow">
-            <KpiStrip label="Run numbers" el="run-numbers" className="rg-run-kpis">
-              {callsStat}
-              <KpiStat label={swe ? 'Tokens (est.)' : 'Tokens'} value={run.in != null && run.out != null ? int(run.in + run.out) : null} tip="Tokens in plus tokens out; the split is in Run facts" />
-              <KpiStat label="Cost" value={costText(run.cost, runTok(run), usdSig)} />
-              <KpiStat label="Wall time" value={wall.value} unit={wall.unit} tip={timing ? undefined : 'This recording measured no wall time'} />
-              {afterStat}
-            </KpiStrip>
-            {afterStat && <InfoTip label="What after the fix counts" el="after-fix-info"><p>{AFTER_FIX_DEF}</p></InfoTip>}
-            <button type="button" className="rg-btn" data-el="run-facts-open inspector-toggle" aria-expanded={factsOpen}
-              data-hint="Every number of the run, Sentinel, the oracles and the recorded setup (i)" onClick={() => select(factsOpen ? null : 'facts')}>Run facts<Icon name={factsOpen ? 'x' : 'right'} size={12} /></button>
-          </div>
+          {differs && <p className="rg-run-differs" data-el="run-harness-differs">This run's recorded harness differs from other runs of {harnessLink(run.harness, 'rg-elink rg-mono')} under {short(run.model)}.</p>}
           {bandOn && !replay && <RunBand segments={bandSegments(shape)} steps={steps.length} fix={fix} lookup={lookup} current={curStep} words={afterStat ? lookupWords(lookup) : afterFixWords(fix, lookup)} tailWords={afterWords || undefined}
             onPick={(n) => goStep(n, true)} onJump={fix && fix.step != null ? () => goStep(fix.step, true) : null} atFix={!!(fix && fix.step != null && panel && curStep === fix.step)} />}
-          {v === false && det.data && !outcomesWait && !replay && <WhyFailed run={run} detail={det.data} oracle={oracle} meta={meta} onPick={onPickSeq} stepOf={(seq) => stepOfSeq(steps, seq)} onStep={(n) => goStep(n, true)} shownStep={panel ? curStep : null} />}
+          {v === false && det.data && !outcomesWait && !replay && <WhyFailed fold run={run} detail={det.data} oracle={oracle} meta={meta} onPick={onPickSeq} stepOf={(seq) => stepOfSeq(steps, seq)} onStep={(n) => goStep(n, true)} shownStep={panel ? curStep : null} />}
         </header>
         {bad && <div className="rg-run-note"><Note>{bad}</Note></div>}
         {replay && spans.length ? <div className="rg-run-pad"><ReplayLanes run={run} spans={spans} onExit={() => setReplay(false)} /></div>
@@ -415,8 +433,7 @@ export function RunDoc({ spec, args }) {
             </div>
           )}
       </div>
-      {relay && <div className="rg-run-below"><ModelCalls rows={relay} /></div>}
-      <div className="rg-run-below"><HarnessSection run={run} det={det} /></div>
+      {!gate && relay && <div className="rg-run-below"><ModelCalls rows={relay} /></div>}
     </div>
   )
 }

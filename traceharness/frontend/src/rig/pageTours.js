@@ -31,7 +31,7 @@ export const PAGE_TOURS = { ...PLACE_TOURS, ...RUN_TOURS, ...ANALYSIS_TOURS, ...
 /** A page with no tour of its own gets this one: the page, the page list and Help. */
 export const GENERAL_PAGE_TOUR = [
   { id: 'head', title: 'This page', spots: [[HEAD, '#rig-doc-main h1']], body: 'The title says what the page is for; the line under it says which data it reads.' },
-  { id: 'list', title: 'The top bar', spots: [['[data-tour="topbar"]']], body: 'Every place of the console; the one this page belongs to is marked. Inside a workspace, the strip under its tab holds its pages.' },
+  { id: 'list', title: 'The top bar', spots: [['[data-tour="topbar"]']], body: 'Every place of the console; the one this page belongs to is marked. Inside a workspace, the left sidebar lists its pages.' },
   { id: 'help', title: 'Help', spots: [['[data-tour="help"]']], body: 'The site tour, the guides and the keyboard shortcuts are here.' },
 ]
 

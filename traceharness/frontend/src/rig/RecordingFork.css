@@ -1,4 +1,4 @@
-/* Rig · RecordingFork.css — "Fork recorded harness" (RecordingFork.jsx). One row: the action, then
+/* Rig · RecordingFork.css — "Fork this harness" (RecordingFork.jsx). One row: the action, then
    what it does and why it may be unavailable; the text wraps under the button in a narrow pane.
    No outer margin: the document's stack sets the rhythm. Tokens only. */
 .rig .rg-recfork{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--rig-s2) var(--rig-s4);min-width:0}

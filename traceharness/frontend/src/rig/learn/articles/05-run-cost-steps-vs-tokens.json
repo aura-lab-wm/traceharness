@@ -160,7 +160,7 @@
    "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
    "Click Tasks, type t09_paginate in Search tasks and open it (gemini-2.5-flash-lite under baseline).",
    "Read the 5-run token comparison under the run cards.",
-   "For the dataset-wide numbers, click Results › Tokens under the workspace's tab."
+   "For the dataset-wide numbers, click Analysis › Tokens in the sidebar."
   ],
   "body": [
    "Run 1 and Run 3 both passed. Run 1 made 13 model calls and Run 3 made 8. Run 1 used 59,489 tokens and Run 3 used 23,159: 1.6x the steps but 2.6x the tokens. The rough rule from above predicts 13 x 14 / 2 = 91 pieces against 8 x 9 / 2 = 36, a ratio of 2.5.",

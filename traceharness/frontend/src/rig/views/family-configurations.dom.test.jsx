@@ -290,3 +290,40 @@ it('exposes every recorded harness field as a first-class JSON document, includi
  expect(within(json).getByRole('button',{name:'Copy JSON'})).toBeTruthy()
  expect(within(json).getByRole('button',{name:'Download JSON'})).toBeTruthy()
 })
+
+describe('forking the recorded harness in view', () => {
+  const forkButton = () => within(panel()).getByRole('button', { name: 'Fork this harness' })
+  const stored = () => JSON.parse(sessionStorage.getItem('traceharness.shallow.recorded-fork'))
+  it('a recorded-ledger snapshot forks into an editable draft, with the model and task of its first run', () => {
+    const data = fixture()
+    version(data).hash = 'e2fb4042aa89'
+    const first = data[runsPath].find((run) => run.run_id === entry(data).run_ids[0])
+    renderRig('#/rig/an:mini:family', { data })
+    const fork = forkButton()
+    expect(fork.disabled).toBe(false)
+    act(() => { fireEvent.click(fork) })
+    expect(location.hash).toContain('harnesses:fork:')
+    expect(stored().source.value).toEqual(baseline)
+    expect(stored().source.hash).toBe('e2fb4042aa89')
+    expect(stored().configuration.prompt).toBe(baseline.system_prompt)
+    expect(stored().configuration.model_id).toBe(first.model)
+    expect(stored().configuration.task_id).toBe(first.task_id)
+    expect(entry(data).config).toEqual(baseline)
+    expect(screen.queryByText(/no longer available|incomplete or unsupported/)).toBeNull()
+  })
+  it('a hash that is not a harness digest is left out, and the fork still opens', () => {
+    renderRig('#/rig/an:mini:family', { data: fixture() })
+    const fork = forkButton()
+    act(() => { fireEvent.click(fork) })
+    expect(stored().source.hash).toBeNull()
+    expect(screen.queryByText(/no longer available|incomplete or unsupported/)).toBeNull()
+  })
+  it('a reconstructed snapshot cannot be forked, and says why', () => {
+    const data = fixture()
+    entry(data).source = 'importer-reconstructed'
+    renderRig('#/rig/an:mini:family', { data })
+    expect(forkButton().disabled).toBe(true)
+    expect(document.getElementById(forkButton().getAttribute('aria-describedby')).textContent)
+      .toBe('This source is partial or reconstructed. Its JSON can be exported, but an original executable harness cannot be recovered from it.')
+  })
+})

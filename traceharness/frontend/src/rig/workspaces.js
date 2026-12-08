@@ -70,7 +70,7 @@ export function argsOf(route) {
   return out
 }
 const ownPage = (t) => { const { kind, args } = parseSpec(t); return inWorkspace(kind, args) }
-/** What a workspace keeps of a route: its own pages (Data, Results, Analysis) by pane, the focus and the arguments.
+/** What a workspace keeps of a route: its own pages (Overview, Data, Analysis) by pane, the focus and the arguments.
  *  null when none of them is in view (My Workspaces, New workspace, Harnesses, Settings…): the last layout stays. */
 export function layoutOf(route) {
   const kept = []

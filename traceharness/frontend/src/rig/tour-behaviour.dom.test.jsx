@@ -74,7 +74,7 @@ describe('a page tour ends when the page changes', SLOW, () => {
   })
   it('the site tour, which opens pages itself, ends on the reader\'s own Back', () => {
     renderRig('#/rig/home', { tour: true })
-    act(() => { fireEvent.click(within(document.querySelector('[data-el="tour-offer"]')).getByRole('button', { name: /Take the 1-minute tour/ })) })
+    act(() => { fireEvent.click(within(document.querySelector('[data-el="tour-offer"]')).getByRole('button', { name: 'Take the tour' })) })
     next(); next()
     expect(layer()).not.toBeNull()                            // its own page changes keep it
     go('#/rig/q:mini')

@@ -3,6 +3,7 @@ import { Go, PanelState } from './ui'
 import { makeSpec } from './route'
 import { HarnessJson } from './HarnessJson'
 import { StatusIcon } from './StatusIcon'
+import { ForkRecordedHarness } from './RecordingFork'
 
 const object = (value) => value && typeof value === 'object' && !Array.isArray(value)
 const text = (value) => typeof value === 'string' && value.length ? value : null
@@ -31,9 +32,18 @@ export function configurationCohort(versions, runs, harness) {
   const counts = new Map()
   for (const entry of candidates) for (const id of entry.runIds) counts.set(id, (counts.get(id) || 0) + 1)
   const variants = candidates.map((entry) => ({ ...entry, runIds: entry.runIds.filter((id) => counts.get(id) === 1) })).filter((entry) => entry.runIds.length)
+    .map((entry) => ({ ...entry, first: cohort.get(entry.runIds[0]) }))
   const covered = variants.reduce((sum, entry) => sum + entry.runIds.length, 0)
   return { variants, total: cohort.size, covered, recorded: variants.filter((entry) => entry.config).reduce((sum, entry) => sum + entry.runIds.length, 0),
     missing: cohort.size - covered, conflicting: [...counts.values()].filter((count) => count > 1).length }
+}
+
+/** True only when `runId`'s own snapshot was recorded by TraceHarness and the cohort holds another recorded one:
+ *  reconstructed or captured settings say nothing about what the runs were given. */
+export function harnessDiffers(cohort, runId) {
+  const variants = (cohort && cohort.variants) || []
+  const own = variants.find((variant) => variant.runIds.includes(runId))
+  return !!own && own.source === 'ledger' && variants.filter((variant) => variant.source === 'ledger').length > 1
 }
 
 export function recordedRuntime(runtime) {
@@ -120,6 +130,8 @@ export function FamilyConfiguration({ harness, modelLabel, cohort, baseline, loa
         <HarnessJson source={sourceNames[entry.source] || sourceNames.unknown} identity={`Snapshot ${entry.id} · harness hash ${entry.hash || 'not recorded'} · ${entry.runIds.length} matching runs`}
           description="All recorded fields, including custom settings. A reconstruction is not a recovered original configuration."
           documents={[{ id: 'harness', label: 'Harness configuration', value: config, filename: `harness-${harness}.json` }, { id: 'runtime', label: 'Recorded runtime', value: entry.runtime, filename: `runtime-${harness}.json` }]} />
+        <ForkRecordedHarness snapshot={{ config, source: entry.source, hash: entry.hash }} name={`${harness} · snapshot ${entry.id}`}
+          model={entry.first?.raw?.model || entry.first?.raw?.['gen_ai.request.model'] || entry.first?.model} task={entry.first?.task} />
         {config && <details className="rg-an-config-prompt"><summary>Standing prompt <span>{bytes(config.system_prompt) === null || reconstructed && config.system_prompt === '' ? 'Not supplied' : bytes(config.system_prompt).toLocaleString('en-US') + ' bytes'}</span></summary>
           {typeof config.system_prompt === 'string' ? config.system_prompt ? <pre>{config.system_prompt}</pre> : <p>{reconstructed ? 'Prompt text was not supplied by the importer.' : 'The recorded prompt is empty.'}</p> : <p>Not recorded</p>}
         </details>}

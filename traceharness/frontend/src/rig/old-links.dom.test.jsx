@@ -56,7 +56,7 @@ function expectedMark(spec) {
   const c = h.child && s.children.find((x) => x.id === h.child)
   return c ? [s.label, c.label] : [s.label]
 }
-const marked = () => [...document.querySelectorAll('[data-el="topbar"] [aria-current], .rg-strip [aria-current]')].map((b) => b.getAttribute('aria-label'))
+const marked = () => [...document.querySelectorAll('[data-el="topbar"] [aria-current], .rg-wsnav [aria-current]')].map((b) => b.getAttribute('aria-label'))
 
 function expectOpens(container, spec) {
   const doc = container.querySelector('.rg-doc')

@@ -3,8 +3,8 @@
    A board has a card for the dataset, one per pin and one per note (the pins and notes are the content;
    state.canvas only keeps where each card sits and the lines). Cards start in three lanes by kind:
      Data       the dataset, runs, steps
-     Results    result cells, figures
-     Analysis   answers to questions, notes
+     Analysis   result cells, figures (the lane keeps its id 'results')
+     Notes      answers to questions, notes (id 'analysis')
    Lines are { from, to, kind }:
      'from'   a result or a step comes from a card in the Data lane (a run of its cell, its run, or the
               dataset). Worked out again on every sync, never edited by hand.
@@ -13,9 +13,9 @@
 
 export const DATA_ID = 'data'
 export const LANES = Object.freeze([
-  Object.freeze({ id: 'data', label: 'Data', ask: 'What happened?', x: 0, w: 300 }),
-  Object.freeze({ id: 'results', label: 'Results', ask: 'How well did it go, and at what cost?', x: 380, w: 340 }),
-  Object.freeze({ id: 'analysis', label: 'Analysis', ask: 'What does it mean?', x: 800, w: 300 }),
+  Object.freeze({ id: 'data', label: 'Data', fill: 'pin a run or a step from a Data page', ask: 'What happened?', x: 0, w: 300 }),
+  Object.freeze({ id: 'results', label: 'Analysis', fill: 'pin a cell or a figure from an Analysis page', ask: 'How well did it go, and at what cost?', x: 380, w: 340 }),
+  Object.freeze({ id: 'analysis', label: 'Notes', fill: 'add a note, or pin an answer from the Overview\'s questions', ask: 'What does it mean?', x: 800, w: 300 }),
 ])
 /** Cards start under the lane heads. */
 export const LANE_TOP = 96

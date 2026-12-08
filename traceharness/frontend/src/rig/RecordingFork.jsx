@@ -2,19 +2,22 @@ import { useId, useState } from 'react'
 import { useRig } from './context'
 import { Icon } from './ui'
 import { makeSpec } from './route'
-import { prepareHarnessJSON, recordedHarnessSnapshot } from './harness-json'
+import { prepareHarnessJSON } from './harness-json'
 import { configurationFromRecordedHarness } from './configuration-from-recording'
 import { parseConfiguration } from './views/harness-composer-state'
 import { readDraft, writeDraft } from './views/shallow-drafts'
 import { encodeJSON } from '../json'
 import './RecordingFork.css'
 
+// a harness digest as the ledger writes it; the fork leaves any other hash out rather than fail on it
+const DIGEST = /^(?:[a-f0-9]{12}|[a-f0-9]{64})$/
+
 export function safeRecordingSource(value) {
   try {
     if (!value || typeof value !== 'object' || Array.isArray(value) || typeof value.title !== 'string' || value.title.length > 200
       || value.note !== undefined && (typeof value.note !== 'string' || value.note.length > 2000)
       || !value.value || typeof value.value !== 'object' || Array.isArray(value.value)
-      || value.hash != null && (typeof value.hash !== 'string' || !/^(?:[a-f0-9]{12}|[a-f0-9]{64})$/.test(value.hash))) return null
+      || value.hash != null && (typeof value.hash !== 'string' || !DIGEST.test(value.hash))) return null
     const prepared = prepareHarnessJSON(value)
     if (!prepared.json || new TextEncoder().encode(prepared.json).length > 2 * 1024 * 1024) return null
     return { ...JSON.parse(prepared.json), redacted: !!value.redacted || prepared.redactions > 0 }
@@ -45,23 +48,24 @@ export function markRecordingForkApplied(requestId) {
   if (value && value.request_id === requestId && value.applied !== true) writeDraft('recorded-fork', { ...value, applied: true })
 }
 
-export function ForkRecordedHarness({ run, detail, loading, error }) {
+/** Fork the recorded snapshot `{ config, source, hash }` into an editable draft. Only settings TraceHarness recorded
+ *  (`source` 'ledger') can be forked; `model` and `task` start the draft, `name` says where it came from. */
+export function ForkRecordedHarness({ snapshot, model, task, name }) {
   const { openTab } = useRig()
   const id = useId()
   const [failure, setFailure] = useState('')
-  const snapshot = recordedHarnessSnapshot(run, detail)
   let configuration, reason = ''
   try {
-    if (loading || error || !snapshot.config) throw new Error('Load a complete recorded harness before forking it.')
-    if (snapshot.source !== 'Recorded ledger') throw new Error('This source is partial or reconstructed. Its JSON can be exported, but an original executable harness cannot be recovered from it.')
-    configuration = parseConfiguration(encodeJSON(configurationFromRecordedHarness({ harness: snapshot.config, modelId: run.raw?.model || run.raw?.['gen_ai.request.model'] || run.model, taskId: run.task })))
+    if (!snapshot.config) throw new Error('No harness settings were recorded for this snapshot.')
+    if (snapshot.source !== 'ledger') throw new Error('This source is partial or reconstructed. Its JSON can be exported, but an original executable harness cannot be recovered from it.')
+    configuration = parseConfiguration(encodeJSON(configurationFromRecordedHarness({ harness: snapshot.config, modelId: model || '', taskId: task || '' })))
   } catch (cause) { reason = cause.message }
   function fork() {
     if (!configuration) return
     try {
       const prepared = prepareHarnessJSON(snapshot.config)
       const request_id = crypto.randomUUID()
-      const source = { kind: snapshot.source, title: `Run ${run.id}`, hash: snapshot.hash || null,
+      const source = { kind: 'Recorded ledger', title: name, hash: typeof snapshot.hash === 'string' && DIGEST.test(snapshot.hash) ? snapshot.hash : null,
         value: JSON.parse(prepared.json), redacted: prepared.redactions > 0,
         note: 'Forked from recorded engine settings. Dispatch time, dollar and output-token caps are new limits; model/task availability and runtime compatibility require fresh runner review.' }
       const issue = writeDraft('recorded-fork', { request_id, configuration, source })
@@ -71,9 +75,9 @@ export function ForkRecordedHarness({ run, detail, loading, error }) {
     } catch (cause) { setFailure(cause.message || 'The fork could not be opened. The recording is unchanged.') }
   }
   return <div className="rg-recfork">
-    <button type="button" className="rg-btn rg-recfork-b" disabled={!configuration} aria-describedby={id} onClick={fork}><Icon name="fork" size={14} />Fork recorded harness</button>
+    <button type="button" className="rg-btn rg-recfork-b" disabled={!configuration} aria-describedby={id} onClick={fork}><Icon name="fork" size={14} />Fork this harness</button>
     <div className="rg-recfork-t">
-      <p className="rg-recfork-lead">Create an editable draft from this run.</p>
+      <p className="rg-recfork-lead">Create an editable draft from this snapshot.</p>
       <p id={id} className={reason ? 'rg-recfork-why off' : 'rg-recfork-why'}>{reason || 'The recorded settings are copied into a new draft. Review its model, task and resource caps before dispatching.'}</p>
     </div>
     {failure && <p role="alert" className="rg-recfork-err">{failure}</p>}
