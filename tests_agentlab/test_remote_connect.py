@@ -138,6 +138,17 @@ class ConnectTest(Base):
             time.sleep(0.1)
         self.assertFalse(alive(pid))
 
+    def test_a_dropped_connection_stops_being_listed_as_ready(self):
+        self.installed()
+        c = connect.connect("rocco", self.folder, BACK, ssh=FAKE)
+        self.assertEqual(self.wait(c)["state"], "ready")
+        os.kill(c.proc.pid, signal.SIGKILL)
+        d = self.wait(c, states=("dropped",), seconds=10)
+        self.assertEqual(d["state"], "dropped")
+        self.assertIn("rocco", d["error"])
+        self.assertNotIn(c.id, [x["id"] for x in connect.live()])
+        self.assertIsNot(connect.connect("rocco", self.folder, BACK, ssh=FAKE), c)
+
     def test_old_python_stops_at_the_check_and_copies_nothing(self):
         os.environ["FAKE_SSH_PROBE"] = json.dumps({"python": "3.8.10", "ok_python": False, "folder": self.folder, "home": "/h",
                                                    "exists": True, "writable": True, "datasets": [], "installed": False})
