@@ -233,3 +233,12 @@
 .rg-ds-models .rg-an-msub[data-hint]{display:none}
 /* the task filters: the chips on a line of their own, the search and the three choices on the next */
 .rg-ds-tasks .rg-an-tbar>:first-child{flex-basis:100%}
+
+/* a link to a pair with no runs: what was run, a model per row and a harness per column, each pair one click away */
+.rig .rg-ds-ran{margin-top:var(--rig-s5);min-width:0}
+.rig .rg-ds-ranh{margin:0 0 var(--rig-s3);font:var(--rig-fw-semi) var(--rig-fs-md)/var(--rig-lead-md) var(--rig-sans);color:var(--rig-text)}
+.rig .rg-ds-rantbl{border-collapse:collapse;font-size:var(--rig-fs-sm)}
+.rig .rg-ds-rantbl th,.rig .rg-ds-rantbl td{padding:var(--rig-s1) var(--rig-s3);border-bottom:1px solid var(--rig-line-soft);text-align:left;white-space:nowrap}
+.rig .rg-ds-rannone{color:var(--rig-mute)}
+.rig .rg-ds-rancell{min-height:var(--rig-h-ctl);padding:0 var(--rig-s2);border:1px solid var(--rig-line);border-radius:var(--rig-r-sm);background:var(--rig-panel);color:var(--rig-text);font:inherit;cursor:pointer}
+.rig .rg-ds-rancell:hover{background:var(--rig-panel2);border-color:var(--rig-line2)}

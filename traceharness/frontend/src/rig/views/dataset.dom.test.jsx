@@ -126,15 +126,27 @@ describe('dataset tab (the Overview)', () => {
     expect(container.querySelector('[data-el="mean-tokens"]').textContent).toContain('token counts for 3 of 4 runs')
     expect(container.querySelector('[data-el="overview-tokens"]').textContent).toContain('recorded for 3 of 4 runs')
   })
-  it('a condition with no runs offers the conditions that have runs', () => {
+  it('a link to a condition with no runs says so in one line, then shows what was run, each pair one click away', () => {
     const data = rigFixture()
     data['/overview'] = { ...data['/overview'], results: data['/overview'].results.map((r) => (r.name === 'mini' ? { ...r, harnesses: [...r.harnesses, 'ghost'] } : r)) }
     renderRig('#/rig/ds:mini:alpha-1:ghost', { data })
     const empty = document.querySelector('[data-el~="empty-state"]')
     expect(empty.textContent).toContain('No runs in this condition.')
     expect(within(empty).getByRole('button', { name: 'New workspace' }).getAttribute('data-spec')).toBe('new')
-    act(() => { fireEvent.click(within(empty).getByRole('button', { name: 'alpha-1 under baseline' })) })
+    const grid = document.querySelector('[data-el="what-was-run"]')
+    expect(within(grid).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(
+      ['alpha-1 under baseline', 'alpha-1 under terse', 'beta-2 under baseline', 'beta-2 under terse'])
+    expect(grid.textContent).not.toContain('ghost')                                  // a harness nobody ran is no column
+    act(() => { fireEvent.click(within(grid).getByRole('button', { name: 'alpha-1 under baseline' })) })
     expect(location.hash).toContain('ds:mini:alpha-1:baseline')
+  })
+  it('a dataset whose first harness never ran with its biggest model opens on a pair that ran', () => {
+    const data = rigFixture()
+    data['/overview'] = { ...data['/overview'], results: data['/overview'].results.map((r) => (r.name === 'mini'
+      ? { ...r, harnesses: ['ghost', 'terse'], condition_runs: [['acme/alpha-1', 'terse', 4], ['acme/beta-2', 'terse', 4]] } : r)) }
+    renderRig('#/rig/ds:mini', { data })
+    expect(document.querySelector('[data-el~="empty-state"]')).toBeNull()
+    expect(document.querySelector('[data-el~="asking-sentence"]').textContent).toContain('under terse')
   })
   it('H1 is Overview, the label of its page-list row; the subtitle keeps kind and counts with one-run grammar', () => {
     const { container } = renderRig('#/rig/ds:mock_ctl')

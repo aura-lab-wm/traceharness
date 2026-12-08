@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { verdict, tally, repeatEvidence, tokStats, normRun, normRuns, joinOutcomes, normOverview, resolveCondition, defaultCondition, sfx, short, fmt,
+import { verdict, tally, repeatEvidence, tokStats, normRun, normRuns, joinOutcomes, normOverview, resolveCondition, defaultCondition, harnessesRun, harnessFor, sfx, short, fmt,
   isFailureMode, runHandle, prime, peek, invalidate, resetCache, primeError, load, isOnline } from './data'
 import { miniRuns, miniOutcomes } from '../../test/rig-testing'
 
@@ -145,5 +145,37 @@ describe('repeat evidence counts condition/task slots with two known selected-su
     ], oracle)
     expect(evidence).toMatchObject({ total: 3, eligible: 2, excluded: 1, mixed: 1, unknown: 1, rate: .5 })
     expect(evidence.coverage).toBe(`2 of 3 tasks eligible (at least two ${oracle}-oracle grades); 1 excluded; 1 ungraded run.`)
+  })
+})
+
+describe('a dataset opens on a model and harness that ran together', () => {
+  // each model ran under some harnesses only; the step budget is part of the harness id
+  const sparse = () => normOverview({ results: [{ name: 's', models: ['acme/beta', 'acme/gamma'], harnesses: ['cu@150', 'pg@150', 'pg@300'],
+    model_runs: { 'acme/beta': 12, 'acme/gamma': 15 },
+    condition_runs: [['acme/beta', 'cu@150', 12], ['acme/gamma', 'pg@150', 5], ['acme/gamma', 'pg@300', 10]] }] }).results[0]
+  it('opens on the biggest model under the harness it ran most, never a pair with no runs', () => {
+    expect(defaultCondition(sparse())).toEqual({ model: 'acme/gamma', harness: 'pg@300' })
+  })
+  it('lists the harnesses a model ran under, most runs first, with their counts', () => {
+    expect(harnessesRun(sparse(), 'acme/gamma')).toEqual([['pg@300', 10], ['pg@150', 5]])
+    expect(harnessesRun(sparse(), 'acme/beta')).toEqual([['cu@150', 12]])
+    expect(harnessesRun(sparse(), 'nobody')).toEqual([])
+  })
+  it('keeps a harness the model ran under, else moves to the one it ran most', () => {
+    expect(harnessFor(sparse(), 'acme/gamma', 'pg@150')).toBe('pg@150')
+    expect(harnessFor(sparse(), 'acme/gamma', 'cu@150')).toBe('pg@300')
+    expect(harnessFor(sparse(), 'acme/gamma', null)).toBe('pg@300')
+  })
+  it('prefers baseline when the model ran under it', () => {
+    const row = normOverview({ results: [{ name: 'b', models: ['m'], harnesses: ['baseline', 'x'], model_runs: { m: 9 },
+      condition_runs: [['m', 'baseline', 2], ['m', 'x', 7]] }] }).results[0]
+    expect(defaultCondition(row)).toEqual({ model: 'm', harness: 'baseline' })
+  })
+  it('a summary without pair counts keeps the earlier choice, and malformed counts are dropped', () => {
+    const old = normOverview({ results: [{ name: 'o', models: ['m'], harnesses: ['baseline', 'x'] }] }).results[0]
+    expect(defaultCondition(old)).toEqual({ model: 'm', harness: 'baseline' })
+    expect(harnessFor(old, 'm', 'x')).toBe('x')
+    const bad = normOverview({ results: [{ name: 'b', models: ['m'], harnesses: ['h'], condition_runs: [['m', 'h', -1], 'x', ['m', 3, 2], ['m', 'h', 4]] }] }).results[0]
+    expect(bad.condition_runs).toEqual([['m', 'h', 4]])
   })
 })
