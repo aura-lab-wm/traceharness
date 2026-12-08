@@ -257,7 +257,8 @@ def owned(pid, port):
 """
 
 PORT_OWNER = OWNER + r"""
-print(json.dumps({"ok": owned(int(sys.argv[1]), int(sys.argv[2]))}))
+print(json.dumps({"ok": owned(int(sys.argv[1]), int(sys.argv[2])),
+                  "how": "proc" if os.path.isdir("/proc/self") else "lsof"}))
 """
 
 
@@ -321,7 +322,7 @@ HOLD_READY = "traceharness forward ready"
 HOLD = OWNER + r"""
 import select
 pid, port = int(sys.argv[1]), int(sys.argv[2])
-if not owned(pid, port):
+if not os.path.isdir("/proc/self") or not owned(pid, port):
     sys.exit(3)
 print("@READY@", flush=True)
 quiet = 0
@@ -423,7 +424,9 @@ def _owns_port(host: str, pid: int, port: int, ssh: str) -> bool:
     try:
         r = subprocess.run(_cmd(host, ssh, PORT_OWNER, str(pid), str(port)), capture_output=True, text=True,
                            timeout=40, stdin=subprocess.DEVNULL)
-        return r.returncode == 0 and _last_json(r.stdout).get("ok") is True
+        said = _last_json(r.stdout) if r.returncode == 0 else {}
+        # without /proc an unprivileged lsof cannot see other users' servers: only this computer may rely on it
+        return said.get("ok") is True and (said.get("how") == "proc" or host == HERE)
     except (subprocess.TimeoutExpired, ValueError):
         return False
 

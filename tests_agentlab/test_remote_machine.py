@@ -2,6 +2,7 @@
 PATH, and the routes in front of it."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -49,7 +50,10 @@ class Base(unittest.TestCase):
              '*) echo "bad args: $*"; exit 2;;\nesac')
 
     def probe(self, *argv) -> dict:
-        env = {**os.environ, "PATH": self.bin + os.pathsep + "/usr/bin:/bin:/usr/sbin:/sbin"}
+        # only the stand-ins and ps: a real nvidia-smi or Ollama on the machine running the tests must not answer
+        tools = tempfile.mkdtemp()
+        os.symlink(shutil.which("ps"), os.path.join(tools, "ps"))
+        env = {**os.environ, "PATH": self.bin + os.pathsep + tools}
         out = subprocess.run([sys.executable, "-c", machine.MACHINE_PROBE, *argv], env=env, capture_output=True,
                              text=True, timeout=60)
         self.assertEqual(out.returncode, 0, out.stderr)
@@ -140,8 +144,9 @@ FAKE_SSH = os.path.join(LAB, "tests_agentlab", "fixtures", "fake_ssh.py")
 FAKE_OLLAMA = os.path.join(LAB, "tests_agentlab", "fixtures", "fake_ollama.py")
 
 
-class UseTest(Base):
-    """Use it: a job of yours already serves a model; a tunnel reaches it and runs use it, nothing is stopped."""
+class UseCases:
+    """Use it: a job of yours already serves a model; runs use it, nothing is stopped. HOST is the machine."""
+    HOST = "rocco"
 
     def setUp(self):
         super().setUp()
@@ -149,7 +154,7 @@ class UseTest(Base):
         self.models = models
         self.ssh = _bin(self.bin, "ssh", f'exec "{sys.executable}" "{FAKE_SSH}" "$@"')
         self.addCleanup(machine.stop_forwards)
-        self.addCleanup(lambda: models.unregister("rocco"))
+        self.addCleanup(lambda: models.unregister(self.HOST))
 
     def ollama_job(self, *names):
         store = tempfile.mkdtemp()
@@ -173,23 +178,23 @@ class UseTest(Base):
 
     def test_use_registers_the_served_model_without_stopping_anything(self):
         job, port = self.ollama_job("acme-coder")
-        f = machine.use("rocco", job.pid, port, ssh=self.ssh)
+        f = machine.use(self.HOST, job.pid, port, ssh=self.ssh)
         self.assertEqual(f["state"], "ready", f)
-        self.assertEqual(self.models.served_ids(), ["rocco/acme-coder"])
+        self.assertEqual(self.models.served_ids(), [f"{self.HOST}/acme-coder"])
         machine.stop_forward(f["id"])
         self.assertEqual(self.models.served_ids(), [])
         self.assertIsNone(job.poll())
 
     def test_a_model_listed_by_its_file_path_runs_under_its_file_name(self):
         job, port = self.ollama_job("/data/models/acme-coder-7b-Q4_K_M.gguf")
-        f = machine.use("rocco", job.pid, port, ssh=self.ssh)
+        f = machine.use(self.HOST, job.pid, port, ssh=self.ssh)
         self.assertEqual(f["models"], ["acme-coder-7b-Q4_K_M"])
-        self.assertEqual(self.models.served_model("rocco/acme-coder-7b-Q4_K_M")["api_model"],
+        self.assertEqual(self.models.served_model(f"{self.HOST}/acme-coder-7b-Q4_K_M")["api_model"],
                          "/data/models/acme-coder-7b-Q4_K_M.gguf")
 
     def test_a_server_that_refuses_tools_is_not_registered(self):
         job, port = self.ollama_job("acme-notools")
-        f = machine.use("rocco", job.pid, port, ssh=self.ssh)
+        f = machine.use(self.HOST, job.pid, port, ssh=self.ssh)
         self.assertEqual(f["state"], "failed")
         self.assertIn("cannot call tools", f["error"])
         self.assertEqual(self.models.served_ids(), [])
@@ -202,14 +207,14 @@ class UseTest(Base):
         c, h = TestClient(A.app), {"Origin": "http://testserver"}
         with mock.patch.object(api, "_hosts", return_value={"aliases": ["rocco"], "patterns": []}), \
                 mock.patch.object(api, "_ssh", return_value=self.ssh):
-            f = c.post("/api/remote/machine/use", json={"host": "rocco", "pid": job.pid, "port": port}, headers=h).json()
+            f = c.post("/api/remote/machine/use", json={"host": self.HOST, "pid": job.pid, "port": port}, headers=h).json()
             self.assertEqual([u["id"] for u in c.get("/api/remote/machine/used").json()["used"]], [f["id"]])
             self.assertEqual(c.post("/api/remote/machine/unuse", json={"id": f["id"]}, headers=h).json(), {"stopped": True})
         self.assertEqual(self.models.served_ids(), [])
 
     def test_the_tunnel_closes_when_the_server_stops(self):
         job, port = self.ollama_job("acme-coder")
-        f = machine.use("rocco", job.pid, port, ssh=self.ssh)
+        f = machine.use(self.HOST, job.pid, port, ssh=self.ssh)
         self.assertEqual(f["state"], "ready", f)
         job.kill()
         job.wait()
@@ -223,16 +228,39 @@ class UseTest(Base):
         job, port = self.ollama_job("acme-coder")
         other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
         self.kids.append(other)
-        f = machine.use("rocco", other.pid, port, ssh=self.ssh)
+        f = machine.use(self.HOST, other.pid, port, ssh=self.ssh)
         self.assertEqual(f["state"], "failed")
         self.assertIn("is not a job of yours", f["error"])
         self.assertEqual(self.models.served_ids(), [])
 
     def test_a_machine_already_serving_a_model_is_refused(self):
         from traceharness.remote import serve
-        with mock.patch.object(serve, "live", return_value=[{"host": "rocco", "state": "ready"}]):
-            f = machine.use("rocco", 4242, 8080, ssh=self.ssh)
-        self.assertEqual((f["state"], f["error"]), ("failed", "Stop the model served on rocco first."))
+        with mock.patch.object(serve, "live", return_value=[{"host": self.HOST, "state": "ready"}]):
+            f = machine.use(self.HOST, 4242, 8080, ssh=self.ssh)
+        self.assertEqual((f["state"], f["error"]), ("failed", f"Stop the model served on {self.HOST} first."))
+
+
+@unittest.skipUnless(os.path.isdir("/proc/self"), "a machine over ssh is checked through /proc, as on Linux")
+class RemoteUseTest(UseCases, Base):
+    HOST = "rocco"
+
+
+class HereUseTest(UseCases, Base):
+    HOST = "here"
+
+
+class OwnerTest(unittest.TestCase):
+    def answer(self, text):
+        return mock.patch.object(machine.subprocess, "run",
+                                 return_value=subprocess.CompletedProcess([], 0, text, ""))
+
+    def test_a_machine_without_proc_cannot_prove_a_port_is_yours(self):
+        # an unprivileged lsof does not see other users' servers, so only this computer may rely on it
+        with self.answer('{"ok": true, "how": "lsof"}'):
+            self.assertFalse(machine._owns_port("rocco", 4242, 8080, "ssh"))
+            self.assertTrue(machine._owns_port("here", 4242, 8080, "ssh"))
+        with self.answer('{"ok": true, "how": "proc"}'):
+            self.assertTrue(machine._owns_port("rocco", 4242, 8080, "ssh"))
 
 
 class ParseTest(unittest.TestCase):
