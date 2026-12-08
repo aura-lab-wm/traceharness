@@ -22,7 +22,7 @@ import os
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from . import connect, mode, serve, ssh as S
+from . import connect, machine, mode, serve, ssh as S
 
 DEFAULT_FOLDER = "~/traceharness-lab"
 router = APIRouter(prefix="/api/remote")
@@ -71,6 +71,14 @@ def _host(host: str) -> str:
     if not S.valid_host(host, _hosts()):
         raise HTTPException(400, "That machine is not in your SSH config.")
     return host
+
+
+def _machine(host: str) -> str:
+    """`here` is this computer; any other name must be in the SSH config."""
+    if host == machine.HERE:
+        _here_only()
+        return host
+    return _host(host)
 
 
 def _folder(folder: str) -> str:
@@ -132,6 +140,11 @@ def _served(sid: str) -> serve.Served:
     if s is None:
         raise HTTPException(404, "Nothing is being served under that id.")
     return s
+
+
+@router.post("/machine")      # a POST: it logs in to the machine
+def machine_status(body: HostIn):
+    return machine.status(_machine(body.host), ssh=_ssh())
 
 
 @router.post("/gpus")      # a POST: it logs in to the machine, and the cross-site guard covers writes only
