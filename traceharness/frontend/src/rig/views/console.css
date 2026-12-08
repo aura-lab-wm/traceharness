@@ -42,7 +42,7 @@
 /* ------------------------------------------------------------------ step rows */
 .rig .rg-cx-steps{list-style:none;margin:0;padding:6px}
 .rig .rg-cx-st{position:relative;min-width:0}
-.rig .rg-cx-rowb{all:unset;box-sizing:border-box;display:flex;align-items:flex-start;gap:10px;width:100%;padding:9px var(--rig-s2);border-radius:7px;cursor:pointer;transition:background-color var(--rig-dur-1) var(--rig-ease)}
+.rig .rg-cx-rowb{all:unset;box-sizing:border-box;display:flex;align-items:flex-start;gap:10px;width:100%;padding:5px var(--rig-s2);border-radius:7px;cursor:pointer;transition:background-color var(--rig-dur-1) var(--rig-ease)}
 .rig .rg-cx-rowb:hover{background:var(--rig-row-hover)}
 .rig .rg-cx-rowb:focus-visible{outline:2px solid var(--rig-sel);outline-offset:-2px}
 .rig .rg-cx-st.cur .rg-cx-rowb{background:var(--rig-row-sel)}

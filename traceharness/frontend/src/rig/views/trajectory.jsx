@@ -438,19 +438,30 @@ function EventList({ run, spans, open, onToggle, label = 'Recorded events', el =
 }
 
 /** "How it failed": the concrete finding, its evidence links, and (on the run page) the step to read. */
-export function WhyFailed({ run, detail, oracle, meta, el = 'failure-finding', chip = true, onPick, stepOf, onStep, shownStep = null }) {
+export function WhyFailed({ run, detail, oracle, meta, el = 'failure-finding', chip = true, fold = false, onPick, stepOf, onStep, shownStep = null }) {
+  // folded (the run page): one line, the finding and its evidence under Why
+  const [open, setOpen] = useState(!fold)
   const story = detail ? failureStory(run, detail, oracle, meta) : null
   if (!story) return null
   const n = stepOf && onStep && story.refs[0] ? stepOf(story.refs[0].seq) : null
+  const bodyId = `${el}-${run.id}`
+  const why = fold && (
+    <button type="button" className="rg-btn ghost sm rg-traj-why-b" data-el="why-toggle" aria-expanded={open} aria-controls={bodyId}
+      data-hint={open ? 'Hide the finding' : 'The finding and its evidence'} onClick={() => setOpen(!open)}>Why<Icon name="chevd" size={12} /></button>
+  )
   return (
-    <div className="rg-traj-why" data-el={el}>
-      <Callout tone="red" level={2} icon={<Icon name="alert" size={14} />} title={<span className="rg-traj-why-h">How it failed{chip && <FailureChip run={run} />}</span>}
+    <div className={fold ? 'rg-traj-why fold' : 'rg-traj-why'} data-el={el}>
+      <Callout tone="red" level={2} icon={<Icon name="alert" size={14} />} title={<span className="rg-traj-why-h">How it failed{chip && <FailureChip run={run} />}{why}</span>}
         action={n ? (n === shownStep
           // that step is the one open below: it says so and does nothing
           ? <button type="button" className="rg-btn sm" data-el="show-step" aria-current="step" aria-disabled="true" data-here="" data-hint="That step is open below">Showing step {n}<Icon name="arrowr" size={12} /></button>
           : <button type="button" className="rg-btn sm" data-el="show-step" onClick={() => onStep(n)}>Show step {n}<Icon name="arrowr" size={12} /></button>) : null}>
-        <p className="rg-traj-why-t">{story.text}</p>
-        {story.refs.length > 0 && <div className="rg-cluster rg-traj-why-ev"><span className="rg-small rg-mute">Evidence</span>{story.refs.map((r) => <Ev key={r.seq + r.label} run={run} seq={r.seq} step={stepOf ? stepOf(r.seq) : null} onPick={onPick} shownStep={shownStep}>{r.label}</Ev>)}</div>}
+        {open && (
+          <div id={bodyId}>
+            <p className="rg-traj-why-t">{story.text}</p>
+            {story.refs.length > 0 && <div className="rg-cluster rg-traj-why-ev"><span className="rg-small rg-mute">Evidence</span>{story.refs.map((r) => <Ev key={r.seq + r.label} run={run} seq={r.seq} step={stepOf ? stepOf(r.seq) : null} onPick={onPick} shownStep={shownStep}>{r.label}</Ev>)}</div>}
+          </div>
+        )}
       </Callout>
     </div>
   )

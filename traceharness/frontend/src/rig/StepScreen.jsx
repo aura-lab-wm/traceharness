@@ -27,6 +27,15 @@ function place(action, click, from) {
 }
 export const verbOf = (action) => (Object.hasOwn(VERB, action) ? VERB[action] : 'Pointed at')
 
+// BrowserGym's click('149') / dblclick("a12"): the first argument is the element's id in the page, not a selector
+const ELEMENT_CALL = /^(?:click|dblclick)\(\s*(['"])([A-Za-z0-9_-]+)\1/
+/** The caption of a browser click on an element id, which the recording gives no screen position for; else null. */
+export function elementCaption(name, code) {
+  if (name !== 'click' && name !== 'dblclick') return null
+  const m = ELEMENT_CALL.exec(String(code || '').trim())
+  return m ? `Clicked element ${m[2]}; the recording gives no screen position for it.` : null
+}
+
 export const screenUrl = (dir, runId, file) =>
   `/api/results/${encodeURIComponent(dir)}/runs/${encodeURIComponent(runId)}/screens/${encodeURIComponent(file)}`
 
@@ -60,8 +69,10 @@ function Picture({ href, size, click, from, box, label, onError }) {
   const [w, h] = size
   const vb = box ? `${box.x} ${box.y} ${box.w} ${box.h}` : `0 0 ${w} ${h}`
   const r = (box ? box.w : w) * (box ? 0.035 : 0.012)
+  // drawn at most at its own pixels: --ss-w caps the width, the aspect ratio keeps the box on the picture
+  const fit = box ? { '--ss-w': `${box.w}px`, aspectRatio: `${box.w} / ${box.h}` } : { '--ss-w': `${w}px`, '--ss-ar': w / h, aspectRatio: `${w} / ${h}` }
   return (
-    <svg className={box ? 'rg-ss-svg close' : 'rg-ss-svg'} viewBox={vb} role="img" aria-label={label} preserveAspectRatio="xMidYMid meet">
+    <svg className={box ? 'rg-ss-svg close' : 'rg-ss-svg'} viewBox={vb} role="img" aria-label={label} preserveAspectRatio="xMidYMid meet" style={fit}>
       <image href={href} x="0" y="0" width={w} height={h} onError={onError} />
       {isPoint(click) && <Marker click={click} from={from} r={r} />}
     </svg>
@@ -94,14 +105,16 @@ export function usePreload(urls) {
   }, [key])
 }
 
-/** <StepScreen dir runId screen label? which? /> — the step's screenshot, a Before/After switch, the marker and a
-    close-up. Given `which`, the picture follows it (two runs side by side share one switch) and shows no switch. */
-export function StepScreen({ dir, runId, screen, label, which: shared }) {
+/** <StepScreen dir runId screen label? which? call? /> — the step's screenshot, a Before/After switch, the marker and
+    a close-up. Given `which`, the picture follows it (two runs side by side share one switch) and shows no switch.
+    `call` ({ name, args }) is the tool call the picture belongs to: a browser click on an element says which. */
+export function StepScreen({ dir, runId, screen, label, which: shared, call = null }) {
   const has = { before: !!screen.before, after: !!screen.after }
   const [own, setWhich] = useState(has.before ? 'before' : 'after')
   const wanted = shared || own
   const which = has[wanted] ? wanted : has.before ? 'before' : 'after'
   const [broken, setBroken] = useState({})
+  const [big, setBig] = useState(false)
   if (IS_STATIC) return <p className="rg-cx-none" data-el="step-screen-none">Screenshots are not part of an export; open the run in TraceHarness to see them.</p>
   const file = screen[which]
   const size = sizeOf(screen)
@@ -131,12 +144,16 @@ export function StepScreen({ dir, runId, screen, label, which: shared }) {
         {click
           ? <>{place(screen.action, click, screen.drag_from)}{size ? <> in a {size[0]} × {size[1]} picture</> : ' (picture size unknown, so no marker)'}.
             {isPoint(rec) && <span data-el="step-screen-recorded"> The agent wrote <span className="rg-mono">({num(rec.x)}, {num(rec.y)})</span> on its own scale ({rec.space || 'not stated'}); shown here in the picture's pixels.</span>}</>
-          : 'This action has no screen position (typing, a key, a wait, a shell command, or a script without coordinates).'}
+          : (call && elementCaption(call.name, call.args && call.args.code)) || 'This action has no screen position (typing, a key, a wait, a shell command, or a script without coordinates).'}
         {screen.target && <> The agent named its target: <q data-el="step-screen-target">{screen.target}</q>.</>}
       </p>
       {click && size && !broken[file] && (
-        <figure className="rg-ss-zoom" data-el="step-screen-zoom">
-          <Picture href={href} size={size} click={click} from={screen.drag_from} box={closeBox(click, size)} label={`Close-up around the click, ${PICK[which].toLowerCase()} the action`} />
+        <figure className="rg-ss-zoom">
+          <button type="button" className={big ? 'rg-ss-zoomb big' : 'rg-ss-zoomb'} data-el="step-screen-zoom" aria-expanded={big}
+            style={{ '--ss-w': `${closeBox(click, size).w}px` }}
+            data-hint={big ? 'Show the close-up small' : 'Show the close-up at its full size'} onClick={() => setBig(!big)}>
+            <Picture href={href} size={size} click={click} from={screen.drag_from} box={closeBox(click, size)} label={`Close-up around the click, ${PICK[which].toLowerCase()} the action`} />
+          </button>
           <figcaption>Close-up: {Math.min(CLOSE_W, size[0])} of the picture's {size[0]} pixels across, around the click.</figcaption>
         </figure>
       )}

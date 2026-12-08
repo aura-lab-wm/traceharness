@@ -181,6 +181,7 @@ describe('the open step: its own row and its landmarks say "you are here" and do
   it('"step 2 · length" under How it failed is inert while step 2 is open, live from another step', async () => {
     renderRig(`#/rig/run:${ID3}:s2`, { data: runData() })
     await tick()
+    act(() => { fireEvent.click(el('failure-finding').querySelector('[data-el="why-toggle"]')) })
     const chip = () => [...el('failure-finding').querySelectorAll('.rg-traj-evl')].find((b) => b.textContent === 'step 2 · length')
     expect(chip().getAttribute('aria-disabled')).toBe('true')
     expect(chip().hasAttribute('data-here')).toBe(true)

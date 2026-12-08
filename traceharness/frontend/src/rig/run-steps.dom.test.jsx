@@ -296,8 +296,23 @@ describe('one numbering in the failure story', () => {
     { ...fb, seq: 8, span: 'grade', hidden: false }, { ...fb, seq: 9, span: 'invoke_agent', status: 'end', exit_reason: 'submitted' }]
   const fdata = () => tok3Data({ [`/results/${TOK}/runs/${F}`]: { summary: {}, spans: fspans, patch: 'diff', messages: [], issue: '', replay: [] } })
   const chips = () => [...el('failure-finding').querySelectorAll('.rg-traj-evl')]
+  const openWhy = () => act(() => { fireEvent.click(el('failure-finding').querySelector('[data-el="why-toggle"]')) })
+  it('How it failed is one line on the run page; Why opens the finding and its evidence', () => {
+    renderRig(`#/rig/run:${F}`, { data: fdata() })
+    const f = el('failure-finding')
+    const why = f.querySelector('[data-el="why-toggle"]')
+    expect(why.getAttribute('aria-expanded')).toBe('false')
+    expect(f.querySelector('.rg-traj-why-t')).toBeNull()
+    expect(chips()).toHaveLength(0)
+    expect(f.querySelector('[data-el="show-step"]')).toBeTruthy()
+    openWhy()
+    expect(why.getAttribute('aria-expanded')).toBe('true')
+    expect(f.querySelector('.rg-traj-why-t').textContent.length).toBeGreaterThan(20)
+    expect(chips()).toHaveLength(3)
+  })
   it('the run page names each piece of evidence by its step; the event number is in its hint', () => {
     renderRig(`#/rig/run:${F}`, { data: fdata() })
+    openWhy()
     expect(chips().map((c) => c.textContent)).toEqual(['step 2 · first edit', 'step 3 · last run_tests', 'step 3 · grade'])
     expect(chips()[0].getAttribute('data-hint')).toBe('event #4 in the ledger · show step 2')
     act(() => { fireEvent.click(chips()[1]) })
@@ -310,6 +325,7 @@ describe('one numbering in the failure story', () => {
     d[`/results/${TOK}/runs/${F}`] = { ...d[`/results/${TOK}/runs/${F}`], spans: cut, patch: '' }
     d[`/outcomes/${TOK}`] = { ...d[`/outcomes/${TOK}`], runs: { ...d[`/outcomes/${TOK}`].runs, [F]: { mode: 'cutoff_no_patch', ledger: true } }, modes: [...d[`/outcomes/${TOK}`].modes, { id: 'cutoff_no_patch', label: 'cut off · no patch', meaning: 'cut off' }] }
     renderRig(`#/rig/run:${F}`, { data: d })
+    openWhy()
     expect(chips()[0].textContent).toBe('step 3 · length')
   })
   it('the task page does the same, and its evidence opens the run at that step', () => {

@@ -3,7 +3,7 @@
    Before/After switch files, the close-up stays inside the picture, and a missing file says so. */
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen as dom } from '@testing-library/react'
-import { StepScreen, closeBox, screenUrl, verbOf, whatOf, usePreload } from './StepScreen'
+import { StepScreen, closeBox, elementCaption, screenUrl, verbOf, whatOf, usePreload } from './StepScreen'
 import { renderHook } from '@testing-library/react'
 
 afterEach(cleanup)
@@ -99,6 +99,45 @@ describe('StepScreen', () => {
     const { container } = view({ ...SHOT, action: 'drag', drag_from: { x: 100, y: 200 } })
     expect(container.querySelector('.rg-ss-svg:not(.close) .drag').getAttribute('x1')).toBe('100')
     expect(container.querySelector('[data-el="step-screen-cap"]').textContent).toMatch(/^Dragged from \(100, 200\) to \(1,890, 139\.5\) in a 1920 × 1080 picture\. /)
+  })
+})
+
+describe('a browser click on an element', () => {
+  it('names the element a browser click hit', () => {
+    expect(elementCaption('click', "click('149')")).toBe('Clicked element 149; the recording gives no screen position for it.')
+    expect(elementCaption('dblclick', 'dblclick("a12")')).toMatch(/^Clicked element a12;/)
+    expect(elementCaption('click', "click('#submit > span')")).toBe(null)
+    expect(elementCaption('mouse_click', 'mouse_click(10, 20)')).toBe(null)
+    expect(elementCaption('fill', "fill('149', 'x')")).toBe(null)
+    expect(elementCaption('click', undefined)).toBe(null)
+  })
+  it('captions it by its element, not as typing or a key', () => {
+    const { container } = render(<div className="rig"><StepScreen dir="d" runId="r" screen={{ ...SHOT, click: null, action: null, target: null }} call={{ name: 'click', args: { code: "click('149')" } }} /></div>)
+    expect(container.querySelector('[data-el="step-screen-cap"]').textContent).toBe('Clicked element 149; the recording gives no screen position for it.')
+  })
+  it('keeps the plain caption for a key with no position', () => {
+    const { container } = render(<div className="rig"><StepScreen dir="d" runId="r" screen={{ ...SHOT, click: null, action: null, target: null }} call={{ name: 'press', args: { code: "press('Enter')" } }} /></div>)
+    expect(container.querySelector('[data-el="step-screen-cap"]').textContent).toMatch(/has no screen position/)
+  })
+})
+
+describe('fit', () => {
+  it('the picture is never drawn wider than its own pixels', () => {
+    const { container } = view()
+    const svg = container.querySelector('.rg-ss-svg:not(.close)')
+    expect(svg.style.getPropertyValue('--ss-w')).toBe('1920px')
+    expect(svg.style.aspectRatio).toBe('1920 / 1080')
+  })
+  it('the close-up is a thumbnail that opens full size on click, never past its crop', () => {
+    const { container } = view()
+    const zoom = container.querySelector('[data-el="step-screen-zoom"]')
+    expect(zoom.tagName).toBe('BUTTON')
+    expect(zoom.getAttribute('aria-expanded')).toBe('false')
+    expect(zoom.querySelector('.rg-ss-svg.close').style.getPropertyValue('--ss-w')).toBe('320px')
+    fireEvent.click(zoom)
+    expect(zoom.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(zoom)
+    expect(zoom.getAttribute('aria-expanded')).toBe('false')
   })
 })
 

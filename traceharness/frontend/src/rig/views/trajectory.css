@@ -89,6 +89,11 @@
 .rg-traj-why{min-width:0}
 .rig .rg-traj-why-h{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2)}
 .rig .rg-traj-why-h .rg-fchip{font-weight:var(--rig-fw-medium)}
+.rig .rg-traj-why-b{gap:2px;min-height:24px;height:24px;padding:0 6px}
+.rig .rg-traj-why-b[aria-expanded="true"] .rg-ico{transform:rotate(180deg)}
+/* folded and closed: the heading, the chip, Why and Show step on one line */
+.rig .rg-traj-why.fold .rg-callout:has(.rg-traj-why-b[aria-expanded="false"]){align-items:center;padding-block:6px}
+.rig .rg-traj-why.fold .rg-callout:has(.rg-traj-why-b[aria-expanded="false"]) .rg-callout-p{display:none}
 .rig .rg-traj-why-t{margin:0;font-size:var(--rig-fs-sm);line-height:var(--rig-lead-md);color:var(--rig-dim);max-width:900px}
 .rig .rg-traj-why-ev.rg-cluster{gap:6px;margin-top:6px}
 .rig .rg-traj-why-ev .rg-traj-evl{min-height:22px;padding:0 6px;font-size:var(--rig-fs-2xs)}

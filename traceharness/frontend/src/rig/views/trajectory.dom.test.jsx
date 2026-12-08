@@ -191,6 +191,9 @@ describe('run, span, event log', () => {
     expect(facts.textContent).toContain('7313803')                  // seed from the invoke_agent start span
     expect(facts.textContent).toContain('2,048')                    // max tokens / call from the harness config
     expect(facts.textContent).toContain('no_action')
+    // How it failed is one line; Why opens the finding
+    expect(q(container, 'failure-finding').textContent).not.toContain(CUT)
+    act(() => { fireEvent.click(q(container, 'why-toggle')) })
     expect(q(container, 'failure-finding').textContent).toContain(CUT)
     // one row per step: a step is one reply and its tool calls, so two reads in one reply are one step
     const con = q(container, 'run-console')

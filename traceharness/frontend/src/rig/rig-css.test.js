@@ -709,4 +709,15 @@ describe('density', () => {
     expect(an).toMatch(/\.rig \.rg-an-cmx \.rg-an-mc\{[^}]*flex-direction:row/)
     expect(an).not.toContain('min-height:66px')
   })
+  it('a run page is the pane\'s height: only the step list and the step detail scroll; a step row is 32px', () => {
+    expect(run).toMatch(/\.rig \.rg-run\{[^}]*height:100%;min-height:0/)
+    expect(run).not.toContain('max(560px')
+    expect(run).toMatch(/\.rig \.rg-run-body\{[^}]*min-height:0;overflow:hidden/)
+    expect(run).toMatch(/\.rig \.rg-run-gate\{[^}]*min-height:0/)
+    expect(run).not.toContain('scroll-snap')
+    const cx = sheet('views/console.css')
+    expect(cx).toMatch(/\.rig \.rg-cx-rowb\{[^}]*padding:5px var\(--rig-s2\)/)
+    // the step line itself: one control high, 32px with a mouse, 44 on touch
+    expect(sheet('steprows.css')).toMatch(/\.rig \.rg-cx-rowb\.rg-sl-row\{[^}]*;height:var\(--rig-h-ctl\)/)
+  })
 })

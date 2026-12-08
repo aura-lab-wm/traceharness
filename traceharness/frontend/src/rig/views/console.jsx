@@ -893,15 +893,7 @@ export function StepDetail({ run, st, N, rows, conv, hasConv, raw, setRaw, price
           <div className="rg-cx-h"><span className="t">Ledger events of this step</span></div>
           <pre className="rg-cx-pre rg-cx-raw" tabIndex={0} aria-label="Ledger events of this step">{asText(st.events)}</pre>
         </>) : (<>
-          {shots.map((r) => <StepScreen key={r.seq} dir={run.ds} runId={run.id} screen={r.span.screen} label={shots.length > 1 ? `${r.name} ${r.arg}` : ''} />)}
-          <div className="rg-cx-h"><span className="t">Reply</span>
-            <span className="mt">{st.tokensOut != null ? `${int(st.tokensOut)} tokens out` : 'output tokens not recorded'} · {msText(st.ms, timing)} · {priced ? usdSig(st.cost) : 'cost —'}</span>
-            <span className={cx('rg-tag', st.cut ? 'red' : 'dash')} data-el="step-finish">finish: {fr.join(', ') || '—'}</span></div>
-          <ThinkingBlock span={st.chat} />
-          {reply ? (<>
-            <div className={cx('rg-cx-reply', !open && lines > REPLY_CLAMP && 'clamped')}><pre className="rg-cx-pre prose" data-el="step-reply"><Prose text={reply} /></pre></div>
-            {lines > REPLY_CLAMP && <div className="rg-cx-more"><button type="button" className="rg-btn sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Collapse reply' : `Show full reply · ${int(lines)} lines`}</button></div>}
-          </>) : <p className="rg-cx-none">No reply text recorded for this step.</p>}
+          {/* what the step did, what the model said with it, then the picture it acted on */}
           <div className="rg-cx-h"><span className="t">{calls.length === 1 ? 'Tool call' : 'Tool calls'}</span>{calls.length > 1 && <span className="mt">{calls.length}</span>}</div>
           {calls.length ? calls.map((r) => {
             const args = r.span.span === 'execute_tool' ? r.span.args : null
@@ -928,6 +920,16 @@ export function StepDetail({ run, st, N, rows, conv, hasConv, raw, setRaw, price
                 : st.cut ? `None. The reply was cut off at the output limit (finish reason length${limit != null ? `, ${int(limit)}-token limit` : ''}) before any tool call.` : 'This reply made no tool call.'}</span>
             </p>
           )}
+          <div className="rg-cx-h"><span className="t">Reply</span>
+            <span className="mt">{st.tokensOut != null ? `${int(st.tokensOut)} tokens out` : 'output tokens not recorded'} · {msText(st.ms, timing)} · {priced ? usdSig(st.cost) : 'cost —'}</span>
+            <span className={cx('rg-tag', st.cut ? 'red' : 'dash')} data-el="step-finish">finish: {fr.join(', ') || '—'}</span></div>
+          <ThinkingBlock span={st.chat} />
+          {reply ? (<>
+            <div className={cx('rg-cx-reply', !open && lines > REPLY_CLAMP && 'clamped')}><pre className="rg-cx-pre prose" data-el="step-reply"><Prose text={reply} /></pre></div>
+            {lines > REPLY_CLAMP && <div className="rg-cx-more"><button type="button" className="rg-btn sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Collapse reply' : `Show full reply · ${int(lines)} lines`}</button></div>}
+          </>) : <p className="rg-cx-none">No reply text recorded for this step.</p>}
+          {shots.map((r) => <StepScreen key={r.seq} dir={run.ds} runId={run.id} screen={r.span.screen} label={shots.length > 1 ? `${r.name} ${r.arg}` : ''}
+            call={{ name: r.span['gen_ai.tool.name'] || r.name, args: r.span.args || {} }} />)}
           <div className="rg-cx-h"><span className="t">Sent to the model ({st.n === 1 ? 'the task' : `output of step ${st.n - 1}`})</span>
             <span className="mt">{slice && slice.sent.length ? `${plural(slice.sent.length, 'new message')} · ` : ''}{st.tokensIn != null ? `${int(st.tokensIn)} tokens in` : 'input tokens not recorded'} · <span data-el="step-cached">cached {cachedText(stepFacts(st.chat).cached, (st.chat && st.chat.prompt_tokens) ?? st.tokensIn)}</span></span></div>
           {!hasConv
