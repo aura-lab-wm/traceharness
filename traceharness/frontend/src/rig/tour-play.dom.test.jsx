@@ -124,13 +124,11 @@ describe('on a phone', SLOW, () => {
 })
 
 describe('reading time', () => {
-  it('4 s, plus 1 s per 20 words, at most 9 s', () => {
-    expect(READ_BASE_MS).toBe(4000)
-    expect(READ_CAP_MS).toBe(9000)
-    expect(readingMs('')).toBe(4000)
-    expect(readingMs(Array(20).fill('w').join(' '))).toBe(5000)
-    expect(readingMs(Array(30).fill('w').join(' '))).toBe(5500)
-    expect(readingMs(Array(400).fill('w').join(' '))).toBe(9000)
+  it('5 s, plus 250 ms a word, at most 30 s', () => {
+    expect(READ_BASE_MS).toBe(5000)
+    expect(READ_CAP_MS).toBe(30000)
+    expect(readingMs(Array(20).fill('w').join(' '))).toBe(10000)
+    expect(readingMs(Array(400).fill('w').join(' '))).toBe(30000)
   })
 })
 
@@ -337,14 +335,14 @@ describe('a page tour plays', SLOW, () => {
     expect(document.activeElement).toBe(within(card()).getByRole('button', { name: 'Pause' }))
     act(() => { fireEvent.click(within(card()).getByRole('button', { name: 'Pause' })) })
     expect(card().getAttribute('data-play')).toBe('paused')
-    tick(20000)
+    tick(READ_CAP_MS + 100)
     expect(stepId()).toBe('head')
     act(() => { fireEvent.click(within(card()).getByRole('button', { name: 'Play' })) })
-    tick(9100)
+    tick(READ_CAP_MS + 100)
     expect(stepId()).toBe('stats')
     press(' ')
     expect(card().getAttribute('data-play')).toBe('paused')
-    tick(20000)
+    tick(READ_CAP_MS + 100)
     expect(stepId()).toBe('stats')
     press(' ')
     expect(card().getAttribute('data-play')).toBe('playing')
@@ -355,7 +353,7 @@ describe('a page tour plays', SLOW, () => {
     tick(1000)
     act(() => { fireEvent.mouseEnter(card()) })
     expect(card().getAttribute('data-play')).toBe('held')
-    tick(20000)
+    tick(READ_CAP_MS + 100)
     expect(stepId()).toBe('head')
     act(() => { fireEvent.mouseLeave(card()) })
     tick(ms - 1000 - 50)
@@ -368,7 +366,7 @@ describe('a page tour plays', SLOW, () => {
     const next = within(card()).getByRole('button', { name: 'Next' })
     act(() => { fireEvent.keyDown(card(), { key: 'Tab' }); next.focus(); fireEvent.focus(next) })
     expect(card().getAttribute('data-play')).toBe('held')
-    tick(20000)
+    tick(READ_CAP_MS + 100)
     expect(stepId()).toBe('head')
   })
   it('Back and Next still move by hand, and the new step gets its own full time', () => {
@@ -417,7 +415,7 @@ describe('the site tour', SLOW, () => {
   it('opens pages itself, so it waits for Next and has no Pause', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
     renderRig('#/rig/home', { tour: true })
-    act(() => { fireEvent.click(within(document.querySelector('[data-el="tour-offer"]')).getByRole('button', { name: /Take the 1-minute tour/ })) })
+    act(() => { fireEvent.click(within(document.querySelector('[data-el="tour-offer"]')).getByRole('button', { name: 'Take the tour' })) })
     tick(30000)
     expect(stepLine()).toBe('Step 1 of 7')
     expect(within(card()).queryByRole('button', { name: /^(Pause|Play)$/ })).toBeNull()

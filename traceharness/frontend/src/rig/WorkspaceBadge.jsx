@@ -54,7 +54,7 @@ export function DatasetLine({ dir, row, ws, el = 'dataset-source', said = null, 
   )
 }
 
-/** The badge in the header of a workspace page (Overview, or a page of Data, Results or Analysis): the workspace in focus by
+/** The badge in the header of a workspace page (Overview, or a page of Data or Analysis): the workspace in focus by
  *  name when the page reads its dataset, then the dataset. Nothing on a shared page, or before the dataset is known.
  *  `numbers` ({ dir, note }) is for a page whose numbers come from other data than the workspace's (the Sentinel's
  *  model): it names that dataset instead, or with no dir only says the note. */

@@ -11,7 +11,7 @@ import { renderRig, resetRig } from '../../test/rig-testing'
 afterEach(resetRig)
 const LAB = { 'hs.studentLab': 'on' }
 const banner = () => document.querySelector('[data-el="outside-guided-state"]')
-const marked = () => [...document.querySelectorAll('[data-el="topbar"] [aria-current], .rg-strip [aria-current]')].map((b) => b.getAttribute('aria-label'))
+const marked = () => [...document.querySelectorAll('[data-el="topbar"] [aria-current], .rg-wsnav [aria-current]')].map((b) => b.getAttribute('aria-label'))
 
 describe('student-lab.md:23, outside guided analysis', () => {
   // the Sentinel marks Harnesses and its own row there; with no workspace open, a workspace's own page (a fork) marks no
@@ -74,7 +74,7 @@ describe('student-lab.md:7, no teaching guides in navigation while Student Lab i
     for (const storage of [{}, LAB]) {
       resetRig()
       renderRig('#/rig/harnesses', { storage })
-      const rail = document.querySelector('[data-el="topbar"]').textContent + document.querySelector('.rg-strip').textContent
+      const rail = document.querySelector('[data-el="topbar"]').textContent + document.querySelector('.rg-wsnav').textContent
       expect(rail).not.toMatch(/Reading guide|Reference materials/)
       fireEvent.click(screen.getByRole('button', { name: 'Help' }))
       expect(screen.getByRole('menuitem', { name: 'Learn' })).toBeTruthy()

@@ -53,18 +53,20 @@ describe('computer-use rows', () => {
     expect(stepHead({ tools: [spans[2]], calls: [], n: 1 }).head).toBe('read_file')
   })
 
-  it('give the picture the wider column, put it first in the step and fetch the next step\'s pictures', () => {
+  it('give the picture the wider column, read the action, then the reply, then the picture, and fetch the next step\'s pictures', () => {
     const made = []
     const Real = globalThis.Image
     globalThis.Image = class { constructor() { made.push(this) } }
     try {
-      const d = { ...data(), [`/results/${MINI}/runs/${ID}`]: { summary: miniRuns().find((x) => x.run_id === ID), spans: shotSpans, replay: [], patch: '', messages: [], issue: '' } }
+      const said = shotSpans.map((x) => (x.seq === 1 ? { ...x, text: 'Scroll down to the form.' } : x))
+      const d = { ...data(), [`/results/${MINI}/runs/${ID}`]: { summary: miniRuns().find((x) => x.run_id === ID), spans: said, replay: [], patch: '', messages: [], issue: '' } }
       const { container } = renderRig('#/rig/run:a00002:s1', { data: d })
       expect(container.querySelector('[data-el="run-console"]').classList.contains('rg-cx-screens')).toBe(true)
       const panel = container.querySelector('[data-el="step-detail"]')
-      const heads = [...panel.querySelectorAll('.rg-cx-h .t')].map((x) => x.textContent)
-      expect(heads.indexOf('Screen')).toBe(0)
-      expect(heads.indexOf('Reply')).toBeGreaterThan(0)
+      const at = (k) => panel.querySelector(`[data-el="${k}"]`)
+      const before = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(before(at('tool-call'), at('step-reply'))).toBe(true)
+      expect(before(at('step-reply'), at('step-screen'))).toBe(true)
       expect(made.map((i) => i.src).some((u) => u.endsWith('/screens/step0003.png'))).toBe(true)
     } finally { globalThis.Image = Real }
   })

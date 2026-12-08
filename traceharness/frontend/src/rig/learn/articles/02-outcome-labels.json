@@ -172,7 +172,7 @@
  "try_it": {
   "clicks": [
    "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
-   "Click Data › Runs under the workspace's tab.",
+   "Click Data › Runs in the sidebar.",
    "In the model menu choose gemini-2.5-flash-lite; in the harness menu choose tight_budget (a 6-step limit).",
    "Type max_steps in the search box."
   ],

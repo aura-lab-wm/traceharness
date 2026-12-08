@@ -229,12 +229,13 @@ export function Switch({ checked, onChange, label, el }) {
  *  `tip` is its hover card (HoverCard.jsx), never a native title.
  *  An entity name (.rg-elink) or a row marked `link` is a real <a href>: it can be copied or opened in a
  *  new browser tab, and a plain click still opens the page as a tab. Other Go controls stay buttons (their
- *  role is part of the views' tested contracts). */
+ *  role is part of the views' tested contracts). `sel` opens the page with that selection (makeSel), and puts it in
+ *  the link's address. */
 const LINKISH = /(^|\s)rg-elink(\s|$)/
 /** A Go to the page already in view is inert: same element and words, `aria-current="page"`, no action, and
  *  its hint says so ("You are here", or `hereTip`). `hereLabel` replaces the words while it is (e.g. "In
  *  focus" for an icon-only control). `current` forces it. Opening to the side is never "here". */
-export function Go({ spec, side, className, children, tip, el, chain, replace, label, current, tour, link, hereLabel, hereTip }) {
+export function Go({ spec, side, className, children, tip, el, chain, replace, label, current, tour, link, hereLabel, hereTip, sel }) {
   const { openTab, oracle, isHere } = useRig()
   const { pi } = usePane()
   const target = chain !== undefined && spec != null ? withChain(spec, chain) : spec
@@ -246,10 +247,11 @@ export function Go({ spec, side, className, children, tip, el, chain, replace, l
       if (e.button !== 0 || e.shiftKey || e.altKey) return   // a middle or shift click is the browser's
       e.preventDefault()
       if (here && !(e.metaKey || e.ctrlKey)) return
-      openTab(spec, { side: !!(side || e.metaKey || e.ctrlKey), chain, replace })
+      openTab(spec, { side: !!(side || e.metaKey || e.ctrlKey), chain, replace, ...(sel !== undefined && { sel }) })
     }
+    const query = [oracle && oracle !== 'hidden' && `o=${oracle}`, sel && `sel=${sel}`].filter(Boolean).join('&')
     return (
-      <a href={`#/rig/${spec}${oracle && oracle !== 'hidden' ? `?o=${oracle}` : ''}`} className={className || 'rg-elink'} data-hint={hint} aria-label={label} aria-current={here ? 'page' : undefined}
+      <a href={`#/rig/${spec}${query ? `?${query}` : ''}`} className={className || 'rg-elink'} data-hint={hint} aria-label={label} aria-current={here ? 'page' : undefined}
         aria-disabled={here || undefined} data-here={here ? '' : undefined} data-el={el} data-tour={tour} data-spec={spec} onClick={onClick}>{shownKids}</a>
     )
   }
@@ -261,7 +263,7 @@ export function Go({ spec, side, className, children, tip, el, chain, replace, l
   }
   return (
     <button type="button" className={className || 'rg-go'} data-hint={tip} aria-label={label} data-el={el} data-tour={tour} data-spec={spec}
-      onClick={(e) => { e.preventDefault(); openTab(spec, { side: side || e.metaKey || e.ctrlKey, chain, replace }) }}>{children}</button>
+      onClick={(e) => { e.preventDefault(); openTab(spec, { side: side || e.metaKey || e.ctrlKey, chain, replace, ...(sel !== undefined && { sel }) }) }}>{children}</button>
   )
 }
 /** <NumberChips items={[{ n, word, spec?, hint?, el? }]} el? label? tail? words? hint?/> — a page's key counts as chips

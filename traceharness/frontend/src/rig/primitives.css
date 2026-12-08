@@ -61,20 +61,24 @@
 /* the eyebrow's marker stays on its first line: the text wraps beside it, it never drops alone */
 .rg-ph-main>.rg-eyebrow{margin-bottom:0;max-width:100%;flex-wrap:nowrap;align-items:flex-start;overflow-wrap:anywhere}
 .rg-ph-main>.rg-eyebrow::before{margin-top:var(--rig-s0)}
-.rig .rg-ph-title{margin:0;font-size:var(--rig-fs-xl);line-height:var(--rig-lead-xl);font-weight:var(--rig-fw-bold);letter-spacing:var(--rig-track-title);overflow-wrap:anywhere;min-width:0}
+.rig .rg-ph-title{margin:0;font-size:var(--rig-fs-title);line-height:var(--rig-lead-lg);font-weight:var(--rig-fw-bold);letter-spacing:var(--rig-track-title);overflow-wrap:anywhere;min-width:0}
 .rig .rg-ph-sec .rg-ph-title{font-size:var(--rig-fs-md);line-height:var(--rig-lead-md);letter-spacing:-.01em}
 .rg-ph-sec{margin-bottom:var(--rig-s2);align-items:center}
 .rg-ph-meta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s2);color:var(--rig-mute);font-size:var(--rig-fs-sm);line-height:var(--rig-lead-md);min-width:0}
 .rig .rg-ph-sub{margin:0;color:var(--rig-mute);font-size:var(--rig-fs-sm);line-height:var(--rig-lead-md);max-width:var(--rig-measure)}
+/* a page's own line after its number chips (Tasks: how the runs failed), set apart by space: a wrapped line starts clean */
+.rg-ph-meta-more{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s2);min-width:0;color:var(--rig-dim)}
+.rg-ph-meta:has(>.rg-ph-meta-more){column-gap:var(--rig-s5)}
 .rg-ph-tl{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px var(--rig-s3);min-width:0}
 .rg-ph-tl>.rg-ph-sub{flex:0 1 auto;min-width:0}
 /* the page's 0.6.0 name, for readers of the handout and guides */
 .rig .rg-ph-also{margin:0;color:var(--rig-mute);font-size:var(--rig-fs-xs);line-height:var(--rig-lead-xs)}
 .rg-ph-ctx{min-width:0;max-width:100%;margin:var(--rig-s1) 0 2px}
-.rg-ph-ctx>.rg-asking{margin:0}
+/* .rig scope: the rig-wide .rg-asking margin would otherwise win and leave 12px under the line */
+.rig .rg-ph-ctx>.rg-asking{margin:0}
 .rig .rg-ph-lede{margin:var(--rig-s1) 0 0;color:var(--rig-dim);font-size:var(--rig-fs-sm);line-height:var(--rig-lead-lg);max-width:var(--rig-measure)}
 .rg-ph-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%;margin-left:auto}
-@container (max-width:640px){.rig .rg-ph-title{font-size:var(--rig-fs-xl)}.rig .rg-ph-sec .rg-ph-title{font-size:var(--rig-fs-lg)}.rg-ph-actions{margin-left:0}}
+@container (max-width:640px){.rig .rg-ph-sec .rg-ph-title{font-size:var(--rig-fs-lg)}.rg-ph-actions{margin-left:0}}
 
 /* ---------------------------------------------------------------- toolbar: wraps, then goes full width; never overflows */
 .rg-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2);min-width:0}
@@ -82,6 +86,8 @@
 .rg-toolbar-grow{flex:1 1 14rem}
 /* the Runs search keeps room for its whole placeholder, "Search run id, task, model, harness, exit" */
 .rg-toolbar-2up>.rg-search{min-width:min(22rem,100%)}
+/* a select is as wide as its longest option (a harness's description): kept to its words, the open list still shows it whole */
+.rg-toolbar-2up>.rg-selc{max-width:16rem}
 .rg-toolbar-end{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2);margin-left:auto}
 .rg-toolbar-sep{align-self:stretch;width:1px;background:var(--rig-line);margin:var(--rig-s1) var(--rig-s1)}
 .rg-toolbar-label{color:var(--rig-mute);font-size:var(--rig-fs-xs);white-space:nowrap}
@@ -161,7 +167,7 @@
 
 /* ---------------------------------------------------------------- tab strip: scrolls sideways inside <ScrollX> */
 .rg-tabs{display:flex;flex-wrap:wrap;align-items:stretch;gap:var(--rig-s1);min-width:0;border-bottom:1px solid var(--rig-line)}
-.rig .rg-tabs-tab{display:inline-flex;align-items:center;gap:6px;min-height:calc(var(--rig-h-ctl) + var(--rig-s2));padding:0 10px;margin-bottom:-1px;border:0;border-bottom:3px solid transparent;border-radius:var(--rig-r-sm) var(--rig-r-sm) 0 0;background:none;color:var(--rig-mute);font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
+.rig .rg-tabs-tab{display:inline-flex;align-items:center;gap:6px;min-height:var(--rig-h-ctl);padding:0 10px;margin-bottom:-1px;border:0;border-bottom:3px solid transparent;border-radius:var(--rig-r-sm) var(--rig-r-sm) 0 0;background:none;color:var(--rig-mute);font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
 .rig .rg-tabs-tab[aria-selected="false"]{border-bottom-color:var(--rig-line2)}
 .rig .rg-tabs-tab:hover{color:var(--rig-text);background:var(--rig-panel2)}
 .rig .rg-tabs-tab[aria-selected="true"]{color:var(--rig-text);border-bottom-color:var(--rig-sel-mark);font-weight:var(--rig-fw-bold)}

@@ -40,7 +40,7 @@ const TEACHING_SPECS = new Set(['guide', 'package'])
 const GO_DETAIL = {
   'My Workspaces': ['every saved workspace: its dataset and what you did with it', 'home start workspaces saved open'],
   'New workspace': ['load data on this computer, import a dataset or record a session', 'add data import load trajectories sources capture record hugging face results on disk benchmark'],
-  'Model × harness': ['Results · every model under every harness, each against the baseline, and the two-factor fit', 'family matrix comparison experiment delta fit grid'],
+  'Model × harness': ['Analysis · every model under every harness, each against the baseline, and the two-factor fit', 'family matrix comparison experiment delta fit grid'],
   'My work': ['this workspace’s canvas: pinned answers, figures and notes', 'canvas workspace board pins notes analysis'],
   'Runner jobs': ['Harnesses · the jobs this computer’s runner was given', 'jobs runner recent runs'],
   Learn: ['the articles, the glossary and the guides', 'help docs articles glossary reading'],

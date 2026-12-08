@@ -40,8 +40,8 @@
 /* ---------------------------------------------------------------- one answer: question, figure + sentence, note */
 .rg-q-ask{display:flex;align-items:flex-start;gap:var(--rig-s3);margin:var(--rig-s2) 0 var(--rig-s5)}
 .rg-q-ask .rg-q-mark{flex:none;width:var(--rig-h-sm);height:var(--rig-h-sm);margin-top:var(--rig-s0);font-size:var(--rig-fs-md)}
-.rig .rg-q-ask h1{margin:0;min-width:0;font-size:var(--rig-fs-xl);line-height:var(--rig-lead-xl);overflow-wrap:anywhere}
-@container (max-width:640px){.rig .rg-q-ask h1{font-size:var(--rig-fs-xl)}.rg-q-ask .rg-q-mark{margin-top:0}}
+.rig .rg-q-ask h1{margin:0;min-width:0;font-size:var(--rig-fs-title);line-height:var(--rig-lead-lg);overflow-wrap:anywhere}
+@container (max-width:640px){.rg-q-ask .rg-q-mark{margin-top:0}}
 /* the figure leads, the sentence it quantifies sits right beside it (under it in a narrow pane) */
 .rg-q-verdict .rg-q-mark-t{box-shadow:none}
 .rg-q-verdict{margin:0 0 var(--rig-s3);max-width:72ch;font:var(--rig-fw-medium) var(--rig-fs-lg)/var(--rig-lead-lg) var(--rig-sans);color:var(--rig-text)}

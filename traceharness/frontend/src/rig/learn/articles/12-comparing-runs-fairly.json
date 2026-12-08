@@ -141,7 +141,7 @@
   },
   "open": [
    "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
-   "Click Results › Model × harness, then Against the baseline under the workspace's tab and read the gemini-2.5-flash-lite row."
+   "Click Analysis › Model × harness in the sidebar, then the Against the baseline tab, and read the gemini-2.5-flash-lite row."
   ],
   "body": [
    "The row compares 8 harnesses with baseline on the same 24 tasks, 5 runs per task, graded by the hidden oracle.",
@@ -158,7 +158,7 @@
  "try_it": {
   "clicks": [
    "Open a workspace on swe_rebench_openhands_qwen3coder: My Workspaces, or New workspace › Load existing data.",
-   "Click Results › Outcomes under the workspace's tab.",
+   "Click Analysis › Outcomes in the sidebar.",
    "Scroll to Retries against consistency and click Table."
   ],
   "question": "pass@5 and pass@8 are both 59.6%. Do three extra tries add nothing?",

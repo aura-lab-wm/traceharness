@@ -167,7 +167,7 @@
 :where(.rig) :where(a){color:inherit}
 .rig p{margin:0 0 8px}
 .rig h1,.rig h2,.rig h3{margin:0;font-weight:600;letter-spacing:-.01em}
-.rig h1{font-size:var(--rig-fs-xl);line-height:var(--rig-lead-xl)}
+.rig h1{font-size:var(--rig-fs-title);line-height:var(--rig-lead-lg)}
 .rig h2{font-size:var(--rig-fs-lg);line-height:var(--rig-lead-lg)}
 .rig h3{font-size:var(--rig-fs-sm)}
 /* one focus ring everywhere; it never changes the element's own corners */
@@ -388,7 +388,7 @@ button.rg-stat:hover{background:var(--rig-panel2)}
    This layer sits BEFORE the responsive sections so the phone rules (44px touch targets,
    16px gutters) still win on small screens. */
 .rig{--rig-s1:4px;--rig-s2:8px;--rig-s3:12px;--rig-s4:16px;--rig-s5:24px;--rig-s6:32px;--rig-s7:48px}
-.rig h1{font-size:var(--rig-fs-2xl);line-height:var(--rig-lead-xl);letter-spacing:-.015em}
+.rig h1{font-size:var(--rig-fs-title);line-height:var(--rig-lead-lg);letter-spacing:-.015em}
 .rig h2{font-size:var(--rig-fs-lg)}
 .rig h3{font-size:var(--rig-fs-md)}
 .rg-lbl{font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans);color:var(--rig-mute)}
@@ -439,7 +439,7 @@ button.rg-stat:hover{background:var(--rig-panel2)}
 .rig .rg-dpad{row-gap:0}
 .rig .rg-dpad>*{margin-block:0}
 .rig .rg-dpad>*+*{margin-top:var(--rig-gap-sec)}
-.rig .rg-dpad>:is(.rg-ph,.rg-q-ask,.rg-demo,.rg-ask,.rg-q-verdict,.rg-q-answer,.rg-an-head,.rg-scope,.rg-learn-lede,.rg-learn-gfind,.rg-toolbar,.rg-q-tog,.rg-ws-tabs,.rg-scrollx,:has(>.rg-ph))+*{margin-top:var(--rig-gap-in)}
+.rig .rg-dpad>:is(.rg-ph,.rg-q-ask,.rg-demo,.rg-ask,.rg-q-verdict,.rg-q-answer,.rg-an-head,.rg-scope,.rg-learn-lede,.rg-learn-gfind,.rg-toolbar,.rg-q-tog,.rg-ws-tabs,.rg-an-gtabs,.rg-scrollx,:has(>.rg-ph))+*{margin-top:var(--rig-gap-in)}
 /* a tab's panel, a footnote under a table and an "About this" line belong to the block above them */
 .rig .rg-dpad>*+:is(.rg-composer-view,.rg-ws-tabp,.rg-an-after,details.rg-about){margin-top:var(--rig-gap-in)}
 .rg-dh{margin-bottom:var(--rig-s5);gap:var(--rig-s4)}
@@ -719,7 +719,7 @@ button.rg-chip:hover,a.rg-chip:hover{filter:brightness(1.12)}
 /* headings, page heads and ledes */
 .rig h1,.rig h2,.rig h3{font-weight:var(--rig-fw-semi);letter-spacing:-.012em;text-wrap:balance}
 .rig h1,.rig h2{font-weight:var(--rig-fw-bold)}
-.rig .rg-dh h1{font-size:var(--rig-fs-2xl);line-height:var(--rig-lead-xl);letter-spacing:var(--rig-track-title)}
+.rig .rg-dh h1{font-size:var(--rig-fs-title);line-height:var(--rig-lead-lg);letter-spacing:var(--rig-track-title)}
 /* bold in running text is a real semibold: the browser's 700 is not one of the three weights */
 .rig b,.rig strong{font-weight:var(--rig-fw-semi)}
 .rg-dh{position:relative;isolation:isolate}
@@ -780,12 +780,15 @@ button.rg-chip:hover,a.rg-chip:hover{filter:brightness(1.12)}
   --rig-s0:2px;--rig-s8:64px;--rig-gutter:var(--rig-s5);--rig-measure:68ch;
   --rig-r-xs:4px;--rig-r-sm:7px;--rig-r-md:9px;--rig-r-lg:12px;--rig-r-full:999px;--rig-r-panel:12px;
   --rig-fs-2xs:13px;--rig-fs-xs:13px;--rig-fs-sm:15px;--rig-fs-md:15px;--rig-fs-lg:18px;--rig-fs-xl:24px;--rig-fs-2xl:28px;
+  /* a page's title (h1): one size on every page and pane width */
+  --rig-fs-title:20px;
   --rig-fs-fig-sm:17px;--rig-fs-fig-md:22px;--rig-fs-fig-narrow:24px;--rig-fs-fig:28px;--rig-fs-logo:20px;
   /* leading: five whole-pixel steps; a rule picks the one for its type size, never a ratio
      (a ratio of 13 or 14 px drew 17.55, 18.9, 20.02, 21.56 px lines). The lh names are the old ratios' slots. */
   --rig-lead-xs:16px;--rig-lead-sm:18px;--rig-lead-md:20px;--rig-lead-lg:24px;--rig-lead-xl:30px;
   --rig-lh-tight:var(--rig-lead-xs);--rig-lh-snug:var(--rig-lead-sm);--rig-lh-body:var(--rig-lead-md);--rig-lh-prose:var(--rig-lead-lg);--rig-lh-code:var(--rig-lead-md);
   --rig-fw-regular:400;--rig-fw-medium:600;--rig-fw-semi:700;--rig-fw-bold:800;--rig-track-title:-.02em;--rig-track-caps:.07em;
+  /* controls: 32px with a mouse; 44px on touch and on a phone (the coarse rule below) */
   --rig-h-xs:24px;--rig-h-sm:28px;--rig-h-md:36px;--rig-h-lg:44px;
   --rig-h-btn:32px;--rig-h-ctl:var(--rig-h-btn);--rig-hit:var(--rig-h-md);--rig-h-row:40px;
   --rig-z-base:1;--rig-z-sticky:10;--rig-z-rail:30;--rig-z-dropdown:45;--rig-z-dock:58;--rig-z-scrim:60;--rig-z-sheet:62;--rig-z-popover:65;--rig-z-menu:70;--rig-z-toast:80;--rig-z-tour:90;--rig-z-skip:100;
@@ -1268,7 +1271,6 @@ body.rg-resizing{cursor:col-resize;user-select:none}
 /* a pin in a row of actions is as tall as its neighbours */
 :is(.rg-actbar,.rg-ph-actions,.rg-dh,.rg-card-acts)>.rg-pin:not(.cmp){height:var(--rig-h-ctl);padding:0 var(--rig-s3);gap:var(--rig-s2);border-radius:var(--rig-r-sm)}
 /* a page title in a narrow document */
-@container rgdoc (max-width:640px){.rig .rg-dh h1{font-size:var(--rig-fs-xl)}}
 
 /* ---------------------------------------------------------------- palette: grouped results and "Show all" */
 .rg-pal-sec+.rg-pal-sec{margin-top:var(--rig-s1)}

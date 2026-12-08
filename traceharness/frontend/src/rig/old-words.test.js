@@ -19,6 +19,8 @@ const GONE = [
   [/\b[Tt]he page list\b/, 'the left list is the top bar now'],
   [/[Tt]he left list|[Ii]n the left list/, 'the left list is the top bar now'],
   [/Add data on Datasets/, 'the glossary'],
+  [/strip under its tab/, 'a workspace\'s pages are in the sidebar now'],
+  [/1-minute tour/, 'the tour takes about two minutes'],
 ]
 
 describe('old words', () => {

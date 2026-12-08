@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /* The top bar on every page: My Workspaces · New workspace · Harnesses · Learn, Settings at the right, the place in view
-   marked. Inside a workspace a strip under it holds Data, Results and Analysis with their pages; on a Harnesses page it
-   holds the Harnesses pages. Without a workspace a dataset's page keeps the same strip, for the dataset in focus, and says
-   in one quiet line that it is in no workspace. Under 768 px the places fold into Menu. */
+   marked. Inside a workspace the sidebar holds Overview, Data, Analysis and My work with their pages; on a Harnesses page it
+   holds the Harnesses pages. Without a workspace a dataset's page keeps the same sidebar, for the dataset in focus, and says
+   in one quiet line that it is in no workspace. Under 768 px the places fold into Menu and the sections stay tabs. */
 import { afterEach, describe, expect, it } from 'vitest'
 import { act, fireEvent, waitFor, within } from '@testing-library/react'
 import { renderRig, resetRig, rigFixture, MINI } from '../../test/rig-testing'
@@ -77,48 +77,42 @@ describe('the top bar replaces the left list', () => {
   })
 })
 
-describe('inside a workspace: Overview, Data, Results and My work, with the pages of one', () => {
-  const tabs = (s) => [...s.querySelectorAll('.rg-strip-tab')].map((b) => b.getAttribute('aria-label'))
-  const groups = (s) => [...s.querySelectorAll('[data-section]')].map((g) => [g.getAttribute('data-section'), [...g.querySelectorAll('.rg-nav-it')].map((b) => b.getAttribute('aria-label'))])
-  it('draws the four sections as tabs and only the pages of the section in view, the page in view marked', async () => {
+describe('inside a workspace: Overview, Data, Analysis and My work in the sidebar, each with its pages', () => {
+  const heads = (s) => [...s.querySelectorAll('.rg-wsnav-head')].map((b) => b.getAttribute('aria-label'))
+  const groups = (s) => [...s.querySelectorAll('[data-section]')].map((g) => [g.getAttribute('data-section'), [...g.querySelectorAll('.rg-wsnav-it')].map((b) => b.getAttribute('aria-label'))])
+  it('draws the four sections with every page under its own, the page in view marked', async () => {
     inWorkspace(`an:${MINI}:outcomes`)
     const s = await waitFor(() => { expect(strip()).toBeTruthy(); return strip() })
-    expect(tabs(s)).toEqual(['Overview', 'Data', 'Results', 'My work'])
-    expect(groups(s)).toEqual([['results', ['Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity', 'Trajectory features', 'Report']]])
-    // the pages of the section in view are a row of their own under the tabs, named as that section's pages
-    expect(s.querySelector('.rg-strip-sub').getAttribute('aria-label')).toBe('Results pages')
-    expect(s.querySelector('.rg-strip-tabs').contains(s.querySelector('.rg-strip-sub'))).toBe(false)
-    expect(marked(s)).toEqual(['Results:location', 'Outcomes:page'])
-    for (const el of ['nav-overview', 'outline-overview', 'nav-data', 'nav-results', 'outline-family', 'outline-tokens', 'nav-work'])
+    expect(heads(s)).toEqual(['Overview', 'Data', 'Analysis', 'My work'])
+    expect(groups(s)).toEqual([['overview', []], ['data', ['Tasks', 'Runs']],
+      ['results', ['Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity', 'Trajectory features', 'Report']], ['work', []]])
+    expect(marked(s)).toEqual(['Analysis:location', 'Outcomes:page'])
+    for (const el of ['nav-overview', 'outline-overview', 'nav-data', 'nav-tasks', 'nav-runs', 'nav-results', 'outline-family', 'outline-tokens', 'nav-work'])
       expect(s.querySelector(`[data-el~="${el}"]`), el).toBeTruthy()
-    expect(s.querySelector('[data-el~="nav-tasks"]')).toBeNull()
   })
-  it('each section draws its own pages: Overview none, Data Tasks and Runs, My work none (it is the canvas)', async () => {
+  it('a section\'s name opens its page and the mark moves with it', async () => {
     inWorkspace(`ds:${MINI}`)
-    let s = await waitFor(() => { expect(strip()).toBeTruthy(); return strip() })
-    expect(groups(s)).toEqual([])
-    expect(marked(s)).toEqual(['Overview:page'])
-    act(() => { fireEvent.click(s.querySelector('[data-el~="nav-data"]')) })
-    expect(shown()).toMatch(/^tasks:mini/)
-    s = strip()
-    expect(groups(s)).toEqual([['data', ['Tasks', 'Runs']]])
-    act(() => { fireEvent.click(s.querySelector('[data-el~="nav-work"]')) })
-    expect(shown()).toMatch(/^ws:w-/)
-    expect(groups(strip())).toEqual([])
-  })
-  it('a page of another section is two clicks away, and the workspace stays in focus', async () => {
-    const { w } = inWorkspace(`ds:${MINI}`)
     await waitFor(() => expect(strip()).toBeTruthy())
-    act(() => { fireEvent.click(strip().querySelector('[data-el~="nav-results"]')) })
-    expect(shown()).toMatch(/^an:mini:family/)
-    act(() => { fireEvent.click(strip().querySelector('[data-el~="outline-tokens"]')) })
-    expect(shown()).toMatch(/^an:mini:tokens/)
-    expect(parseHash(location.hash).w).toBe(w.id)
+    expect(marked(strip())).toEqual(['Overview:page'])
+    act(() => { fireEvent.click(strip().querySelector('[data-el~="nav-data"]')) })
+    expect(shown()).toMatch(/^tasks:mini/)
+    // Data opens its first page, Tasks, so both say "you are here"
+    expect(marked(strip())).toEqual(['Data:page', 'Tasks:page'])
+    act(() => { fireEvent.click(strip().querySelector('[data-el~="nav-work"]')) })
+    expect(shown()).toMatch(/^ws:w-/)
+    expect(marked(strip())).toEqual(['My work:page'])
   })
   it('on a page no workspace holds (Harnesses, My Workspaces) the sections leave', async () => {
     inWorkspace('harnesses')
     await waitFor(() => expect(document.querySelector('[data-el="workspace-tabs"]')).toBeTruthy())
     expect(strip()).toBeNull()
+  })
+  it('a phone keeps the sections as tabs under the workspace tab, with no sidebar', async () => {
+    phone()
+    inWorkspace(`an:${MINI}:outcomes`)
+    await waitFor(() => expect(strip()).toBeTruthy())
+    expect(document.querySelector('.rg-wsnav')).toBeNull()
+    expect(strip().classList.contains('rg-strip-m')).toBe(true)
   })
 })
 
@@ -161,7 +155,7 @@ describe('no workspace open', () => {
 })
 
 describe('the Harnesses pages', () => {
-  it('a Harnesses page has its own strip of every Harnesses page, the one in view marked', () => {
+  it('a Harnesses page has its own sidebar of every Harnesses page, the one in view marked', () => {
     renderRig('#/rig/blocks')
     const s = document.querySelector('[data-el="harness-pages"]')
     expect([...s.querySelectorAll('.rg-nav-it')].map((b) => b.getAttribute('aria-label'))).toEqual(

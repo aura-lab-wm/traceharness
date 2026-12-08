@@ -12,13 +12,14 @@ const press = (key, o = {}) => act(() => { fireEvent.keyDown(window, { key, ...o
 const next = () => act(() => { fireEvent.click(screen.getByRole('button', { name: /^(Next|Finish)$/ })) })
 
 const offer = () => document.querySelector('[data-el="tour-offer"]')
-const takeTour = () => act(() => { fireEvent.click(within(offer()).getByRole('button', { name: /Take the 1-minute tour/ })) })
+const takeTour = () => act(() => { fireEvent.click(within(offer()).getByRole('button', { name: 'Take the tour' })) })
 
 describe('first-visit tour', () => {
   it('a first visit offers the tour without opening it; the offer starts it, and is not shown again once done', () => {
     renderRig('#/rig/home', { tour: true })
     expect(step()).toBeUndefined()                                   // nothing modal over the page
     expect(offer().textContent).toMatch(/New here\?/)
+    expect(offer().querySelector('.rg-tour-offer-b').textContent).toBe("Seven short steps, about two minutes: your workspaces, the top bar, the sidebar, and a workspace's Data and Analysis. Pause or go back any time.")
     expect(offer().getAttribute('role')).toBe('region')
     takeTour()
     expect(step()).toBe('Step 1 of 7')
@@ -52,7 +53,7 @@ describe('first-visit tour', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Next' }))
     next()
     expect(step()).toBe('Step 2 of 7')
-    expect(within(card()).getByRole('heading', { name: 'The top bar' })).toBeTruthy()
+    expect(within(card()).getByRole('heading', { name: 'The top bar and the sidebar' })).toBeTruthy()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Next' }))
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Back' })) })
     expect(step()).toBe('Step 1 of 7')
@@ -118,6 +119,16 @@ describe('first-visit tour', () => {
     }
     // one top bar; model, harness and oracle are the Asking line's on a dataset page
     expect(document.querySelectorAll('[data-tour="topbar"]')).toHaveLength(1)
+  })
+  it('the second step lights the top bar, then the sidebar; the Analysis step stays short', () => {
+    const ctx = { dir: 'mini', run: 'r-1' }
+    const bar = TOUR_STEPS.find((s) => s.id === 'sidebar')
+    expect(bar.spots).toEqual([['[data-tour="topbar"]'], ['[data-el="workspace-sections"]']])
+    expect(bar.body(ctx)).toMatch(/sidebar/)
+    expect(bar.body(ctx)).not.toMatch(/strip/)
+    const an = TOUR_STEPS.find((s) => s.id === 'analysis')
+    expect(an.title).toBe('Analysis')
+    expect(an.body(ctx).split(/\s+/).length).toBeLessThan(60)
   })
 })
 

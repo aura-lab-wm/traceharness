@@ -36,10 +36,8 @@ describe('a run left out of the export', () => {
       expect(note.textContent).toContain('This run is not included in this export (it holds 40 runs, whole tasks first).')
       expect(container.textContent).not.toContain('did not load')
       expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
-      // the recorded harness under the run says the same, with nothing to retry
-      const harness = await waitFor(() => { const h = container.querySelector('[data-el="harness-json"] [role="status"]'); expect(h).toBeTruthy(); return h })
-      expect(harness.textContent).toBe('This run is not included in this export (it holds 40 runs, whole tasks first).')
-      expect(screen.queryByRole('button', { name: /^Retry/ })).toBeNull()
+      // nothing hangs under a run that did not load
+      expect(container.querySelector('.rg-run-below')).toBeNull()
     } finally { delete window.__TRACEHARNESS_DATA__.__meta__ }
   })
   it('a comparison names the run that is left out and offers no Retry', async () => {

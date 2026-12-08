@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /* A dataset page opened with no workspace (the load door's dataset link, ⌘K, About, the Map, a Learn link, an old
-   bookmark) still has the Overview · Data · Results strip (My work is a saved workspace's own), for the dataset in focus, beside the quiet "Not
-   in a workspace · Save as a workspace" line; so every page of the dataset is at most two clicks away. The first-visit tour lights
-   that strip, never the quiet line, with and without a workspace. */
+   bookmark) still has the Overview · Data · Analysis sidebar (My work is a saved workspace's own), for the dataset in focus, under the
+   quiet "Not in a workspace · Save as a workspace" line; so every page of the dataset is one click away. The first-visit tour lights
+   that sidebar, never the quiet line, with and without a workspace. */
 import { afterEach, describe, expect, it } from 'vitest'
 import { act, fireEvent, waitFor } from '@testing-library/react'
 import { renderRig, resetRig, rigFixture, MINI } from '../../test/rig-testing'
@@ -15,25 +15,27 @@ afterEach(() => { resetWorkspaces(); resetRig() })
 const strip = () => document.querySelector('[data-el="workspace-sections"]')
 const shown = () => { const r = parseHash(location.hash); const p = r.panes[r.focus] || r.panes[0]; return p.tabs[p.active] }
 const groups = () => [...strip().querySelectorAll('[data-section]')].map((g) => [g.getAttribute('data-section'), [...g.querySelectorAll('.rg-nav-it')].map((b) => b.getAttribute('aria-label'))])
-const tabs = () => [...strip().querySelectorAll('.rg-strip-tab')].map((b) => b.getAttribute('aria-label'))
+const heads = () => [...strip().querySelectorAll('.rg-wsnav-head')].map((b) => b.getAttribute('aria-label'))
+const ALL = [['overview', ['Overview']], ['data', ['Data', 'Tasks', 'Runs']],
+  ['results', ['Analysis', 'Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity', 'Trajectory features', 'Report']]]
 
-describe('no workspace open: the strip of the dataset in focus', () => {
-  it('an old address of a dataset page draws the three sections, the pages of the one in view, and keeps Save as a workspace', () => {
+describe('no workspace open: the sidebar of the dataset in focus', () => {
+  it('an old address of a dataset page draws the three sections with all their pages, and keeps Save as a workspace', () => {
     renderRig(`#/rig/ds:${MINI}`)
     expect(strip()).toBeTruthy()
-    expect(tabs()).toEqual(['Overview', 'Data', 'Results'])
-    expect(groups()).toEqual([])
+    expect(heads()).toEqual(['Overview', 'Data', 'Analysis'])
+    expect(groups()).toEqual(ALL)
     expect(strip().querySelector('[data-el~="outline-overview"]').getAttribute('aria-current')).toBe('page')
     resetRig()
     renderRig(`#/rig/q:${MINI}`)
     // the questions are the Overview's findings in full: Overview holds the page
-    expect(groups()).toEqual([])
+    expect(groups()).toEqual(ALL)
     expect(strip().querySelector('[data-el~="outline-overview"]').getAttribute('aria-current')).toBe('location')
     const line = document.querySelector('[data-el="not-in-workspace"]')
     expect(line.textContent).toMatch(/^Not in a workspace/)
     expect(line.querySelector('[data-el="nav-save-workspace"]').textContent).toBe('Save as a workspace')
   })
-  it('each page of the strip opens from its section, for the same dataset, still with no workspace', () => {
+  it('each page of the sidebar opens from its section, for the same dataset, still with no workspace', () => {
     renderRig(`#/rig/tasks:${MINI}`)
     for (const [el, want] of [['nav-results', `an:${MINI}:family`], ['outline-features', `an:${MINI}:features`], ['outline-report', `an:${MINI}:report`],
       ['nav-data', `tasks:${MINI}`], ['nav-runs', `field:${MINI}`], ['nav-overview', `ds:${MINI}`]]) {
@@ -42,14 +44,14 @@ describe('no workspace open: the strip of the dataset in focus', () => {
       expect(parseHash(location.hash).w).toBeFalsy()
     }
   })
-  it('the load door\'s dataset link opens the dataset with its strip', () => {
+  it('the load door\'s dataset link opens the dataset with its sidebar', () => {
     renderRig('#/rig/new:load')
     act(() => { fireEvent.click(document.querySelector('[data-row="mini"] [data-el~="dataset-open"]')) })
     expect(shown()).toBe(`ds:${MINI}`)
     expect(strip()).toBeTruthy()
     expect(strip().querySelector('[data-el~="nav-overview"]').getAttribute('aria-current')).toBe('page')
   })
-  it('a page about no dataset, or a shared page, draws no strip', () => {
+  it('a page about no dataset, or a shared page, draws no workspace sections', () => {
     for (const spec of ['workspaces', 'new:load', 'harnesses', 'settings', 'guide:learn', 'start']) {
       renderRig(`#/rig/${spec}`)
       expect(strip(), spec).toBeNull()
@@ -63,8 +65,8 @@ const lit = (step, ctx) => (typeof step.spots === 'function' ? step.spots(ctx) :
 const STEP = (id) => TOUR_STEPS.find((s) => s.id === id)
 const CTX = { dir: MINI, model: 'acme/alpha-1', harness: 'baseline' }
 
-describe('the first-visit tour lights the strip', () => {
-  it('with no workspace: step 4 opens Data and lights Tasks and Runs, step 6 the matrix and the Results pages, never "Not in a workspace"', () => {
+describe('the first-visit tour lights the sidebar', () => {
+  it('with no workspace: step 4 opens Data and lights Tasks and Runs, step 6 the matrix and the Analysis pages, never "Not in a workspace"', () => {
     expect(STEP('tasks-runs').go(CTX)).toBe(`tasks:${MINI}:alpha-1:baseline`)
     renderRig(`#/rig/tasks:${MINI}:alpha-1:baseline`)
     expect(lit(STEP('tasks-runs'), CTX)).toEqual(['[data-tour="nav-tasks"],[data-tour="nav-runs"]'])

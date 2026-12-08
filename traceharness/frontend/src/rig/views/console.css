@@ -15,8 +15,8 @@
 .rig .rg-cx-replay{gap:var(--rig-s1);padding:0 6px;margin-right:-4px}
 .rig .rg-cx-replay .rg-ico{width:12px;height:12px}
 /* the find box and the layer toggles, under the list's head */
-.rig .rg-cx-tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2);padding:var(--rig-s2) var(--rig-s3);border-bottom:1px solid var(--rig-line-soft)}
-.rig .rg-cx-find{flex:1 1 11rem;min-width:9rem;max-width:20rem}
+.rig .rg-cx-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px var(--rig-s2);padding:6px var(--rig-s3);border-bottom:1px solid var(--rig-line-soft)}
+.rig .rg-cx-find{flex:1 1 9rem;min-width:8rem;max-width:20rem}
 .rig .rg-cx-find .rg-search{width:100%}
 /* the docked step: "Step 32 of 98", what it called, Formatted / Raw, copy, ‹ › × */
 .rig .rg-cx-dockh{flex-wrap:wrap;height:auto;min-height:36px;padding:4px var(--rig-s2) 4px var(--rig-s3);row-gap:2px}
@@ -42,7 +42,7 @@
 /* ------------------------------------------------------------------ step rows */
 .rig .rg-cx-steps{list-style:none;margin:0;padding:6px}
 .rig .rg-cx-st{position:relative;min-width:0}
-.rig .rg-cx-rowb{all:unset;box-sizing:border-box;display:flex;align-items:flex-start;gap:10px;width:100%;padding:9px var(--rig-s2);border-radius:7px;cursor:pointer;transition:background-color var(--rig-dur-1) var(--rig-ease)}
+.rig .rg-cx-rowb{all:unset;box-sizing:border-box;display:flex;align-items:flex-start;gap:10px;width:100%;padding:5px var(--rig-s2);border-radius:7px;cursor:pointer;transition:background-color var(--rig-dur-1) var(--rig-ease)}
 .rig .rg-cx-rowb:hover{background:var(--rig-row-hover)}
 .rig .rg-cx-rowb:focus-visible{outline:2px solid var(--rig-sel);outline-offset:-2px}
 .rig .rg-cx-st.cur .rg-cx-rowb{background:var(--rig-row-sel)}

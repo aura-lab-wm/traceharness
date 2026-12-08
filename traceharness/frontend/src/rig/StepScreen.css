@@ -6,7 +6,15 @@
 .rig .rg-ss-what{margin:0 0 6px;font-size:var(--rig-fs-xs);line-height:var(--rig-lead-xs);color:var(--rig-mute)}
 .rig .rg-ss-full{font-size:var(--rig-fs-xs);line-height:var(--rig-lead-xs);color:var(--rig-dim);white-space:nowrap}
 .rig .rg-ss-full:hover{color:var(--rig-text)}
-.rig .rg-ss-svg,.rig .rg-ss-img{display:block;width:100%;height:auto;border-radius:var(--rig-r-xs);background:var(--rig-panel3);box-shadow:0 0 0 1px var(--rig-line)}
+.rig .rg-ss-svg,.rig .rg-ss-img{display:block;border-radius:var(--rig-r-xs);background:var(--rig-panel3);box-shadow:0 0 0 1px var(--rig-line)}
+/* never wider than the column or than the picture's own pixels (--ss-w), so a small picture is not blown up */
+.rig .rg-ss-svg{width:min(100%,var(--ss-w,100%));height:auto}
+.rig .rg-ss-img{width:auto;max-width:100%;height:auto}
+/* in the run page's step detail the picture also fits the panel's height, with its head and caption beside it */
+@container rgdet (min-height:1px){
+  .rig .rg-ss-svg:not(.close){width:min(100%,var(--ss-w,100%),calc((100cqh - 120px) * var(--ss-ar,1.78)))}
+  .rig .rg-ss-img{max-height:calc(100cqh - 120px)}
+}
 .rig .rg-ss-svg.close{image-rendering:pixelated}
 .rig .rg-ss-mark circle,.rig .rg-ss-mark line{fill:none}
 .rig .rg-ss-mark .halo{stroke:var(--rig-on-accent-l);stroke-width:5}
@@ -18,4 +26,9 @@
 .rig .rg-ss-cap b{font-weight:var(--rig-fw-bold);color:var(--rig-text)}
 .rig .rg-ss-cap q{color:var(--rig-text)}
 .rig .rg-ss-zoom{margin:var(--rig-s2) 0 0}
+/* the close-up: a 160px thumbnail; pressed, the crop at its own size, never larger */
+.rig .rg-ss-zoomb{all:unset;display:block;box-sizing:border-box;width:160px;max-width:100%;border-radius:var(--rig-r-xs);cursor:zoom-in}
+.rig .rg-ss-zoomb.big{width:min(100%,var(--ss-w,100%));cursor:zoom-out}
+.rig .rg-ss-zoomb:focus-visible{outline:2px solid var(--rig-sel);outline-offset:2px}
+.rig .rg-ss-zoomb .rg-ss-svg.close{width:100%}
 .rig .rg-ss-zoom figcaption{margin-top:4px;font-size:var(--rig-fs-2xs);line-height:var(--rig-lead-xs);color:var(--rig-mute)}

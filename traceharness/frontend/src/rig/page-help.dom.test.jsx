@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 /* Page help: "Tour this page" (the top bar's Tour button) on every page type with a tour of its own (remembered in
-   rig.pagetour.v1), and a visible "Learn: <article> · <article>" line under the title from learn/page-links.js (an
-   article that does not exist yet is left out). ⌘K finds "Tour this page"; the site tour's last step names page tours; a dotted term's
+   rig.pagetour.v1), and a Learn menu in the header's corner listing the articles from learn/page-links.js (an
+   article that does not exist yet is left out); a page's 0.6.0 name stays visible under its title. ⌘K finds "Tour this page"; the site tour's last step names page tours; a dotted term's
    "Learn more" opens its article. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { renderRig, resetRig, rigFixture } from '../../test/rig-testing'
+import { parseHash } from './route'
 import { tok3Data, rid, TOK } from '../../test/token-fixture'
 import { PAGE_TOURS, TOUR_STEPS } from './Tour'
 import { readPageTours } from './pageTourPrefs'
@@ -63,14 +64,31 @@ describe('Tour this page', SLOW, () => {
   })
 })
 
-describe('Learn links under the title', SLOW, () => {
-  const titles = () => [...learnLine().querySelectorAll('a')].map((a) => a.textContent)
+describe('the Learn menu in the header\'s corner', SLOW, () => {
+  const items = () => [...learnLine().querySelectorAll('[role="menuitem"]')]
+  const titles = () => {
+    const b = learnLine().querySelector('button')
+    if (b.getAttribute('aria-expanded') !== 'true') act(() => { fireEvent.click(b) })
+    return items().map((a) => a.textContent)
+  }
   const title = (id) => ARTICLES.find((a) => a.id === id).title
-  it('a visible "Learn:" line with links straight to the articles PAGE_ARTICLES names', () => {
+  const shown = () => { const r = parseHash(location.hash); const p = r.panes[r.focus] || r.panes[0]; return p.tabs[p.active] }
+  it('a Learn button beside the page\'s actions lists the articles PAGE_ARTICLES names; an item opens its article', () => {
     renderRig('#/rig/ds:mini')
-    expect(learnLine().textContent).toMatch(/^Learn: /)
+    const b = learnLine().querySelector('button')
+    expect(b.textContent).toMatch(/^Learn/)
+    expect(b.getAttribute('aria-haspopup')).toBe('menu')
+    expect(learnLine().closest('.rg-ph-actions')).toBeTruthy()
     expect(titles()).toEqual([title('why-runs-differ'), title('outcome-labels')])
-    expect(learnLine().querySelector('a').getAttribute('href')).toBe('#/rig/guide:why-runs-differ')
+    act(() => { fireEvent.click(items()[0]) })
+    expect(shown()).toBe('guide:why-runs-differ')
+  })
+  it('a page\'s 0.6.0 name stays visible under its title, out of the menu', () => {
+    renderRig('#/rig/an:mini:family')
+    const also = document.querySelector('[data-el="also-called"]')
+    expect(also.textContent).toMatch(/^Also called Family matrix/)
+    expect(also.closest('.rg-menu')).toBeNull()
+    expect(also.closest('.rg-ph-main')).toBeTruthy()
   })
   it('the run page: articles 1, 8, 3 and 6', () => {
     renderRig(`#/rig/run:${rid(T, 0)}`, { data: runData() })

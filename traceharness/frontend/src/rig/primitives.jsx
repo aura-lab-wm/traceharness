@@ -68,7 +68,9 @@ export function PageHeader({ eyebrow, title, subtitle, context, meta, lede, prim
   const H = level === 2 ? 'h2' : 'h1'
   const outline = (secondary || []).filter(Boolean)
   const extra = (more || []).filter(Boolean)
-  const acts = actions || outline.length > 0 || extra.length > 0 || primary
+  const learn = usePageArticles()
+  const help = level !== 2 && learn.length > 0
+  const acts = help || actions || outline.length > 0 || extra.length > 0 || primary
   return (
     <header className={cx('rg-ph', level === 2 && 'rg-ph-sec')} data-el={el} data-tour={level === 2 ? undefined : 'page-header'}>
       <div className="rg-ph-main">
@@ -79,11 +81,12 @@ export function PageHeader({ eyebrow, title, subtitle, context, meta, lede, prim
         {context && <div className="rg-ph-ctx">{context}</div>}
         {meta && <div className="rg-ph-meta">{meta}</div>}
         {lede && <p className="rg-ph-lede">{lede}</p>}
-        {level !== 2 && <PageHelp also={also} />}
+        {level !== 2 && <AlsoCalled also={also} />}
         {children}
       </div>
       {acts && (
         <div className="rg-ph-actions">
+          {help && <PageHelp />}
           {outline.map((a, i) => <Action key={i} a={{ ...a, primary: false }} />)}
           {actions}
           {extra.length > 0 && <Menu label={moreLabel} items={extra} el="page-more" />}
@@ -93,33 +96,28 @@ export function PageHeader({ eyebrow, title, subtitle, context, meta, lede, prim
     </header>
   )
 }
-/** <PageHelp/> — the help line under a page's title: "Learn: <article> · <article>", the articles that explain the
- *  page (learn/page-links.js; an article not written yet is left out). The page's tour is the Tour button at the top
- *  right of the top bar (TourButton.jsx), on every page. A level-1 PageHeader draws it; a page with a header of its
- *  own (the run page, a question) draws it there. Nothing outside a pane, or where there is no article. */
-export function PageHelp({ also = [] }) {
+/** <PageHelp/> — the Learn menu of a page: the articles that explain it (learn/page-links.js; an article not written
+ *  yet is left out), in the header's corner beside the page's actions. The page's tour is the Tour button of the top
+ *  bar (TourButton.jsx). A level-1 PageHeader draws it; a page with a header of its own (the run page, a question)
+ *  draws it there. Nothing outside a pane, or where there is no article. */
+function usePageArticles() {
   const { spec } = usePane()
-  const { datasets, lab, openTab } = useRig()
-  if (!spec) return null
+  const { datasets, lab } = useRig()
+  if (!spec || !canSee('articles', lab)) return []
   const originOf = (dir) => ((datasets || []).find((r) => r.name === dir) || {}).origin || null
   const runDir = (id) => (findRunCached(id) || {}).ds || null
-  const links = canSee('articles', lab) ? pageArticles(spec, { originOf, runDir }) : []
-  // the page's 0.6.0 name rides on the same line as its articles: one line under the title, not two
-  const alsoLine = also.length > 0 && <span className="rg-ph-also" data-el="also-called">Also called {also.join(' · ')} in the handout and guides</span>
-  if (!links.length) return alsoLine ? <div className="rg-ph-help" data-el="page-help"><p className="rg-ph-learn">{alsoLine}</p></div> : null
-  return (
-    <div className="rg-ph-help" data-el="page-help">
-      {links.length > 0 && (
-        <p className="rg-ph-learn" data-el="page-learn"><span className="rg-ph-learn-k">Learn:</span>{' '}
-          {links.map((a, i) => {
-            const to = makeSpec('guide', a.id)
-            // a plain click opens the article as a tab, ⌘/Ctrl-click beside; a middle or shift click is the browser's
-            const open = (e) => { if (e.button !== 0 || e.shiftKey || e.altKey) return; e.preventDefault(); openTab(to, { side: e.metaKey || e.ctrlKey }) }
-            return <span key={a.id}>{i ? ' · ' : ''}<a href={`#/rig/${to}`} className="rg-tlink" data-spec={to} onClick={open}>{a.title}</a></span>
-          })}{alsoLine && <> · {alsoLine}</>}</p>
-      )}
-    </div>
-  )
+  return pageArticles(spec, { originOf, runDir })
+}
+export function PageHelp() {
+  const links = usePageArticles()
+  if (!links.length) return null
+  return <Menu el="page-learn" label="Learn" buttonClassName="rg-btn ghost" buttonLabel="Learn: articles that explain this page"
+    items={links.map((a) => ({ label: a.title, spec: makeSpec('guide', a.id) }))} />
+}
+/** The page's 0.6.0 name, said under its title because the handout and the guides still use it. */
+function AlsoCalled({ also = [] }) {
+  if (!also.length) return null
+  return <p className="rg-ph-learn"><span className="rg-ph-also" data-el="also-called">Also called {also.join(' · ')} in the handout and guides</span></p>
 }
 /** <Toolbar label end={<…/>} twoUp? el?>controls</Toolbar> — a wrapping row of filters. Give the
  *  search box className="rg-toolbar-grow". Below 480px of container every field takes the full
@@ -246,7 +244,8 @@ function Action({ a, menu, className, onDone }) {
  *  a page leaves the focus to that page. ↑ ↓ move between items. Items are rendered only while it is open. Falsy items are
  *  skipped; with no item it renders nothing.
  *  Optional: `buttonLabel` (the trigger's accessible name, for an icon-only `label`), `buttonClassName`
- *  (default "rg-btn"; the shell passes its own ghost button classes), `caret={false}` (no ▾). */
+ *  (default "rg-btn"; the shell passes its own ghost button classes), `caret={false}` (no ▾), `current` (the
+ *  trigger's aria-current, for a menu that stands for the place in view). */
 /** How far an open list must move sideways to sit inside the window, `margin` from each edge (0 when it does). */
 export function menuShift(rect, vw, margin = MENU_MARGIN) {
   if (!rect || !vw) return 0
@@ -256,7 +255,7 @@ export function menuShift(rect, vw, margin = MENU_MARGIN) {
 }
 const MENU_MARGIN = 8
 
-export function Menu({ label = 'More', items, align = 'end', className, el, buttonLabel, buttonClassName = 'rg-btn', caret = true }) {
+export function Menu({ label = 'More', items, align = 'end', className, el, buttonLabel, buttonClassName = 'rg-btn', caret = true, current }) {
   const [open, setOpen] = useState(false)
   const [shift, setShift] = useState(0)
   const root = useRef(null)
@@ -290,7 +289,7 @@ export function Menu({ label = 'More', items, align = 'end', className, el, butt
   }
   return (
     <span className={cx('rg-menu', align === 'start' && 'rg-menu-start', className)} ref={root} onKeyDown={onKeyDown} data-el={el}>
-      <button type="button" className={buttonClassName} aria-label={buttonLabel} data-hint={buttonLabel} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>{label}{caret && <span className="rg-menu-caret" aria-hidden="true">▾</span>}</button>
+      <button type="button" className={buttonClassName} aria-label={buttonLabel} data-hint={buttonLabel} aria-current={current} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>{label}{caret && <span className="rg-menu-caret" aria-hidden="true">▾</span>}</button>
       {open && <div className="rg-menu-list" role="menu" id={id} ref={listRef} style={shift ? { transform: `translateX(${Math.round(shift)}px)` } : undefined} aria-label={buttonLabel || (typeof label === 'string' ? label : undefined)}>{list.map((a, i) => <Action key={i} a={a} menu onDone={(left) => { setOpen(false); if (!left) { const b = root.current && root.current.querySelector('button'); if (b) b.focus() } }} />)}</div>}
     </span>
   )

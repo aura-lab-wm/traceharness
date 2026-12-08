@@ -260,7 +260,7 @@ export function CanvasPage({ args, spec }) {
           <nav className="rg-wsc-jump" aria-label="Lanes of the board">
             {LANES.map((l) => (
               <button key={l.id} type="button" data-el="board-lane-jump" data-lane={l.id} onClick={() => jump(l.id)} disabled={!perLane[l.id]}
-                data-hint={perLane[l.id] ? `Go to ${l.label}` : `No card in ${l.label} yet: pin from a ${l.label} page to fill it`}>
+                data-hint={perLane[l.id] ? `Go to ${l.label}` : `No card in ${l.label} yet: ${l.fill}`}>
                 <b>{l.label}</b> <span>{plural(perLane[l.id], l.id === 'analysis' ? 'card' : 'card')}</span>
               </button>
             ))}

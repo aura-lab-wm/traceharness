@@ -89,6 +89,11 @@
 .rg-traj-why{min-width:0}
 .rig .rg-traj-why-h{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2)}
 .rig .rg-traj-why-h .rg-fchip{font-weight:var(--rig-fw-medium)}
+.rig .rg-traj-why-b{gap:2px;min-height:24px;height:24px;padding:0 6px}
+.rig .rg-traj-why-b[aria-expanded="true"] .rg-ico{transform:rotate(180deg)}
+/* folded and closed: the heading, the chip, Why and Show step on one line */
+.rig .rg-traj-why.fold .rg-callout:has(.rg-traj-why-b[aria-expanded="false"]){align-items:center;padding-block:6px}
+.rig .rg-traj-why.fold .rg-callout:has(.rg-traj-why-b[aria-expanded="false"]) .rg-callout-p{display:none}
 .rig .rg-traj-why-t{margin:0;font-size:var(--rig-fs-sm);line-height:var(--rig-lead-md);color:var(--rig-dim);max-width:900px}
 .rig .rg-traj-why-ev.rg-cluster{gap:6px;margin-top:6px}
 .rig .rg-traj-why-ev .rg-traj-evl{min-height:22px;padding:0 6px;font-size:var(--rig-fs-2xs)}
@@ -323,6 +328,8 @@
 .rig .rg-traj-runline .rg-mono{font-size:var(--rig-fs-xs)}
 .rig .rg-traj-kpis{margin-top:var(--rig-s3)}
 .rig .rg-traj-mrow.rg-cluster{gap:var(--rig-s2) var(--rig-s3)}
+/* the outcome chips and the failure modes: one line while both fit */
+.rig .rg-traj-frow.rg-cluster{gap:var(--rig-s3) var(--rig-s6)}
 .rig .rg-traj-field-doc .rg-traj-totals{color:var(--rig-mute)}
 .rig .rg-traj-ftbl .rg-tbl td{height:40px}
 .rig .rg-traj-ftbl .rg-tbl tbody tr:hover td{background:var(--rig-row-hover)}
@@ -351,7 +358,9 @@
 .rig .rg-traj-sel-t{font-size:var(--rig-fs-lg);font-weight:var(--rig-fw-semi)}
 .rig .rg-traj-quiet{border-top-color:var(--rig-line-soft)}
 .rig .rg-traj-qf dd{font-family:var(--rig-num);font-size:var(--rig-fs-xs);font-variant-numeric:tabular-nums}
-.rig .rg-dpad.rg-traj-field-doc{padding-top:20px;gap:var(--rig-s4)}
+/* the doc's own sibling margins space it: no flex gap and no header margin on top of them */
+.rig .rg-dpad.rg-traj-field-doc{padding-top:20px;row-gap:0}
+.rig .rg-traj-field-doc>.rg-traj-stack-s:first-child>.rg-ph{margin-bottom:0}
 .rig .rg-dpad.rg-traj-doc:not(.rg-traj-field-doc)>.rg-ph:first-child,.rig .rg-dpad.rg-traj-doc>.rg-traj-stack-s:first-child>.rg-ph{margin-top:-12px}
 
 /* the task list is a menu on "task n of N": the document takes the whole pane */

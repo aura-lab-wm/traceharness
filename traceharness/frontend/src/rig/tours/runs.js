@@ -5,7 +5,7 @@ import { HEAD, jumpWords, unrecorded, when, aboveTitle, pinPlace } from './words
 export const RUN_TOURS = {
   tasks: [
     { id: 'head', title: 'Tasks', spots: [[HEAD]], body: ({ q }) => `Every task of this dataset under the cell in the Asking line; Change switches it. The line under it counts the tasks that pass every run, flip, or never pass.${aboveTitle(q)}` },
-    { id: 'results', title: 'How runs failed', spots: [['[data-el="tasks-results"]']], body: 'How the runs of this cell failed, and how often a task flips, are counted in Results › Outcomes: this line opens it.' },
+    { id: 'results', title: 'How runs failed', spots: [['[data-el="tasks-results"]']], body: 'How the runs of this cell failed, and how often a task flips, are counted in Analysis › Outcomes: this line opens it.' },
     { id: 'filters', title: 'Narrow and sort', spots: [['[data-el="task-quick-filters"], [data-el="task-search"], [data-el="task-sort"]']], body: 'Chips, search, probe and failure filters narrow the list; Sort orders it, by largest spread too.' },
     { id: 'table', title: 'One row per task', spots: [['[data-el="task-outcome-table"]']],
       body: ({ q }) => `One box per run, coloured by outcome (the key is on top). A task name opens all its runs.${when(q, '[data-el="task-pages"]', ' The buttons under it page through the rest.')}` },
@@ -49,7 +49,7 @@ export const RUN_TOURS = {
       body: ({ q }) => `Every step coloured by phase.${q.has('[data-el="run-band"] [data-el="fix-marker"]') ? ` The dashed line marks ${jumpWords(q) || 'the fix'}; hatched steps follow.` : ''}${q.has('[data-el="jump-to-fix"]') ? ` “Jump to ${jumpWords(q)}” opens that step.` : ''}${when(q, '[data-el="run-heading"] [data-el="failure-finding"]', ' Under it, how it failed.')}` },
     { id: 'steps', title: 'Steps', spots: [['.rg-cx-stepcol']], body: 'One row per step, grouped between edits; above it, a step finder and layers. After the tour, click one to open it.' },
     { id: 'detail', title: 'The selected step', spots: [['[data-el="step-detail"]', '.rg-cx-st.cur']], body: 'Its reply, what its tool returned, then what the model was sent.' },
-    { id: 'record', title: 'The harness it ran', spots: [['[data-el="harness-json"]']], body: 'Its harness configuration as JSON, to view, copy or download.' },
+    { id: 'record', title: 'The harness it ran', spots: [['[data-el="run-harness-link"]']], body: 'Its name opens its recorded settings on Model × harness.' },
   ],
   span: [
     { id: 'head', title: 'One event', spots: [['[data-el="span-heading"] .rg-ph-main']], body: ({ q }) => `An event of a run: the step it belongs to, the run, and where it sits in the run’s ledger.${aboveTitle(q)}` },

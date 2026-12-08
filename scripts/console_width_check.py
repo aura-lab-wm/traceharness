@@ -23,6 +23,18 @@ view (not failed): the console clips its tables and code in scroll boxes on purp
     python3 scripts/console_width_check.py --shots DIR --themes dark,light --shot-widths 390,1512,2560,3840
 
 Exit 0 when every measurement passes, 1 otherwise. Needs: playwright (python) and a chromium it can launch.
+
+--fit checks density and fit instead, at 1024x768, 1280x800, 1440x900 and 1512x982, printing one line per target
+(PASS|FAIL name value limit):
+
+  * at 1440x900 the first data row of Overview, Tasks, Runs and Analysis > Model x harness starts at y <= 360;
+  * at 1280x800 at least 8 rows of the Runs table are fully in view;
+  * each --run page does not scroll (unless it has the Model calls table below its steps), and at 1280x800
+    shows at least 12 whole step rows; with a step open, the More menu open and the sidebar folded (Cmd-B) the
+    page does not scroll sideways and nothing covers the sidebar;
+  * no page scrolls sideways at any of the four sizes.
+
+    python3 scripts/console_width_check.py --url http://127.0.0.1:8805 --fit --run ID --run ID --channel chrome --shots DIR
 """
 import argparse
 import json
@@ -66,6 +78,62 @@ VIEWS = (
     ("dock", "home?dock=log"),
     ("dock-buddy", "ds:{ds}?dock=buddy"),
 )
+
+FIT_SIZES = ((1024, 768), (1280, 800), (1440, 900), (1512, 982))
+# (name, page, its data rows): Overview's data are its figure cards, the others' their table rows
+FIT_PAGES = (
+    ("overview", "ds:{ds}", '[data-el="overview-stats"] > *'),
+    ("tasks", "tasks:{ds}", '[data-el="task-outcome-table"] .rg-an-trow:not(.th)'),
+    ("runs", "field:{ds}", '[data-el="field-run-list"] tbody tr'),
+    ("model-x-harness", "an:{ds}:family", '[data-el="family-matrix"] tbody tr'),
+)
+FIRST_ROW_MAX = 360   # at 1440x900
+RUNS_ROWS_MIN = 8     # at 1280x800
+STEP_ROWS_MIN = 12    # at 1280x800, or every step of a shorter run
+
+FIT_JS = r"""(rowSel) => {
+  const main = document.getElementById('rig-doc-main')
+  const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 }
+  // fully in view: inside the window and inside every box that clips it
+  const whole = (e) => {
+    const r = e.getBoundingClientRect()
+    if (r.top < -0.5 || r.bottom > innerHeight + 0.5) return false
+    for (let a = e.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+      if (getComputedStyle(a).overflowY === 'visible') continue
+      const b = a.getBoundingClientRect()
+      if (r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) return false
+    }
+    return true
+  }
+  const rows = main && rowSel ? [...main.querySelectorAll(rowSel)].filter(shown) : []
+  const first = rows[0]
+  const steps = [...document.querySelectorAll('.rg-cx-st')].filter(shown)
+  const se = document.scrollingElement
+  return {
+    // the page's own scroller is #rig-doc-main (.rg-doc, overflow auto), not the pane around it
+    paneOver: main ? main.scrollHeight - main.clientHeight : null,
+    below: !!document.querySelector('.rg-run-below'),
+    firstRow: first ? Math.round(first.getBoundingClientRect().top) : null,
+    rowsWhole: rows.filter(whole).length,
+    steps: steps.length,
+    stepsWhole: steps.filter(whole).length,
+    sideways: se.scrollWidth - innerWidth,
+  }
+}"""
+
+# what paints over the sidebar: points down both of its edges, each must hit the sidebar itself
+COVER_JS = r"""() => {
+  const nav = document.querySelector('.rg-wsnav')
+  if (!nav) return null
+  const b = nav.getBoundingClientRect(), out = new Set()
+  for (let y = b.top + 4; y < Math.min(b.bottom, innerHeight) - 4; y += 16) {
+    for (const x of [b.left + 4, b.right - 4]) {
+      const e = document.elementFromPoint(x, y)
+      if (e && !nav.contains(e)) out.add(e.tagName.toLowerCase() + (e.className && e.className.baseVal === undefined ? '.' + String(e.className).trim().split(/\s+/).join('.') : ''))
+    }
+  }
+  return { folded: nav.classList.contains('folded'), over: [...out] }
+}"""
 
 MEASURE_JS = r"""() => {
   // The site header, footer and their links are chrome; an in-page section rail (e.g. the admin nav) is layout and counts.
@@ -302,6 +370,89 @@ def measure(page, base, spec, width, settle=900):
     return m
 
 
+# a first visit with the tour seen: the sidebar as the console opens it (open from 1280px, folded below)
+FIRST_VISIT = "try { localStorage.setItem('rig.tour.v1', 'done') } catch (e) {}"
+
+
+class Fit:
+    def __init__(self):
+        self.failed = 0
+
+    def line(self, ok, name, value, limit):
+        self.failed += 0 if ok else 1
+        print(f"{'PASS' if ok else 'FAIL'} {name} {value} {limit}", flush=True)
+
+
+def fit_open(page, base, spec, rows=None, settle=2500):
+    page.goto(f"{base}/#/rig/{spec}", wait_until="load", timeout=60000)
+    page.wait_for_timeout(settle)
+    return page.evaluate(FIT_JS, rows)
+
+
+def shot(page, shots, name):
+    if shots:
+        Path(shots).mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(Path(shots) / f"{name}.png"))
+
+
+def fit_run(page, base, fit, run, w, h, shots):
+    tag = f"run {run} @{w}x{h}"
+    m = fit_open(page, base, f"run:{run}:s1", settle=4000)
+    over = m["paneOver"]
+    fit.line(over is not None and (over <= 1 or m["below"]), f"{tag} page-scroll", over, "<=1" + (" (Model calls below)" if m["below"] else ""))
+    if (w, h) == (1280, 800):
+        need = min(STEP_ROWS_MIN, m["steps"])
+        fit.line(m["steps"] > 0 and m["stepsWhole"] >= need, f"{tag} whole-step-rows", m["stepsWhole"], f">={need} (of {m['steps']})")
+    shot(page, shots, f"run-{run[-6:]}_{w}_open")
+    # fold the sidebar with the shortcut, then open the run's More menu
+    cover = page.evaluate(COVER_JS)
+    if cover and not cover["folded"]:
+        page.keyboard.press("ControlOrMeta+b")
+        page.wait_for_timeout(400)
+    more = page.locator('[data-el="run-more"] button').first
+    if more.count():
+        more.click()
+        page.wait_for_timeout(400)
+    m = page.evaluate(FIT_JS, None)
+    cover = page.evaluate(COVER_JS)
+    fit.line(m["sideways"] <= 0, f"{tag} folded+menu sideways", m["sideways"], "<=0")
+    fit.line(cover is not None and cover["folded"] and not cover["over"], f"{tag} folded+menu over-sidebar",
+             "no sidebar" if cover is None else (",".join(cover["over"]) or "none") + ("" if cover["folded"] else " (not folded)"), "none")
+    shot(page, shots, f"run-{run[-6:]}_{w}_folded-menu")
+
+
+def run_fit(base, args):
+    from playwright.sync_api import sync_playwright
+    data = pick_data(base)
+    fit = Fit()
+    print(f"dataset {data['ds']}; runs {', '.join(args.run or []) or 'none'}", flush=True)
+    with sync_playwright() as p:
+        exe = os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE")
+        browser = p.chromium.launch(headless=True, **({"channel": args.channel} if args.channel else {}), **({"executable_path": exe} if exe else {}))
+        for w, h in FIT_SIZES:
+            context = browser.new_context(viewport={"width": w, "height": h})
+            context.add_init_script(FIRST_VISIT)
+            page = context.new_page()
+            for name, tmpl, rows in FIT_PAGES:
+                m = fit_open(page, base, tmpl.format(**data), rows)
+                tag = f"{name} @{w}x{h}"
+                fit.line(m["sideways"] <= 0, f"{tag} sideways", m["sideways"], "<=0")
+                if (w, h) == (1440, 900):
+                    fit.line(m["firstRow"] is not None and m["firstRow"] <= FIRST_ROW_MAX, f"{tag} first-row-top", m["firstRow"], f"<={FIRST_ROW_MAX}")
+                if (w, h) == (1280, 800) and name == "runs":
+                    fit.line(m["rowsWhole"] >= RUNS_ROWS_MIN, f"{tag} whole-rows", m["rowsWhole"], f">={RUNS_ROWS_MIN}")
+                shot(page, args.shots, f"{name}_{w}")
+            context.close()
+            for run in args.run or []:
+                context = browser.new_context(viewport={"width": w, "height": h})
+                context.add_init_script(FIRST_VISIT)
+                fit_run(context.new_page(), base, fit, run, w, h, args.shots)
+                context.close()
+        browser.close()
+    print(f"\n{'FAIL' if fit.failed else 'PASS'}: {fit.failed} target(s) missed", flush=True)
+    return 1 if fit.failed else 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--url", help="use this running console instead of starting one")
@@ -311,6 +462,9 @@ def main():
     ap.add_argument("--shots", help="directory: also save screenshots (see --themes, --shot-widths)")
     ap.add_argument("--themes", default="dark", help="themes to screenshot (dark,light)")
     ap.add_argument("--shot-widths", default="390,1512,2560,3840")
+    ap.add_argument("--fit", action="store_true", help="check fit and density instead (see above)")
+    ap.add_argument("--run", action="append", help="with --fit: a run id to check (repeatable)")
+    ap.add_argument("--channel", help="a browser channel to launch, e.g. chrome (the installed Google Chrome)")
     args = ap.parse_args()
     from playwright.sync_api import sync_playwright
 
@@ -330,6 +484,12 @@ def main():
         else:
             proc.terminate()
             raise SystemExit("console did not start")
+    if args.fit:
+        try:
+            return run_fit(base, args)
+        finally:
+            if proc:
+                proc.terminate()
     results, failures = {}, []
     try:
         data = pick_data(base)
@@ -338,14 +498,14 @@ def main():
         views = [v for v in VIEWS if not args.only or v[0] in args.only.split(",")]
         with sync_playwright() as p:
             exe = os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE")
-            browser = p.chromium.launch(headless=True, **({"executable_path": exe} if exe else {}))
+            browser = p.chromium.launch(headless=True, **({"channel": args.channel} if args.channel else {}), **({"executable_path": exe} if exe else {}))
             # One fresh page per width and sidebar state (the console decides whether its sidebar starts open from
-            # the width at load, and keeps it): the left sidebar open (default) and folded away (rig.nav = closed).
+            # the width at load, and keeps it): the left sidebar open (default) and folded to its rail (rig.nav = folded).
             for state in STATES:
                 for width in widths:
                     context = browser.new_context(viewport={"width": width, "height": HEIGHT})
                     if state == "nav closed":
-                        context.add_init_script("try { localStorage.setItem('rig.nav', 'closed') } catch (e) {}")
+                        context.add_init_script("try { localStorage.setItem('rig.nav', 'folded') } catch (e) {}")
                     page = context.new_page()
                     page.goto(base + "/", wait_until="load")
                     for name, tmpl in views:

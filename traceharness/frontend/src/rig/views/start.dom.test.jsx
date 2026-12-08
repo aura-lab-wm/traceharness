@@ -226,9 +226,9 @@ describe('Home: the hero band', () => {
     expect([...el('start-fact-models').querySelectorAll('[data-name]')].map((d) => d.dataset.name)).toEqual(['acme/alpha-1', 'acme/beta-2'])
     expect(el('start-fact-tasks').textContent).toBe('2 tasks')
     expect(el('start-fact-runs').textContent).toBe('16 runs')
-    // the pass rate is Results' number: a link to it, not a copy
+    // the pass rate is Analysis' number: a link to it, not a copy
     expect(facts.textContent).not.toContain('73.3%')
-    expect(el('start-fact-pass').textContent).toBe('in Results › Outcomes')
+    expect(el('start-fact-pass').textContent).toBe('in Analysis › Outcomes')
     expect(el('start-fact-grader').textContent).toBe('the hidden oracle')
   })
   it('a dataset with no grade says so, with no link to its grader', () => {

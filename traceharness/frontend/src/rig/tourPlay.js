@@ -1,10 +1,10 @@
 /* Rig · tourPlay.js — how a page tour plays like a video (Tour.jsx). PURE but for glide().
-   readingMs: how long a step stays up: 4 s, plus 1 s per 20 words of its title and text, at most 9 s.
+   readingMs: how long a step stays up: 5 s, plus 250 ms a word of its title and text, at most 30 s.
    glide: scrolls a part into view smoothly, in the --rig-dur-2 token on --rig-ease (cubic-bezier(.2,0,0,1)):
    the instant scroll is made first to learn where every scroller ends up, put back, then eased there. */
-export const READ_BASE_MS = 4000
-export const READ_CAP_MS = 9000
-const MS_PER_WORD = 1000 / 20
+export const READ_BASE_MS = 5000
+export const READ_CAP_MS = 30000
+const MS_PER_WORD = 250
 
 const wordsIn = (text) => String(text || '').split(/\s+/).filter(Boolean).length
 /** Milliseconds a step with this text stays up before the tour moves on. */

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/* The step panel opens on the step's own reply and tool call with its output; what was sent to the model before it
+/* The step panel opens on the step's tool call with its output, then its reply; what was sent to the model before it
    (the output of the step before, or the task for step 1) comes after, named so. */
 import { afterEach, describe, expect, it } from 'vitest'
 import { renderRig, resetRig } from '../../test/rig-testing'
@@ -23,9 +23,9 @@ const data = () => tok3Data({ [`/results/${TOK}/runs/${R0}`]: detail })
 const sections = () => [...document.querySelectorAll('[data-el="step-detail"] .rg-cx-db > .rg-cx-h .t')].map((t) => t.textContent)
 
 describe('the step panel', () => {
-  it('opens on the step\'s own reply and tool call; what was sent, the output of the step before, follows', () => {
+  it('opens on the step\'s own tool call, then its reply; what was sent, the output of the step before, follows', () => {
     renderRig(`#/rig/run:${R0}:s2`, { data: data() })
-    expect(sections()).toEqual(['Reply', 'Tool call', 'Sent to the model (output of step 1)', 'Events of this step'])
+    expect(sections()).toEqual(['Tool call', 'Reply', 'Sent to the model (output of step 1)', 'Events of this step'])
     const panel = document.querySelector('[data-el="step-detail"]')
     // the step's own output sits in its tool call, before the step before's output
     const text = panel.textContent
@@ -35,6 +35,6 @@ describe('the step panel', () => {
   })
   it('step 1 was sent the task', () => {
     renderRig(`#/rig/run:${R0}:s1`, { data: data() })
-    expect(sections()).toEqual(['Reply', 'Tool call', 'Sent to the model (the task)', 'Events of this step'])
+    expect(sections()).toEqual(['Tool call', 'Reply', 'Sent to the model (the task)', 'Events of this step'])
   })
 })

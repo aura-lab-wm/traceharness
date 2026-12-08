@@ -54,14 +54,14 @@
   {
    "heading": "Change one field at a time",
    "body": [
-    "Each harness of study_v04 differs from baseline in one field, and its description on Run setup says what changed. That is what lets you say which change caused a difference. Before you trust a comparison, open a run's recorded harness on its run page (Recorded harness, then View JSON) and check what actually ran.",
+    "Each harness of study_v04 differs from baseline in one field, and its description on Run setup says what changed. That is what lets you say which change caused a difference. Before you trust a comparison, check what actually ran. On a run page, the harness name opens Model × harness with that harness's recorded settings (Full harness JSON, then View JSON).",
     "Then measure more than the pass rate. A harness change can leave pass@1 alone and still change how many steps a run takes, which tools it uses or how it ends."
    ]
   },
   {
    "heading": "Checking which harness ran",
    "body": [
-    "Every run records a fingerprint (hash) of the exact harness it ran under, shown on the run page beside the recorded harness, for example harness hash e2fb4042aa89 for study_v04's baseline. Two runs with the same fingerprint ran the same harness, field for field. If two runs claim the same harness name but show different fingerprints, something changed between them, such as an edited prompt, and you should not pool them.",
+    "Every run records a fingerprint (hash) of the exact harness it ran under, shown with its settings on Model × harness, for example harness hash e2fb4042aa89 for study_v04's baseline. Two runs with the same fingerprint ran the same harness, field for field. If two runs claim the same harness name but show different fingerprints, something changed between them, such as an edited prompt, and you should not pool them. A run page says so when its harness differs from the other runs of that harness.",
     "The bundled harness files live in the harnesses folder of the repository. In TraceHarness, One run under Harnesses lets you pick a harness, a model and a task and review a run before anything starts. Treat a new harness like a new experimental condition: give it its own name, change one field, and run it on the same tasks as the baseline."
    ]
   },
@@ -201,7 +201,7 @@
  "try_it": {
   "clicks": [
    "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
-   "Click Results › Model × harness, then Against the baseline under the workspace's tab.",
+   "Click Analysis › Model × harness in the sidebar, then the Against the baseline tab.",
    "Find the reprompt column."
   ],
   "question": "In the reprompt column, what change against baseline does gemini-2.5-flash-lite show, and what does gpt-5.6-luna show? Does either interval cover zero?",

@@ -65,13 +65,13 @@ function Facts({ dir, row }) {
       <p className="rg-start-kick" aria-hidden="true">In focus</p>
       <dl>
         <div><dt>Dataset</dt><dd><Go link spec={makeSpec('ds', dir)} className="rg-tlink rg-start-fv" el="start-fact-dataset">{datasetName(row)}</Go> <KindTag row={row} /></dd></div>
-        <div><dt>Models</dt><dd><Go link spec={makeSpec('an', dir, 'family')} className="rg-start-fl" el="start-fact-models" tip="Every model under every harness: Results › Model × harness"
+        <div><dt>Models</dt><dd><Go link spec={makeSpec('an', dir, 'family')} className="rg-start-fl" el="start-fact-models" tip="Every model under every harness: Analysis › Model × harness"
           label={`${plural(models.length, 'model')}: ${models.map(short).join(', ')}. Opens Model × harness`}><b>{models.length}</b><Names kind="model" list={models} /></Go></dd></div>
-        <div><dt>Harnesses</dt><dd><Go link spec={makeSpec('an', dir, 'delta')} className="rg-start-fl" el="start-fact-harnesses" tip="Each harness against the baseline: Results › Model × harness"
+        <div><dt>Harnesses</dt><dd><Go link spec={makeSpec('an', dir, 'delta')} className="rg-start-fl" el="start-fact-harnesses" tip="Each harness against the baseline: Analysis › Model × harness"
           label={`${plural(harnesses.length, 'harness', 'harnesses')}: ${harnesses.join(', ')}. Opens Model × harness against the baseline`}><b>{harnesses.length}</b><Names kind="harness" list={harnesses} /></Go></dd></div>
         <div><dt>Tasks · runs</dt><dd><Go link spec={makeSpec('tasks', dir)} className="rg-tlink" el="start-fact-tasks">{plural(tasks.length, 'task')}</Go>
           <span className="sep" aria-hidden="true"> · </span><Go link spec={makeSpec('field', dir)} className="rg-tlink" el="start-fact-runs">{int(row.runs || 0)} {row.runs === 1 ? 'run' : 'runs'}</Go></dd></div>
-        <div><dt>Pass rate</dt><dd>{graded ? <Go link spec={makeSpec('an', dir, 'outcomes')} className="rg-tlink" el="start-fact-pass" tip="pass@1 with its 95% interval: Results › Outcomes">in Results › Outcomes</Go> : <span className="rg-mute">not graded</span>}</dd></div>
+        <div><dt>Pass rate</dt><dd>{graded ? <Go link spec={makeSpec('an', dir, 'outcomes')} className="rg-tlink" el="start-fact-pass" tip="pass@1 with its 95% interval: Analysis › Outcomes">in Analysis › Outcomes</Go> : <span className="rg-mute">not graded</span>}</dd></div>
         <div><dt>Graded by</dt><dd>{graded
           ? <Go link spec={makeSpec('q', dir, 'grader')} className="rg-tlink" el="start-fact-grader" tip="Can I trust the oracle?">the hidden oracle</Go>
           : <span className="rg-mute">no grade recorded</span>}</dd></div>

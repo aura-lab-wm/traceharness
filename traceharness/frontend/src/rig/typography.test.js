@@ -50,12 +50,12 @@ describe('leading', () => {
 })
 
 describe('headings', () => {
-  it('a page title stands on 30 px wherever it is drawn', () => {
+  it('a page title (20 px) stands on 24 px wherever it is drawn', () => {
     const h1 = rules.filter(([, sel, body]) => sel.split(',').some((s) => /(^|[\s>])h1$|\.rg-ph-title$|\.rg-run-h1$/.test(s.trim()) && !/\.rg-ph-sec|\.rg-ds-cond|\.rg-read-hero/.test(s)) && /line-height|font\s*:/.test(body))
     expect(h1.length).toBeGreaterThan(0)
     for (const [f, sel, body] of h1) {
       const lh = (body.match(/line-height\s*:\s*([^;]+)/) || body.match(/font\s*:[^;]*\/\s*(var\([^)]*\))/) || [])[1]
-      if (lh) expect(lh.trim(), `${f}: ${sel}`).toBe('var(--rig-lead-xl)')
+      if (lh) expect(lh.trim(), `${f}: ${sel}`).toBe('var(--rig-lead-lg)')
     }
   })
   it('a section heading (h2 at 17 px) is 650 on 24 px', () => {

@@ -671,3 +671,53 @@ describe('colour roles: pass, fail and the selected wash', () => {
     }
   })
 })
+
+/* Density (the console read as if zoomed to 125%): controls are 32px with a mouse and 44px on touch, the top bar
+   48px, every page title 20px, the Overview's figures one row from an 840px pane, and a Model × harness cell one
+   line of 44px. */
+describe('density', () => {
+  const sheet = (f) => strip(readFileSync(join(RIG, f), 'utf8'))
+  const rig = sheet('rig.css'), top = sheet('topbar.css'), run = sheet('RunPage.css')
+  const an = sheet('views/analysis.css'), ds = sheet('views/dataset.css'), q = sheet('views/questions.css')
+  it('a control is 32px with a mouse and 44px on touch', () => {
+    expect(rig).toMatch(/--rig-h-btn:32px;--rig-h-ctl:var\(--rig-h-btn\)/)
+    expect(rig).toMatch(/\(pointer:coarse\)\{\.rig\{--rig-h-ctl:var\(--rig-h-lg\)/)
+  })
+  it('the top bar is 48px and its places are controls, never 40 or 44px blocks', () => {
+    expect(top).toMatch(/(^|\n)\.rig \.rg-top\{[^}]*min-height:48px/)
+    for (const sel of ['rg-top-it', 'rg-top-brand', 'rg-top-caret']) expect(top, sel).toMatch(new RegExp(`(^|\\n)\\.rig \\.${sel}\\{[^}]*;height:var\\(--rig-h-ctl\\)`))
+    expect(top).not.toMatch(/height:4[04]px/)
+  })
+  it('every page title is 20px, at every pane width', () => {
+    expect(rig).toContain('--rig-fs-title:20px')
+    expect(rig).toMatch(/\n\.rig h1\{font-size:var\(--rig-fs-title\)/)
+    expect(rig).toMatch(/\.rig \.rg-dh h1\{font-size:var\(--rig-fs-title\)/)
+    expect(run).toMatch(/\.rig \.rg-run-h1\{[^}]*var\(--rig-fs-title\)/)
+    expect(q).toMatch(/\.rig \.rg-q-ask h1\{[^}]*font-size:var\(--rig-fs-title\)/)
+    for (const [n, css] of [['rig', rig], ['questions', q]]) expect(css, n).not.toMatch(/h1\{font-size:var\(--rig-fs-(xl|2xl)\)/)
+    // the page header's title is the h1 most pages draw
+    const prim = sheet('primitives.css')
+    expect(prim).toMatch(/\.rig \.rg-ph-title\{[^}]*font-size:var\(--rig-fs-title\)/)
+    expect(prim).not.toMatch(/\.rig \.rg-ph-title\{font-size:var\(--rig-fs-(xl|2xl)\)/)
+  })
+  it('the Overview\'s figures stand in one row from an 840px pane', () => {
+    expect(ds).toContain('@container (min-width:641px) and (max-width:839px){')
+    expect(ds).toMatch(/@container \(min-width:840px\)\{\.rg-ds-stats\{/)
+  })
+  it('a Model × harness cell is one line of 44px: its interval track, then its figure', () => {
+    expect(an).toMatch(/\.rig \.rg-an-cmx button\.rg-an-mc\{[^}]*min-height:44px/)
+    expect(an).toMatch(/\.rig \.rg-an-cmx \.rg-an-mc\{[^}]*flex-direction:row/)
+    expect(an).not.toContain('min-height:66px')
+  })
+  it('a run page is the pane\'s height: only the step list and the step detail scroll; a step row is 32px', () => {
+    expect(run).toMatch(/\.rig \.rg-run\{[^}]*height:100%;min-height:0/)
+    expect(run).not.toContain('max(560px')
+    expect(run).toMatch(/\.rig \.rg-run-body\{[^}]*min-height:0;overflow:hidden/)
+    expect(run).toMatch(/\.rig \.rg-run-gate\{[^}]*min-height:0/)
+    expect(run).not.toContain('scroll-snap')
+    const cx = sheet('views/console.css')
+    expect(cx).toMatch(/\.rig \.rg-cx-rowb\{[^}]*padding:5px var\(--rig-s2\)/)
+    // the step line itself: one control high, 32px with a mouse, 44 on touch
+    expect(sheet('steprows.css')).toMatch(/\.rig \.rg-cx-rowb\.rg-sl-row\{[^}]*;height:var\(--rig-h-ctl\)/)
+  })
+})

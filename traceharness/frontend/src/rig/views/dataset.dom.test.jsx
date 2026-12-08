@@ -37,7 +37,7 @@ describe('dataset tab (the Overview)', () => {
     expect(container.querySelector('[data-el="mixed-outcomes-count"]').textContent).toContain('/ 1 eligible tasks')
     expect(container.querySelector('[data-el="visible-hidden-disagreements"]').textContent).toContain('runs with both grades')
   })
-  it('every figure links the Results page that draws it in full', () => {
+  it('every figure links the Analysis page that draws it in full', () => {
     const { container } = renderRig('#/rig/ds:mini:beta-2:baseline')
     const to = (id) => container.querySelector(`[data-el="${id}"] [data-el="figure-home"]`).getAttribute('data-spec')
     expect(to('success-rate')).toBe('an:mini:outcomes:beta-2:baseline')
@@ -48,7 +48,7 @@ describe('dataset tab (the Overview)', () => {
     act(() => { fireEvent.click(container.querySelector('[data-el="success-rate"] [data-el="figure-home"]')) })
     expect(location.hash).toContain('an:mini:outcomes:beta-2:baseline')
   })
-  it('the model performance table: one harness, every model; a name puts it in focus here; Results has the rest', () => {
+  it('the model performance table: one harness, every model; a name puts it in focus here; Analysis has the rest', () => {
     const { container } = renderRig('#/rig/ds:mini:alpha-1:baseline')
     const t = container.querySelector('[data-el="model-performance-table"]')
     expect(t.textContent).toContain('Model performance · one harness, different models')
@@ -177,7 +177,7 @@ describe('dataset tab (the Overview)', () => {
     const { container } = renderRig(`#/rig/ds:mini:beta-2:terse?w=${w.id}`, { fetchImpl: workspaceFetch(srv) })
     await screen.findByRole('navigation', { name: 'Workspace sections' })
     const list = () => within(screen.getByRole('navigation', { name: 'Workspace sections' }))
-    fireEvent.click(list().getByRole('button', { name: 'Results' }))
+    fireEvent.click(list().getByRole('button', { name: 'Analysis' }))
     expect(location.hash).toBe(`#/rig/an:mini:family:beta-2:terse?w=${w.id}`)
     expect(container.querySelector('[data-el~="asking-sentence"]').textContent).toContain('about beta-2 under terse')
     fireEvent.click(list().getByRole('button', { name: 'Data' }))
@@ -187,7 +187,7 @@ describe('dataset tab (the Overview)', () => {
   })
 })
 
-/* The runs-of-a-task evidence moved with the rates to Results › Outcomes (its flip rate and the line under it). */
+/* The runs-of-a-task evidence moved with the rates to Analysis › Outcomes (its flip rate and the line under it). */
 const flipText = (c) => ['flip-rate', 'flip-coverage'].map((id) => (c.querySelector(`[data-el="${id}"]`) || {}).textContent || '').join(' ')
 describe('mixed-outcome evidence', () => {
   it.each([null, true])('does not turn one %j grade into repeat agreement', (grade) => {
@@ -217,7 +217,7 @@ it('repeat eligibility follows the selected suite', () => {
   expect(tile).toContain('0 ungraded runs')
 })
 
-describe('how runs fail, in Results › Outcomes', () => {
+describe('how runs fail, in Analysis › Outcomes', () => {
   it('follows the oracle: under the strengthened one a hidden pass that fails the extra cases is its own mode, and no label says hidden suite', () => {
     const { container } = renderRig('#/rig/an:mini:outcomes:alpha-1:baseline?o=strengthened')
     const modes = container.querySelector('.rg-an-modes')
