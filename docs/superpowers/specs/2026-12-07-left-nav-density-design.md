@@ -93,9 +93,12 @@ Headless Chrome against the local console, mouse pointer, 2026-12-07.
 - On a Harnesses page, the sidebar holds the Harnesses pages in their two groups (Run; Make a harness), in place of the
   harness strip.
 - The page you are on is marked, and so is its section. Sections stay expanded; there is no accordion to open.
-- It folds to icons (with the `short` labels as tooltips) below 1200px, and on ⌘B at any width, as the old rail did. The
-  choice is remembered. Folded, it is about 56px wide. (My call: the 1200px fold leaves at least 1,000px of page
-  beside a 200px sidebar.)
+- It is open from 1280px up (the console's laptop breakpoint) and folded to icons below it, about 56px wide. ⌘B opens
+  or folds it at any width from 768px, and the choice is remembered; open, it pushes the page aside, never over it.
+  Under 768px the phone strip stays as it is.
+- Folded, it shows the sections' icons, with the `short` labels as tooltips. A section that has pages opens a small
+  menu of them on click, so every page stays two clicks away. On a Harnesses page the two groups (Run; Make a harness)
+  work the same way.
 - The model / harness / oracle line under each page title stays where it is.
 
 ### 2. Results becomes Analysis
@@ -104,6 +107,11 @@ Headless Chrome against the local console, mouse pointer, 2026-12-07.
   and the glossary.
 - Add `Results` to `NAV_ALIASES` so ⌘K finds Analysis by its old name, the way the other old names work
   (old-names.dom.test.jsx).
+- "Analysis" was itself an old name, for My work. The current name wins: the alias `Analysis → My work` goes, and
+  so do `Analysis › Trajectory features` and `Analysis › Report`, which are now the pages' real paths.
+  `Analysis › Questions` (Overview) and `Analysis › Sentinel` (Harnesses) stay.
+- The My work canvas's lanes are relabelled Data · Analysis · Notes (they were Data · Results · Analysis), so the lane
+  of pinned cells matches the section they come from. Lane ids stay, so saved boards keep their layout.
 - Route kinds and hashes do not change (`an:<dir>:family` and the rest).
 
 ### 3. The run page fits the window
@@ -111,7 +119,8 @@ Headless Chrome against the local console, mouse pointer, 2026-12-07.
 - The page itself does not scroll at 1024–1512 wide and 800–900 high. The header is two lines: the task title with its
   outcome and actions, then the meta and figures in one row. Below it, the step list and the step detail fill the
   rest, and each scrolls on its own.
-- "How it failed" becomes one line, the finding, with a "Why" toggle that opens its evidence and a "Show step n" button.
+- "How it failed" becomes one line: the heading, the failure's short words (the chip it has today, such as "cut off"),
+  a "Why" toggle and "Show step n". The full finding and its evidence open under Why, closed at first.
 - The Learn links on the page go into one "Learn" menu.
 - Step rows are 32px high.
 - Step detail order: the action (tool call), then the reply or output, then the screenshot. The screenshot fits
@@ -119,12 +128,20 @@ Headless Chrome against the local console, mouse pointer, 2026-12-07.
 - The close-up becomes a small thumbnail that opens full size on click. It is never drawn larger than its crop.
 - A browser click with an element id and no coordinates is captioned "Clicked element 149; the recording gives no
   screen position for it." The current caption stays for typing, keys, waits and shell commands.
-- The recorded harness leaves the run page and the Task investigator. Both drop `HarnessSection` (the Full harness JSON
-  and Fork recorded harness). The harness name and hash stay in the run's meta line. The name links to Analysis › Model
-  × harness with that harness selected, where its configuration panel (`FamilyConfiguration`) already shows the
-  settings once, with "recorded for N / N runs". That panel gets the Full harness JSON (View / Copy / Download) and
-  "Fork this harness". If a run's hash differs from the other runs of its harness and model, the run page shows one
-  line saying so, linking to that panel. This never happened in the local data, so the line is rare.
+- The recorded harness leaves the run page and the Task investigator, for every dataset. Both drop `HarnessSection`
+  (the Full harness JSON and Fork recorded harness). The harness name and hash stay in the run's meta line. The name
+  opens Analysis › Model × harness with the run's own cell selected (`sel=cell:<model>:<harness>`). The cell's
+  configuration panel (`FamilyConfiguration`) already shows each recorded snapshot's Full harness JSON once, with
+  "recorded for N / N runs". It gets "Fork this harness", which drafts from the snapshot in view, taking model and task
+  from that snapshot's first run (the draft already asks for a review of both). Fork stays disabled, with today's
+  reason, for importer-reconstructed snapshots.
+- Imported snapshots differ run to run only by what the run did. Measured on the local imports: Holo4 has 212
+  snapshots for 213 runs, WebArena 382 for 398, OSWorld-Verified 1,336 for 2,527. The fields that differ are the tools
+  the run used, its step count, the model and the system prompt's hash. That is behaviour, not settings. So the
+  run page shows a "this run's harness differs" line only for runs TraceHarness recorded itself (source `ledger`),
+  and only when that model × harness has more than one recorded snapshot.
+- Container runs keep the broker's Model calls table below the steps. Only that table is reached by scrolling the
+  page.
 
 ### 4. Density
 
@@ -150,14 +167,21 @@ Headless Chrome against the local console, mouse pointer, 2026-12-07.
 
 ## How we check it
 
-- The repo has unit and DOM tests (vitest, jsdom) and no browser tests. jsdom cannot measure layout. The density and
-  fit targets are checked by `scripts/layout_check.mjs`. It loads the built console in a local Chrome through
-  playwright-core, at 1024×768, 1280×800, 1440×900 and 1512×982. It visits Overview, Tasks, Runs, Analysis ›
-  Model × harness, a desktop run and a browser run, with a step open, a menu open and the sidebar folded. It prints each
-  target with pass or fail and saves a screenshot of each. It runs by hand before a push, not in CI, because CI has no
-  browser today. (My call: it adds no dependency to the package, and it can move into CI later.)
+- The repo has unit and DOM tests (vitest, jsdom), and `scripts/console_width_check.py` checks overflow in a real
+  browser with Python Playwright. jsdom cannot measure layout, so the density and fit targets go into that script as a
+  `--fit` mode. It runs at 1024×768, 1280×800, 1440×900 and 1512×982, on Overview, Tasks, Runs and Analysis › Model ×
+  harness, and on the runs passed with `--run` (a desktop run and a browser run), with a step open, a menu open and
+  the sidebar folded. It prints each target with pass or fail and can save screenshots. A `--channel chrome` option
+  uses the installed Chrome. It runs by hand before a push, like the rest of the script.
 - DOM tests cover the parts jsdom can see: the sidebar's items and marking, the Analysis label and its ⌘K alias, the
   run page without the harness block, the mismatch line, the click caption, and the tour total.
+
+## Calls made after the builder check
+
+The reviewer's eight questions were settled as written above: which "Analysis" wins in ⌘K and the canvas lane names;
+the harness block leaving every dataset's runs, and "differs" meaning recorded-by-TraceHarness snapshots only; where
+the Model calls table goes; the fold at 1280px with a remembered ⌘B; folded pages in a menu per section; the one-line
+"How it failed"; the cell link and the fork's model and task; and extending the existing width check.
 
 ## Left to the builder
 
