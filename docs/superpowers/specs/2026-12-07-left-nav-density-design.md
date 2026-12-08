@@ -93,10 +93,11 @@ Headless Chrome against the local console, mouse pointer, 2026-12-07.
 - On a Harnesses page, the sidebar holds the Harnesses pages in their two groups (Run; Make a harness), in place of the
   harness strip.
 - The page you are on is marked, and so is its section. Sections stay expanded; there is no accordion to open.
-- It is open from 1280px up (the console's laptop breakpoint) and folded to icons below it, about 56px wide. ⌘B opens
+- It is open from 1280px up (the console's laptop breakpoint), 224px wide (`--rig-side-w`), and folded below it to the
+  old 76px rail (`--rig-rail-w`): an icon with its short word under it. ⌘B opens
   or folds it at any width from 768px, and the choice is remembered; open, it pushes the page aside, never over it.
   Under 768px the phone strip stays as it is.
-- Folded, it shows the sections' icons, with the `short` labels as tooltips. A section that has pages opens a small
+- Folded, it shows the sections' icons and short words. A section that has pages opens a small
   menu of them on click, so every page stays two clicks away. On a Harnesses page the two groups (Run; Make a harness)
   work the same way.
 - The model / harness / oracle line under each page title stays where it is.
