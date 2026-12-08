@@ -147,6 +147,21 @@ def machine_status(body: HostIn):
     return machine.status(_machine(body.host), ssh=_ssh())
 
 
+class JobIn(BaseModel):
+    host: str
+    pid: int
+    started: str
+    cmd: str
+
+
+@router.post("/machine/stop")
+def machine_stop(body: JobIn):
+    host = _machine(body.host)
+    if body.pid <= 1 or any(len(x) > 200 or "\n" in x for x in (body.started, body.cmd)):
+        raise HTTPException(400, "That is not a job TraceHarness can stop.")
+    return machine.stop_job(host, body.pid, body.started, body.cmd, ssh=_ssh())
+
+
 @router.post("/gpus")      # a POST: it logs in to the machine, and the cross-site guard covers writes only
 def gpus(body: HostIn):
     return serve.probe(_host(body.host), ssh=_ssh())

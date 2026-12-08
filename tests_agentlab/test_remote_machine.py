@@ -105,6 +105,37 @@ class ProbeTest(Base):
         self.assertEqual(self.probe("Linux", "x86_64")["engines"], {"ollama": True, "llama_server": False})
 
 
+class StopTest(Base):
+    def listed(self, p) -> dict:
+        """The job as the page shows it: through the probe, with a stand-in nvidia-smi naming its pid."""
+        self.smi("0, GPU-aaa, NVIDIA A100 80GB PCIe, 81920, 1000, 3", f"GPU-aaa, {p.pid}, 1000")
+        return next(j for j in self.probe()["gpus"][0]["jobs"] if j["pid"] == p.pid)
+
+    def stubborn(self):
+        p = subprocess.Popen([sys.executable, "-c", "import signal, time\n"
+                              "signal.signal(signal.SIGTERM, signal.SIG_IGN)\ntime.sleep(120)"])
+        self.kids.append(p)
+        time.sleep(0.3)
+        return p
+
+    def test_it_stops_my_job_with_term_then_kill(self):
+        p = self.stubborn()
+        j = self.listed(p)
+        self.assertEqual(machine.stop_job("here", p.pid, j["started"], j["cmd"], grace=1), {"stopped": True})
+        self.assertEqual(p.wait(timeout=10), -9)
+
+    def test_a_job_that_changed_is_refused(self):
+        p = self.stubborn()
+        j = self.listed(p)
+        r = machine.stop_job("here", p.pid, "another start time", j["cmd"], grace=1)
+        self.assertEqual(r, {"error": "That job has already ended or changed; refresh the page."})
+        self.assertIsNone(p.poll())
+
+    def test_another_users_job_is_refused(self):
+        r = machine.stop_job("here", 1, "whatever", "init", grace=1)
+        self.assertEqual(r, {"error": "That job has already ended or changed; refresh the page."})
+
+
 class ParseTest(unittest.TestCase):
     def test_a_login_banner_before_the_json_is_skipped(self):
         line = json.dumps({"kind": "cpu", "gpus": [], "apple": None, "cpu": {"cores": 4, "ram_mib": 8000},
@@ -135,6 +166,16 @@ class RouteTest(unittest.TestCase):
             r = self.post("/api/remote/machine", {"host": "here"})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(s.call_args.args[0], "here")
+
+    def test_stop_passes_the_job_as_listed(self):
+        with mock.patch.object(machine, "stop_job", return_value={"stopped": True}) as s:
+            r = self.post("/api/remote/machine/stop", {"host": "rocco", "pid": 4242, "started": "123", "cmd": "llama-server"})
+        self.assertEqual(r.json(), {"stopped": True})
+        self.assertEqual(s.call_args.args, ("rocco", 4242, "123", "llama-server"))
+
+    def test_stop_refuses_a_pid_that_cannot_be_a_job(self):
+        r = self.post("/api/remote/machine/stop", {"host": "rocco", "pid": 1, "started": "1", "cmd": "init"})
+        self.assertEqual(r.status_code, 400)
 
     def test_an_unknown_host_is_refused(self):
         r = self.post("/api/remote/machine", {"host": "nowhere"})

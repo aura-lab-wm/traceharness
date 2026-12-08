@@ -12,11 +12,9 @@ from traceharness.remote.ssh import _remote, ssh_args
 
 HERE = "here"
 
-# One JSON line. argv[1:3] (tests only) stand in for platform.system() and platform.machine().
-MACHINE_PROBE = r"""
-import json, os, platform, re, shutil, subprocess, sys, time
-system = sys.argv[1] if len(sys.argv) > 2 else platform.system()
-arch = sys.argv[2] if len(sys.argv) > 2 else platform.machine()
+# What the probe and Stop both need: a process's owner, start time and command, and what server it is.
+HELPERS = r"""
+import json, os, platform, re, shutil, signal, subprocess, sys, time
 ME = os.getuid()
 ENGINES = (("llama-server", "llama.cpp", 8080), ("vllm", "vllm", 8000), ("ollama", "ollama", 11434))
 
@@ -45,7 +43,10 @@ def proc(pid):
         try:
             uid = os.stat("/proc/%d" % pid).st_uid
             with open("/proc/%d/stat" % pid) as f:
-                ticks = int(f.read().rsplit(")", 1)[1].split()[19])
+                fields = f.read().rsplit(")", 1)[1].split()
+            if fields[0] == "Z":
+                return None
+            ticks = int(fields[19])
             with open("/proc/uptime") as f:
                 seconds = int(float(f.read().split()[0]) - ticks / os.sysconf("SC_CLK_TCK"))
             words = []
@@ -55,12 +56,12 @@ def proc(pid):
             return uid, str(ticks), max(0, seconds), words
         except (OSError, ValueError, IndexError):
             return None
-    out = run(["ps", "-o", "uid=,etime=,lstart=,command=", "-p", str(pid)])
+    out = run(["ps", "-o", "uid=,state=,etime=,lstart=,command=", "-p", str(pid)])
     tokens = (out or "").split()
-    if len(tokens) < 8 or num(tokens[0]) is None:
+    if len(tokens) < 9 or num(tokens[0]) is None or tokens[1].startswith("Z"):
         return None
     uid = int(tokens[0])
-    return uid, " ".join(tokens[2:7]), etime(tokens[1]), tokens[7:] if uid == ME else []
+    return uid, " ".join(tokens[3:8]), etime(tokens[2]), tokens[8:] if uid == ME else []
 
 def environ(pid, key):
     try:
@@ -112,6 +113,12 @@ def ram():
     except (OSError, KeyError, TypeError, ValueError):
         return None, None
 
+"""
+
+# One JSON line. argv[1:3] (tests only) stand in for platform.system() and platform.machine().
+MACHINE_PROBE = HELPERS + r"""
+system = sys.argv[1] if len(sys.argv) > 2 else platform.system()
+arch = sys.argv[2] if len(sys.argv) > 2 else platform.machine()
 out = {"kind": "cpu", "gpus": [], "apple": None,
        "cpu": {"cores": os.cpu_count() or 0, "ram_mib": ram()[0]},
        "engines": {"ollama": bool(shutil.which("ollama")), "llama_server": bool(shutil.which("llama-server"))}}
@@ -163,29 +170,55 @@ print(json.dumps(out))
 """
 
 
+CHANGED = "That job has already ended or changed; refresh the page."
+
+# Stops one job of the user's: argv pid, start time and command as listed, then the seconds to wait after SIGTERM.
+STOP_SCRIPT = HELPERS + r"""
+pid, started, cmd, grace = int(sys.argv[1]), sys.argv[2], sys.argv[3], float(sys.argv[4])
+p = proc(pid)
+if p is None or p[0] != ME or p[1] != started or short(p[3]) != cmd:
+    print(json.dumps({"error": "@CHANGED@"}))
+    sys.exit(0)
+os.kill(pid, signal.SIGTERM)
+deadline = time.time() + grace
+while time.time() < deadline and proc(pid) is not None:
+    time.sleep(0.2)
+if proc(pid) is not None:
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except OSError:
+        pass
+print(json.dumps({"stopped": True}))
+""".replace("@CHANGED@", CHANGED)
+
+
 def parse_machine(text: str) -> dict:
     """The probe's JSON line (a login banner before it is skipped)."""
-    line = next((x for x in reversed((text or "").splitlines()) if x.startswith("{")), None)
-    if line is None:
-        raise ValueError("the machine gave no answer TraceHarness could read")
-    raw = json.loads(line)
+    raw = _last_json(text)
     for key in ("kind", "gpus", "cpu", "engines"):
         if key not in raw:
             raise ValueError(f"the machine's answer has no {key}")
     return raw
 
 
-def _probe_cmd(host: str, ssh: str) -> list[str]:
+def _cmd(host: str, ssh: str, script: str, *args: str) -> list[str]:
     if host == HERE:
-        return [sys.executable, "-c", MACHINE_PROBE]
-    return [*ssh_args(host, ssh), _remote("python3", "-c", MACHINE_PROBE)]
+        return [sys.executable, "-c", script, *args]
+    return [*ssh_args(host, ssh), _remote("python3", "-c", script, *args)]
+
+
+def _last_json(text: str) -> dict:
+    line = next((x for x in reversed((text or "").splitlines()) if x.startswith("{")), None)
+    if line is None:
+        raise ValueError("the machine gave no answer TraceHarness could read")
+    return json.loads(line)
 
 
 def status(host: str, *, ssh: str = "ssh") -> dict:
     """What `host` has right now, or {host, error} with a sentence."""
     from traceharness.remote.connect import _said
     try:
-        r = subprocess.run(_probe_cmd(host, ssh), capture_output=True, text=True, timeout=40, stdin=subprocess.DEVNULL)
+        r = subprocess.run(_cmd(host, ssh, MACHINE_PROBE), capture_output=True, text=True, timeout=40, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         return {"host": host, "error": f"{host} did not answer within 40 seconds."}
     if r.returncode != 0:
@@ -194,3 +227,19 @@ def status(host: str, *, ssh: str = "ssh") -> dict:
         return {**parse_machine(r.stdout), "host": host}
     except ValueError as e:
         return {"host": host, "error": f"{host}: {e}."}
+
+
+def stop_job(host: str, pid: int, started: str, cmd: str, *, ssh: str = "ssh", grace: float = 10) -> dict:
+    """Stops one of the user's jobs if it is still the one listed: {stopped: True} or {error: sentence}."""
+    from traceharness.remote.connect import _said
+    try:
+        r = subprocess.run(_cmd(host, ssh, STOP_SCRIPT, str(pid), started, cmd, str(grace)), capture_output=True,
+                           text=True, timeout=grace + 40, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        return {"error": f"{host} did not answer in time; refresh the page to see whether the job stopped."}
+    if r.returncode != 0:
+        return {"error": _said(host, r.stderr, r.returncode)}
+    try:
+        return _last_json(r.stdout)
+    except ValueError as e:
+        return {"error": f"{host}: {e}."}
