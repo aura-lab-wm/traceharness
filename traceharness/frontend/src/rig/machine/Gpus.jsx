@@ -38,14 +38,19 @@ export function Gpus({ host, status, gpu, onGpu, onStop, onUse, busy }) {
   return (
     <ul className="rg-mh-gpus" data-el="mh-gpus" aria-label="GPUs">{status.gpus.map((g) => {
       const r = room(g)
+      const total = g.total_mib || 1
+      const mine = Math.min(g.used_mib || 0, (g.jobs || []).filter((j) => j.mine && j.mib).reduce((a, j) => a + j.mib, 0))
+      const others = Math.max(0, (g.used_mib || 0) - mine)
       return (
         <li key={g.index} className={g.index === gpu ? 'rg-mh-gpu on' : 'rg-mh-gpu'} data-el="mh-gpu">
           <label className="rg-mh-gpuhead">
             <input type="radio" name="mh-gpu" checked={g.index === gpu} onChange={() => onGpu(g.index)} aria-label={status.kind === 'apple' ? g.name : `GPU ${g.index}`} />
-            <b>{status.kind === 'apple' ? g.name : `GPU ${g.index} · ${g.name}`}</b>
+            <b>{status.kind === 'apple' ? g.name : `GPU ${g.index}`}</b>
+            {status.kind !== 'apple' && <span className="rg-small rg-dim">{g.name}</span>}
           </label>
-          <span className="rg-mh-mem" aria-hidden="true"><span style={{ width: `${Math.min(100, (100 * g.used_mib) / (g.total_mib || 1))}%` }} /></span>
-          <span className="rg-small">{gbText(g.used_mib)} of {gbText(g.total_mib)} GB used · {r.free.toFixed(1)} GB free{g.util != null ? ` · ${fmt.rate(g.util / 100)} busy` : ''}</span>
+          <p className="rg-mh-free"><b>{r.free.toFixed(1)} GB</b> free{g.util != null ? <span>, {fmt.rate(g.util / 100)} busy</span> : null}</p>
+          <span className="rg-mh-mem" aria-hidden="true"><i className="mine" style={{ width: `${(100 * mine) / total}%` }} /><i className="others" style={{ width: `${(100 * others) / total}%` }} /></span>
+          <span className="rg-small rg-dim">{gbText(g.used_mib)} of {gbText(g.total_mib)} GB used{mine > 0 ? `, ${gbText(mine)} GB of it yours` : ''}</span>
           {g.util != null && g.util >= BUSY && <span className="rg-small rg-mh-warn">busy: other work may slow your runs</span>}
           {(g.jobs || []).length > 0 && <ul className="rg-mh-jobs">{g.jobs.map((j) => <Job key={j.pid} host={host} job={j} onStop={onStop} onUse={onUse} busy={busy} />)}</ul>}
         </li>)

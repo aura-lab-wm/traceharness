@@ -152,20 +152,33 @@ export function MachinePage({ host }) {
       {err ? <ErrorState error={err} onRetry={load} what={`what ${name} has now`} />
         : !status ? <Loading what={`what ${name} has now`} />
           : <>
-            <section className="rg-mh-sec" aria-label={status.kind === 'apple' ? 'Chip' : 'GPUs'}>
-              <h3>{status.kind === 'apple' ? 'Chip' : status.kind === 'cpu' ? 'Processor' : 'GPUs'}</h3>
-              <Gpus host={host} status={status} gpu={gpu} onGpu={setGpu} onStop={onStop} onUse={onUse} busy={busy} />
-            </section>
-            {actErr && <p className="rg-new-warn" role="alert" data-el="mh-error">{actErr}</p>}
-            <Serving host={host} served={served} used={used} onStop={onStopServing} onServeAgain={onServeAgain} onUseAgain={onUseAgain} />
-            <Tabs tabs={FIELDS} value={field} onChange={setField} label="Field" idBase="mh-field" el="mh-fields" />
-            <div role="tabpanel" id={`mh-field-${field}-panel`} aria-labelledby={`mh-field-${field}`} className="rg-mh-panel">
-              <h3>Models that fit</h3>
-              <Picks host={host} status={status} gpu={gpu} field={field} onServe={onServe} busy={busy} blocked={blocked} />
-              <h3>Harness</h3>
-              <HarnessPick value={harness} onChange={setHarness} />
-              <h3>Runs</h3>
-              <RunPanel field={field} models={readyModels(host, served, used)} harness={harness} />
+            <div className="rg-mh-flow">
+              <div className="rg-mh-main">
+                <section className="rg-mh-card" aria-label={status.kind === 'apple' ? 'Chip' : 'GPUs'}>
+                  <h3><span className="rg-mh-n">1</span>{status.kind === 'apple' ? 'This computer\'s chip' : status.kind === 'cpu' ? 'Processor' : 'Pick a GPU'}</h3>
+                  <Gpus host={host} status={status} gpu={gpu} onGpu={setGpu} onStop={onStop} onUse={onUse} busy={busy} />
+                  {actErr && <p className="rg-new-warn" role="alert" data-el="mh-error">{actErr}</p>}
+                  <Serving host={host} served={served} used={used} onStop={onStopServing} onServeAgain={onServeAgain} onUseAgain={onUseAgain} />
+                </section>
+                <section className="rg-mh-card">
+                  <div className="rg-mh-cardhead"><h3><span className="rg-mh-n">2</span>Pick a model that fits</h3>
+                    <Tabs tabs={FIELDS} value={field} onChange={setField} label="Field" idBase="mh-field" el="mh-fields" /></div>
+                  <div role="tabpanel" id={`mh-field-${field}-panel`} aria-labelledby={`mh-field-${field}`} className="rg-mh-panel">
+                    <Picks host={host} status={status} gpu={gpu} field={field} onServe={onServe} busy={busy} blocked={blocked} />
+                  </div>
+                </section>
+                <section className="rg-mh-card">
+                  <h3><span className="rg-mh-n">3</span>Pick a harness</h3>
+                  <HarnessPick value={harness} onChange={setHarness} />
+                </section>
+              </div>
+              <aside className="rg-mh-side" aria-label="This run">
+                <section className="rg-mh-card">
+                  <h3>This run</h3>
+                  <RunPanel field={field} models={readyModels(host, served, used)} harness={harness}
+                    where={host === HERE ? 'This computer' : gpu != null ? `${host}, GPU ${gpu}` : host} />
+                </section>
+              </aside>
             </div>
           </>}
     </div>

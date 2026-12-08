@@ -3,6 +3,7 @@
    over ssh, llama.cpp on this computer); "Another model…" takes a name of your own. */
 import { useEffect, useState } from 'react'
 import { fmt } from '../data'
+import { BrandMark } from '../brand/BrandMark'
 import { HERE, machinePicks, room } from './machineApi'
 
 const errText = (e) => String((e && (e.detail || e.message)) || e || 'unknown error')
@@ -14,14 +15,17 @@ function why(p, host, engines) {
   return null
 }
 
-function Pick({ p, host, engines, onServe, busy, blocked }) {
+function Pick({ p, host, engines, onServe, busy, blocked, free, scale }) {
   const off = blocked || why(p, host, engines)
   const engineMissing = host === HERE ? !engines.llama_server : !engines.ollama
+  const [maker, ...rest] = p.name.split('/')
   return (
-    <li className="rg-mh-pick" data-el="mh-pick">
-      <span className="rg-mh-pname"><b>{p.name}</b>{p.installed && <span className="rg-tag">downloaded</span>}</span>
-      <span className="rg-small rg-dim">{p.params} · {p.quant} · needs {Number(p.need_gb).toFixed(1)} GB · ≈ {fmt.int(Math.round(p.tps || 0))} tok/s (estimate)</span>
-      <span className={p.now ? 'rg-small rg-new-ok' : 'rg-small rg-mh-warn'}>{p.now ? 'fits now' : 'fits if you stop your job'}</span>
+    <li className={p.now ? 'rg-mh-pick' : 'rg-mh-pick wait'} data-el="mh-pick" data-name={p.name}>
+      <span className="rg-mh-pname"><BrandMark kind="model" name={p.name} /><b>{rest.join('/') || maker}</b></span>
+      <span className="rg-small rg-dim rg-mh-maker">{rest.length ? maker : ''}{p.installed ? ' · downloaded' : ''}<span className="sr-only"> {p.name}</span></span>
+      <span className={p.now ? 'rg-mh-tag ok' : 'rg-mh-tag wait'}>{p.now ? 'fits now' : 'fits if you stop your job'}</span>
+      <span className="rg-mh-fit" aria-hidden="true"><i style={{ width: `${Math.min(100, (100 * p.need_gb) / scale)}%` }} /><u style={{ left: `${Math.min(100, (100 * free) / scale)}%` }} /></span>
+      <span className="rg-small rg-dim rg-mh-facts"><span>needs {Number(p.need_gb).toFixed(1)} GB</span><span>{p.params} · {p.quant}</span><span>≈ {fmt.int(Math.round(p.tps || 0))} tok/s (estimate)</span></span>
       <button type="button" className="rg-btn" disabled={busy || !!off || engineMissing} data-hint={off || undefined} onClick={() => onServe(p)}>Serve</button>
     </li>
   )
@@ -68,9 +72,11 @@ export function Picks({ host, status, gpu, field, onServe, busy, blocked = '' })
   else {
     const makers = got.picks.filter((p) => p.original)
     const others = got.picks.filter((p) => !p.original)
-    const row = (p) => <Pick key={p.name} p={p} host={host} engines={engines} onServe={onServe} busy={busy} blocked={blocked} />
+    const scale = Math.max(1, g ? g.total_mib / 1024 : 1)
+    const row = (p) => <Pick key={p.name} p={p} host={host} engines={engines} onServe={onServe} busy={busy} blocked={blocked} free={r.free} scale={scale} />
     body = <>
       {got.picks.length === 0 && <p className="rg-small">llmfit found no model for this field that fits and can be served here.</p>}
+      {got.picks.length > 0 && <p className="rg-small rg-dim rg-mh-scale">Each bar is the memory a model needs out of the GPU's {Math.round(scale)} GB; the mark is the {r.free.toFixed(1)} GB free now.</p>}
       {makers.length > 0 && <ul className="rg-mh-picklist">{makers.map(row)}</ul>}
       {others.length > 0 && <details className="rg-mh-others"><summary>Fine-tunes and remixes by others ({fmt.int(others.length)})</summary><ul className="rg-mh-picklist">{others.map(row)}</ul></details>}
     </>
