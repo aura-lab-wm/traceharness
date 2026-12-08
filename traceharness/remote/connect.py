@@ -253,8 +253,20 @@ class Connection(Tunnel):
                 return
             self.url, self.state = url, "ready"
             self._step(sid, "done", url)
+            threading.Thread(target=self._watch, daemon=True).start()
         except Exception as e:   # nothing is left running; the details go to the server log
             self._fail(sid, f"Connecting to {self.host} failed (error id {log_error('remote connect', e)}).")
+
+    def _watch(self) -> None:
+        """The ssh process ending by itself (the network, sleep, the machine) ends the helper there, so the page
+        stops showing the machine as connected and offers to connect again."""
+        p = self.proc
+        if p:
+            p.wait()
+        if not self._stopped.is_set():
+            self.error = f"The connection to {self.host} dropped. Connect again to go on."
+            self.state = "dropped"
+            self._kill()
 
     def stop(self) -> None:
         self._stopped.set()

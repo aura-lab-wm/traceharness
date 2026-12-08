@@ -37,7 +37,8 @@ From a terminal: `traceharness remote rocco --folder /scratch/you/lab` prints th
   shared and TraceHarness runs as you. Remove that folder to remove it; the next connection copies it again.
 - While connected, TraceHarness listens on a Unix socket in that folder, which only you can open (one per connection).
   No network port is opened on the machine. It stops when you disconnect, and within a minute of the connection dropping
-  (this computer sends it a heartbeat; silence stops it).
+  (this computer sends it a heartbeat; silence stops it). A dropped connection leaves the machine badge's list at
+  once, and the badge offers to connect to that machine again.
 
 ## Serve a model on a machine
 
