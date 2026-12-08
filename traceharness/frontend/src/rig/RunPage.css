@@ -47,6 +47,7 @@
 .rig .rg-run-sub .rg-kstat-k{font-size:var(--rig-fs-xs)}
 .rig .rg-run-head .rg-traj-why{margin-top:var(--rig-s2)}
 .rig .rg-run-note{flex:none;padding:0 20px var(--rig-s3)}
+.rig .rg-run-differs{margin:var(--rig-s2) 0 0;color:var(--rig-dim);font-size:var(--rig-fs-sm)}
 .rig .rg-run-body{flex:1 1 0;min-height:0;overflow:hidden;display:flex;flex-direction:column}
 .rig .rg-run-body>.rg-cx-stage{flex:1 1 auto}
 .rig .rg-run-pad{flex:1 1 auto;padding:var(--rig-s4) 20px var(--rig-s5);border-top:1px solid var(--rig-line)}

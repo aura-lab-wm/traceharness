@@ -369,6 +369,8 @@ export default function RigApp() {
     p.active = i
     // `keepSel`: another run of the same condition keeps its Run facts panel open (RunPage's run numbers)
     if (stays || opt.keepSel) st.sel = s0.sel
+    // `sel`: the page opens with this selected (a run's harness link opens Model × harness on the run's cell)
+    if (opt.sel !== undefined) st.sel = opt.sel
     // a switch inside one document (a step, another run of the task, a tab of the page) rewrites the
     // history entry, so Back leaves the document instead of replaying every step
     // a new page opens at the top; a tab already open comes back where it was left. It is done as the page is

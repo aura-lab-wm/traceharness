@@ -6,21 +6,23 @@
               other way (primary, with the other runs in its menu), More (Replay as live, Replay run, Design a
               harness, Pin, Sentinel replay, Fork at a step, Task investigator).
               2: model, harness, ‹ › Run n of N, the oracle (opens the status-bar menu), then the figures (model
-              calls, tokens, cost, wall time) and Run facts
+              calls, tokens, cost, wall time) and Run facts. The harness name opens Model × harness on this run's
+              cell, where its recorded settings are, once for all its runs; a line under the row says when this
+              run's recorded settings differ from the other runs of its harness under its model
      story    "How it failed" on one line; Why opens its evidence, Show step n opens the step
      body     Steps | Step detail | Facts (views/console.jsx); the Facts column ends with the oracles,
               the runs of the same condition, the run's recorded facts and where it came from
-     below    the broker's model calls (container runs) and the recorded harness; the page is the pane's height,
-              so only they scroll the page, and only once the steps are shown
+     below    the broker's model calls (container runs); the page is the pane's height, so only they scroll the
+              page, and only once the steps are shown
 
    The link's third part picks the step: s<n> is step n; a bare number is an EVENT seq (the older
    form), which opens the step that holds it and marks the event. j / k or ↓ / ↑ move the step,
    Shift-J / Shift-K the run (next / previous run of the same task, model and harness).
    ==================================================================================== */
 import { Fragment, memo, startTransition, useEffect, useMemo, useRef, useState } from 'react'
-import { makeSpec, parseSpec } from './route'
+import { makeSel, makeSpec, parseSpec } from './route'
 import { withEvidenceOrigin } from './shallowEvidence'
-import { useOverview, useOutcomes, short, sfx, verdict, fmt } from './data'
+import { useOverview, useOutcomes, useHarnessVersions, short, sfx, verdict, fmt } from './data'
 import { useRig, useTabState, usePane } from './context'
 import { WorkspaceBadge } from './WorkspaceBadge'
 import { ErrorState, LedgerError, Go, HumanChip, Icon, KpiStat, KpiStrip, Loading, Menu, Note, OutcomePill, outcomeWord, PageHelp, EntityName, usePinToast } from './ui'
@@ -35,11 +37,12 @@ import { costText } from './truth'
 import { stepShape, bandSegments, fixOf, lookupOf, afterFixWords, afterFixText, parseLayers, layersArg, asFailed, fixWord, AFTER_FIX_DEF } from './run-shape'
 import { InfoTip } from './Inspector'
 import { RunBand } from './StepRows'
+import { configurationCohort, harnessDiffers } from './FamilyConfigurations'
 const runTok = (r) => (r && (r.in != null || r.out != null) ? (r.in || 0) + (r.out || 0) : null)
 import { isCallIndexed, ledgerSteps, modelCallsOf, resolveStepArg, stepArg, stepOfSeq } from './views/steps'
 import {
   useRunBundle, attemptsOf, harnessOf, seedOf, servedByOf, containerFacts, sentOf, sentText, finishOf,
-  WhyFailed, runPin, taskSpecOf, ReplayLanes, NoSuchRun, NoLedger, ModelCalls, HarnessSection, issueTitle, importExtraOf, recordRows,
+  WhyFailed, runPin, taskSpecOf, ReplayLanes, NoSuchRun, NoLedger, ModelCalls, issueTitle, importExtraOf, recordRows,
 } from './views/trajectory'
 import './RunPage.css'
 
@@ -230,6 +233,9 @@ export function RunDoc({ spec, args }) {
   const fixAny = useMemo(() => fixOf(det.data, steps), [det.data, steps])
   const lookup = useMemo(() => lookupOf(det.data, steps), [det.data, steps])
   const att = useMemo(() => (run ? attemptsOf(runs, run.model, run.harness, run.task) : []), [runs, run])
+  const versions = useHarnessVersions(run ? run.ds : null)
+  const differs = useMemo(() => !!(run && runs && versions.data)
+    && harnessDiffers(configurationCohort(versions.data.versions, runs.filter((x) => x.model === run.model), run.harness), run.id), [run, runs, versions.data])
   const ai = run ? att.findIndex((x) => x.id === run.id) : -1
   const keyRef = useRef(null)
   keyRef.current = (e) => {
@@ -276,6 +282,11 @@ export function RunDoc({ spec, args }) {
   const onSel = (seq) => goStep(stepOfSeq(steps, seq))
   const onPickSeq = (seq) => goStep(stepOfSeq(steps, seq), true)
   const onLayers = (set) => replaceTab(makeSpec('run', run.id, pickArg ?? '', layersArg(set)))
+  // the harness's recorded settings live once, on Model × harness; its name opens that page on this run's cell
+  const harnessLink = (kids, className, el) => (
+    <Go spec={makeSpec('an', run.ds, 'family', short(run.model), run.harness)} sel={makeSel('cell', run.model, run.harness)} className={className} el={el}
+      tip="Its recorded settings, on Model × harness with this run's cell selected">{kids}</Go>
+  )
   const v = verdict(run, oracle)
   const fix = asFailed(fixAny, v)
   const other = att.find((x) => x.id !== run.id && verdict(x, oracle) != null && verdict(x, oracle) !== v) || att.find((x) => x.id !== run.id)
@@ -376,7 +387,7 @@ export function RunDoc({ spec, args }) {
           <div className="rg-run-sub" data-el="run-sub">
             <div className="rg-run-meta" data-el="run-meta" role="toolbar" aria-label="This run among its condition's runs, and its oracle">
               <span className="rg-run-kv">Model <span className="rg-mono v" data-hint={run.model}><EntityName kind="model" name={run.model} /></span></span>
-              <span className="rg-run-kv">Harness <span className="rg-mono v"><EntityName kind="harness" name={run.harness} /></span></span>
+              <span className="rg-run-kv">Harness {harnessLink(<EntityName kind="harness" name={run.harness} />, 'rg-elink rg-mono v', 'run-harness-link')}</span>
               <span className="rg-run-kv">
                 <span className="rg-run-nav">
                   <button type="button" className="rg-btn ghost ico" disabled={!prev} aria-label="Previous run" data-hint={prev ? `Run ${ai} · ${prev.id} (Shift-K)` : 'This is the first run of the condition'} onClick={() => prev && replaceTab(makeSpec('run', prev.id, '', tail))}><Icon name="chevl" size={12} /></button>
@@ -400,6 +411,7 @@ export function RunDoc({ spec, args }) {
                 data-hint="Every number of the run, Sentinel, the oracles and the recorded setup (i)" onClick={() => select(factsOpen ? null : 'facts')}>Run facts<Icon name={factsOpen ? 'x' : 'right'} size={12} /></button>
             </div>
           </div>
+          {differs && <p className="rg-run-differs" data-el="run-harness-differs">This run's recorded harness differs from other runs of {harnessLink(run.harness, 'rg-elink rg-mono')} under {short(run.model)}.</p>}
           {bandOn && !replay && <RunBand segments={bandSegments(shape)} steps={steps.length} fix={fix} lookup={lookup} current={curStep} words={afterStat ? lookupWords(lookup) : afterFixWords(fix, lookup)} tailWords={afterWords || undefined}
             onPick={(n) => goStep(n, true)} onJump={fix && fix.step != null ? () => goStep(fix.step, true) : null} atFix={!!(fix && fix.step != null && panel && curStep === fix.step)} />}
           {v === false && det.data && !outcomesWait && !replay && <WhyFailed fold run={run} detail={det.data} oracle={oracle} meta={meta} onPick={onPickSeq} stepOf={(seq) => stepOfSeq(steps, seq)} onStep={(n) => goStep(n, true)} shownStep={panel ? curStep : null} />}
@@ -420,7 +432,6 @@ export function RunDoc({ spec, args }) {
           )}
       </div>
       {!gate && relay && <div className="rg-run-below"><ModelCalls rows={relay} /></div>}
-      {!gate && <div className="rg-run-below"><HarnessSection run={run} det={det} /></div>}
     </div>
   )
 }

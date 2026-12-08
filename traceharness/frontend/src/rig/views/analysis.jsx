@@ -483,7 +483,8 @@ function FamilyDoc({ spec, dir, row, c }) {
     : sel.kind === 'col' && H.includes(selH)
       ? columnInspector({ dir, h: selH, models, runsOf: (m) => d.cell(m, selH), oracle, onPick: (m) => select('cell', m, selH), configuration: configurationOf(selH),
         summary: <ConfigurationSummary cohort={cohortOf(selH)} loading={configurations.loading} error={configurations.error} /> })
-      : sel.kind === 'cell' && H.includes(selH) && d.cell(selM, selH).length
+      // a cell the grid does not show (its model filtered out, or gone from the dataset) has no inspector
+      : sel.kind === 'cell' && H.includes(selH) && models.includes(selM) && d.cell(selM, selH).length
         ? cellInspector({ dir, m: selM, h: selH, list: d.cell(selM, selH), oracle, ci: ciOf(selM, selH), base, comp: compOf(selM, selH),
           shift: base && selH !== base && d.cell(selM, base).length ? taskShift(R.data, selM, selH, base, oracle) : null, configuration: configurationOf(selH),
           inFocus: selM === c.model && selH === c.harness, onFocus: () => setCondition({ dir, model: selM, harness: selH }) })

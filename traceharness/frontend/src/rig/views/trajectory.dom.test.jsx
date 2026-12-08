@@ -38,6 +38,8 @@ const summaryOf = (id) => miniRuns().find((r) => r.run_id === id)
 function data(extra = {}) {
   return {
     ...rigFixture(),
+    // the run page reads the dataset's recorded harness snapshots to say whether this run's differs
+    [`/harness/versions?dir=${MINI}`]: { versions: [] },
     [`/results/${MINI}/runs/${ID3}`]: { summary: summaryOf(ID3), spans: cutSpans, patch: '', messages: [{ role: 'system', content: 'You are an engineer.' }, { role: 'user', content: 'Fix t2.' }], issue: '# Issue: t2 is broken\n', replay: [] },
     // the task view's token comparison of t2's two runs (alpha-1 · baseline)
     [`/results/${MINI}/tokens/task/t2?model=${encodeURIComponent('acme/alpha-1')}&harness=baseline`]: { task_id: 't2', spread: 1.2, diverge_call: null, gap_by_phase: {}, runs: [
@@ -460,34 +462,16 @@ describe('dead ends are closed', () => {
   })
 })
 
-it('the run ledger exposes its own complete harness snapshot rather than a current preset', () => {
- const d=data()
- d[`/results/${MINI}/runs/${ID3}`].spans=cutSpans.map(s=>s.seq===0?{...s,harness:{...HARNESS,system_prompt:'Exact historic prompt',future_rule:{retry:0}}}:s)
- renderRig('#/rig/run:'+ID3,{data:d})
- const json=screen.getByRole('region',{name:'Full harness JSON'})
- fireEvent.click(within(json).getByText('View JSON',{exact:true}))
- expect(JSON.parse(within(json).getByRole('textbox',{name:'Harness JSON source'}).textContent)).toEqual({...HARNESS,system_prompt:'Exact historic prompt',future_rule:{retry:0}})
- expect(json.textContent).toContain('Recorded ledger')
-})
-
-it('the selected task attempt exposes its own harness JSON without requiring the event drawer', () => {
- renderRig('#/rig/task:mini:alpha-1:baseline:t2:1',{data:data()})
- const json=screen.getByRole('region',{name:'Full harness JSON'})
- fireEvent.click(within(json).getByRole('button',{name:'View JSON'}))
- expect(JSON.parse(within(json).getByRole('textbox',{name:'Harness JSON source'}).textContent)).toEqual(HARNESS)
-})
-
-
-it('forks a complete recorded harness into an editable draft without changing the recording', () => {
-  const config = { ...HARNESS, system_prompt: 'Inspect, edit, verify, and submit.', policy: 'strict', context_window: 0, observation_chars: 6000, max_total_tokens: 400000, temperature: 0, include_file_listing: true, sentinel: {} }
-  const detail = { summary: summaryOf(ID3), spans: cutSpans.map((span) => span.seq === 0 ? { ...span, harness: config } : span), patch: '', messages: [], issue: '' }
-  renderRig('#/rig/run:a00003', { data: data({ [`/results/${MINI}/runs/${ID3}`]: detail }) })
-  fireEvent.click(screen.getByRole('button', { name: 'Fork recorded harness', exact: true }))
-  expect(location.hash).toContain('harnesses:fork:')
-  expect(detail.spans[0].harness).toEqual(config)
-  const stored = JSON.parse(sessionStorage.getItem('traceharness.shallow.recorded-fork'))
-  expect(stored.source.value).toEqual(config)
-  expect(stored.configuration.prompt).toBe(config.system_prompt)
+it('neither the run page nor the task investigator repeats the recorded harness; Analysis shows it once', () => {
+  renderRig('#/rig/run:'+ID3, { data: data() })
+  expect(screen.queryByRole('region', { name: 'Full harness JSON' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /Fork recorded harness/ })).toBeNull()
+  resetRig()
+  renderRig('#/rig/task:mini:alpha-1:baseline:t2:1', { data: data() })
+  expect(screen.getByRole('region', { name: 'Evidence' })).toBeTruthy()
+  expect(document.querySelector('[aria-label="Recorded harness"]')).toBeNull()
+  expect(screen.queryByRole('region', { name: 'Full harness JSON' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /Fork recorded harness/ })).toBeNull()
 })
 
 it('Student Lab lesson does not infer consistency from a singleton unknown attempt', () => {

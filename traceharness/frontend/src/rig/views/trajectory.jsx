@@ -44,8 +44,6 @@ import { RunDoc } from '../RunPage'
 import { DemoBanner } from '../DemoBanner'
 import { OracleButton } from '../AskBar'
 import { PausedRuns, cleanText } from '../PausePanel'
-import { RecordedHarnessJson } from '../HarnessJson'
-import { ForkRecordedHarness } from '../RecordingFork'
 import { TaskTokens } from '../TaskTokens'
 import { TaskRunAxis } from '../TaskRunAxis'
 import { TOOLCODE } from '../run-shape'
@@ -464,19 +462,6 @@ export function WhyFailed({ run, detail, oracle, meta, el = 'failure-finding', c
         )}
       </Callout>
     </div>
-  )
-}
-
-/** The harness this run was recorded under (full JSON, fork into a draft). It comes after the
- *  outcome and the trace: the method follows the answer. */
-export function HarnessSection({ run, det }) {
-  return (
-    <section className="rg-traj-stack-s rg-traj-harness" aria-label="Recorded harness">
-      <h2 className="rg-traj-sh">Recorded harness <span className="rg-traj-h-m">{isSweRun(run) ? 'reconstructed by the importer' : 'the snapshot taken when this run started'}</span></h2>
-      <RecordedHarnessJson run={run} detail={det.data} loading={det.loading} error={det.error}
-        {...(IS_STATIC ? { errorText: notInExportText(run.ds) } : { onRetry: det.reload })} />
-      <ForkRecordedHarness run={run} detail={det.data} loading={det.loading} error={det.error} />
-    </section>
   )
 }
 
@@ -979,7 +964,6 @@ function TaskDoc({ spec, args }) {
             tabs={FACETS.map(([k, l]) => [k, l, k === 'timeline' && det.data ? spans.length : undefined])} />
           <div className="rg-traj-body" role="tabpanel" aria-labelledby={`inv-${run.id}-${facet}`}>{body}</div>
         </section>
-        <HarnessSection run={run} det={det} />
       </div>
     </div>
   )
