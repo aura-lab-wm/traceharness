@@ -33,6 +33,8 @@ EXCLUDED_FROM_EXPORT = {
         "no answer as this computer",
     "/api/remote/served":
         "the models this console serves on other machines right now: an exported file serves none",
+    "/api/remote/machine/used":
+        "the models jobs on your machines serve to this console right now: an exported file uses none",
     "/api/remote/served/size":
         "a model's download size, asked before downloading it to a machine: an exported file downloads nothing",
     "/api/results/{name}":
