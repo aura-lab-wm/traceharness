@@ -3,14 +3,14 @@
    on a marker underline, a section in view an ink one. */
 
 /* ---------------------------------------------------------------- the bar */
-.rig .rg-top{grid-column:1/-1;grid-row:1;display:flex;align-items:center;gap:var(--rig-s4);min-width:0;min-height:56px;padding:0 var(--rig-s4);background:var(--rig-panel);border-bottom:1px solid var(--rig-line);z-index:var(--rig-z-rail)}
-.rig .rg-top-brand{display:inline-flex;align-items:center;flex:none;height:40px;padding:0 var(--rig-s2) 0 var(--rig-s1);border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-text)}
+.rig .rg-top{grid-column:1/-1;grid-row:1;display:flex;align-items:center;gap:var(--rig-s4);min-width:0;min-height:48px;padding:0 var(--rig-s4);background:var(--rig-panel);border-bottom:1px solid var(--rig-line);z-index:var(--rig-z-rail)}
+.rig .rg-top-brand{display:inline-flex;align-items:center;flex:none;height:var(--rig-h-ctl);padding:0 var(--rig-s2) 0 var(--rig-s1);border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-text)}
 .rig .rg-top-brand:hover{background:var(--rig-panel2)}
 .rig .rg-top-brand[data-here]{cursor:default}
 .rig .rg-top-brand[data-here]:hover{background:none}
 .rig .rg-top-brand .rg-mark{font-size:var(--rig-fs-lg)}
 .rig .rg-top-nav{display:flex;align-items:center;gap:2px;flex:0 1 auto;min-width:0}
-.rig .rg-top-it{display:inline-flex;align-items:center;flex:none;height:40px;padding:0 var(--rig-s3);border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-dim);font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
+.rig .rg-top-it{display:inline-flex;align-items:center;flex:none;height:var(--rig-h-ctl);padding:0 var(--rig-s3);border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-dim);font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
 .rig .rg-top-it:hover{background:var(--rig-panel2);color:var(--rig-text)}
 .rig .rg-top-it.on{color:var(--rig-text);font-weight:var(--rig-fw-semi);box-shadow:inset 0 -3px 0 var(--rig-mark);border-radius:var(--rig-r-sm) var(--rig-r-sm) 0 0}
 .rig .rg-top-it[data-here]{cursor:default}
@@ -19,7 +19,7 @@
 .rig .rg-top-new{display:inline-flex;align-items:center;flex:none;border-radius:var(--rig-r-sm)}
 .rig .rg-top-new>.rg-top-it{padding-right:var(--rig-s1)}
 .rig .rg-top-new .rg-menu{display:inline-flex}
-.rig .rg-top-caret{display:inline-grid;place-items:center;width:28px;height:40px;padding:0;border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-dim)}
+.rig .rg-top-caret{display:inline-grid;place-items:center;width:28px;height:var(--rig-h-ctl);padding:0;border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-dim)}
 .rig .rg-top-caret:hover,.rig .rg-top-caret[aria-expanded="true"]{background:var(--rig-panel2);color:var(--rig-text)}
 .rig .rg-top-caret .rg-ico{width:12px;height:12px}
 .rig .rg-top-new .rg-menu-list{min-width:15rem}
@@ -79,7 +79,7 @@
 /* phone: the groups are tabs; the pages of one sit under them */
 .rig .rg-strip-m{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0 var(--rig-s2)}
 .rig .rg-strip-tabs{display:flex;min-width:0;border-bottom:1px solid var(--rig-line-soft)}
-.rig .rg-strip-m .rg-strip-tab{flex:1 1 0;justify-content:center;min-width:0;height:40px;margin:0;font-size:var(--rig-fs-sm)}
+.rig .rg-strip-m .rg-strip-tab{flex:1 1 0;justify-content:center;min-width:0;height:var(--rig-h-ctl);margin:0;font-size:var(--rig-fs-sm)}
 .rig .rg-strip-m .rg-strip-tab.on{box-shadow:inset 0 -3px 0 var(--rig-text);border-radius:0}
 .rig .rg-strip-m .rg-strip-g{padding:var(--rig-s1) 0}
 .rig .rg-strip-m .rg-strip-it{height:34px}

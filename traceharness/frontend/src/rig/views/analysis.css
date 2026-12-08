@@ -175,12 +175,15 @@ button.rg-an-nb{display:inline-flex;align-items:center;flex:none;min-height:40px
 .rg-an-mname{display:block;color:var(--rig-text);font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-md) var(--rig-num);font-variant-numeric:tabular-nums}
 .rg-an-cmx tr.hot .rg-an-mname{color:var(--rig-text);font-weight:var(--rig-fw-bold)}
 .rg-an-mp{color:var(--rig-mute);font-size:var(--rig-fs-2xs);line-height:var(--rig-lead-xs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rg-an-cmx .rg-an-mcw{position:relative;display:flex;flex-direction:column;gap:var(--rig-s2);min-height:66px;padding:10px 10px var(--rig-s2)}
+.rg-an-cmx .rg-an-mcw{position:relative;display:flex;flex-direction:column;gap:var(--rig-s2);min-height:44px;padding:10px 10px var(--rig-s2)}
 .rg-an-cmx .rg-an-mcw:hover{box-shadow:inset 0 0 0 1px var(--rig-line3)}
 .rg-an-cmx .rg-an-mcw.on{box-shadow:inset 0 0 0 1.5px var(--rig-sel-mark)}
-.rig .rg-an-cmx .rg-an-mc{all:unset;display:flex;flex-direction:column;gap:10px;min-width:0;cursor:pointer}
+/* a cell is one line: the 95% interval track, then the figure */
+.rig .rg-an-cmx .rg-an-mc{all:unset;display:flex;flex-direction:row;align-items:center;gap:var(--rig-s3);min-width:0;cursor:pointer}
+.rg-an-cmx .rg-an-mc>.rg-an-ci{flex:1 1 auto;min-width:32px}
+.rg-an-cmx .rg-an-mc>.cv{order:2;flex:none;flex-wrap:nowrap}
 .rig .rg-an-cmx .rg-an-mc:focus-visible{outline:var(--rig-focus-ring);outline-offset:var(--rig-s1);border-radius:var(--rig-r-xs)}
-.rg-an-cmx .rg-an-mc.empty{cursor:default;min-height:66px;padding:10px var(--rig-s3);color:var(--rig-mute);font-size:var(--rig-fs-2xs)}
+.rg-an-cmx .rg-an-mc.empty{display:flex;align-items:center;cursor:default;min-height:44px;padding:0 var(--rig-s3);color:var(--rig-mute);font-size:var(--rig-fs-2xs)}
 .rg-an-cmx .cv{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 6px;min-width:0}
 .rg-an-cmx .cv .v1{color:var(--rig-text);font:var(--rig-fw-medium) var(--rig-fs-md)/var(--rig-lead-md) var(--rig-num);font-variant-numeric:tabular-nums;white-space:nowrap}
 .rg-an-cmx .cv .v1 small{margin-left:1px;color:var(--rig-mute);font-size:var(--rig-fs-2xs);font-weight:var(--rig-fw-regular)}
@@ -582,7 +585,7 @@ button.rg-an-shift:focus-visible{outline:var(--rig-focus-ring);outline-offset:va
 .rg-al[data-insp="slide-over"] .rg-an-cmxp .rg-scrollx-v{padding-right:328px}
 .rig .rg-an-mc.sel{box-shadow:inset 0 0 0 2px var(--rig-sel-mark);background:var(--rig-sel-bg)}
 .rg-an-cmx th.sel{box-shadow:inset 0 -2px 0 var(--rig-sel-mark)}
-.rig .rg-an-cmx button.rg-an-mc{box-sizing:border-box;width:100%;min-height:66px;padding:10px 10px var(--rig-s2);border-radius:var(--rig-r-xs);box-shadow:inset 0 0 0 1px var(--rig-line-soft)}
+.rig .rg-an-cmx button.rg-an-mc{box-sizing:border-box;width:100%;min-height:44px;padding:0 10px;border-radius:var(--rig-r-xs);box-shadow:inset 0 0 0 1px var(--rig-line-soft)}
 .rig .rg-an-cmx button.rg-an-mc:hover{box-shadow:inset 0 0 0 1px var(--rig-line3)}
 .rig .rg-an-cmx button.rg-an-mc.sel{box-shadow:inset 0 0 0 2px var(--rig-sel-mark);background:var(--rig-sel-bg)}
 

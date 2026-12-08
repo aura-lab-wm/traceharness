@@ -61,7 +61,7 @@
 /* the eyebrow's marker stays on its first line: the text wraps beside it, it never drops alone */
 .rg-ph-main>.rg-eyebrow{margin-bottom:0;max-width:100%;flex-wrap:nowrap;align-items:flex-start;overflow-wrap:anywhere}
 .rg-ph-main>.rg-eyebrow::before{margin-top:var(--rig-s0)}
-.rig .rg-ph-title{margin:0;font-size:var(--rig-fs-xl);line-height:var(--rig-lead-xl);font-weight:var(--rig-fw-bold);letter-spacing:var(--rig-track-title);overflow-wrap:anywhere;min-width:0}
+.rig .rg-ph-title{margin:0;font-size:var(--rig-fs-title);line-height:var(--rig-lead-lg);font-weight:var(--rig-fw-bold);letter-spacing:var(--rig-track-title);overflow-wrap:anywhere;min-width:0}
 .rig .rg-ph-sec .rg-ph-title{font-size:var(--rig-fs-md);line-height:var(--rig-lead-md);letter-spacing:-.01em}
 .rg-ph-sec{margin-bottom:var(--rig-s2);align-items:center}
 .rg-ph-meta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s2);color:var(--rig-mute);font-size:var(--rig-fs-sm);line-height:var(--rig-lead-md);min-width:0}
@@ -74,7 +74,7 @@
 .rg-ph-ctx>.rg-asking{margin:0}
 .rig .rg-ph-lede{margin:var(--rig-s1) 0 0;color:var(--rig-dim);font-size:var(--rig-fs-sm);line-height:var(--rig-lead-lg);max-width:var(--rig-measure)}
 .rg-ph-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%;margin-left:auto}
-@container (max-width:640px){.rig .rg-ph-title{font-size:var(--rig-fs-xl)}.rig .rg-ph-sec .rg-ph-title{font-size:var(--rig-fs-lg)}.rg-ph-actions{margin-left:0}}
+@container (max-width:640px){.rig .rg-ph-sec .rg-ph-title{font-size:var(--rig-fs-lg)}.rg-ph-actions{margin-left:0}}
 
 /* ---------------------------------------------------------------- toolbar: wraps, then goes full width; never overflows */
 .rg-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2);min-width:0}

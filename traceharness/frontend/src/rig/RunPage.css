@@ -14,7 +14,7 @@
 .rig .rg-run-top{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2) var(--rig-s3);min-width:0}
 /* the task name, its outcome and the run id share one baseline */
 .rig .rg-run-title{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;min-width:0}
-.rig .rg-run-h1{margin:0;font:var(--rig-fw-bold) var(--rig-fs-xl)/var(--rig-lead-xl) var(--rig-sans);letter-spacing:var(--rig-track-title);color:var(--rig-text);overflow-wrap:anywhere;min-width:0}
+.rig .rg-run-h1{margin:0;font:var(--rig-fw-bold) var(--rig-fs-title)/var(--rig-lead-lg) var(--rig-sans);letter-spacing:var(--rig-track-title);color:var(--rig-text);overflow-wrap:anywhere;min-width:0}
 .rig .rg-opill .rg-st{width:13px;height:13px;vertical-align:0}
 .rig .rg-run-id{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 6px;border:0;border-radius:5px;background:none;color:var(--rig-mute);font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-mono);cursor:text;user-select:all;min-width:0}
 .rig .rg-run-id>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
