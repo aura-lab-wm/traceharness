@@ -19,6 +19,13 @@ describe('Runs', () => {
 
 describe('Tasks', () => {
   const header = () => document.querySelector('[data-tour="page-header"]')
+  it('sizes the runs column to the most runs a task has (at most six), so a task\'s strip stays on one line', () => {
+    renderRig('#/rig/tasks:mini:alpha-1:baseline')
+    const runs = [...document.querySelectorAll('[data-el="task-outcome-table"] .rg-an-trow:not(.th) .t-rib .rg-an-rib:not(.ribn)')]
+    const most = Math.max(...runs.map((r) => r.children.length))
+    expect(most).toBeGreaterThan(1)
+    expect(el('task-outcome-table').style.getPropertyValue('--rig-an-ribn')).toBe(String(Math.min(6, most)))
+  })
   it('says how the runs failed on the header\'s number line, not on a line of its own', () => {
     renderRig('#/rig/tasks:mini:alpha-1:baseline')
     expect(el('tasks-results').closest('.rg-ph-meta')).toBeTruthy()

@@ -36,8 +36,9 @@ describe('a run page with nothing to show yet', () => {
     expect(document.querySelector('.rg-run-gate')).toBeTruthy()
     expect(document.querySelector('.rg-run-below')).toBeNull()
   })
-  it('a run whose ledger is still loading has none either', () => {
+  it('a run whose ledger is still loading has none either: the page is drawn, its steps say they are loading', () => {
     renderRig(`#/rig/run:${F}`, { data: tok3Data({}), fetchImpl: () => new Promise(() => {}) })
+    expect(document.querySelector('.rg-run .rg-run-gate [data-el="loading-state"]')).toBeTruthy()
     expect(document.querySelector('.rg-run-below')).toBeNull()
   })
 })

@@ -40,7 +40,7 @@ describe('Analysis › Questions', () => {
     const o = li.querySelector('[data-el="answer-owner"]')
     return o ? [o.textContent, o.querySelector('[data-spec]').getAttribute('data-spec')] : null
   }
-  it('a card that quotes a Analysis number names and links its page, with or without the answers shown', () => {
+  it('a card that quotes an Analysis number names and links its page, with or without the answers shown', () => {
     const { container } = renderRig(`#/rig/q:${MINI}`)
     const card = (qid) => el(container, `question-${qid}`).closest('li')
     expect(ownerOf(card('grader'))).toEqual(['from Analysis › Judge & integrity', `an:${MINI}:judge`])
@@ -71,7 +71,7 @@ describe('Analysis › Canvas', () => {
   })
 })
 
-describe('Analysis pages that quote a Analysis rate', () => {
+describe('Analysis pages that quote an Analysis rate', () => {
   it('Trajectory features names and links the page of its per-task pass rate', () => {
     const f = rigFixture()
     f[`/results/${MINI}/patterns?harness=baseline`] = { n_runs: 8, n_pass: 5, n_fail: 3, alphabet: [], sequences: [],

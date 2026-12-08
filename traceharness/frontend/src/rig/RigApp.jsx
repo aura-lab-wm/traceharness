@@ -807,9 +807,9 @@ export default function RigApp() {
   const loose = ownPage && !IS_STATIC && !wsInFocus && !(route.w && ws.status !== 'error')
   const keepAsWorkspace = useCallback((id) => commit({ ...routeRef.current, w: id }, true), [commit])
   // the sidebar: a workspace's sections, or the Harnesses pages; a phone keeps the strips under the tabs. It is open
-  // while the tour runs, so every page the tour names is in sight
+  // while the general tour runs, so every page it names is in sight; a page's own tour stays on that page
   const navShown = !isMobile && (sections.length > 0 || !!top.strip)
-  const navClosed = navFolded && !tour
+  const navClosed = navFolded && !(tour && !tour.page)
   navRef.current = { folded: navClosed, shown: navShown }
   const navW = !navShown ? '0px' : navClosed ? 'var(--rig-rail-w)' : 'var(--rig-side-w)'
   const side = (e) => !!e && (e.metaKey || e.ctrlKey)

@@ -112,7 +112,7 @@ export function PageHelp() {
   const links = usePageArticles()
   if (!links.length) return null
   return <Menu el="page-learn" label="Learn" buttonClassName="rg-btn ghost" buttonLabel="Learn: articles that explain this page"
-    items={links.map((a) => ({ label: a.title, spec: makeSpec('guide', a.id) }))} />
+    items={links.map((a) => ({ label: a.title, spec: makeSpec('guide', a.id), link: true }))} />
 }
 /** The page's 0.6.0 name, said under its title because the handout and the guides still use it. */
 function AlsoCalled({ also = [] }) {
@@ -233,12 +233,19 @@ function Action({ a, menu, className, onDone }) {
   const cls = menu ? cx('rg-menu-it', a.danger && 'rg-danger') : cx('rg-btn', a.primary && 'pri', a.danger && 'warn', className)
   const role = menu ? 'menuitem' : undefined
   if (a.href) return <a href={a.href} className={cls} role={role} data-hint={a.title} onClick={() => onDone && onDone(true)}>{a.label}</a>
+  // `link`: a page as a link, so its address can be copied or opened in a new browser tab
+  if (a.spec && a.link) {
+    return (
+      <a href={`#/rig/${a.spec}`} className={cls} role={role} data-hint={a.title} data-el={a.el} aria-current={a.current}
+        onClick={(e) => { if (e.button !== 0 || e.shiftKey || e.altKey) return; e.preventDefault(); openTab(a.spec, { side: e.metaKey || e.ctrlKey }); if (onDone) onDone(true) }}>{a.label}</a>
+    )
+  }
   return (
-    <button type="button" className={cls} role={role} data-hint={a.title} disabled={a.disabled} aria-pressed={a.pressed} aria-describedby={a.describedBy} data-el={a.el}
+    <button type="button" className={cls} role={role} data-hint={a.title} disabled={a.disabled} aria-pressed={a.pressed} aria-current={a.current} aria-describedby={a.describedBy} data-el={a.el}
       onClick={(e) => { if (a.spec) openTab(a.spec, { side: e.metaKey || e.ctrlKey }); else if (a.onClick) a.onClick(e); if (onDone) onDone(!!a.spec) }}>{a.label}</button>
   )
 }
-/** <Menu label="More" items={[{label, onClick?, spec?, href?, disabled?, danger?, title?}]} align="end|start"/>
+/** <Menu label="More" items={[{label, onClick?, spec?, link?, href?, disabled?, danger?, title?, current?}]} align="end|start"/>
  *  A button that opens a list of actions, the focus on its first item (as Help does). Esc and a click outside
  *  close it and return focus to the button; so does an item that stays on this page (Theme); an item that opens
  *  a page leaves the focus to that page. ↑ ↓ move between items. Items are rendered only while it is open. Falsy items are

@@ -2,6 +2,7 @@
    with all its pages; on a Harnesses page the Harnesses pages in their groups. Folded, it is the 76 px rail: an icon
    and a short word for each, and a section with pages opens a menu of them. ⌘B folds it or opens it (RigApp). */
 import { Icon, MOD, Menu } from './ui'
+import { useRig } from './context'
 import { NoWorkspace, Place, harnessGroups } from './TopBar'
 import './sidebar.css'
 
@@ -23,6 +24,7 @@ function OpenGroup({ g, onGo }) {
 
 /** Folded: a section with no pages is a place; one with pages, or a group of Harnesses pages, a menu of them. */
 function FoldedGroup({ g, onGo }) {
+  const { isHere } = useRig()
   const word = g.short || GROUP_WORD[g.label] || g.label
   const icon = g.icon || GROUP_ICON[g.label] || 'list'
   const cur = g.has || g.on
@@ -33,7 +35,9 @@ function FoldedGroup({ g, onGo }) {
       </div>
     )
   }
-  const items = g.children.map((c) => ({ label: c.label, el: c.el, disabled: !c.spec || undefined, onClick: () => onGo(c.spec, {}) }))
+  // the page in view is marked; Cmd- or Ctrl-click opens a page beside, as in the open sidebar
+  const items = g.children.map((c) => ({ label: c.label, el: c.el, disabled: !c.spec || undefined,
+    current: c.spec && isHere(c.spec) ? 'page' : undefined, onClick: (e) => onGo(c.spec, { side: !!(e && (e.metaKey || e.ctrlKey)) }) }))
   return (
     <div className={cx('rg-wsnav-g', cur && 'has')} data-section={g.id} data-kids={g.id} data-tour={g.tour || undefined}>
       <Menu el={g.el} align="start" caret={false} items={items} buttonLabel={g.label} current={cur ? 'location' : undefined}
