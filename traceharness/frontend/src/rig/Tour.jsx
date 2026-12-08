@@ -27,11 +27,11 @@ export { PAGE_TOURS, GENERAL_PAGE_TOUR, pageTourKey, tourPageId }
 
 const HEAD = '[data-tour="page-header"]'
 const words = (w) => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`)
-/** The top bar and the strip under it in words, from navTree's NAV, so the step names every place it shows. */
+/** The top bar and the sidebar in words, from navTree's NAV, so the step names every place they show. */
 const listWords = () => {
   const places = NAV.filter((s) => !s.dataset).map((s) => s.label)
   const groups = NAV.filter((s) => s.dataset).map((s) => (s.children.length ? `${s.label} (${words(s.children.map((c) => c.label))})` : s.label))
-  return `The top bar: ${words(places)}. Inside a workspace, the strip under its tab holds ${words(groups)}; it shows the pages of the section you are in.`
+  return `The top bar: ${words(places)}. Inside a workspace, the left sidebar lists ${words(groups)}, so every page is one click away.`
 }
 
 /** The run the tour opens: a failed run of the dataset in focus when there is one, else its first. */
@@ -46,8 +46,9 @@ export function tourRun(dir) {
 export const TOUR_STEPS = [
   { id: 'datasets', title: 'My Workspaces', go: () => 'workspaces', spots: [[HEAD, '#rig-doc-main h1', '#rig-doc-main'], ['[data-el="workspaces-list"]', '#rig-doc-main']],
     body: () => 'Each workspace is one dataset and what you did with it: the questions you asked, what you pinned, your notes. After the tour, open one, or start a new one.' },
-  { id: 'sidebar', title: 'The top bar', spots: [['[data-tour="topbar"]']],
-    body: () => `${listWords()} The place you are in is marked; on a Harnesses page the strip holds the Harnesses pages.` },
+  { id: 'sidebar', title: 'The top bar and the sidebar', go: (c) => (c.dir ? makeSpec('ds', c.dir, c.model ? short(c.model) : null, c.harness) : null),
+    spots: [['[data-tour="topbar"]'], ['[data-el="workspace-sections"]']],
+    body: () => `${listWords()} The page you are on is marked. ${MOD} B folds the sidebar to icons and opens it again; on a Harnesses page it lists the Harnesses pages.` },
   { id: 'context', title: 'What every page is about', go: (c) => (c.dir ? makeSpec('ds', c.dir, c.model ? short(c.model) : null, c.harness) : null),
     spots: [['[data-el~="asking-sentence"]', HEAD]],
     body: () => 'Under each page title, the Asking line names the model, the harness and the oracle that grades each run. Change switches any of them on every page.' },
@@ -61,7 +62,7 @@ export const TOUR_STEPS = [
     // the matrix itself is lit, brought to the top so all of it fits with the card under it; the page title is not
     // lit, or the card would sit on the matrix
     top: true, spots: (c) => (c.dir ? [['[data-el="family-matrix"]', '[data-el="workspace-sections"]'], ['[data-kids="results"]']] : [['[data-tour="nav-results"]']]),
-    body: () => 'Analysis holds the numbers, each on one page: Model × harness (each harness against the baseline, and the fit), Outcomes, Tokens, Judge & integrity, Trajectory features and the Report. A selected cell shows its evidence in the inspector. In a saved workspace, My work keeps what you pin and the notes you write.' },
+    body: () => 'Analysis holds the numbers, one page each, listed under it in the sidebar. Model × harness, open here, sets each harness against the baseline; a selected cell shows its evidence in the inspector. In a saved workspace, My work keeps what you pin and the notes you write.' },
   { id: 'find', title: 'Find, get help, add data', go: () => 'new', spots: [['[data-tour="palette"]'], ['[data-el="tour-this-page"], [data-tour="help"]'], ['[data-tour="add-data"]']],
     body: () => `After the tour, press ${MOD} K to find any dataset, task, run or page, by its name now or an old one. Tour, beside it, plays a tour of the page you are on; Help (?) replays this one and opens Learn. New workspace loads data on this computer, imports a dataset or records a session.` },
 ]

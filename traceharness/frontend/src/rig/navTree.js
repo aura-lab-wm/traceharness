@@ -1,7 +1,7 @@
 /* Rig · navTree.js — the console's places: the top bar, a workspace's sections, the Harnesses pages. PURE.
 
    Shared (the top bar): My Workspaces (the app opens on it), New workspace, Harnesses, Learn, Settings.
-   Inside the workspace in focus (the hash's w=; without one, the dataset in focus), the strip under its tab holds
+   Inside the workspace in focus (the hash's w=; without one, the dataset in focus), the sidebar on the left holds
    four sections, one job each:
      Overview  the dataset at a glance: its figures, findings, where the runs came from (opening a dataset lands here),
                and the nine questions those findings answer in full

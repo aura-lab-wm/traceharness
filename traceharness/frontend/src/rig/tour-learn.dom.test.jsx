@@ -13,7 +13,7 @@ const next = () => act(() => { fireEvent.click(screen.getByRole('button', { name
 describe('the top bar step', () => {
   it('names every place the top bar shows, and no count it does not have', () => {
     renderRig('#/rig/home', { tour: true })
-    act(() => { fireEvent.click(within(document.querySelector('[data-el="tour-offer"]')).getByRole('button', { name: /Take the 1-minute tour/ })) })
+    act(() => { fireEvent.click(within(document.querySelector('[data-el="tour-offer"]')).getByRole('button', { name: 'Take the tour' })) })
     next()
     const body = card().querySelector('.rg-tour-b').textContent
     expect(body).not.toMatch(/\bseven\b/i)
@@ -60,7 +60,7 @@ describe('the Analysis step', () => {
       return this.matches && this.matches('[data-el="family-matrix"]') ? { left: 238, right: 1408, top: 400, bottom: 790, x: 238, y: 400, width: 1170, height: 390 } : real.call(this)
     })
     renderRig('#/rig/ds:mini', { tour: true, storage: { 'rig.nav': 'open' } })
-    act(() => { fireEvent.click(within(document.querySelector('[data-el="tour-offer"]')).getByRole('button', { name: /Take the 1-minute tour/ })) })
+    act(() => { fireEvent.click(within(document.querySelector('[data-el="tour-offer"]')).getByRole('button', { name: 'Take the tour' })) })
     for (let i = 0; i < 5; i++) next()
     expect(card().getAttribute('data-step')).toBe('analysis')
     // the page the step opens draws after the step: the tour waits for the matrix, then brings it to the top
