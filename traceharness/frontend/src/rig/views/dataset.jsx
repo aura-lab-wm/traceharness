@@ -328,38 +328,39 @@ function Overview({ dir, c, row }) {
   </section>)
 }
 
-/** What was run: a model per row, a harness per column (only harnesses with runs), each pair its run count and
- *  pass rate under the oracle, one click to open it. One pass over the runs, so 36,000 runs stay quick. */
+/** What was run: one line per model, with only the harnesses it ran under, each with its runs and pass rate under
+ *  the oracle and one click to open it. No slot for a pair that never ran. One pass over the runs. */
 function WhatWasRun({ dir, runs, oracle, open }) {
-  const g = useMemo(() => {
+  const ran = useMemo(() => {
     const cells = new Map()
     for (const r of runs) {
       const k = r.model + '\u0000' + r.harness
-      if (!cells.has(k)) cells.set(k, [])
-      cells.get(k).push(r)
+      if (!cells.has(k)) cells.set(k, { m: r.model, h: r.harness, list: [] })
+      cells.get(k).list.push(r)
     }
-    const models = [...new Set(runs.map((r) => r.model))].sort()
-    const harnesses = [...new Set(runs.map((r) => r.harness))].sort()
-    return { cells, models, harnesses }
+    const byModel = new Map()
+    for (const x of cells.values()) {
+      if (!byModel.has(x.m)) byModel.set(x.m, [])
+      byModel.get(x.m).push(x)
+    }
+    return [...byModel.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))
+      .map(([m, xs]) => [m, xs.sort((a, b) => (a.h < b.h ? -1 : 1))])
   }, [runs])
   return (
     <div className="rg-ds-ran" data-el="what-was-run" role="group" aria-label={`What was run in ${dir}`}>
       <h3 className="rg-ds-ranh">What was run in {dir}</h3>
-      <div className="rg-scrollx"><table className="rg-ds-rantbl">
-        <thead><tr><th scope="col">Model</th>{g.harnesses.map((h) => <th key={h} scope="col" className="rg-mono">{h}</th>)}</tr></thead>
-        <tbody>{g.models.map((m) => (
-          <tr key={m}><th scope="row">{short(m)}</th>{g.harnesses.map((h) => {
-            const list = g.cells.get(m + '\u0000' + h)
-            if (!list) return <td key={h} className="rg-ds-rannone" aria-label={`${short(m)} was not run under ${h}`}>—</td>
-            const o = tally(list, oracle)
+      <ul className="rg-ds-ranl">{ran.map(([m, xs]) => (
+        <li key={m} className="rg-ds-ranrow"><span className="rg-ds-ranm">{short(m)}</span>
+          <span className="rg-ds-ranhs">{xs.map((x) => {
+            const o = tally(x.list, oracle)
             return (
-              <td key={h}><button type="button" className="rg-ds-rancell" aria-label={`${short(m)} under ${h}`} onClick={() => open(m, h)}>
-                <b>{int(list.length)}</b> {list.length === 1 ? 'run' : 'runs'}{o.rate != null && <span className="rg-mute"> · {fmt.rate(o.rate)} pass</span>}
-              </button></td>
+              <button key={x.h} type="button" className="rg-ds-rancell" aria-label={`${short(m)} under ${x.h}`} onClick={() => open(m, x.h)}>
+                <span className="rg-mono">{x.h}</span> · <b>{int(x.list.length)}</b> {x.list.length === 1 ? 'run' : 'runs'}
+                {o.rate != null && <span className="rg-mute"> · {fmt.rate(o.rate)} pass</span>}
+              </button>
             )
-          })}</tr>
-        ))}</tbody>
-      </table></div>
+          })}</span></li>
+      ))}</ul>
     </div>
   )
 }

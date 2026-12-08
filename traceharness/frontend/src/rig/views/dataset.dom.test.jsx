@@ -126,19 +126,32 @@ describe('dataset tab (the Overview)', () => {
     expect(container.querySelector('[data-el="mean-tokens"]').textContent).toContain('token counts for 3 of 4 runs')
     expect(container.querySelector('[data-el="overview-tokens"]').textContent).toContain('recorded for 3 of 4 runs')
   })
-  it('a link to a condition with no runs says so in one line, then shows what was run, each pair one click away', () => {
+  // beta-2 never ran under terse in this copy of the fixture
+  const sparseRuns = () => {
     const data = rigFixture()
+    data['/results/mini/runs'] = data['/results/mini/runs'].filter((r) => !(r.model === 'acme/beta-2' && r.harness_id === 'terse'))
+    return data
+  }
+  it('a link to a condition with no runs says so in one line, then lists what was run, each pair one click away', () => {
+    const data = sparseRuns()
     data['/overview'] = { ...data['/overview'], results: data['/overview'].results.map((r) => (r.name === 'mini' ? { ...r, harnesses: [...r.harnesses, 'ghost'] } : r)) }
     renderRig('#/rig/ds:mini:alpha-1:ghost', { data })
     const empty = document.querySelector('[data-el~="empty-state"]')
     expect(empty.textContent).toContain('No runs in this condition.')
     expect(within(empty).getByRole('button', { name: 'New workspace' }).getAttribute('data-spec')).toBe('new')
-    const grid = document.querySelector('[data-el="what-was-run"]')
-    expect(within(grid).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(
-      ['alpha-1 under baseline', 'alpha-1 under terse', 'beta-2 under baseline', 'beta-2 under terse'])
-    expect(grid.textContent).not.toContain('ghost')                                  // a harness nobody ran is no column
-    act(() => { fireEvent.click(within(grid).getByRole('button', { name: 'alpha-1 under baseline' })) })
+    const list = document.querySelector('[data-el="what-was-run"]')
+    // only what ran: no slot for a pair that never ran, no harness nobody ran
+    expect(within(list).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(
+      ['alpha-1 under baseline', 'alpha-1 under terse', 'beta-2 under baseline'])
+    expect(list.textContent).not.toContain('ghost')
+    expect(list.textContent).not.toContain('—')
+    act(() => { fireEvent.click(within(list).getByRole('button', { name: 'alpha-1 under baseline' })) })
     expect(location.hash).toContain('ds:mini:alpha-1:baseline')
+  })
+  it('the model performance table lists only the models that ran under the harness', () => {
+    const { container } = renderRig('#/rig/ds:mini:alpha-1:terse', { data: sparseRuns() })
+    const rows = [...container.querySelectorAll('[data-el="model-performance-table"] tbody tr')]
+    expect(rows.map((r) => r.querySelector('td').textContent)).toEqual([expect.stringContaining('alpha-1')])
   })
   it('a dataset whose first harness never ran with its biggest model opens on a pair that ran', () => {
     const data = rigFixture()
