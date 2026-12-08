@@ -96,8 +96,10 @@ describe('inside a workspace: Overview, Data, Analysis and My work in the sideba
     expect(marked(strip())).toEqual(['Overview:page'])
     act(() => { fireEvent.click(strip().querySelector('[data-el~="nav-data"]')) })
     expect(shown()).toMatch(/^tasks:mini/)
-    // Data opens its first page, Tasks, so both say "you are here"
-    expect(marked(strip())).toEqual(['Data:page', 'Tasks:page'])
+    // Data opens its first page, Tasks: Tasks is the page in view, Data the section it is in (one mark bar), and
+    // Data still says "you are here" rather than opening the same page again
+    expect(marked(strip())).toEqual(['Data:location', 'Tasks:page'])
+    expect(strip().querySelector('[data-el~="nav-data"]').hasAttribute('data-here')).toBe(true)
     act(() => { fireEvent.click(strip().querySelector('[data-el~="nav-work"]')) })
     expect(shown()).toMatch(/^ws:w-/)
     expect(marked(strip())).toEqual(['My work:page'])

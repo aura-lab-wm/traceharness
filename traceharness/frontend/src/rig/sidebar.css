@@ -32,6 +32,7 @@
 .rig .rg-wsnav .rg-wsnav-rail.on,.rig .rg-wsnav .rg-wsnav-rail[aria-current]{background:var(--rig-panel2);color:var(--rig-text);box-shadow:inset 3px 0 0 var(--rig-mark)}
 .rig .rg-wsnav.folded .rg-menu{display:block;position:relative}
 .rig .rg-wsnav.folded .rg-menu-list{left:calc(100% + var(--rig-s1));top:0;right:auto;min-width:13rem}
+.rig .rg-wsnav.folded .rg-menu-it[aria-current="page"]{color:var(--rig-text);font-weight:var(--rig-fw-semi);box-shadow:inset 3px 0 0 var(--rig-mark)}
 
 /* the fold button, at the foot */
 .rig .rg-wsnav-fold{display:flex;align-items:center;gap:var(--rig-s2);flex:none;height:var(--rig-h-ctl);margin:var(--rig-s1) var(--rig-s2) var(--rig-s2);padding:0 var(--rig-s2);border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-mute);font:var(--rig-fw-medium) var(--rig-fs-xs)/1 var(--rig-sans)}

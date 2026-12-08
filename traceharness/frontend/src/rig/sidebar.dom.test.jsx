@@ -3,7 +3,7 @@
    Harnesses page the same sidebar holds the Harnesses pages. Open from 1280 px, folded to the icon rail below it;
    ⌘B folds or opens it and the choice is kept. Folded, a section with pages opens a menu of them. */
 import { afterEach, describe, expect, it } from 'vitest'
-import { act, fireEvent, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderRig, resetRig, rigFixture, MINI } from '../../test/rig-testing'
 import { workspaceServer } from '../../test/workspace-server'
 import { parseHash } from './route'
@@ -127,5 +127,37 @@ describe('folding', () => {
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Run', 'Make a harness'])
     act(() => { fireEvent.click(buttons[0]) })
     expect([...side().querySelectorAll('[role="menuitem"]')].map((b) => b.textContent)).toEqual(['One run', 'Experiments', 'Runner jobs', 'Sentinel'])
+  })
+})
+
+describe('a folded section\'s menu', () => {
+  it('marks the page in view, and Cmd-click opens a page beside it like any other place', async () => {
+    inWorkspace(`tasks:${MINI}`, { 'rig.nav': 'folded' })
+    await waitFor(() => expect(side()).toBeTruthy())
+    act(() => { fireEvent.click(side().querySelector('[data-el~="nav-data"] button')) })
+    const items = [...side().querySelectorAll('[role="menuitem"]')]
+    expect(items.map((b) => `${b.textContent}:${b.getAttribute('aria-current')}`)).toEqual(['Tasks:page', 'Runs:null'])
+    act(() => { fireEvent.click(items[1], { metaKey: true }) })
+    expect(document.querySelectorAll('.rg-pane')).toHaveLength(2)
+  })
+})
+
+describe('tours and a folded sidebar', () => {
+  const help = (name) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }))
+    act(() => { fireEvent.click(screen.getByRole('menuitem', { name })) })
+  }
+  it('a page\'s own tour leaves it folded: it lights only that page', () => {
+    renderRig(`#/rig/ds:${MINI}`, { storage: { 'rig.nav': 'folded' } })
+    expect(side().classList.contains('folded')).toBe(true)
+    help(/Guide me through this page/)
+    expect(document.querySelector('[data-el="tour"]')).toBeTruthy()
+    expect(side().classList.contains('folded')).toBe(true)
+  })
+  it('the general tour opens it while it plays, to light the pages in it', () => {
+    renderRig(`#/rig/ds:${MINI}`, { storage: { 'rig.nav': 'folded' } })
+    help('Take the tour')
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Next' })) })
+    expect(side().classList.contains('folded')).toBe(false)
   })
 })

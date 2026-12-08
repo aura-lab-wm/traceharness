@@ -862,7 +862,7 @@ button.rg-btn,a.rg-btn{font:var(--rig-fw-semi) var(--rig-fs-sm)/var(--rig-lead-x
    The first row of a pane is its head: the breadcrumb (or its tabs) and the page's actions; the pane
    on the right also carries the console's own controls (search, Buddy, split, maximize, theme). */
 .rig{
-  --rig-rail-w:76px;--rig-side-w:224px;--rig-nav-w:0px;--rig-cmd-w:300px;--rig-pal-w:640px;--rig-drawer-w:420px;
+  --rig-rail-w:76px;--rig-side-w:220px;--rig-nav-w:0px;--rig-cmd-w:300px;--rig-pal-w:640px;--rig-drawer-w:420px;
   --rig-gap:var(--rig-s2);
   --rig-head-h:44px;
   --rig-sb-h:26px;
@@ -1338,8 +1338,8 @@ body.rg-resizing{cursor:col-resize;user-select:none}
 
 /* ================================================================ the calm frame
    No status bar: the connection is a dot in the pane head that speaks only when something is not
-   normal. The left list is 220px. Help, the panels and the rest of the controls are menus in the head. */
-.rig{--rig-side-w:220px;--rig-sb-h:0px}
+   normal. Help, the panels and the rest of the controls are menus in the head. */
+.rig{--rig-sb-h:0px}
 @media (max-width:767px),(pointer:coarse){.rig{--rig-sb-h:0px}}
 /* the left list (navTree.js): seven places; the place in view opens its pages under it, in their groups */
 /* the phone sheet folds the left list in: the pages of the open place sit indented under it */

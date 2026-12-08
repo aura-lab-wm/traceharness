@@ -76,3 +76,19 @@ describe('the open sidebar', () => {
     expect(rule).toContain('box-shadow:inset 3px 0 0 var(--rig-mark-line)')
   })
 })
+
+describe('the sidebar width', () => {
+  // 220, not the spec's 224: at 1440 the 4px more puts Tasks under its 1200px breakpoint and drops two columns
+  it('is 220px, 248px from 1920 wide, set once for each: no later rule overrides both', () => {
+    const decls = [...sheet('rig.css').matchAll(/--rig-side-w:(\d+)px/g)].map((m) => Number(m[1]))
+    expect(decls).toEqual([220, 248])
+  })
+})
+
+describe('Tasks', () => {
+  it('gives the runs column room for the table\'s longest strip, wide or narrow', () => {
+    const rows = [...sheet('views/analysis.css').matchAll(/\.rg-an-trow\{[^}]*?grid-template-columns:([^;]*);/g)].map((m) => m[1])
+    expect(rows).toHaveLength(3)
+    for (const cols of rows.slice(0, 2)) expect(cols).toContain('minmax(calc(var(--rig-an-ribn, 1) * (var(--rig-an-cell) + var(--rig-s1)) - var(--rig-s1)),1fr)')
+  })
+})

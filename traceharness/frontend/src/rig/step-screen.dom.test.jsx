@@ -111,6 +111,11 @@ describe('a browser click on an element', () => {
     expect(elementCaption('fill', "fill('149', 'x')")).toBe(null)
     expect(elementCaption('click', undefined)).toBe(null)
   })
+  it('takes only an element id (a number, a frame\'s letters before it), never a bare word such as a button\'s label', () => {
+    expect(elementCaption('click', "click('aa5')")).toMatch(/^Clicked element aa5;/)
+    expect(elementCaption('click', "click('Submit')")).toBe(null)
+    expect(elementCaption('click', "click('submit_button')")).toBe(null)
+  })
   it('captions it by its element, not as typing or a key', () => {
     const { container } = render(<div className="rig"><StepScreen dir="d" runId="r" screen={{ ...SHOT, click: null, action: null, target: null }} call={{ name: 'click', args: { code: "click('149')" } }} /></div>)
     expect(container.querySelector('[data-el="step-screen-cap"]').textContent).toBe('Clicked element 149; the recording gives no screen position for it.')

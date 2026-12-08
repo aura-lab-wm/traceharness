@@ -349,6 +349,8 @@ function CiTrack({ lo, hi, pt }) {
 /** The cell tint: none below 50%, up to HEAT_MAX% of the ink at 100%. Every text token stays at 4.5:1 or
  *  more on it (7:1 in High contrast); rig-css.test.js checks that. */
 const HEAT_MAX = 10
+// the most runs a task's strip on Tasks keeps on one line; more wrap
+const RIB_ONE_LINE = 6
 const tintOf = (v) => (v == null ? null : `color-mix(in srgb,var(--rig-text) ${(Math.max(0, (v - 0.5) / 0.5) * HEAT_MAX).toFixed(1)}%,transparent)`)
 /** The matrix mounts only once the run index is here, so its width is measured from the first paint. */
 function Family(props) {
@@ -399,7 +401,10 @@ function FamilyDoc({ spec, dir, row, c }) {
   const sel = selection && (selection.kind === 'cell' || selection.kind === 'col') ? selection : null
   const selM = sel && sel.kind === 'cell' ? sel.args[0] : null
   const selH = sel ? (sel.kind === 'cell' ? sel.args[1] : sel.args[0]) : null
-  const slide = !!sel && inspectorMode(outerW) === 'slide-over'
+  // only a cell or column the grid shows has an inspector (`inspector` below), so only it keeps room for one
+  const selShown = !!sel && H.includes(selH) && (sel.kind === 'col'
+    || ((mf === 'all' || selM === mf) && row.models.includes(selM) && !!d && d.cell(selM, selH).length > 0))
+  const slide = selShown && inspectorMode(outerW) === 'slide-over'
   const longest = Math.max(0, ...row.models.map((m) => short(m).length))
   const { mode, c0, min } = familyLayout(mxW, longest, H.length, slide)
   // the inspector docks beside the matrix only where the comfortable table would still fit
@@ -1922,6 +1927,7 @@ export function TaskList({ dir, c, d, mem, vs = null, vsBase = null, allSpec, sp
   let rows = others.filter((x) => mf === 'all' || x.modes.has(mf))
   // a failure mode every listed task shows leaves the list as it was: say so, or the pick looks like it did nothing
   const modeAll = mf !== 'all' && rows.length > 0 && rows.length === others.length
+  const ribN = Math.min(RIB_ONE_LINE, Math.max(1, ...d.rows.map((x) => x.l.length)))
   const spreadOf = (x) => (x.sp ? x.sp.value : -1)
   rows = [...rows].sort(so === 'name' ? (a, b) => a.t.localeCompare(b.t) : so === 'fail' ? (a, b) => b.o.f - a.o.f || a.t.localeCompare(b.t)
     : so === 'spread' ? (a, b) => spreadOf(b) - spreadOf(a) || a.t.localeCompare(b.t)
@@ -1949,7 +1955,7 @@ export function TaskList({ dir, c, d, mem, vs = null, vsBase = null, allSpec, sp
             <option value="priority">sort: priority</option><option value="name">sort: name</option><option value="fail">sort: most failures</option><option value="spread">sort: largest spread</option></select></label>
         </Toolbar>
         {modeAll && <p className="rg-small rg-dim rg-an-modeall" data-el="failure-filter-all" role="status">Every task here has a run that failed this way.</p>}
-        <div className="rg-pnl" data-el="task-outcome-table">
+        <div className="rg-pnl" data-el="task-outcome-table" style={{ '--rig-an-ribn': ribN }}>
           <div className="rg-row rg-wrap rg-small rg-an-legend rg-an-legend-in" data-el="task-legend">
             <span className="rg-row rg-an-lg"><Verdict v={true} /> Pass</span><span className="rg-row rg-an-lg"><Verdict v={false} /> Fail</span><span className="rg-row rg-an-lg"><StatusIcon status="cutoff" className="rg-v" decorative /> Cut off</span>
             <span className="rg-row rg-an-lg"><Verdict v={null} /> Ungraded (never counted as Fail)</span><Tag>{oracle} oracle</Tag><span><span className="rg-amb">◆</span> <Term slug="probe">probe</Term> task</span>

@@ -83,6 +83,13 @@ describe('the Learn menu in the header\'s corner', SLOW, () => {
     act(() => { fireEvent.click(items()[0]) })
     expect(shown()).toBe('guide:why-runs-differ')
   })
+  it('each article is a link: its address can be copied or opened in a new browser tab, Cmd-click opens it beside', () => {
+    renderRig('#/rig/ds:mini')
+    titles()
+    expect(items().map((a) => `${a.tagName}:${a.getAttribute('href')}`)).toEqual(['A:#/rig/guide:why-runs-differ', 'A:#/rig/guide:outcome-labels'])
+    act(() => { fireEvent.click(items()[1], { metaKey: true }) })
+    expect(document.querySelectorAll('.rg-pane')).toHaveLength(2)
+  })
   it('a page\'s 0.6.0 name stays visible under its title, out of the menu', () => {
     renderRig('#/rig/an:mini:family')
     const also = document.querySelector('[data-el="also-called"]')

@@ -32,14 +32,16 @@ export function BrandMark({ short: sq }) {
 const lastEl = (el) => String(el || '').split(' ').pop()
 
 /** One place of the bar, the strip or the sidebar. `head` marks a section's own name in the strip; with `icon`, `text`
- *  is the word drawn beside it (the label by default; the folded sidebar's short word). */
+ *  is the word drawn beside it (the label by default; the folded sidebar's short word). A section's name whose own
+ *  page is one of its pages (Data opens Tasks) is only where you are: that page carries the mark. */
 export function Place({ s, onGo, className, head = false, icon = null, text = s.label }) {
   const { isHere } = useRig()
   const here = !!s.spec && isHere(s.spec)
+  const kidHere = (s.children || []).some((c) => !!c.spec && isHere(c.spec))
   const cur = s.on || s.has
   return (
     <button type="button" className={cx('rg-nav-it', className, cur && 'on', head && 'rg-strip-head')} aria-label={s.label} data-el={s.el} data-tour={s.tour || lastEl(s.el)}
-      aria-current={cur ? (here ? 'page' : 'location') : undefined} aria-disabled={here || undefined} data-here={here ? '' : undefined}
+      aria-current={cur ? (here && !kidHere ? 'page' : 'location') : undefined} aria-disabled={here || undefined} data-here={here ? '' : undefined}
       data-hint={here ? `${s.label} · you are here` : undefined} disabled={s.wait || undefined}
       onClick={(e) => { const side = e.metaKey || e.ctrlKey; if (here && !side) return; onGo(s.spec, { side }) }}>
       {icon ? <><Icon name={icon} size={16} /><span className="rg-top-lbl">{text}</span></> : s.label}

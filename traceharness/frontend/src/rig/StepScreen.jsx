@@ -28,7 +28,8 @@ function place(action, click, from) {
 export const verbOf = (action) => (Object.hasOwn(VERB, action) ? VERB[action] : 'Pointed at')
 
 // BrowserGym's click('149') / dblclick("a12"): the first argument is the element's id in the page, not a selector
-const ELEMENT_CALL = /^(?:click|dblclick)\(\s*(['"])([A-Za-z0-9_-]+)\1/
+// an element id: a number, with the letters of the frame it sits in before it (149, a12); a bare word is a label
+const ELEMENT_CALL = /^(?:click|dblclick)\(\s*(['"])([a-z]*\d+)\1/
 /** The caption of a browser click on an element id, which the recording gives no screen position for; else null. */
 export function elementCaption(name, code) {
   if (name !== 'click' && name !== 'dblclick') return null

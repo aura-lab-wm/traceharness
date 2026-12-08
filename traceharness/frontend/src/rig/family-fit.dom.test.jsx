@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, within } from '@testing-library/react'
 import { renderRig, resetRig, rigFixture } from '../../test/rig-testing'
 import { familyLayout, SLIDE_COVER } from './views/analysis'
+import { makeSel } from './route'
 
 afterEach(() => { resetRig(); vi.unstubAllGlobals() })
 
@@ -88,5 +89,27 @@ describe('cards when the table cannot fit', () => {
     const { container } = renderRig('#/rig/an:mini:family', { data: rigFixture() })
     expect(el(container, 'family-matrix').querySelector('table')).toBeTruthy()
     expect(el(container, 'family-matrix').querySelector('[data-el~="family-card"]')).toBeNull()
+  })
+})
+
+describe('a selected cell and the room kept for its inspector', () => {
+  // the matrix is 320 wide (the snug table for two harnesses: 288) and the page 1000, where an inspector slides over
+  const narrowPage = () => vi.stubGlobal('ResizeObserver', class {
+    constructor(cb) { this.cb = cb }
+    observe(node) { const mx = node.matches && node.matches('[data-el~="family-matrix"]'); this.cb([{ contentRect: { width: mx ? 320 : 1000, height: 400 } }]) }
+    disconnect() {}
+  })
+  const table = (c) => c.querySelector('table.rg-an-family-matrix')
+  it('a cell in view: the table widens by the slide-over, so a covered column can be scrolled clear', () => {
+    narrowPage()
+    const { container } = renderRig(`#/rig/an:mini:family?sel=${makeSel('cell', 'acme/alpha-1', 'baseline')}`, { data: rigFixture() })
+    expect(container.querySelector('[data-el="inspector"]')).toBeTruthy()
+    expect(table(container).style.minWidth).toBe(`${288 + SLIDE_COVER}px`)
+  })
+  it('a cell the model picker hides: no inspector, and no room kept for one', () => {
+    narrowPage()
+    const { container } = renderRig(`#/rig/an:mini:family:::mf.acme/beta-2?sel=${makeSel('cell', 'acme/alpha-1', 'baseline')}`, { data: rigFixture() })
+    expect(container.querySelector('[data-el="inspector"]')).toBeNull()
+    expect(table(container).style.minWidth).toBe('288px')
   })
 })
