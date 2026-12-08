@@ -295,7 +295,7 @@ function Overview({ dir, c, row }) {
         pair={same ? <span className="rg-ds-statp" data-el="pooled-equals-task"><Term slug="pooled">pooled</Term> = per task · {fmt.plural(d.rates.minRuns, 'graded run')} each</span>
           : d.rates.perTask != null && <span className="rg-ds-statp"><b data-fact="pass1-condition-task">{(d.rates.perTask * 100).toFixed(1)}%</b> per task</span>}
         sub={<span className="rg-mono">{frac(d.o.p, d.o.known)} known · {count(d.rates.tasks, 'task')}{whole ? <> · all of {dir}</> : null}</span>}
-        to={res('outcomes')} toWords="Results › Outcomes"
+        to={res('outcomes')} toWords="Analysis › Outcomes"
         info={<>
           <p>{short(c.model)} under {c.harness}, graded by the {oracle} oracle: {int(d.o.p)} Pass, {int(d.o.f)} Fail, {int(d.o.u)} Ungraded. {d.o.u ? `${fmt.plural(d.o.u, 'ungraded run')} excluded from the rate.` : 'No ungraded runs here.'}</p>
           <p>Pooled = passes ÷ graded runs ({int(d.o.p)} ÷ {int(d.o.known)}). Per task = the mean over tasks of each task’s passes ÷ its graded runs, under the {oracle} oracle: the estimator behind the pass@1 of Outcomes and the report card, which always grade by the hidden oracle.</p>
@@ -303,16 +303,16 @@ function Overview({ dir, c, row }) {
         </>} />
       {!whole && <Stat el="dataset-pass1" label={`pass@1, all of ${dir}`} show={<>pass@1, all of <Wb>{dir}</Wb></>} fact="pass1-dataset" value={d.all.rate == null ? null : (d.all.rate * 100).toFixed(1)} unit="%"
         scope={scopeWords({ kind: 'pooled', models: row.models.length, harnesses: row.harnesses.length })}
-        sub={<span className="rg-mono">{frac(d.all.p, d.all.known)} known</span>} to={res('judge')} toWords="Results › Judge & integrity"
+        sub={<span className="rg-mono">{frac(d.all.p, d.all.known)} known</span>} to={res('judge')} toWords="Analysis › Judge & integrity"
         info={<p>Every run of {dir}, all {fmt.plural(row.models.length, 'model')} and {fmt.plural(row.harnesses.length, 'harness', 'harnesses')} pooled, graded by the {oracle} oracle. It is not this condition's rate.</p>} />}
       <Stat el="mixed-outcomes-count" label="Tasks with mixed runs" fact="mixed-tasks" scope={scopeWords({ kind: 'cell' })} value={d.repeats.rate == null ? 'Unavailable' : int(d.repeats.mixed)}
-        unit={d.repeats.rate == null ? null : <>/ {int(d.repeats.eligible)} <Term slug="eligible">eligible</Term> tasks</>} to={res('outcomes')} toWords="Results › Outcomes"
+        unit={d.repeats.rate == null ? null : <>/ {int(d.repeats.eligible)} <Term slug="eligible">eligible</Term> tasks</>} to={res('outcomes')} toWords="Analysis › Outcomes"
         info={<><p>Same condition, some graded runs pass and others fail.</p><p>{d.repeats.coverage}</p>{d.mixed.length > 0 && <p className="rg-mono">{d.mixed.slice(0, 3).join(' · ')}</p>}</>} />
       <Stat el="mean-tokens" label={`Tokens per run${d.tk.estimated ? ', some estimated' : ''}`} fact="tokens-per-run" scope={scopeWords({ kind: 'cell' })} value={d.tk.mean == null ? null : int(d.tk.mean)}
-        to={res('family')} toWords="Results › Model × harness"
+        to={res('family')} toWords="Analysis › Model × harness"
         info={<><p className="rg-mono" data-hint={tokenCoverageHint(d.tk)}>{tokenCoverage(d.tk)}</p><p>The mean of input and output tokens over the runs that recorded them. Not a savings estimate.</p></>} />
       <Stat el="visible-hidden-disagreements" label="Visible ≠ hidden" fact="vis-hid" scope={scopeWords({ kind: 'cell' })} value={int(d.dis.length)} unit={`/ ${int(d.both.length)} runs with both grades`}
-        to={res('judge')} toWords="Results › Judge & integrity"
+        to={res('judge')} toWords="Analysis › Judge & integrity"
         info={<p>{int(d.visOnly)} passed the visible oracle and not the hidden one. {fmt.plural(d.list.length - d.both.length, 'run')} {d.list.length - d.both.length === 1 ? 'lacks' : 'lack'} one of the two grades.</p>} />
     </div>
     {notes.length > 0 && <details className="rg-ds-more" data-el="rates-differ">
@@ -323,7 +323,7 @@ function Overview({ dir, c, row }) {
     <Findings dir={dir} c={c}><HowRunsFail dir={dir} d={d} oracle={oracle} /></Findings>
     {row.harnesses.includes(c.harness) && <ModelTable dir={dir} runs={R.data} row={row} c={c} oracle={oracle} className="rg-ds-card rg-ds-models rg-cq"
       nameSpec={(m) => makeSpec('ds', dir, short(m), c.harness)}
-      more={<Go spec={res('family')} className="rg-tlink rg-ds-cardgo" el="figure-home">Every harness: Results › Model × harness →</Go>} />}
+      more={<Go spec={res('family')} className="rg-tlink rg-ds-cardgo" el="figure-home">Every harness: Analysis › Model × harness →</Go>} />}
     <Runs dir={dir} row={row} c={c} d={d} all={R.data.length} oracle={oracle} />
     </div>
     <Tasks dir={dir} c={c} t={t} oracle={oracle} />
@@ -380,8 +380,8 @@ function Dataset({ spec, args }) {
         context={<AskingSentence dir={dir} model={c.model} harness={c.harness} />}
         more={[
           { label: pinned ? 'Unpin this condition' : `Pin this condition to ${pinWords.place}`, onClick: () => { togglePin(pinItem); pinToast(pinItem, pinned) } },
-          { label: 'Every model under every harness: Results › Model × harness', spec: makeSpec('an', dir, 'family', ...cs.slice(1)) },
-          { label: 'Where the tokens go: Results › Tokens', spec: makeSpec('an', dir, 'tokens', ...cs.slice(1)) },
+          { label: 'Every model under every harness: Analysis › Model × harness', spec: makeSpec('an', dir, 'family', ...cs.slice(1)) },
+          { label: 'Where the tokens go: Analysis › Tokens', spec: makeSpec('an', dir, 'tokens', ...cs.slice(1)) },
           { label: 'All nine questions as a page', spec: makeSpec('q', dir), el: 'all-questions' },
         ]} />
       <Overview dir={dir} c={c} row={row} />

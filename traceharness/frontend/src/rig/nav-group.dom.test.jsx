@@ -14,12 +14,12 @@ afterEach(() => { resetWorkspaces(); resetRig() })
 const sectionsIn = (el) => [...el.querySelectorAll('.rg-strip-tab')].map((s) => s.getAttribute('aria-label'))
 
 describe('a workspace\'s own pages sit in one strip, under its tab', () => {
-  it('draws Overview, Data, Results and My work in one strip inside the workspace\'s sheet, after its tab', async () => {
+  it('draws Overview, Data, Analysis and My work in one strip inside the workspace\'s sheet, after its tab', async () => {
     const srv = workspaceServer({ mini: { runs: 16 } })
     const w = srv.add('mini', 'Mini study')
     renderRig(`#/rig/ds:mini?w=${w.id}`, { fetchImpl: workspaceFetch(srv) })
     const g = await screen.findByRole('navigation', { name: 'Workspace sections' })
-    expect(sectionsIn(g)).toEqual(['Overview', 'Data', 'Results', 'My work'])
+    expect(sectionsIn(g)).toEqual(['Overview', 'Data', 'Analysis', 'My work'])
     const work = document.querySelector('.rg-work')
     expect([...work.children].map((c) => c.getAttribute('data-el') || c.className)).toEqual(['workspace-tabs', 'workspace-sections', 'rg-panes'])
     expect(sectionsIn(document.querySelector('[data-el="topbar"]'))).toEqual([])
@@ -27,7 +27,7 @@ describe('a workspace\'s own pages sit in one strip, under its tab', () => {
   it('no workspace: the bar draws the shared places only; the strip under it holds the dataset\'s pages', () => {
     renderRig('#/rig/ds:mini')
     // My work is the saved workspace's canvas, so a dataset with none has three sections
-    expect(sectionsIn(document.querySelector('[data-el="workspace-sections"]'))).toEqual(['Overview', 'Data', 'Results'])
+    expect(sectionsIn(document.querySelector('[data-el="workspace-sections"]'))).toEqual(['Overview', 'Data', 'Analysis'])
     expect([...document.querySelectorAll('[data-el="topbar"] .rg-nav-it')].map((b) => b.getAttribute('data-el'))).toEqual(['nav-workspaces', 'nav-new', 'nav-harnesses', 'nav-learn', 'nav-settings'])
   })
 })

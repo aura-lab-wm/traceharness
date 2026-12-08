@@ -57,11 +57,11 @@ export const TOUR_STEPS = [
   { id: 'run', title: 'A run', go: (c) => (c.run ? makeSpec('run', c.run) : null), spots: (c) => (c.run ? [[HEAD], ['.rg-cx-stepcol']] : [['[data-tour="nav-runs"]']]),
     body: (c) => (c.run ? 'A run page shows the outcome, tokens, cost and time in its header, the steps the model took, and the detail of the step you select.'
       : 'Any run opens from Runs: its page shows the outcome, tokens, cost and time in its header, the steps the model took, and the detail of the step you select.') },
-  { id: 'analysis', title: 'Results', go: (c) => (c.dir ? makeSpec('an', c.dir, 'family', c.model ? short(c.model) : null, c.harness) : null),
+  { id: 'analysis', title: 'Analysis', go: (c) => (c.dir ? makeSpec('an', c.dir, 'family', c.model ? short(c.model) : null, c.harness) : null),
     // the matrix itself is lit, brought to the top so all of it fits with the card under it; the page title is not
     // lit, or the card would sit on the matrix
     top: true, spots: (c) => (c.dir ? [['[data-el="family-matrix"]', '[data-el="workspace-sections"]'], ['[data-kids="results"]']] : [['[data-tour="nav-results"]']]),
-    body: () => 'Results holds the numbers, each on one page: Model × harness (each harness against the baseline, and the fit), Outcomes, Tokens, Judge & integrity, Trajectory features and the Report. A selected cell shows its evidence in the inspector. In a saved workspace, My work keeps what you pin and the notes you write.' },
+    body: () => 'Analysis holds the numbers, each on one page: Model × harness (each harness against the baseline, and the fit), Outcomes, Tokens, Judge & integrity, Trajectory features and the Report. A selected cell shows its evidence in the inspector. In a saved workspace, My work keeps what you pin and the notes you write.' },
   { id: 'find', title: 'Find, get help, add data', go: () => 'new', spots: [['[data-tour="palette"]'], ['[data-el="tour-this-page"], [data-tour="help"]'], ['[data-tour="add-data"]']],
     body: () => `After the tour, press ${MOD} K to find any dataset, task, run or page, by its name now or an old one. Tour, beside it, plays a tour of the page you are on; Help (?) replays this one and opens Learn. New workspace loads data on this computer, imports a dataset or records a session.` },
 ]

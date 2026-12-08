@@ -111,17 +111,17 @@ describe('questions', () => {
     expect(nums.every((n) => Number(n) >= 1)).toBe(true)
     expect(container.querySelector('[data-el="question-runs-head"]').textContent).toMatch(/\d+ runs? · \d+ Pass · \d+ Fail · \d+ Ungraded · graded by the hidden oracle/)
   })
-  it('an answer whose number Results draws links to that page; an answer of Analysis or Data has no such line', () => {
+  it('an answer whose number Analysis draws links to that page; an answer of the Overview or Data has no such line', () => {
     const owner = (qid) => {
       resetRig()
       const { container } = renderRig(`#/rig/q:mini:${qid}`)
       const o = container.querySelector('[data-el="answer-owner"]')
       return o ? [o.textContent, o.querySelector('[data-spec]').getAttribute('data-spec')] : null
     }
-    expect(owner('grader')).toEqual(['from Results › Judge & integrity', 'an:mini:judge'])
-    expect(owner('variable')).toEqual(['from Results › Model × harness › Variance and holds', 'an:mini:fit'])
-    expect(owner('repeats')).toEqual(['from Results › Outcomes', 'an:mini:outcomes'])
-    expect(owner('outcomes')).toEqual(['from Results › Outcomes', 'an:mini:outcomes'])
+    expect(owner('grader')).toEqual(['from Analysis › Judge & integrity', 'an:mini:judge'])
+    expect(owner('variable')).toEqual(['from Analysis › Model × harness › Variance and holds', 'an:mini:fit'])
+    expect(owner('repeats')).toEqual(['from Analysis › Outcomes', 'an:mini:outcomes'])
+    expect(owner('outcomes')).toEqual(['from Analysis › Outcomes', 'an:mini:outcomes'])
     expect(owner('run')).toBeNull()
   })
 })

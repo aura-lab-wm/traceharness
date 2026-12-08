@@ -4,7 +4,7 @@
 
    The top bar across the window (TopBar.jsx: the logo, My Workspaces · New workspace · Harnesses · Learn, and the
    console's controls: status, search, Tour, Help, More, Settings; a phone's Menu) · ONE rounded main sheet: the open
-   workspaces as tabs, the workspace's Data · Results · Analysis strip (or the Harnesses pages), then one or two panes
+   workspaces as tabs, the workspace's Data · Analysis sections (or the Harnesses pages), then one or two panes
    of document tabs (split with Ctrl/⌘-\); each pane's head carries its breadcrumb or tabs and the page's actions ·
    bottom dock (Buddy / Case file) and a right-hand panel (Event log / Capture watcher: docks registered with
    `side: true`) · command palette (⌘K / Ctrl-K; ↑↓ ↵, ⌘↵ opens to the side) · the first-visit tour (Tour.jsx) ·

@@ -1,7 +1,7 @@
 /* Rig · TopBar.jsx — the console's navigation (navTree.js topModel):
      * the top bar: the logo, My Workspaces · New workspace (its ▾ lists the ways in) · Harnesses · Learn, and at
        the right the status dot, search, Tour, Help, More and Settings; under 768 px the places fold into Menu;
-     * the strip under the workspace tabs: inside a workspace its sections, Overview · Data · Results · Analysis, as
+     * the strip under the workspace tabs: inside a workspace its sections, Overview · Data · Analysis · My work, as
        tabs, and beside them the pages of the section in view only; on a Harnesses page the Harnesses pages, every
        group with its pages; under 768 px the groups are tabs over the pages of one;
      * a page of a workspace opened without one says so in one quiet line, with Save as a workspace.
@@ -95,7 +95,7 @@ export function SearchButton() {
   )
 }
 
-/** A row of grouped pages. Each group is a section with a page of its own (Overview, Data, Results, My work: it has an
+/** A row of grouped pages. Each group is a section with a page of its own (Overview, Data, Analysis, My work: it has an
  *  `el`) or a name (Run, Make a harness). With `tabs`, and on a phone, the groups are tabs and only the pages of one
  *  are drawn. */
 function Strip({ groups, label, el, onGo, tabs = false }) {
@@ -165,7 +165,7 @@ function SectionTabs({ groups, cur, label, el, onGo }) {
   )
 }
 
-/** Overview, Data, Results and My work of the workspace in focus. */
+/** Overview, Data, Analysis and My work of the workspace in focus. */
 export function SectionBar({ sections, onGo }) {
   if (!sections.length) return null
   return <Strip groups={sections} label="Workspace sections" el="workspace-sections" onGo={onGo} tabs />

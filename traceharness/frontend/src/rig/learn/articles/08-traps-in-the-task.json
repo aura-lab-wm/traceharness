@@ -202,7 +202,7 @@
  "try_it": {
   "clicks": [
    "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
-   "Click Results, then Judge & integrity.",
+   "Click Analysis, then Judge & integrity.",
    "Read the Integrity flags, then the probe column of the per-task table."
   ],
   "links": [

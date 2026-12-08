@@ -15,7 +15,7 @@ export const WORKSPACE_TOURS = {
       body: 'Every workspace open now: a tab brings one back as you left it, × closes it, + starts another.' },
     { id: 'head', title: 'This workspace', spots: [[HEAD]], body: 'Its name, dataset and badge, the cell in focus and whether it is saved; Add a note, Ask a question and Rename.' },
     { id: 'board', title: 'Three lanes', loaded: '[data-el="workspace-canvas"]', spots: [['.rg-wsc-jump']],
-      body: 'Data, Results and Analysis. Pins from this workspace’s pages land in them; solid lines show where a result comes from, dashed ones what a note is about.' },
+      body: 'Data, Analysis and Notes. Pins from this workspace’s pages land in them; solid lines show where a result comes from, dashed ones what a note is about.' },
     { id: 'card', title: 'A card', loaded: '[data-el="workspace-canvas"]', spots: [['[data-el="board-card"][data-kind="dataset"]']],
       body: ({ q }) => (q.has('[data-el="workspace-board"]') ? 'After the tour, drag a card or move it with the arrow keys; Enter opens its page. Its place is saved.'
         : 'Each card opens its page with Enter or its Open button. On a wider screen the cards can be moved.') },

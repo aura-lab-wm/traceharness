@@ -6,7 +6,7 @@
      Overview  the dataset at a glance: its figures, findings, where the runs came from (opening a dataset lands here),
                and the nine questions those findings answer in full
      Data      what happened: the tasks, every run, one run step by step
-     Results   how well it went and at what cost: each number has one page (Model × harness, Outcomes,
+     Analysis  how well it went and at what cost: each number has one page (Model × harness, Outcomes,
                Tokens, Judge & integrity, Trajectory features, Report)
      My work   what you make of it: the saved workspace's canvas of pins and notes (a dataset with no workspace has none)
    The Sentinel watches runs for every dataset, so it is a Harnesses page, not a workspace's.
@@ -36,7 +36,7 @@ export const NAV = [
       { id: 'tasks', label: 'Tasks', kinds: ['tasks', 'task', 'lanes'], el: 'outline-tasks nav-tasks', tour: 'nav-tasks', needs: true },
       { id: 'runs', label: 'Runs', kinds: ['field', 'run', 'span', 'cmp', 'fork'], el: 'outline-runs nav-runs', tour: 'nav-runs', needs: true },
     ] },
-  { id: 'results', label: 'Results', icon: 'chart', el: 'nav-results', tour: 'nav-results', kinds: [], views: [...GRID_VIEWS, 'outcomes', 'tokens', 'judge', 'features', 'report'], dataset: true,
+  { id: 'results', label: 'Analysis', icon: 'chart', el: 'nav-results', tour: 'nav-results', kinds: [], views: [...GRID_VIEWS, 'outcomes', 'tokens', 'judge', 'features', 'report'], dataset: true,
     children: [
       { ...an('family'), views: GRID_VIEWS },
       an('outcomes'), an('tokens'), an('judge'), an('features'), an('report'),
@@ -64,7 +64,7 @@ export const NAV_BY_ID = Object.fromEntries(NAV.map((s) => [s.id, s]))
 
 /** The sections a workspace holds; every other place is shared by all workspaces. */
 export const WORKSPACE_SECTIONS = ['overview', 'data', 'results', 'work']
-/** Is this page one of a workspace's own (Overview, Data, Results, My work)? */
+/** Is this page one of a workspace's own (Overview, Data, Analysis, My work)? */
 export function inWorkspace(kind, args = []) { return WORKSPACE_SECTIONS.includes(sectionOf(kind, args)) }
 
 /** Kinds that live in the frame, not the left list: the old Home, now About TraceHarness in Help. */
@@ -196,7 +196,7 @@ export const NEW_HOME = 'new'
 
 /** What the top bar and the strip under it draw for the page in view (navModel's rows):
  *  `places` My Workspaces, New workspace, Harnesses, Learn; `settings`;
- *  `sections` Overview, Data, Results and My work of the workspace in focus, else Overview, Data and Results of the
+ *  `sections` Overview, Data, Analysis and My work of the workspace in focus, else Overview, Data and Analysis of the
  *  dataset in focus (a page opened with no workspace, or a read-only snapshot, which keeps none), [] with neither;
  *  `strip` the Harnesses section while one of its pages is in view, else null. */
 export function topModel({ kind, args = [], dir = null, condition = null, workspace = null, waiting = false }) {
@@ -219,6 +219,7 @@ export function topModel({ kind, args = [], dir = null, condition = null, worksp
  *  HANDOUT.md, docs/GUIDE.md and docs/STUDENT_GUIDE.md, which still use them. */
 const RUNNER_JOBS = harnessSpec([], 'runs')
 export const NAV_ALIASES = [
+  { old: 'Results', now: 'Analysis', an: 'family', why: 'the section of numbers was called Results before' },
   { old: 'Family matrix', now: 'Model × harness', an: 'family', why: 'the model × harness grid, now one page with each harness against the baseline and the two-factor fit' },
   { old: 'Condition matrix', now: 'Model × harness', an: 'family', why: 'an earlier name for the model × harness grid' },
   { old: 'Matrix', now: 'Model × harness', an: 'family', why: 'short name for the model × harness grid' },
@@ -259,10 +260,7 @@ export const NAV_ALIASES = [
   { old: 'native', now: 'Harnesses', spec: 'harnesses', why: 'a native agent is the installed app itself: One run lists it under Native agents' },
   { old: 'grader', now: 'Judge & integrity', an: 'judge', why: 'what grades a run: the oracle against a stronger one, and the LLM judge' },
   { old: 'family', now: 'Model × harness', an: 'family', why: 'every model × harness cell of the dataset, side by side' },
-  { old: 'Analysis', now: 'My work', spec: null, why: 'the workspace section for what you pin and write (the canvas); its other pages moved: Questions to the Overview, Trajectory features and Report to Results, the Sentinel to Harnesses' },
   { old: 'Analysis › Questions', now: 'Overview › Questions', q: true, why: 'the nine questions the Overview’s findings answer, each in full' },
-  { old: 'Analysis › Trajectory features', now: 'Results › Trajectory features', an: 'features', why: 'which habits go with failure, a page of Results' },
-  { old: 'Analysis › Report', now: 'Results › Report', an: 'report', why: 'the report card and its export, a page of Results' },
   { old: 'Analysis › Sentinel', now: 'Harnesses › Sentinel', spec: 'sentinel', why: 'the Sentinel watches runs of every dataset, so it is a Harnesses page' },
 ]
 

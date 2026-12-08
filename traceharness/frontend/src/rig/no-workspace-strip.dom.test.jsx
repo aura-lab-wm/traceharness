@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /* A dataset page opened with no workspace (the load door's dataset link, ⌘K, About, the Map, a Learn link, an old
-   bookmark) still has the Overview · Data · Results strip (My work is a saved workspace's own), for the dataset in focus, beside the quiet "Not
+   bookmark) still has the Overview · Data · Analysis strip (My work is a saved workspace's own), for the dataset in focus, beside the quiet "Not
    in a workspace · Save as a workspace" line; so every page of the dataset is at most two clicks away. The first-visit tour lights
    that strip, never the quiet line, with and without a workspace. */
 import { afterEach, describe, expect, it } from 'vitest'
@@ -21,7 +21,7 @@ describe('no workspace open: the strip of the dataset in focus', () => {
   it('an old address of a dataset page draws the three sections, the pages of the one in view, and keeps Save as a workspace', () => {
     renderRig(`#/rig/ds:${MINI}`)
     expect(strip()).toBeTruthy()
-    expect(tabs()).toEqual(['Overview', 'Data', 'Results'])
+    expect(tabs()).toEqual(['Overview', 'Data', 'Analysis'])
     expect(groups()).toEqual([])
     expect(strip().querySelector('[data-el~="outline-overview"]').getAttribute('aria-current')).toBe('page')
     resetRig()
@@ -64,7 +64,7 @@ const STEP = (id) => TOUR_STEPS.find((s) => s.id === id)
 const CTX = { dir: MINI, model: 'acme/alpha-1', harness: 'baseline' }
 
 describe('the first-visit tour lights the strip', () => {
-  it('with no workspace: step 4 opens Data and lights Tasks and Runs, step 6 the matrix and the Results pages, never "Not in a workspace"', () => {
+  it('with no workspace: step 4 opens Data and lights Tasks and Runs, step 6 the matrix and the Analysis pages, never "Not in a workspace"', () => {
     expect(STEP('tasks-runs').go(CTX)).toBe(`tasks:${MINI}:alpha-1:baseline`)
     renderRig(`#/rig/tasks:${MINI}:alpha-1:baseline`)
     expect(lit(STEP('tasks-runs'), CTX)).toEqual(['[data-tour="nav-tasks"],[data-tour="nav-runs"]'])

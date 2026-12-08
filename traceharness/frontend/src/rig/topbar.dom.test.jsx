@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /* The top bar on every page: My Workspaces · New workspace · Harnesses · Learn, Settings at the right, the place in view
-   marked. Inside a workspace a strip under it holds Data, Results and Analysis with their pages; on a Harnesses page it
+   marked. Inside a workspace a strip under it holds Overview, Data, Analysis and My work with their pages; on a Harnesses page it
    holds the Harnesses pages. Without a workspace a dataset's page keeps the same strip, for the dataset in focus, and says
    in one quiet line that it is in no workspace. Under 768 px the places fold into Menu. */
 import { afterEach, describe, expect, it } from 'vitest'
@@ -77,18 +77,18 @@ describe('the top bar replaces the left list', () => {
   })
 })
 
-describe('inside a workspace: Overview, Data, Results and My work, with the pages of one', () => {
+describe('inside a workspace: Overview, Data, Analysis and My work, with the pages of one', () => {
   const tabs = (s) => [...s.querySelectorAll('.rg-strip-tab')].map((b) => b.getAttribute('aria-label'))
   const groups = (s) => [...s.querySelectorAll('[data-section]')].map((g) => [g.getAttribute('data-section'), [...g.querySelectorAll('.rg-nav-it')].map((b) => b.getAttribute('aria-label'))])
   it('draws the four sections as tabs and only the pages of the section in view, the page in view marked', async () => {
     inWorkspace(`an:${MINI}:outcomes`)
     const s = await waitFor(() => { expect(strip()).toBeTruthy(); return strip() })
-    expect(tabs(s)).toEqual(['Overview', 'Data', 'Results', 'My work'])
+    expect(tabs(s)).toEqual(['Overview', 'Data', 'Analysis', 'My work'])
     expect(groups(s)).toEqual([['results', ['Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity', 'Trajectory features', 'Report']]])
     // the pages of the section in view are a row of their own under the tabs, named as that section's pages
-    expect(s.querySelector('.rg-strip-sub').getAttribute('aria-label')).toBe('Results pages')
+    expect(s.querySelector('.rg-strip-sub').getAttribute('aria-label')).toBe('Analysis pages')
     expect(s.querySelector('.rg-strip-tabs').contains(s.querySelector('.rg-strip-sub'))).toBe(false)
-    expect(marked(s)).toEqual(['Results:location', 'Outcomes:page'])
+    expect(marked(s)).toEqual(['Analysis:location', 'Outcomes:page'])
     for (const el of ['nav-overview', 'outline-overview', 'nav-data', 'nav-results', 'outline-family', 'outline-tokens', 'nav-work'])
       expect(s.querySelector(`[data-el~="${el}"]`), el).toBeTruthy()
     expect(s.querySelector('[data-el~="nav-tasks"]')).toBeNull()

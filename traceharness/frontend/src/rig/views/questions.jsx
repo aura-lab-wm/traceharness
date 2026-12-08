@@ -66,7 +66,7 @@ const OWNER = { grader: ['judge', 'Judge & integrity'], leak: ['judge', 'Judge &
 function AnswerOwner({ dir, qid }) {
   const o = OWNER[qid]
   if (!o) return null
-  return <p className="rg-small rg-q-owner" data-el="answer-owner"><span className="rg-dim">from </span><Go spec={makeSpec('an', dir, o[0])} className="rg-tlink" link>Results › {o[1]}</Go></p>
+  return <p className="rg-small rg-q-owner" data-el="answer-owner"><span className="rg-dim">from </span><Go spec={makeSpec('an', dir, o[0])} className="rg-tlink" link>Analysis › {o[1]}</Go></p>
 }
 export function Sentence({ parts }) {
   return <>{(parts || []).map((p, i) => (typeof p === 'string' ? <span key={i}>{p}</span>

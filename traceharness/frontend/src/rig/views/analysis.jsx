@@ -1363,7 +1363,7 @@ function Report({ dir, row, c }) {
               alt && { label: `Open the report for ${alt.name} (${altShape(alt)})`, spec: makeSpec('an', alt.name, 'report') },
             ]}>{shapeLine(row)}, so there is no model-against-harness fit and nothing is claimed in its place. The card's one estimate is the pass@1 above, labelled with its scope.</Empty>
           )}
-          {changes && (changes.lost > 0 || changes.gained > 0) && <Note tone="red"><div><div className="rg-lbl rg-an-fk">Caveat · III</div>In this card’s paired cohort, {int(changes.lost)} hidden passes are lost ({(changes.loss * 100).toFixed(1)} percentage points) and {int(changes.gained)} passes are gained ({(changes.gain * 100).toFixed(1)} points) under the strengthened oracle; net change {pp(changes.net)}. How the two oracles agree: <Go spec={res('judge')} className="rg-tlink">Results › Judge & integrity</Go>.<div className="rg-tiny rg-mute rg-an-mt">{scope} · hidden vs strengthened · κ {fx(co.kappa)} · {int(changes.n)} paired runs</div></div></Note>}
+          {changes && (changes.lost > 0 || changes.gained > 0) && <Note tone="red"><div><div className="rg-lbl rg-an-fk">Caveat · III</div>In this card’s paired cohort, {int(changes.lost)} hidden passes are lost ({(changes.loss * 100).toFixed(1)} percentage points) and {int(changes.gained)} passes are gained ({(changes.gain * 100).toFixed(1)} points) under the strengthened oracle; net change {pp(changes.net)}. How the two oracles agree: <Go spec={res('judge')} className="rg-tlink">Analysis › Judge & integrity</Go>.<div className="rg-tiny rg-mute rg-an-mt">{scope} · hidden vs strengthened · κ {fx(co.kappa)} · {int(changes.n)} paired runs</div></div></Note>}
           {(leak || bnd > 0) && <Note tone="red"><div><div className="rg-lbl rg-an-fk">Caveat · IV</div>{leak ? <><span className="rg-mono">{leak.task}</span> is the contamination probe and scores {pct(leak.pass1)}; </> : null}{int(bnd)} boundary events were recorded inside the scratch copy. Their tasks and scores: <Go spec={res('judge')} className="rg-tlink">Judge & integrity</Go>.<div className="rg-tiny rg-mute rg-an-mt">boundary_event · {int(bnd)} spans across {int(R.data.length)} runs</div></div></Note>}
         </div>
       </Sec>
@@ -1375,7 +1375,7 @@ function Report({ dir, row, c }) {
             {hasStrong ? <div className="rg-tiny rg-red-t">paired net Δ {pp(changes?.net ?? null)}</div> : <div className="rg-tiny rg-mute">not graded</div>}</div>
         </div>
         <p className="rg-small rg-mute rg-an-mt">Scope: {scope}. Oracle: {card.cell.oracle || 'hidden'}.{oc.n_graded != null ? ` ${int(oc.n_graded)} graded; ${int(oc.n_ungraded)} unknown.` : ''}
-          {!pooled && <> Every pass@k and the per-task strip of this condition: <Go spec={res('outcomes')} className="rg-tlink">Results › Outcomes</Go>.</>}</p>
+          {!pooled && <> Every pass@k and the per-task strip of this condition: <Go spec={res('outcomes')} className="rg-tlink">Analysis › Outcomes</Go>.</>}</p>
       </Sec>
       <div className="rg-an-pair">
       <Sec title="What this card does not cover">
@@ -1771,7 +1771,7 @@ function ActionPatterns({ dir, row, c, P }) {
             <td className="rg-num"><div className="rg-an-ftr"><Rate v={x.pass_rate} tone="sky" /><span className="rg-mono rg-small">{rateOf(x.pass_rate)}</span></div></td>
           </tr>))}</tbody>
       </table></TableScroll></div>
-      <p className="rg-small rg-mute rg-an-mt" data-el="divergence-rate-owner">Pass rate: each task's hidden-oracle rate over these runs, from <Go spec={makeSpec('an', dir, 'judge', short(c.model), c.harness)} className="rg-tlink" link>Results › Judge & integrity</Go>, per task.</p>
+      <p className="rg-small rg-mute rg-an-mt" data-el="divergence-rate-owner">Pass rate: each task's hidden-oracle rate over these runs, from <Go spec={makeSpec('an', dir, 'judge', short(c.model), c.harness)} className="rg-tlink" link>Analysis › Judge & integrity</Go>, per task.</p>
     </Sec>
     <Sec title="Query the action string" meta="a regular expression over each run's actions, against the rest" el="action-query">
       {IS_STATIC ? <Note el="query-static"><div>Queries run on the live server. In the terminal: <CopyCmd cmd={`python -m traceharness patterns ${dir} --harness ${c.harness} --query '${q}'`} /></div></Note> : (<>
@@ -2034,7 +2034,7 @@ function TaskExplorer({ spec, args }) {
   const toResults = !d.list.length ? null : (<>
     {failed.length > 0 && <><span data-el="tasks-failed">{failed.join('; ')}.</span>{' '}</>}
     <span data-el="tasks-results">How these runs failed, and how often a task flips:{' '}
-      <Go spec={makeSpec('an', dir, 'outcomes', ...cs.slice(1))} className="rg-tlink" link>Results › Outcomes →</Go></span>
+      <Go spec={makeSpec('an', dir, 'outcomes', ...cs.slice(1))} className="rg-tlink" link>Analysis › Outcomes →</Go></span>
   </>)
   return (
     <div className="rg-dpad rg-an-xp">

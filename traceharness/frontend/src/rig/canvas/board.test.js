@@ -194,3 +194,9 @@ describe('reading order on a phone', () => {
     expect(order[2].cards.map((x) => x.id)).toEqual(['n-1'])           // its lane is its kind's, not where it was dropped
   })
 })
+
+describe('the lanes match the workspace sections', () => {
+  it('pinned cells sit under Analysis, notes under Notes; the ids saved boards use stay', () => {
+    expect(LANES.map((l) => [l.id, l.label])).toEqual([['data', 'Data'], ['results', 'Analysis'], ['analysis', 'Notes']])
+  })
+})

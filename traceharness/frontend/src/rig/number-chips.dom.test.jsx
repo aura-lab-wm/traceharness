@@ -16,7 +16,7 @@ function keepsWords(l, sentence) {
 }
 
 describe('number chips under the page titles', () => {
-  it('Overview: runs, tasks, models and harnesses, then the kind and the date; its pass rate is Results\'', () => {
+  it('Overview: runs, tasks, models and harnesses, then the kind and the date; its pass rate is Analysis\'', () => {
     const { container } = renderRig('#/rig/ds:mini')
     const l = line(container, 'dataset-stats')
     expect(l.closest('[data-el="dataset-head"]')).toBeTruthy()
@@ -25,14 +25,14 @@ describe('number chips under the page titles', () => {
     keepsWords(l, 'Recorded · 16 runs · 2 models · 2 harnesses · 2 tasks · updated Jan 2')
     expect(l.getAttribute('data-hint')).toContain('Pass: the hidden-oracle pass rate among known grades, pooled over all 2 models and 2 harnesses.')
   })
-  it('Tasks: the condition\'s runs and tasks and how the tasks went; how many failed and how, then a line to Results', () => {
+  it('Tasks: the condition\'s runs and tasks and how the tasks went; how many failed and how, then a line to Analysis', () => {
     const { container } = renderRig('#/rig/tasks:mini:alpha-1:baseline')
     const l = line(container, 'tasks-answer')
     expect(l.closest('[data-tour="page-header"]')).toBeTruthy()
     // alpha-1 under baseline: t1 passed both runs, t2 passed one and was cut off once
     expect(chipsOf(l)).toEqual(['4 runs', '2 tasks', '1 passed every run', '1 flips between Pass and Fail'])
     keepsWords(l, '4 runs over 2 tasks: 1 passed every run, 1 flip between Pass and Fail; 1 failed: 1 cut off.')
-    expect(line(container, 'tasks-results').textContent).toBe('How these runs failed, and how often a task flips: Results › Outcomes →')
+    expect(line(container, 'tasks-results').textContent).toBe('How these runs failed, and how often a task flips: Analysis › Outcomes →')
   })
   it('Runs: the dataset\'s runs, tasks, models and harnesses', () => {
     const { container } = renderRig('#/rig/field:mini')

@@ -1,4 +1,4 @@
-/* Rig · ModelTable.jsx — one harness, every model of the dataset, as a table on Results › Model × harness and on the
+/* Rig · ModelTable.jsx — one harness, every model of the dataset, as a table on Analysis › Model × harness and on the
    Overview: success under the oracle, known · unknown, mean tokens with how many runs recorded them, tasks. A model's
    name puts it in focus on the page it is drawn on. */
 import { makeSpec } from './route'

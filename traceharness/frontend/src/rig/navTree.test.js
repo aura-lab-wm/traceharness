@@ -10,7 +10,7 @@ const ws = { id: 'w-0123456789ab', name: 'Mini study', dir: 'mini' }
 
 describe('the left list: shared places, then the workspace in focus', () => {
   it('lists My Workspaces and New workspace, the four sections of the workspace, then Harnesses, Learn and Settings', () => {
-    expect(NAV.map((s) => s.label)).toEqual(['My Workspaces', 'New workspace', 'Overview', 'Data', 'Results', 'My work', 'Harnesses', 'Learn', 'Settings'])
+    expect(NAV.map((s) => s.label)).toEqual(['My Workspaces', 'New workspace', 'Overview', 'Data', 'Analysis', 'My work', 'Harnesses', 'Learn', 'Settings'])
     expect(NAV.filter((s) => s.dataset).map((s) => s.id)).toEqual(['overview', 'data', 'results', 'work'])
   })
   it('Overview comes first, a page of its own; Data and Results hold one job each; My work is the canvas alone', () => {
@@ -181,7 +181,7 @@ describe('the model the list draws', () => {
 describe('old names stay findable', () => {
   it('each renamed or folded page keeps its old name as an alias that leads to the same page', () => {
     const olds = NAV_ALIASES.map((a) => a.old)
-    for (const old of ['Analysis', 'Analysis › Questions', 'Analysis › Sentinel', 'Condition matrix', 'Matrix', 'Family matrix', 'Comparison', 'Experiment', 'Change vs baseline', 'Patterns', 'Model vs harness', 'Many runs', 'Run setup', 'Recent runs', 'Set up a run', 'App copies', 'Build from blocks', 'Customize minimal harness', 'Trajectories', 'Trajectory explorer', 'Canvas', 'Answer 6 questions', 'App menu', 'Home', 'Datasets', 'Add data', 'Import files', 'Public sample', 'Results on disk', 'Which benchmark?'])
+    for (const old of ['Results', 'Analysis › Questions', 'Analysis › Sentinel', 'Condition matrix', 'Matrix', 'Family matrix', 'Comparison', 'Experiment', 'Change vs baseline', 'Patterns', 'Model vs harness', 'Many runs', 'Run setup', 'Recent runs', 'Set up a run', 'App copies', 'Build from blocks', 'Customize minimal harness', 'Trajectories', 'Trajectory explorer', 'Canvas', 'Answer 6 questions', 'App menu', 'Home', 'Datasets', 'Add data', 'Import files', 'Public sample', 'Results on disk', 'Which benchmark?'])
       expect(olds, old).toContain(old)
     for (const a of NAV_ALIASES) expect(a.now, a.old).toBeTruthy()
   })
@@ -193,8 +193,25 @@ describe('old names stay findable', () => {
     expect(now.Canvas).toBe('Map')
     expect(now['Results on disk']).toBe('New workspace › Load existing data')
     expect(now['Recent runs']).toBe('Runner jobs')
-    expect(now.Analysis).toBe('My work')
+    expect(now.Results).toBe('Analysis')
     expect(now['Analysis › Questions']).toBe('Overview › Questions')
     expect(now['Analysis › Sentinel']).toBe('Harnesses › Sentinel')
+  })
+})
+
+describe('Results is now Analysis', () => {
+  it('the numbers section is called Analysis, and its old name finds it', () => {
+    expect(NAV.find((s) => s.id === 'results').label).toBe('Analysis')
+    expect(NAV_ALIASES.find((x) => x.old === 'Results')).toMatchObject({ now: 'Analysis', an: 'family' })
+    // the live name wins over the old alias for My work; the two pages now under it are their real paths
+    for (const gone of ['Analysis', 'Analysis › Trajectory features', 'Analysis › Report']) expect(NAV_ALIASES.some((x) => x.old === gone), gone).toBe(false)
+    expect(NAV_ALIASES.some((x) => /^Results ›/.test(x.now))).toBe(false)
+  })
+  it('no Learn article, tour or glossary row sends the reader to Results', () => {
+    const files = [...Object.entries(import.meta.glob('./learn/articles/*.json', { query: '?raw', import: 'default', eager: true })),
+      ...Object.entries(import.meta.glob(['./tours/*.js', './Tour.jsx', './TourOffer.jsx', './learn/glossary.js', './views/start/*.jsx', './views/dataset.jsx', './views/analysis.jsx', './PaletteDialog.jsx'], { query: '?raw', import: 'default', eager: true }))]
+    expect(files.length).toBeGreaterThan(10)
+    const hits = files.filter(([, t]) => /Results ›|Click Results|Results, then|'Results'|Results holds/.test(t)).map(([f]) => f)
+    expect(hits).toEqual([])
   })
 })

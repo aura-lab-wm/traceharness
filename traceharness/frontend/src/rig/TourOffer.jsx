@@ -11,7 +11,7 @@ export default function TourOffer({ onStart, onDismiss }) {
       <Icon name="q" size={16} />
       <div className="rg-grow">
         <p className="rg-tour-offer-t" id={`${id}-t`}>New here?</p>
-        <p className="rg-tour-offer-b">Seven short steps: your workspaces, the top bar, and a workspace's Data and Results.</p>
+        <p className="rg-tour-offer-b">Seven short steps: your workspaces, the top bar, and a workspace's Data and Analysis.</p>
         <div className="rg-tour-offer-a">
           <button type="button" className="rg-btn pri" onClick={onStart}>Take the 1-minute tour</button>
           <button type="button" className="rg-btn ghost" onClick={onDismiss}>No thanks</button>

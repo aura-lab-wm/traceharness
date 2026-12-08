@@ -223,7 +223,7 @@
  "try_it": {
   "clicks": [
    "Open a workspace on swe_rebench_openhands_qwen3coder: My Workspaces, or New workspace › Load existing data.",
-   "Click Results › Outcomes under the workspace's tab.",
+   "Click Analysis › Outcomes under the workspace's tab.",
    "Scroll to Per task, runs in order, and find ARMmbed__yotta-804 (the first row)."
   ],
   "question": "How many of its runs pass? If you had run this task only 3 times (its first 3 runs), what pass rate would you have reported?",

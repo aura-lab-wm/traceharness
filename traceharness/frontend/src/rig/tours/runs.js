@@ -5,7 +5,7 @@ import { HEAD, jumpWords, unrecorded, when, aboveTitle, pinPlace } from './words
 export const RUN_TOURS = {
   tasks: [
     { id: 'head', title: 'Tasks', spots: [[HEAD]], body: ({ q }) => `Every task of this dataset under the cell in the Asking line; Change switches it. The line under it counts the tasks that pass every run, flip, or never pass.${aboveTitle(q)}` },
-    { id: 'results', title: 'How runs failed', spots: [['[data-el="tasks-results"]']], body: 'How the runs of this cell failed, and how often a task flips, are counted in Results › Outcomes: this line opens it.' },
+    { id: 'results', title: 'How runs failed', spots: [['[data-el="tasks-results"]']], body: 'How the runs of this cell failed, and how often a task flips, are counted in Analysis › Outcomes: this line opens it.' },
     { id: 'filters', title: 'Narrow and sort', spots: [['[data-el="task-quick-filters"], [data-el="task-search"], [data-el="task-sort"]']], body: 'Chips, search, probe and failure filters narrow the list; Sort orders it, by largest spread too.' },
     { id: 'table', title: 'One row per task', spots: [['[data-el="task-outcome-table"]']],
       body: ({ q }) => `One box per run, coloured by outcome (the key is on top). A task name opens all its runs.${when(q, '[data-el="task-pages"]', ' The buttons under it page through the rest.')}` },
