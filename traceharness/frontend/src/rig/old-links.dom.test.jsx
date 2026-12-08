@@ -27,7 +27,7 @@ const SAMPLES = {
   shallowWizard: ['shallowWizard'], shallowCards: ['shallowCards'], blocks: ['blocks', 'blocks:customize'], shallowApply: ['shallowApply'],
   sources: ['sources', 'sources:sample', 'sources:disk', 'sources:import', 'sources:capture'], capture: ['capture'], recommend: ['recommend'],
   sentinel: ['sentinel'], canvas: ['canvas'], settings: ['settings'], guide: ['guide', 'guide:learn', 'guide:glossary'], package: ['package'],
-  workspaces: ['workspaces'], new: ['new', 'new:load', 'new:files', 'new:hf', 'new:hf:benchmark', 'new:import', 'new:import:file', 'new:import:benchmark', 'new:record', 'new:record:manage', 'new:name:mini:load'], ws: ['ws:w-000000000001'],
+  workspaces: ['workspaces'], new: ['new', 'new:load', 'new:files', 'new:hf', 'new:hf:benchmark', 'new:import', 'new:import:file', 'new:import:benchmark', 'new:record', 'new:record:manage', 'new:name:mini:load'], ws: ['ws:w-000000000001'], machine: ['machine:here', 'machine:rocco', 'machine'],
 }
 
 /** The retired addresses and the page each opens now: the Add data pages are the doors of New workspace, Run setup

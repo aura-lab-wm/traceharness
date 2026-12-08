@@ -1,0 +1,85 @@
+/* Rig · machine/Picks.jsx — the models that fit the chosen GPU for one field, from llmfit run on that machine:
+   models from their makers first, fine-tunes and remixes folded below. Serve starts the pick there (Ollama on a machine
+   over ssh, llama.cpp on this computer); "Another model…" takes a name of your own. */
+import { useEffect, useState } from 'react'
+import { fmt } from '../data'
+import { HERE, machinePicks, room } from './machineApi'
+
+const errText = (e) => String((e && (e.detail || e.message)) || e || 'unknown error')
+
+function why(p, host, engines) {
+  if (host === HERE && !p.gguf) return 'Needs a GGUF file for llama.cpp; this one has only an Ollama name.'
+  if (host === HERE ? !engines.llama_server : !engines.ollama) return null      // said once, above the list
+  if (!p.now) return 'Stop your job on this GPU first to make room.'
+  return null
+}
+
+function Pick({ p, host, engines, onServe, busy }) {
+  const off = why(p, host, engines)
+  const engineMissing = host === HERE ? !engines.llama_server : !engines.ollama
+  return (
+    <li className="rg-mh-pick" data-el="mh-pick">
+      <span className="rg-mh-pname"><b>{p.name}</b>{p.installed && <span className="rg-tag">downloaded</span>}</span>
+      <span className="rg-small rg-dim">{p.params} · {p.quant} · needs {p.need_gb} GB · ≈ {fmt.int(Math.round(p.tps || 0))} tok/s (estimate)</span>
+      <span className={p.now ? 'rg-small rg-new-ok' : 'rg-small rg-mh-warn'}>{p.now ? 'fits now' : 'fits if you stop your job'}</span>
+      <button type="button" className="rg-btn" disabled={busy || !!off || engineMissing} data-hint={off || undefined} onClick={() => onServe(p)}>Serve</button>
+    </li>
+  )
+}
+
+function Another({ host, onServe, busy }) {
+  const [name, setName] = useState('')
+  const here = host === HERE
+  return (
+    <form className="rg-row rg-wrap rg-mh-another" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onServe({ typed: name.trim() }) }}>
+      <label className="rg-fld">Another model…
+        <input className="rg-inp" value={name} onChange={(e) => setName(e.target.value)} aria-label="Another model"
+          placeholder={here ? 'a GGUF repository and quantization, e.g. unsloth/Qwen2.5-Coder-7B-Instruct-GGUF:Q4_K_M' : 'an Ollama name, e.g. qwen2.5-coder:7b, or hf.co/<repo>:<quant>'} />
+      </label>
+      <button type="submit" className="rg-btn" disabled={busy || !name.trim()}>Serve</button>
+    </form>
+  )
+}
+
+export function Picks({ host, status, gpu, field, onServe, busy }) {
+  const name = host === HERE ? 'this computer' : host
+  const g = (status.gpus || []).find((x) => x.index === gpu)
+  const r = g ? room(g) : { free: 0, mine: 0 }
+  const nothing = !g || r.free + r.mine < 1
+  const key = `${host}|${field}|${gpu}|${r.free}|${r.mine}`
+  const [got, setGot] = useState({ key: null, picks: null, error: null })
+  useEffect(() => {
+    if (nothing) return undefined
+    let live = true
+    setGot({ key, picks: null, error: null })
+    machinePicks(host, field, r.free, r.mine).then(
+      (d) => { if (live) setGot({ key, picks: d.picks || [], error: d.error || null }) },
+      (e) => { if (live) setGot({ key, picks: null, error: errText(e) }) })
+    return () => { live = false }
+  }, [key])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const engines = status.engines || {}
+  const missing = host === HERE ? !engines.llama_server : !engines.ollama
+  let body
+  if (status.kind === 'cpu') body = <p className="rg-small">{name} has no GPU to serve a model on.</p>
+  else if (nothing) body = <p data-el="mh-nothing">Nothing fits on {name} right now: {g ? `${status.kind === 'apple' ? 'its memory' : `GPU ${g.index}`} has ${r.free} GB free` : 'no GPU has room'}. Use a model a job of yours already serves, or stop one of your jobs to make room.</p>
+  else if (got.key !== key || (!got.picks && !got.error)) body = <p className="rg-small rg-dim" role="status">Asking llmfit on {name} which models fit {r.free} GB{r.mine ? ` (or ${Math.round((r.free + r.mine) * 10) / 10} GB with your jobs stopped)` : ''}…</p>
+  else if (got.error) body = <p className="rg-new-warn" role="alert">{got.error}</p>
+  else {
+    const makers = got.picks.filter((p) => p.original)
+    const others = got.picks.filter((p) => !p.original)
+    const row = (p) => <Pick key={p.name} p={p} host={host} engines={engines} onServe={onServe} busy={busy} />
+    body = <>
+      {got.picks.length === 0 && <p className="rg-small">llmfit found no model for this field that fits and can be served here.</p>}
+      {makers.length > 0 && <ul className="rg-mh-picklist">{makers.map(row)}</ul>}
+      {others.length > 0 && <details className="rg-mh-others"><summary>Fine-tunes and remixes by others ({fmt.int(others.length)})</summary><ul className="rg-mh-picklist">{others.map(row)}</ul></details>}
+    </>
+  }
+  return (
+    <section className="rg-mh-sec" data-el="mh-picks" aria-label="Models that fit">
+      {missing && status.kind !== 'cpu' && <p className="rg-new-warn">{host === HERE ? 'Install llama.cpp (brew install llama.cpp) to serve a model on this computer.' : `Install Ollama on ${host} to serve a model there.`} Use it still works for a model a job of yours serves.</p>}
+      {body}
+      {!missing && !nothing && status.kind !== 'cpu' && <Another host={host} onServe={onServe} busy={busy} />}
+    </section>
+  )
+}

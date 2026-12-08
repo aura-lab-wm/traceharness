@@ -35,14 +35,14 @@ function EditDialog({ from, onClose, onKeep }) {
   }
   const footer = <>
     <button type="button" className="rg-btn" onClick={onClose}>Cancel</button>
-    <button type="button" className="rg-btn rg-btn-primary" disabled={busy} onClick={keep}>Check and keep</button>
+    <button type="button" className="rg-btn pri" disabled={busy} onClick={keep}>Check and keep</button>
   </>
   return (
     <Modal open onClose={onClose} title={`Edit ${from.label}`} el="mh-edit" width="44rem" footer={footer}>
       <p className="rg-small rg-dim">The blocks of this harness. A changed copy is checked by the console, kept in this browser under its name, and picked for the runs.</p>
-      <label className="rg-mh-field"><span>Name of your copy</span>
-        <input className="rg-input" value={name} onChange={(e) => setName(e.target.value)} aria-label="Name of your copy" /></label>
-      <textarea className="rg-input rg-mono rg-mh-json" value={text} onChange={(e) => setText(e.target.value)} aria-label="Harness blocks (JSON)" spellCheck={false} rows={18} />
+      <label className="rg-fld">Name of your copy
+        <input className="rg-inp" value={name} onChange={(e) => setName(e.target.value)} aria-label="Name of your copy" /></label>
+      <textarea className="rg-inp rg-mono rg-mh-json" value={text} onChange={(e) => setText(e.target.value)} aria-label="Harness blocks (JSON)" spellCheck={false} rows={18} />
       {err && <p className="rg-new-warn" role="alert" data-el="mh-edit-error">{err}</p>}
     </Modal>
   )
@@ -106,7 +106,7 @@ export function HarnessPick({ value, onChange }) {
         <button type="button" className="rg-btn" disabled={!current} onClick={() => setEditing(current)}>Edit</button>
         <button type="button" className="rg-btn" onClick={() => fileRef.current && fileRef.current.click()}>Import a file…</button>
         <input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" aria-label="Import a harness file" onChange={importFile} />
-        <input className="rg-input rg-mh-link" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://huggingface.co/… or https://github.com/…" aria-label="Link to a harness on Hugging Face or GitHub" />
+        <input className="rg-inp rg-mh-link" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://huggingface.co/… or https://github.com/…" aria-label="Link to a harness on Hugging Face or GitHub" />
         <button type="button" className="rg-btn" disabled={!link.trim() || busy} onClick={importLink}>Import link</button>
       </div>
       {err && <p className="rg-new-warn" role="alert" data-el="mh-harness-error">{err}</p>}

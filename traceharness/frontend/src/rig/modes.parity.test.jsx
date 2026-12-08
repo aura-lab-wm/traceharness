@@ -29,7 +29,7 @@ const SPECS = {
   start: 'start',
   recommend: 'recommend', sources: 'sources', capture: 'capture', sentinel: 'sentinel', canvas: 'canvas', settings: 'settings', guide: 'guide', package: 'package',
   blocks: 'blocks', harnesses: 'harnesses', shallowApply: 'shallowApply', shallowCards: 'shallowCards', shallowWizard: 'shallowWizard',
-  workspaces: 'workspaces', new: 'new', ws: 'ws:w-000000000001',
+  workspaces: 'workspaces', new: 'new', ws: 'ws:w-000000000001', machine: 'machine:here',
 }
 const DOCKS = ['buddy', 'log', 'capture', 'case', 'agent']
 
