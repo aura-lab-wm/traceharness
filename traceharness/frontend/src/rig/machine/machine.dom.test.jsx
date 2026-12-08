@@ -34,6 +34,7 @@ function machine({ status = TWO_GPUS, calls = [] } = {}) {
     if (u === '/remote/machine') return json(status)
     if (u === '/remote/machine/picks') return json({ picks: PICKS[body.field] || [], free_gb: body.free_gb })
     if (u === '/remote/machine/stop') return json({ stopped: true })
+    if (u === '/remote/served/stop' || u === '/remote/machine/unuse') return json({ stopped: true })
     if (u === '/remote/machine/use') return json({ id: 'f1', host: 'rocco', state: 'ready', models: ['acme-coder-27b'], error: null, steps: [] })
     if (u === '/remote/serve') { served = { id: 's1', host: 'rocco', gpu: { index: body.gpu }, state: 'ready', steps: [], models: [], pulls: {} }; return json(served) }
     if (u.startsWith('/remote/served?id=')) return json(served)
@@ -119,6 +120,60 @@ describe('a machine over ssh', () => {
     await waitFor(() => expect(el('mh-picks').textContent).toContain('Nothing fits on rocco right now'))
     expect(screen.queryByRole('button', { name: 'Serve' })).toBeNull()
     expect(env.calls.some(([, u]) => u === '/remote/machine/picks')).toBe(false)
+  })
+})
+
+describe('a model that stopped being served', () => {
+  const withState = (extra) => { const env = machine(); return { ...env, data: { ...env.data, ...extra } } }
+
+  it('a dropped connection says why and offers Serve again on the same GPU', async () => {
+    const dropped = { id: 's1', host: 'rocco', gpu: { index: 1 }, folder: '/data/models', state: 'dropped', error: 'The connection to rocco dropped, so Ollama there stopped.', steps: [], models: [], pulls: {} }
+    const env = withState({ '/remote/served': { served: [dropped] } })
+    await open(env)
+    const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
+    expect(box.textContent).toContain('The connection to rocco dropped')
+    await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Serve again' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/serve')[2]).toEqual({ host: 'rocco', gpu: 1, folder: '/data/models' }))
+  })
+
+  it('a model that failed its start says why and can be dismissed', async () => {
+    const failed = { id: 's9', host: 'rocco', gpu: { index: 1 }, folder: null, state: 'failed', error: 'acme-coder cannot call tools here: no tool support', steps: [], models: [], pulls: {} }
+    const env = withState({ '/remote/served': { served: [failed] } })
+    await open(env)
+    const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
+    expect(box.textContent).toContain('cannot call tools here')
+    expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(true)
+    await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Dismiss' })) })
+    await waitFor(() => expect(env.calls.some(([, u, b]) => u === '/remote/served/stop' && b.id === 's9')).toBe(true))
+  })
+
+  it('a dropped Use it says why and offers Use it again', async () => {
+    const used = { id: 'f1', host: 'rocco', pid: 4242, port: 8086, state: 'dropped', error: 'The connection to rocco dropped. Use it again to go on.', models: ['acme-coder-27b'], steps: [] }
+    const env = withState({ '/remote/machine/used': { used: [used] } })
+    await open(env)
+    const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
+    expect(box.textContent).toContain('Use it again to go on')
+    expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(true)
+    await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Use it again' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/machine/use')[2]).toEqual({ host: 'rocco', pid: 4242, port: 8086 }))
+  })
+
+  it('while a job\'s model is in use, Serve waits and says why', async () => {
+    const used = { id: 'f1', host: 'rocco', pid: 4242, port: 8086, state: 'ready', error: null, models: ['acme-coder-27b'], steps: [] }
+    const env = withState({ '/remote/machine/used': { used: [used] } })
+    await open(env)
+    const picks = await waitFor(() => { const p = el('mh-picks'); expect(p.textContent).toContain('acme-coder-7b'); return p })
+    expect(within(picks).getAllByRole('button', { name: 'Serve' }).every((b) => b.disabled)).toBe(true)
+    expect(picks.textContent).toContain('Stop using the model your job serves')
+  })
+
+  it('a model already in the folder is listed as not checked, and is not offered for runs', async () => {
+    const served = { id: 's1', host: 'rocco', gpu: { index: 1 }, folder: '/data/models', state: 'ready', error: null, steps: [], pulls: {}, models: [{ name: 'acme-old:7b', tools: 'not checked' }] }
+    const env = withState({ '/remote/served': { served: [served] } })
+    await open(env)
+    const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
+    expect(box.textContent).toContain('not checked')
+    expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(true)
   })
 })
 

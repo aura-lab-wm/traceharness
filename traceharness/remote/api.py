@@ -8,7 +8,15 @@
 
   POST /api/remote/gpus                {host}: the machine's GPUs, whether it has Ollama, where models would go
   POST /api/remote/serve               {host, gpu, folder?}: start (or reuse) Ollama on that GPU; its steps
-  GET  /api/remote/served?id=          its steps, models and downloads; with no id, every one still serving
+  GET  /api/remote/served?id=          its steps, models and downloads; with no id, every one serving, and what
+                                       failed or dropped since, with the reason
+  POST /api/remote/machine             {host}: its GPUs, chip and jobs now (`here` is this computer)
+  POST /api/remote/machine/stop        {host, pid, started, cmd}: stop a job of yours, if it is still that job
+  POST /api/remote/machine/picks       {host, field, free_gb, mine_gb}: the models llmfit says fit there
+  POST /api/remote/machine/use         {host, pid, port}: runs here use the model a job of yours serves
+  GET  /api/remote/machine/used        those in use, and any whose connection dropped
+  POST /api/remote/machine/unuse       {id}: stop using it (the job goes on)
+  POST /api/remote/serve-here          {gguf, quant}: llama.cpp serves a GGUF pick on this computer
   POST /api/remote/served/pull         {id, name}: download a model there
   GET  /api/remote/served/size?id=&name=  its download size from the Ollama registry, and whether it fits the GPU
   POST /api/remote/served/stop         {id}: stop Ollama there; its models leave the model list
@@ -237,7 +245,7 @@ def start_serving(body: ServeIn):
 @router.get("/served")
 def served(id: str | None = None):
     _here_only()
-    return {"served": serve.live()} if id is None else _served(id).as_dict()
+    return {"served": serve.shown()} if id is None else _served(id).as_dict()
 
 
 @router.post("/served/pull")

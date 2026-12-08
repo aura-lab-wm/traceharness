@@ -159,19 +159,19 @@ class Served(Tunnel):
         with self._mine:
             self.models = found
         self._register()
-        threading.Thread(target=self._check_new, daemon=True).start()
 
     def _register(self) -> None:
-        """Only models that answered a tool call are offered for runs."""
+        """Only models that answered a tool call are offered for runs. A model is tested when you ask for it (a
+        download, even of one already there), never just for being in the folder: the test loads it onto the GPU."""
         with self._mine:
             for m in self.models:
-                m["tools"] = self.tools.get(m["name"], "checking")
+                m["tools"] = self.tools.get(m["name"], "not checked")
             ok = [m["name"] for m in self.models if m["tools"] == "ok"]
         models.register(self.host, self.url + "/v1", ok)
 
     def _check(self, name: str) -> None:
         with self._mine:
-            if name in self.tools:
+            if self.tools.get(name) in ("ok", "checking"):     # a check that failed is tried again
                 return
             self.tools[name] = "checking"
         said = tool_check(self.url + "/v1", name)
@@ -180,11 +180,6 @@ class Served(Tunnel):
         if not self._stopped.is_set():
             self._register()
 
-    def _check_new(self) -> None:
-        for m in list(self.models):
-            if self._stopped.is_set():
-                return
-            self._check(m["name"])
 
     def refresh(self) -> None:
         try:
@@ -276,6 +271,8 @@ def serve(host: str, gpu: int, folder: str | None = None, *, ssh: str = "ssh") -
                     return s
                 raise ValueError(f"{host} is already serving models on GPU {s.gpu}. Stop that first: one Ollama per "
                                  f"machine keeps each model's name pointing at one place.")
+        _refuse_if_used(host)
+        _forget_ended(host)
         s = Served(host, gpu, folder, ssh=ssh)
         _ALL[s.id] = s
     s.start()
@@ -397,14 +394,42 @@ def serve_here(gguf: str, quant: str, *, exe: str | None = None) -> LocalServed:
     with _LOCK:
         if any(s.host == "here" and s.alive() for s in _ALL.values()):
             raise ValueError("Stop the model served on this computer first.")
+        _refuse_if_used("here")
+        _forget_ended("here")
         s = LocalServed(gguf, quant, exe)
         _ALL[s.id] = s
     s.start()
     return s
 
 
+# One served model per machine, whichever way it is served: machine.py adds its own check (a model a job serves).
+USED_CHECKS: list = []
+
+
+def _refuse_if_used(host: str) -> None:
+    if any(check(host) for check in USED_CHECKS):
+        where = "this computer" if host == "here" else host
+        raise ValueError(f"Stop using the model a job of yours serves on {where} first.")
+
+
+def _forget_ended(host: str) -> None:
+    """A new start replaces what failed or dropped there before (the caller holds _LOCK)."""
+    for sid in [sid for sid, s in _ALL.items() if s.host == host and not s.alive()]:
+        _ALL.pop(sid)
+
+
+def serving(host: str) -> bool:
+    return any(s.host == host and s.alive() for s in list(_ALL.values()))
+
+
 def live() -> list[dict]:
     return [s.as_dict() for s in list(_ALL.values()) if s.alive()]
+
+
+def shown() -> list[dict]:
+    """What the page shows: everything serving or starting, and what failed or dropped since, with its reason, until
+    it is served again or dismissed (Stop)."""
+    return [s.as_dict() for s in list(_ALL.values()) if s.state in ("connecting", "ready", "failed", "dropped")]
 
 
 def get(sid: str) -> Served | None:

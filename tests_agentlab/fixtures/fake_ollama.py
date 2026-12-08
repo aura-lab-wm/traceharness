@@ -37,6 +37,12 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"version": "0.0-fake"})
         if self.path == "/api/tags":
             return self.send(200, {"models": [{"name": n, "size": 4_700_000_000} for n in pulled()]})
+        if self.path == "/api/ps":       # the models loaded now: only when a test says which (loaded.txt)
+            try:
+                with open(os.path.join(os.path.dirname(STORE), "loaded.txt")) as f:
+                    return self.send(200, {"models": [{"name": n} for n in f.read().split() if n]})
+            except OSError:
+                return self.send(404, {"error": "not found"})
         if self.path == "/v1/models":
             return self.send(200, {"object": "list", "data": [{"id": n, "object": "model"} for n in pulled()]})
         self.send(404, {"error": "not found"})
@@ -54,6 +60,8 @@ class H(BaseHTTPRequestHandler):
                     f.write(name + "\n")
             return self.send(200, ("\n".join(json.dumps(x) for x in lines) + "\n").encode(), "application/x-ndjson")
         if self.path == "/v1/chat/completions":
+            with open(os.path.join(os.path.dirname(STORE), "chats.txt"), "a") as f:
+                f.write(str(body.get("model")) + "\n")
             if body.get("model") not in pulled():
                 return self.send(404, {"error": {"message": f"model {body.get('model')!r} not found"}})
             if body.get("tools") and "notools" in body["model"]:

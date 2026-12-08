@@ -93,9 +93,21 @@ class ServeTest(Base):
         self.assertEqual(d["folder"], self.models_dir)
         self.assertEqual([m["name"] for m in d["models"]], ["llama3:8b"])
         self.assertEqual(self.started()["CUDA_VISIBLE_DEVICES"], "1")
-        self.wait(lambda: models.served_model("gpu13/llama3:8b") is not None)      # once it answered a tool call
+        # a model already in the folder is listed, not loaded onto the GPU to test it: only one you ask for is
+        time.sleep(1)
+        self.assertEqual(s.as_dict()["models"][0]["tools"], "not checked")
+        self.assertFalse(os.path.exists(os.path.join(self.models_dir, "chats.txt")))
+        self.assertIsNone(models.served_model("gpu13/llama3:8b"))
+        self.pulled(s, "llama3:8b")
         self.assertEqual(models.served_model("gpu13/llama3:8b"), {"base_url": s.url + "/v1", "api_model": "llama3:8b"})
         self.assertEqual(s.as_dict()["models"][0]["tools"], "ok")
+
+    def test_a_check_that_failed_once_is_tried_again(self):
+        s = self.served()
+        self.pulled(s, "qwen2.5-coder:7b")
+        s.tools["qwen2.5-coder:7b"] = "qwen2.5-coder:7b did not answer a test call: timed out"
+        s._check("qwen2.5-coder:7b")
+        self.assertEqual(s.tools["qwen2.5-coder:7b"], "ok")
 
     def test_ollama_starts_with_a_32k_context_and_one_request(self):
         self.served()
@@ -178,6 +190,11 @@ class ServeTest(Base):
         job = {"id": "j1", "out": "served_t", "seed": 0, "results": [], "running": [], "errors": [], "price": None}
         with self.assertRaisesRegex(ValueError, "open the machine's page and serve it again"):
             A._served_provider(job, {"model": "gpu13/qwen2.5-coder:7b"}, temperature=0.0)
+        # the page still hears about it, with the reason, until it is served again or dismissed
+        self.assertEqual(serve.live(), [])
+        self.assertEqual([(x["id"], x["state"]) for x in serve.shown()], [(s.id, "dropped")])
+        again = self.served()
+        self.assertEqual([x["id"] for x in serve.shown()], [again.id])
 
 
 class RefusedTest(Base):
@@ -317,6 +334,9 @@ class HereTest(unittest.TestCase):
         d = self.ready(serve.serve_here("acme/notools-GGUF", "Q4_K_M", exe=self.exe))
         self.assertEqual(d["state"], "failed")
         self.assertIn("--jinja", d["error"])
+        self.assertEqual([(x["state"], "--jinja" in x["error"]) for x in serve.shown()], [("failed", True)])
+        r = TestClient(A.app).get("/api/remote/served").json()["served"]
+        self.assertEqual([x["state"] for x in r], ["failed"])
 
     def test_a_name_that_is_not_a_hugging_face_repo_is_refused(self):
         with self.assertRaises(ValueError):

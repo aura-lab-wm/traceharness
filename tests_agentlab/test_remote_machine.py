@@ -99,6 +99,27 @@ class ProbeTest(Base):
         # the probe's own text names the servers it looks for; it is not a job
         self.assertNotIn("vllm", [j["server"]["engine"] for j in jobs])
 
+    def test_a_gpu_process_whose_parent_is_the_server_can_be_used(self):
+        # Ollama's and vLLM's GPU memory is held by a child of the server; the server is its parent
+        pidfile = os.path.join(self.bin, "runner.pid")
+        stub = _bin(self.bin, "ollama", "import os, subprocess, sys, time\n"
+                    "if sys.argv[1] == 'serve':\n"
+                    "    c = subprocess.Popen([sys.executable, sys.argv[0], 'runner', '--port', '5555'])\n"
+                    f"    open({pidfile!r}, 'w').write(str(c.pid))\n"
+                    "time.sleep(120)", shell=sys.executable)
+        p = subprocess.Popen([sys.executable, stub, "serve"], env={**os.environ, "OLLAMA_HOST": "127.0.0.1:11999"})
+        self.kids.append(p)
+        deadline = time.time() + 10
+        while time.time() < deadline and not (os.path.exists(pidfile) and open(pidfile).read()):
+            time.sleep(0.1)
+        runner = int(open(pidfile).read())
+        self.addCleanup(lambda: subprocess.run(["kill", "-9", str(runner)], stderr=subprocess.DEVNULL))
+        time.sleep(0.3)
+        self.smi("0, GPU-aaa, NVIDIA A100 80GB PCIe, 81920, 9000, 3", f"GPU-aaa, {runner}, 9000")
+        j = self.probe()["gpus"][0]["jobs"][0]
+        self.assertEqual(j["pid"], runner)
+        self.assertEqual(j["server"], {"engine": "ollama", "port": 11999 if os.path.isdir("/proc/self") else 11434})
+
     def test_no_gpu_reports_cpu_and_ram(self):
         m = self.probe("Linux", "x86_64")
         self.assertEqual((m["kind"], m["gpus"]), ("cpu", []))
@@ -164,6 +185,7 @@ class UseCases:
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
+        self.store = store
         p = subprocess.Popen([sys.executable, FAKE_OLLAMA, "serve"],
                              env={**os.environ, "OLLAMA_HOST": f"127.0.0.1:{port}", "OLLAMA_MODELS": store})
         self.kids.append(p)
@@ -223,6 +245,37 @@ class UseCases:
             time.sleep(0.2)
         self.assertEqual(self.models.served_ids(), [])
         self.assertEqual(machine._FORWARDS[f["id"]].state, "dropped")
+        # the page still hears about it until it is used again or dismissed
+        self.assertEqual([(x["id"], x["state"]) for x in machine.forwards()], [(f["id"], "dropped")])
+        job2, port2 = self.ollama_job("acme-coder")
+        again = machine.use(self.HOST, job2.pid, port2, ssh=self.ssh)
+        self.assertEqual([x["id"] for x in machine.forwards()], [again["id"]])
+
+    def test_serve_is_refused_while_a_jobs_model_is_used(self):
+        from traceharness.remote import serve
+        job, port = self.ollama_job("acme-coder")
+        self.assertEqual(machine.use(self.HOST, job.pid, port, ssh=self.ssh)["state"], "ready")
+        with self.assertRaisesRegex(ValueError, "Stop using the model"):
+            if self.HOST == "here":
+                serve.serve_here("acme/coder-GGUF", "Q4_K_M", exe="/usr/bin/true")
+            else:
+                serve.serve(self.HOST, 0, ssh=self.ssh)
+
+    def test_only_the_model_ollama_has_loaded_is_tested_and_used(self):
+        job, port = self.ollama_job("acme-coder", "acme-big")
+        with open(os.path.join(self.store, "loaded.txt"), "w") as f:
+            f.write("acme-big\n")
+        f = machine.use(self.HOST, job.pid, port, ssh=self.ssh)
+        self.assertEqual((f["state"], f["models"]), ("ready", ["acme-big"]))
+        with open(os.path.join(self.store, "chats.txt")) as f:
+            self.assertEqual(f.read().split(), ["acme-big"])
+
+    def test_an_ollama_with_nothing_loaded_says_so(self):
+        job, port = self.ollama_job("acme-coder")
+        open(os.path.join(self.store, "loaded.txt"), "w").close()
+        f = machine.use(self.HOST, job.pid, port, ssh=self.ssh)
+        self.assertEqual(f["state"], "failed")
+        self.assertIn("no model loaded", f["error"])
 
     def test_a_port_that_is_not_your_jobs_is_refused(self):
         job, port = self.ollama_job("acme-coder")
@@ -235,7 +288,7 @@ class UseCases:
 
     def test_a_machine_already_serving_a_model_is_refused(self):
         from traceharness.remote import serve
-        with mock.patch.object(serve, "live", return_value=[{"host": self.HOST, "state": "ready"}]):
+        with mock.patch.object(serve, "serving", return_value=True):
             f = machine.use(self.HOST, 4242, 8080, ssh=self.ssh)
         self.assertEqual((f["state"], f["error"]), ("failed", f"Stop the model served on {self.HOST} first."))
 

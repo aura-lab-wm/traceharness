@@ -33,7 +33,7 @@ function Job({ host, job, onStop, onUse, busy }) {
 
 export function Gpus({ host, status, gpu, onGpu, onStop, onUse, busy }) {
   if (status.kind === 'cpu') {
-    return <p className="rg-small" data-el="mh-gpus">No GPU here: {fmt.int(status.cpu.cores)} CPU cores{status.cpu.ram_mib ? `, ${gbOf(status.cpu.ram_mib)} GB of memory` : ''}. Models run slowly on a CPU; Use it still works for a model a job of yours serves.</p>
+    return <p className="rg-small" data-el="mh-gpus">No GPU here: {fmt.int(status.cpu.cores)} CPU cores{status.cpu.ram_mib ? `, ${gbOf(status.cpu.ram_mib)} GB of memory` : ''}. This page serves models on a GPU or an Apple chip.</p>
   }
   return (
     <ul className="rg-mh-gpus" data-el="mh-gpus" aria-label="GPUs">{status.gpus.map((g) => {

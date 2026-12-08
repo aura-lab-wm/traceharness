@@ -95,6 +95,23 @@ def server(pid, words):
             return {"engine": engine, "port": port or default}
     return None
 
+def parent(pid):
+    try:
+        with open("/proc/%d/stat" % pid) as f:
+            return int(f.read().rsplit(")", 1)[1].split()[1])
+    except (OSError, ValueError, IndexError):
+        return num(run(["ps", "-o", "ppid=", "-p", str(pid)]))
+
+def server_of(pid, words):
+    # the GPU memory of Ollama and vLLM is held by a child of the server: then the server is its parent
+    found = server(pid, words)
+    if found is None:
+        up = parent(pid)
+        p = proc(up) if up and up > 1 else None
+        if p is not None and p[0] == ME:
+            found = server(up, p[3])
+    return found
+
 def short(words):
     # paths cut to their last part, so the 120 characters show the program and its arguments
     return " ".join(os.path.basename(w) if w.startswith("/") else w for w in words)[:120]
@@ -107,7 +124,7 @@ def job(pid, mib):
     mine = uid == ME
     return {"pid": pid, "mine": mine, "mib": mib, "seconds": seconds if mine else None,
             "started": started if mine else None, "cmd": short(words) if mine else None,
-            "server": server(pid, words) if mine else None}
+            "server": server_of(pid, words) if mine else None}
 
 def ram():
     try:
@@ -183,11 +200,16 @@ p = proc(pid)
 if p is None or p[0] != ME or p[1] != started or short(p[3]) != cmd:
     print(json.dumps({"error": "@CHANGED@"}))
     sys.exit(0)
-os.kill(pid, signal.SIGTERM)
+try:
+    os.kill(pid, signal.SIGTERM)
+except OSError:
+    print(json.dumps({"error": "@CHANGED@"}))
+    sys.exit(0)
 deadline = time.time() + grace
 while time.time() < deadline and proc(pid) is not None:
     time.sleep(0.2)
-if proc(pid) is not None:
+p = proc(pid)
+if p is not None and p[0] == ME and p[1] == started:      # still that job, not another that took its number
     try:
         os.kill(pid, signal.SIGKILL)
     except OSError:
@@ -202,13 +224,6 @@ print(json.dumps({"stopped": True}))
 OWNER = HELPERS + r"""
 REACH = {"/proc/net/tcp": ("0100007F", "00000000"),
          "/proc/net/tcp6": ("0" * 32, "0000000000000000FFFF00000100007F")}
-
-def parent(pid):
-    try:
-        with open("/proc/%d/stat" % pid) as f:
-            return int(f.read().rsplit(")", 1)[1].split()[1])
-    except (OSError, ValueError, IndexError):
-        return num(run(["ps", "-o", "ppid=", "-p", str(pid)]))
 
 def mine(candidate):
     p = proc(candidate) if candidate and candidate > 1 else None
@@ -370,11 +385,21 @@ class Forward(Tunnel):
         self._step(sid, "done", self.url)
         sid = "check"
         self._step(sid, "doing")
+        # The test call loads a model, so only what the server has loaded is tested: Ollama says which (/api/ps);
+        # llama.cpp and vLLM list just what they serve.
         try:
-            listed = _get_json(self.url + "/v1/models", timeout=10).get("data") or []
-            names = [m["id"] for m in listed if isinstance(m, dict) and m.get("id")]
+            loaded = _get_json(self.url + "/api/ps", timeout=10).get("models")
+            names = [m["name"] for m in loaded or [] if isinstance(m, dict) and m.get("name")]
+            if not names:
+                return self._fail(sid, f"Ollama on port {self.port} has no model loaded now. Serve a model from this "
+                                       f"page instead, or load one there first.")
         except (OSError, ValueError, TypeError, AttributeError):
-            return self._fail(sid, f"Nothing on port {self.port} of {self.host} answered as an OpenAI-compatible server.")
+            try:
+                listed = _get_json(self.url + "/v1/models", timeout=10).get("data") or []
+                names = [m["id"] for m in listed if isinstance(m, dict) and m.get("id")]
+            except (OSError, ValueError, TypeError, AttributeError):
+                return self._fail(sid, f"Nothing on port {self.port} of {self.host} answered as an OpenAI-compatible "
+                                       f"server.")
         ok, why = [], []
         for name in names:
             said = tool_check(self.url + "/v1", name, timeout=120)
@@ -440,14 +465,14 @@ def short_name(name: str) -> str:
 
 def use(host: str, pid: int, port: int, *, ssh: str = "ssh") -> dict:
     """Runs here use the model a job of the user's serves on `port` there. One served model per machine."""
-    busy = [s for s in serve.live() if s["host"] == host] + \
-           [f for f in _FORWARDS.values() if f.host == host and f.state == "ready"]
-    if busy:
+    if serve.serving(host) or _using(host):
         return {"id": None, "host": host, "pid": pid, "port": port, "url": None, "models": [], "state": "failed",
                 "error": f"Stop the model served on {host} first.", "steps": []}
     if not _owns_port(host, pid, port, ssh):
         return {"id": None, "host": host, "pid": pid, "port": port, "url": None, "models": [], "state": "failed",
                 "error": f"The server on port {port} is not a job of yours on {host}; refresh the page.", "steps": []}
+    for fid in [fid for fid, old in _FORWARDS.items() if old.host == host and old.state == "dropped"]:
+        _FORWARDS.pop(fid)
     f = Forward(host, pid, port, ssh)
     _FORWARDS[f.id] = f
     f._run()
@@ -456,8 +481,16 @@ def use(host: str, pid: int, port: int, *, ssh: str = "ssh") -> dict:
     return f.as_dict()
 
 
+def _using(host: str) -> bool:
+    return any(f.host == host and f.state in ("connecting", "ready") for f in list(_FORWARDS.values()))
+
+
+serve.USED_CHECKS.append(_using)
+
+
 def forwards() -> list[dict]:
-    return [f.as_dict() for f in list(_FORWARDS.values()) if f.state == "ready"]
+    """Those in use, and any whose connection dropped (with the reason) until used again or dismissed."""
+    return [f.as_dict() for f in list(_FORWARDS.values()) if f.state in ("ready", "dropped")]
 
 
 def stop_forward(fid: str) -> bool:

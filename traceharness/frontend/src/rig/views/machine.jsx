@@ -15,5 +15,5 @@ export const views = {
   machine: { tag: 'Machine', title: titleOf, render: MachineView,
     crumbs: (args) => [['New workspace', 'new'], [titleOf(args)]],
     palette: () => [{ title: 'Run on a machine', detail: "a machine's GPUs, the models that fit, and runs on it", spec: 'machine:here',
-      keywords: 'machine gpu bg ssh serve model ollama llama llmfit run fit' }] },
+      keywords: 'machine gpu ssh serve model ollama llama llmfit run fit' }] },
 }

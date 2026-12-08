@@ -14,8 +14,8 @@ function why(p, host, engines) {
   return null
 }
 
-function Pick({ p, host, engines, onServe, busy }) {
-  const off = why(p, host, engines)
+function Pick({ p, host, engines, onServe, busy, blocked }) {
+  const off = blocked || why(p, host, engines)
   const engineMissing = host === HERE ? !engines.llama_server : !engines.ollama
   return (
     <li className="rg-mh-pick" data-el="mh-pick">
@@ -41,7 +41,7 @@ function Another({ host, onServe, busy }) {
   )
 }
 
-export function Picks({ host, status, gpu, field, onServe, busy }) {
+export function Picks({ host, status, gpu, field, onServe, busy, blocked = '' }) {
   const name = host === HERE ? 'this computer' : host
   const g = (status.gpus || []).find((x) => x.index === gpu)
   const r = g ? room(g) : { free: 0, mine: 0 }
@@ -68,7 +68,7 @@ export function Picks({ host, status, gpu, field, onServe, busy }) {
   else {
     const makers = got.picks.filter((p) => p.original)
     const others = got.picks.filter((p) => !p.original)
-    const row = (p) => <Pick key={p.name} p={p} host={host} engines={engines} onServe={onServe} busy={busy} />
+    const row = (p) => <Pick key={p.name} p={p} host={host} engines={engines} onServe={onServe} busy={busy} blocked={blocked} />
     body = <>
       {got.picks.length === 0 && <p className="rg-small">llmfit found no model for this field that fits and can be served here.</p>}
       {makers.length > 0 && <ul className="rg-mh-picklist">{makers.map(row)}</ul>}
@@ -78,8 +78,9 @@ export function Picks({ host, status, gpu, field, onServe, busy }) {
   return (
     <section className="rg-mh-sec" data-el="mh-picks" aria-label="Models that fit">
       {missing && status.kind !== 'cpu' && <p className="rg-new-warn">{host === HERE ? 'Install llama.cpp (brew install llama.cpp) to serve a model on this computer.' : `Install Ollama on ${host} to serve a model there.`} Use it still works for a model a job of yours serves.</p>}
+      {blocked && <p className="rg-small rg-mh-warn" data-el="mh-blocked">{blocked}</p>}
       {body}
-      {!missing && !nothing && status.kind !== 'cpu' && <Another host={host} onServe={onServe} busy={busy} />}
+      {!missing && !nothing && status.kind !== 'cpu' && <Another host={host} onServe={onServe} busy={busy || !!blocked} />}
     </section>
   )
 }
