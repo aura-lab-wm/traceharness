@@ -406,6 +406,10 @@ def overview(runs_root: Optional[str] = None, db_path: Optional[str] = None) -> 
                 f"SELECT DISTINCT {col} FROM runs WHERE dir = ? ORDER BY {col}", (name,)) if r[0] is not None]
         model_runs = {r[0]: r[1] for r in cx.execute(
             "SELECT model, COUNT(*) FROM runs WHERE dir = ? AND model IS NOT NULL GROUP BY model ORDER BY model", (name,))}
+        # which model ran under which harness, so a page never opens on (or offers) a pair that has no runs
+        condition_runs = [[r[0], r[1], r[2]] for r in cx.execute(
+            "SELECT model, harness_id, COUNT(*) FROM runs WHERE dir = ? AND model IS NOT NULL AND harness_id IS NOT NULL"
+            " GROUP BY model, harness_id ORDER BY model, harness_id", (name,))]
         # When the runs happened (SPEC 4.7), the same rule as metrics.results_dirs: only text values
         # reach dataset_updated, as only strings do there; never the index file's mtime.
         times = cx.execute(
@@ -420,7 +424,7 @@ def overview(runs_root: Optional[str] = None, db_path: Optional[str] = None) -> 
         src = source_of(root, name, lite, described)
         out.append({
             "name": name, "runs": agg["n"],
-            "harnesses": distinct("harness_id"), "models": distinct("model"), "model_runs": model_runs, "tasks": distinct("task_id"),
+            "harnesses": distinct("harness_id"), "models": distinct("model"), "model_runs": model_runs, "condition_runs": condition_runs, "tasks": distinct("task_id"),
             "pass_rate": (agg["p"] if agg["n"] else None),
             "graded": sum(n for _, n in per_task), "pass_ci95": list(ci) if ci else None,
             "updated": updated, "updated_source": updated_source,

@@ -231,7 +231,25 @@ export function defaultCondition(row) {
   if (!row) return { model: null, harness: null }
   const n = row.model_runs || {}
   const ms = [...row.models].sort((a, b) => (n[b] || 0) - (n[a] || 0) || (a < b ? -1 : a > b ? 1 : 0))
-  return { model: ms[0] || null, harness: row.harnesses.includes('baseline') ? 'baseline' : row.harnesses[0] || null }
+  const model = ms[0] || null
+  return { model, harness: harnessFor(row, model, row.harnesses.includes('baseline') ? 'baseline' : row.harnesses[0] || null) }
+}
+/** The harnesses `model` ran under in this dataset, most runs first: [[harness, runs], ...]; [] when the summary
+ *  carries no pair counts (an older server, a static export) or the model ran under none. */
+export function harnessesRun(row, model) {
+  if (!row || !row.condition_runs) return []
+  return row.condition_runs.filter(([m]) => m === model).map(([, h, n]) => [h, n])
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+}
+/** The harness to show `model` under: `prefer` when the model ran under it, else baseline when it did, else the
+ *  harness it ran most. A summary without pair counts keeps `prefer` (the earlier rule). */
+export function harnessFor(row, model, prefer) {
+  if (!row || !row.condition_runs) return prefer
+  const ran = harnessesRun(row, model)
+  if (!ran.length) return prefer
+  if (prefer && ran.some(([h]) => h === prefer)) return prefer
+  if (ran.some(([h]) => h === 'baseline')) return 'baseline'
+  return ran[0][0]
 }
 /** Resolve possibly-short / possibly-invalid model+harness against a dataset row. */
 export function resolveCondition(row, model, harness) {
@@ -290,7 +308,11 @@ export const intervalOf = (ci) => (Array.isArray(ci) && ci.length === 2 && ci.ev
 export function normOverview(raw) {
   return once(raw, 'ov', () => {
     const results = ((raw && raw.results) || []).map((r) => ({
-      name: r.name, runs: r.runs, harnesses: r.harnesses || [], models: r.models || [], model_runs: r.model_runs || null, tasks: r.tasks || [],
+      name: r.name, runs: r.runs, harnesses: r.harnesses || [], models: r.models || [], model_runs: r.model_runs || null,
+      // which model ran under which harness: [[model, harness, runs], ...]; null when the server does not say
+      condition_runs: Array.isArray(r.condition_runs) ? r.condition_runs.filter((x) => Array.isArray(x) && typeof x[0] === 'string'
+        && typeof x[1] === 'string' && Number.isInteger(x[2]) && x[2] > 0).map(([m, h, n]) => [m, h, n]) : null,
+      tasks: r.tasks || [],
       pass_rate: r.pass_rate ?? null, graded: Number.isInteger(r.graded) && r.graded >= 0 ? r.graded : null, pass_ci95: intervalOf(r.pass_ci95),
       updated: r.updated || '', kind: datasetKind(r),
       availability: placesOf(r.availability), updated_source: DATE_SOURCES.includes(r.updated_source) ? r.updated_source : null,

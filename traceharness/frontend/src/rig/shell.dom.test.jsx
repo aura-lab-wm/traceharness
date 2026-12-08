@@ -3,7 +3,7 @@
    the Help menu, the palette's ranking in the UI, and the one oracle control. */
 import { afterEach, describe, expect, it } from 'vitest'
 import { act, fireEvent, screen, within } from '@testing-library/react'
-import { renderRig, resetRig } from '../../test/rig-testing'
+import { renderRig, resetRig, rigFixture } from '../../test/rig-testing'
 
 afterEach(() => { delete window.matchMedia; resetRig() })
 const rig = () => document.querySelector('.rig')
@@ -286,6 +286,19 @@ describe('the one scope control', () => {
     act(() => { fireEvent.mouseDown(learn); fireEvent.click(learn) })             // and the click still lands
     expect(document.querySelector('.rg-doc').dataset.spec).toBe('guide:learn')
     expect(screen.queryByRole('dialog', { name: CHANGE })).toBeNull()
+  })
+  it('offers only the harnesses the model ran under, and a model switch lands on a pair that ran', () => {
+    const data = rigFixture()
+    data['/overview'] = { ...data['/overview'], results: data['/overview'].results.map((r) => (r.name === 'mini'
+      ? { ...r, condition_runs: [['acme/alpha-1', 'terse', 4], ['acme/beta-2', 'baseline', 4]] } : r)) }
+    renderRig('#/rig/ds:mini:alpha-1:terse', { data })
+    fireEvent.click(screen.getByRole('button', { name: CHANGE }))
+    const menu = screen.getByRole('dialog', { name: CHANGE })
+    const hs = menu.querySelector('[data-el="change-harness"]')
+    expect(within(hs).getAllByRole('button').map((b) => b.textContent)).toEqual(['terse'])
+    expect(hs.textContent).toContain('4 runs with alpha-1')
+    fireEvent.click(within(menu).getByRole('button', { name: 'acme/beta-2' }))
+    expect(location.hash).toContain('ds:mini:beta-2:baseline')
   })
   it('maximized, the Asking line still opens the menu, under itself', () => {
     renderRig('#/rig/ds:mini?max=1')

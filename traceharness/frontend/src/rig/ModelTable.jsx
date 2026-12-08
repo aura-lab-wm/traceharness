@@ -1,4 +1,4 @@
-/* Rig · ModelTable.jsx — one harness, every model of the dataset, as a table on Analysis › Model × harness and on the
+/* Rig · ModelTable.jsx — one harness, every model of the dataset that ran under it, as a table on Analysis › Model × harness and on the
    Overview: success under the oracle, known · unknown, mean tokens with how many runs recorded them, tasks. A model's
    name puts it in focus on the page it is drawn on. */
 import { makeSpec } from './route'
@@ -9,12 +9,12 @@ import { tokenCoverage, tokenCoverageHint } from './provenance'
 
 const { int, frac, rate } = fmt
 
-/** The rows: one per model of `row`, under harness `h`. */
+/** The rows: one per model of `row` that ran under harness `h` (a model never run under it has no row). */
 export function modelRows(runs, row, h, oracle) {
   return row.models.map((m) => {
     const l = conditionRuns(runs, m, h)
     return { m, l, o: tally(l, oracle), tk: tokStats(l), tasks: new Set(l.map((r) => r.task)).size }
-  })
+  }).filter((x) => x.l.length > 0)
 }
 
 /** `nameSpec(model)` is where a model's name goes (this page with that model in focus by default); `more` sits at the

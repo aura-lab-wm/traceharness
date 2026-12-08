@@ -269,14 +269,12 @@ function Overview({ dir, c, row }) {
   if (R.error) return <ErrorState error={R.error} onRetry={R.reload} what={`The run index of ${dir}`} />
   if (!d || !t) return <Loading label={`Reading /api/results/${dir}/runs…`} />
   if (!d.list.length) {
-    const hs = [...new Set(R.data.filter((r) => r.model === c.model).map((r) => r.harness))].sort()
-    const ms = [...new Set(R.data.filter((r) => r.harness === c.harness).map((r) => r.model))].sort()
-    const go = (m, h) => ({ label: `${short(m)} under ${h}`, onClick: () => openTab(makeSpec('ds', dir, short(m), h), { replace: true }) })
     return (
-      <section className="rg-ds-cond" aria-label="Condition overview">
-        <Empty title="No runs in this condition." actions={[...[...hs.slice(0, 3).map((h) => go(c.model, h)), ...ms.slice(0, 3).map((m) => go(m, c.harness))].map((a, i) => ({ ...a, primary: i === 0 })), { label: 'New workspace', spec: 'new' }]}>
-          {short(c.model)} was not run under {c.harness} in {dir}. These conditions were; New workspace brings in runs of your own.
+      <section className="rg-ds-cond rg-ds-none" aria-label="Condition overview">
+        <Empty title="No runs in this condition." actions={[{ label: 'New workspace', spec: 'new' }]}>
+          {short(c.model)} was not run under {c.harness} in {dir}. Pick a model and harness that were, below.
         </Empty>
+        <WhatWasRun dir={dir} runs={R.data} oracle={oracle} open={(m, h) => openTab(makeSpec('ds', dir, short(m), h), { replace: true })} />
       </section>
     )
   }
@@ -328,6 +326,43 @@ function Overview({ dir, c, row }) {
     </div>
     <Tasks dir={dir} c={c} t={t} oracle={oracle} />
   </section>)
+}
+
+/** What was run: one line per model, with only the harnesses it ran under, each with its runs and pass rate under
+ *  the oracle and one click to open it. No slot for a pair that never ran. One pass over the runs. */
+function WhatWasRun({ dir, runs, oracle, open }) {
+  const ran = useMemo(() => {
+    const cells = new Map()
+    for (const r of runs) {
+      const k = r.model + '\u0000' + r.harness
+      if (!cells.has(k)) cells.set(k, { m: r.model, h: r.harness, list: [] })
+      cells.get(k).list.push(r)
+    }
+    const byModel = new Map()
+    for (const x of cells.values()) {
+      if (!byModel.has(x.m)) byModel.set(x.m, [])
+      byModel.get(x.m).push(x)
+    }
+    return [...byModel.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))
+      .map(([m, xs]) => [m, xs.sort((a, b) => (a.h < b.h ? -1 : 1))])
+  }, [runs])
+  return (
+    <div className="rg-ds-ran" data-el="what-was-run" role="group" aria-label={`What was run in ${dir}`}>
+      <h3 className="rg-ds-ranh">What was run in {dir}</h3>
+      <ul className="rg-ds-ranl">{ran.map(([m, xs]) => (
+        <li key={m} className="rg-ds-ranrow"><span className="rg-ds-ranm">{short(m)}</span>
+          <span className="rg-ds-ranhs">{xs.map((x) => {
+            const o = tally(x.list, oracle)
+            return (
+              <button key={x.h} type="button" className="rg-ds-rancell" aria-label={`${short(m)} under ${x.h}`} onClick={() => open(m, x.h)}>
+                <span className="rg-mono">{x.h}</span> · <b>{int(x.list.length)}</b> {x.list.length === 1 ? 'run' : 'runs'}
+                {o.rate != null && <span className="rg-mute"> · {fmt.rate(o.rate)} pass</span>}
+              </button>
+            )
+          })}</span></li>
+      ))}</ul>
+    </div>
+  )
 }
 
 /** The dataset in chips under the title: runs, tasks, models, harnesses and its pooled pass rate, then how it came

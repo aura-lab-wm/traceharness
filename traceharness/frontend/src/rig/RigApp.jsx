@@ -25,7 +25,7 @@ import { TopBar, SectionBar, HarnessStrip, NoWorkspace, SearchButton } from './T
 import { WorkspaceSidebar } from './WorkspaceSidebar'
 import { redirectRoute, redirectSpec, doorsOf } from './redirects'
 import { getView, listDocks } from './registry'
-import { useApi, paths, useOverview, useDataset, useJobs, useCacheVersion, useConnection, normOverview, peek, findRunCached, resolveCondition, short } from './data'
+import { useApi, paths, useOverview, useDataset, useJobs, useCacheVersion, useConnection, normOverview, peek, findRunCached, resolveCondition, resolveModel, harnessFor, harnessesRun, fmt, short } from './data'
 import { useCaseFile } from './caseFile'
 import { useBuildWatch } from './buildWatch'
 import { evidenceOrigin } from './shallowEvidence'
@@ -611,7 +611,10 @@ export default function RigApp() {
     const row = rowOf(dir)
     if (!row) return
     const same = dir === cur.dir
-    const c = resolveCondition(row, ch.model || (same ? cur.model : null), ch.harness || (same ? cur.harness : null))
+    // a new model keeps the harness only when it ran under it; else the harness that model ran most
+    const keep = ch.harness || (same ? cur.harness : null)
+    const m0 = resolveModel(row, ch.model || (same ? cur.model : null))
+    const c = resolveCondition(row, ch.model || (same ? cur.model : null), ch.model && !ch.harness && m0 ? harnessFor(row, m0, keep) : keep)
     const st = { ...s0, cond: { dir: c.dir, model: c.model, harness: c.harness }, panes: s0.panes.map((p) => ({ ...p, tabs: [...p.tabs] })) }
     const { kind, args, chain } = parseSpec(spec)
     const def = getView(kind)
@@ -1120,6 +1123,12 @@ function Dock({ dock, side, setDock, ctx, onBack, caseCount = 0, width, setWidth
 /* ---------------------------------------------------------------- status popovers
    Anchored to their status-bar item (clamped inside the window); a bottom sheet on a phone. The
    workspace popover ('status') repeats everything the narrowed status bar hides. */
+/** The harnesses the Change menu offers for `model`: the ones it ran under, with their run counts; every harness,
+ *  counts unknown, when the dataset summary does not say which pairs ran. */
+function harnessChoices(row, model) {
+  return row.condition_runs ? harnessesRun(row, model) : row.harnesses.map((h) => [h, null])
+}
+
 function StatusPop({ pop, setPop, close, condition, rowOf, connection, jobsWords, stale }) {
   const rig = useRig()
   const row = condition ? rowOf(condition.dir) : null
@@ -1182,8 +1191,8 @@ function StatusPop({ pop, setPop, close, condition, rowOf, connection, jobsWords
               <div className="rg-stack rg-stack-xs">{row.models.map((m, i) => { const line = modelLine(m, models.data); return (
                 <div key={m} className="rg-pop-opt"><button type="button" className={`rg-btn opt${m === condition.model ? ' pri' : ''}`} aria-pressed={m === condition.model} aria-disabled={m === condition.model || undefined} data-here={m === condition.model ? '' : undefined} data-hint={m === condition.model ? `${short(m)} · in focus` : undefined} aria-describedby={line ? `rg-pop-m${i}` : undefined} onClick={() => { if (m !== condition.model) rig.setCondition({ dir: row.name, model: m }) }}><span className="rg-ent-line"><EntityName kind="model" name={m} /></span></button>
                   {line && <small id={`rg-pop-m${i}`} className="rg-pop-sub">{line}</small>}</div>) })}</div></div>
-            <div className="rg-pop-sec"><span className="rg-lbl">Harness</span>
-              <div className="rg-stack rg-stack-xs">{row.harnesses.map((h, i) => { const line = harnessLine(harnessNote(h, row, harnessFiles)); return (
+            <div className="rg-pop-sec" data-el="change-harness"><span className="rg-lbl">Harness</span>
+              <div className="rg-stack rg-stack-xs">{harnessChoices(row, condition.model).map(([h, n], i) => { const line = [n != null && `${fmt.plural(n, 'run')} with ${short(condition.model)}`, harnessLine(harnessNote(h, row, harnessFiles))].filter(Boolean).join(' · '); return (
                 <div key={h} className="rg-pop-opt"><button type="button" className={`rg-btn opt${h === condition.harness ? ' pri' : ''}`} aria-pressed={h === condition.harness} aria-disabled={h === condition.harness || undefined} data-here={h === condition.harness ? '' : undefined} data-hint={h === condition.harness ? `${h} · in focus` : undefined} aria-describedby={line ? `rg-pop-h${i}` : undefined} onClick={() => { if (h !== condition.harness) rig.setCondition({ dir: row.name, harness: h }) }}><span className="rg-ent-line"><EntityName kind="harness" name={h} /></span></button>
                   {line && <small id={`rg-pop-h${i}`} className="rg-pop-sub">{line}</small>}</div>) })}</div></div>
           </> : <div className="rg-pop-sec"><p className="rg-pop-p">A condition is a model and a harness inside one dataset. Open a dataset to choose one.</p><button type="button" className="rg-btn" onClick={() => { close(); rig.openTab('home') }}>Datasets</button></div>}

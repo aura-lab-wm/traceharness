@@ -100,6 +100,8 @@ def _card(name: str, d: str) -> dict:
             "harnesses": sorted({r["harness_id"] for r in rows}),
             "models": sorted({r["model"] for r in rows}),
             "model_runs": dict(sorted(Counter(r["model"] for r in rows).items())),
+            "condition_runs": [[m, h, n] for (m, h), n in sorted(Counter((r["model"], r["harness_id"]) for r in rows
+                                                                     if r.get("model") is not None and r.get("harness_id") is not None).items())],
             "tasks": sorted({r["task_id"] for r in rows}),
             "pass_rate": mean(float(verdict) for verdict in known) if known else None,
             "graded": len(known), "pass_ci95": list(ci) if ci else None,
