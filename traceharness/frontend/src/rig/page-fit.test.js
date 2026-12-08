@@ -92,3 +92,9 @@ describe('Tasks', () => {
     for (const cols of rows.slice(0, 2)) expect(cols).toContain('minmax(calc(var(--rig-an-ribn, 1) * (var(--rig-an-cell) + var(--rig-s1)) - var(--rig-s1)),1fr)')
   })
 })
+
+describe('a link to a pair with no runs', () => {
+  it('is one column at every width: the line, then what was run under it, never side by side', () => {
+    expect(body('views/dataset.css', '.rg-ds-cond.rg-ds-none')).toContain('grid-template-columns:minmax(0,1fr);grid-template-areas:none')
+  })
+})

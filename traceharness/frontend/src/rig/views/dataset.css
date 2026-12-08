@@ -239,6 +239,9 @@
 .rig .rg-ds-ranh{margin:0 0 var(--rig-s3);font:var(--rig-fw-semi) var(--rig-fs-md)/var(--rig-lead-md) var(--rig-sans);color:var(--rig-text)}
 .rig .rg-ds-rantbl{border-collapse:collapse;font-size:var(--rig-fs-sm)}
 .rig .rg-ds-rantbl th,.rig .rg-ds-rantbl td{padding:var(--rig-s1) var(--rig-s3);border-bottom:1px solid var(--rig-line-soft);text-align:left;white-space:nowrap}
+/* long model and harness ids wrap in their header, so the grid fits a laptop window */
+.rig .rg-ds-rantbl th{white-space:normal;overflow-wrap:anywhere;min-width:8rem;max-width:12rem;vertical-align:bottom}
 .rig .rg-ds-rannone{color:var(--rig-mute)}
 .rig .rg-ds-rancell{min-height:var(--rig-h-ctl);padding:0 var(--rig-s2);border:1px solid var(--rig-line);border-radius:var(--rig-r-sm);background:var(--rig-panel);color:var(--rig-text);font:inherit;cursor:pointer}
 .rig .rg-ds-rancell:hover{background:var(--rig-panel2);border-color:var(--rig-line2)}
+.rg-ds-cond.rg-ds-none{grid-template-columns:minmax(0,1fr);grid-template-areas:none;grid-template-rows:none;gap:0}

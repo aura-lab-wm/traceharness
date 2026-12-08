@@ -270,7 +270,7 @@ function Overview({ dir, c, row }) {
   if (!d || !t) return <Loading label={`Reading /api/results/${dir}/runs…`} />
   if (!d.list.length) {
     return (
-      <section className="rg-ds-cond" aria-label="Condition overview">
+      <section className="rg-ds-cond rg-ds-none" aria-label="Condition overview">
         <Empty title="No runs in this condition." actions={[{ label: 'New workspace', spec: 'new' }]}>
           {short(c.model)} was not run under {c.harness} in {dir}. Pick a model and harness that were, below.
         </Empty>
