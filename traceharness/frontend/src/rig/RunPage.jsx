@@ -21,6 +21,7 @@
    ==================================================================================== */
 import { Fragment, memo, startTransition, useEffect, useMemo, useRef, useState } from 'react'
 import { makeSel, makeSpec, parseSpec } from './route'
+import { withVS } from './viewState'
 import { withEvidenceOrigin } from './shallowEvidence'
 import { useOverview, useOutcomes, useHarnessVersions, short, sfx, verdict, fmt } from './data'
 import { useRig, useTabState, usePane } from './context'
@@ -284,7 +285,8 @@ export function RunDoc({ spec, args }) {
   const onLayers = (set) => replaceTab(makeSpec('run', run.id, pickArg ?? '', layersArg(set)))
   // the harness's recorded settings live once, on Model × harness; its name opens that page on this run's cell
   const harnessLink = (kids, className, el) => (
-    <Go spec={makeSpec('an', run.ds, 'family', short(run.model), run.harness)} sel={makeSel('cell', run.model, run.harness)} className={className} el={el}
+    // every model shown: a model filter the grid remembers could hide the run's own cell
+    <Go spec={withVS(makeSpec('an', run.ds, 'family', short(run.model), run.harness), 'mf.all')} sel={makeSel('cell', run.model, run.harness)} className={className} el={el}
       tip="Its recorded settings, on Model × harness with this run's cell selected">{kids}</Go>
   )
   const v = verdict(run, oracle)

@@ -24,7 +24,7 @@ export const PLACE_TOURS = {
   ds: [
     { id: 'head', title: 'Overview', spots: [['[data-el="dataset-head"]']], body: ({ q }) => `The dataset and the cell every page asks about. Change switches the cell.${aboveTitle(q)}` },
     { id: 'stats', title: 'In numbers', spots: [['[data-el="overview-stats"]']],
-      body: ({ q }) => `pass@1 here${when(q, '[data-el="dataset-pass1"]', ' and over the dataset')}, mixed tasks, tokens per run, visible ≠ hidden; each links its Results page.` },
+      body: ({ q }) => `pass@1 here${when(q, '[data-el="dataset-pass1"]', ' and over the dataset')}, mixed tasks, tokens per run, visible ≠ hidden; each links its Analysis page.` },
     { id: 'provenance', title: 'The runs', spots: [['[data-el="overview-provenance"]']], body: 'This cell in counts, and where its runs came from and when.' },
     { id: 'links', title: 'Findings', spots: [['[data-el="findings"]']], body: 'The top answers, problems first; a row opens its runs. The last line: how runs fail.' },
     { id: 'models', title: 'Model performance', spots: [['[data-el="model-performance-table"]']], body: 'Each model under this harness; a name puts it in focus.' },

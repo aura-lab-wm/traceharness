@@ -4,7 +4,8 @@
    The page is the pane's height: the columns fill the rest (views/console.css), and only the step list and the step
    detail scroll. Tokens only. */
 
-.rig .rg-run-page{min-width:0;height:100%}
+/* a short window (under 640px of pane) scrolls the page a little, so the head does not squeeze the steps */
+.rig .rg-run-page{min-width:0;height:100%;min-height:640px}
 /* the head and the columns fill the visible pane (the page box is exactly the pane's height); the model
    calls and the harness follow below it and scroll into view */
 .rig .rg-run{display:flex;flex-direction:column;height:100%;min-height:0;min-width:0}
@@ -52,6 +53,8 @@
 .rig .rg-run-body{flex:1 1 0;min-height:0;overflow:hidden;display:flex;flex-direction:column}
 .rig .rg-run-body>.rg-cx-stage{flex:1 1 auto}
 .rig .rg-run-pad{flex:1 1 auto;padding:var(--rig-s4) 20px var(--rig-s5);border-top:1px solid var(--rig-line)}
+/* a live replay grows as it plays: the page takes its height, and Model calls below moves down with it */
+.rig .rg-run-page:has(>.rg-run>.rg-run-pad),.rig .rg-run:has(>.rg-run-pad){height:auto}
 .rig .rg-run-gate{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;border-top:1px solid var(--rig-line)}
 .rig .rg-run-gate-main{padding:var(--rig-s5) 20px;min-width:0;overflow:auto}
 .rig .rg-run-gate-side{border-left:1px solid var(--rig-line);border-right:0}

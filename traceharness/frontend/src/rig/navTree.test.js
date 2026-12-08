@@ -211,7 +211,12 @@ describe('Results is now Analysis', () => {
     const files = [...Object.entries(import.meta.glob('./learn/articles/*.json', { query: '?raw', import: 'default', eager: true })),
       ...Object.entries(import.meta.glob(['./tours/*.js', './Tour.jsx', './TourOffer.jsx', './learn/glossary.js', './views/start/*.jsx', './views/dataset.jsx', './views/analysis.jsx', './PaletteDialog.jsx'], { query: '?raw', import: 'default', eager: true }))]
     expect(files.length).toBeGreaterThan(10)
-    const hits = files.filter(([, t]) => /Results ›|Click Results|Results, then|'Results'|Results holds/.test(t)).map(([f]) => f)
+    const hits = files.filter(([, t]) => /Results ›|Click Results|Results, then|'Results'|Results holds|'Results ·|its Results page|Results counts/.test(t)).map(([f]) => f)
+    expect(hits).toEqual([])
+  })
+  it('no Learn article points at the strip under the top bar: a workspace\'s pages are in the sidebar', () => {
+    const files = Object.entries(import.meta.glob('./learn/articles/*.json', { query: '?raw', import: 'default', eager: true }))
+    const hits = files.filter(([, t]) => /under the workspace's tab|strip under the top bar/.test(t)).map(([f]) => f)
     expect(hits).toEqual([])
   })
 })

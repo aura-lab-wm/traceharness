@@ -45,6 +45,14 @@ describe('the run page', () => {
   it('keeps the steps toolbar to 6px padding and gaps', () => {
     expect(body('views/console.css', '.rig .rg-cx-tools')).toMatch(/gap:6px var\(--rig-s2\);padding:6px var\(--rig-s3\)/)
   })
+  it('is at least 640px tall, so on a short window the page scrolls a little instead of squeezing the steps', () => {
+    expect(body('RunPage.css', '.rig .rg-run-page')).toContain('min-height:640px')
+    // a narrow page is as tall as its content, floor or not
+    expect(sheet('RunPage.css')).toMatch(/@container rgdoc \(max-width:820px\)\{\s*\.rig \.rg-run-page,\.rig \.rg-run\{height:auto;min-height:0\}/)
+  })
+  it('grows with a live replay, so the replay pushes the Model calls table down instead of painting over it', () => {
+    expect(body('RunPage.css', '.rig .rg-run-page:has(>.rg-run>.rg-run-pad),.rig .rg-run:has(>.rg-run-pad)')).toContain('height:auto')
+  })
 })
 
 describe('narrow windows', () => {
@@ -58,5 +66,13 @@ describe('narrow windows', () => {
   it('a header line after the number chips is set apart by space, not a dot that would start a wrapped line', () => {
     expect(body('primitives.css', '.rg-ph-meta-more::before')).toBeNull()
     expect(body('primitives.css', '.rg-ph-meta:has(>.rg-ph-meta-more)')).toContain('column-gap:var(--rig-s5)')
+  })
+})
+
+describe('the open sidebar', () => {
+  it('marks the section page a run, a task or a view sits under: ink words on the soft mark bar', () => {
+    const rule = body('sidebar.css', '.rig .rg-wsnav .rg-wsnav-it.on[aria-current="location"]')
+    expect(rule).toContain('color:var(--rig-text)')
+    expect(rule).toContain('box-shadow:inset 3px 0 0 var(--rig-mark-line)')
   })
 })

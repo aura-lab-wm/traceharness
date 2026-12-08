@@ -185,7 +185,7 @@ function Runs({ dir, row, c, d, all, oracle }) {
             sub={<span className="rg-mono">{d.perMin === d.perMax ? count(d.perMin, 'run') : `${int(d.perMin)}–${int(d.perMax)} runs`} per task</span>} />
           <Stat el="overview-graded" label={`Graded by the ${oracle} oracle`} fact="graded-condition" scope={scopeWords({ kind: 'cell' })} value={int(d.o.known)} unit={`/ ${count(d.list.length, 'run')}`}
             sub={<span className="rg-mono">{count(d.o.u, 'run')} without a grade</span>}
-            info={<p>A run with no grade under the {oracle} oracle stays Ungraded, never Fail; Results counts rates over the graded runs only.</p>} />
+            info={<p>A run with no grade under the {oracle} oracle stays Ungraded, never Fail; Analysis counts rates over the graded runs only.</p>} />
           <Stat el="overview-tokens" label="Token counts" show={<Term slug="usage-recorded">Token counts</Term>} fact="tokens-recorded" scope={scopeWords({ kind: 'cell' })}
             value={int(d.tk.rec)} unit={`/ ${count(d.tk.n, 'run')}`}
             sub={<span className="rg-mono" data-hint={tokenCoverageHint(d.tk)}>{d.tk.estimated ? `${int(d.tk.estimated)} of them estimated, not counted` : tokenCoverage(d.tk).replace(/^token counts for /, 'recorded for ')}</span>} />

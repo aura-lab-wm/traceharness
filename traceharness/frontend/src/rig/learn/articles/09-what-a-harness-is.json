@@ -201,7 +201,7 @@
  "try_it": {
   "clicks": [
    "Open a workspace on study_v04: My Workspaces, or New workspace › Load existing data.",
-   "Click Analysis › Model × harness, then Against the baseline under the workspace's tab.",
+   "Click Analysis › Model × harness in the sidebar, then the Against the baseline tab.",
    "Find the reprompt column."
   ],
   "question": "In the reprompt column, what change against baseline does gemini-2.5-flash-lite show, and what does gpt-5.6-luna show? Does either interval cover zero?",

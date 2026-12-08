@@ -105,13 +105,13 @@ FIT_JS = r"""(rowSel) => {
     }
     return true
   }
-  const pane = main && main.parentElement
   const rows = main && rowSel ? [...main.querySelectorAll(rowSel)].filter(shown) : []
   const first = rows[0]
   const steps = [...document.querySelectorAll('.rg-cx-st')].filter(shown)
   const se = document.scrollingElement
   return {
-    paneOver: pane ? pane.scrollHeight - pane.clientHeight : null,
+    // the page's own scroller is #rig-doc-main (.rg-doc, overflow auto), not the pane around it
+    paneOver: main ? main.scrollHeight - main.clientHeight : null,
     below: !!document.querySelector('.rg-run-below'),
     firstRow: first ? Math.round(first.getBoundingClientRect().top) : null,
     rowsWhole: rows.filter(whole).length,

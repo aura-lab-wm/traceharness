@@ -61,6 +61,15 @@ describe('a run page and its recorded harness', () => {
     expect(screen.getByRole('region', { name: 'Agent and harness configuration' })).toBeTruthy()
   })
 
+  it('opens the grid with every model shown, even when the grid last had another model picked', () => {
+    renderRig(`#/rig/an:mini:family:::mf.acme/beta-2`, { data: data() })
+    expect(document.querySelector('[data-el="family-matrix"]')).toBeTruthy()
+    act(() => { location.hash = `#/rig/run:${ID3}`; window.dispatchEvent(new HashChangeEvent('hashchange')) })
+    act(() => { fireEvent.click(link()) })
+    expect(document.querySelector('[data-el="inspector"]')).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Agent and harness configuration' })).toBeTruthy()
+  })
+
   it('links with the cell in its address, so the link can be copied', () => {
     renderRig(`#/rig/run:${ID3}`, { data: data() })
     expect(link().getAttribute('href')).toContain(`sel=${makeSel('cell', M1, 'baseline')}`)

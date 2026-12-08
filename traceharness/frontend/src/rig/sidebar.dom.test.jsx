@@ -37,6 +37,12 @@ describe('the workspace sidebar', () => {
     expect(marked(s)).toEqual(['Analysis:location', 'Outcomes:page'])
     expect(document.querySelector('.rg-strip-t')).toBeNull()
   })
+  it('on a run, its section page Runs is marked as where you are, under Data', async () => {
+    inWorkspace(`run:${rigFixture()[`/results/${MINI}/runs`][0].run_id}`)
+    const s = await waitFor(() => { expect(side()).toBeTruthy(); return side() })
+    expect(marked(s)).toEqual(['Data:location', 'Runs:location'])
+    expect(s.querySelector('[aria-label="Runs"]').classList.contains('on')).toBe(true)
+  })
   it('a page of another section is one click away, and the workspace stays in focus', async () => {
     const { w } = inWorkspace(`ds:${MINI}`)
     await waitFor(() => expect(side()).toBeTruthy())

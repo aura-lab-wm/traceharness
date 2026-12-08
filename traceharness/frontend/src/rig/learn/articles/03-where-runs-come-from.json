@@ -150,7 +150,7 @@
   },
   "open": [
    "Open a workspace on swe_rebench_openhands_qwen3coder: My Workspaces, or New workspace › Load existing data.",
-   "Click Data › Runs under the workspace's tab and open any run. Read its header and step 1.",
+   "Click Data › Runs in the sidebar and open any run. Read its header and step 1.",
    "Click New workspace › Load existing data and find the dataset in the list."
   ],
   "body": [
@@ -171,7 +171,7 @@
  "try_it": {
   "clicks": [
    "Open a workspace on swe_rebench_openhands_qwen3coder: My Workspaces, or New workspace › Load existing data.",
-   "Click Analysis › Tokens under the workspace's tab.",
+   "Click Analysis › Tokens in the sidebar.",
    "Read the first row of boxes, then the table Tokens by phase."
   ],
   "question": "What do the token boxes show for this import, and why? What does the table Tokens by phase still count?",

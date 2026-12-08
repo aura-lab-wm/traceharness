@@ -36,5 +36,12 @@ class InternalGap(unittest.TestCase):
         self.assertEqual(rep["bad"], [])
 
 
+class FitScroller(unittest.TestCase):
+    def test_page_scroll_is_read_on_the_page_scroller_itself(self):
+        # #rig-doc-main is the scroller (overflow auto); the pane around it never scrolls
+        self.assertIn("main.scrollHeight - main.clientHeight", cwc.FIT_JS)
+        self.assertNotIn("main.parentElement", cwc.FIT_JS)
+
+
 if __name__ == "__main__":
     unittest.main()

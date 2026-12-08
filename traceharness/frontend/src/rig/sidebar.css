@@ -20,6 +20,8 @@
 .rig .rg-wsnav-gname{padding:var(--rig-s1) var(--rig-s2);color:var(--rig-mute);font:var(--rig-fw-semi) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans)}
 /* the page in view */
 .rig .rg-wsnav .rg-nav-it[aria-current="page"]{background:var(--rig-panel2);color:var(--rig-text);font-weight:var(--rig-fw-semi);box-shadow:inset 3px 0 0 var(--rig-mark)}
+/* a page under a section page (a run under Runs, a view of Model × harness): that page in ink on the soft bar */
+.rig .rg-wsnav .rg-wsnav-it.on[aria-current="location"]{color:var(--rig-text);font-weight:var(--rig-fw-medium);box-shadow:inset 3px 0 0 var(--rig-mark-line)}
 
 /* folded: an icon and a short word under it; a section with pages opens a menu of them beside the rail */
 /* not a scroll box when folded: a scroll box would clip the menu beside the rail, and scroll sideways to show it */
