@@ -196,37 +196,12 @@ print(json.dumps({"stopped": True}))
 """.replace("@CHANGED@", CHANGED)
 
 
-# Is the server on argv[2] a job of the user's (argv[1], or its parent, as with vLLM's engine)? On a shared machine
-# any user can listen on a port; runs must not send prompts to someone else's server.
-PORT_OWNER = HELPERS + r"""
-pid, port = int(sys.argv[1]), int(sys.argv[2])
-
-def listens(pid):
-    if os.path.isdir("/proc/%d" % pid):
-        inodes = set()
-        for name in ("/proc/net/tcp", "/proc/net/tcp6"):
-            try:
-                with open(name) as f:
-                    for line in list(f)[1:]:
-                        parts = line.split()
-                        if len(parts) > 9 and parts[3] == "0A" and int(parts[1].rsplit(":", 1)[1], 16) == port:
-                            inodes.add(parts[9])
-            except (OSError, ValueError):
-                pass
-        try:
-            fds = os.listdir("/proc/%d/fd" % pid)
-        except OSError:
-            return False
-        for fd in fds:
-            try:
-                link = os.readlink("/proc/%d/fd/%s" % (pid, fd))
-            except OSError:
-                continue
-            if link.startswith("socket:[") and link[8:-1] in inodes:
-                return True
-        return False
-    out = run(["lsof", "-a", "-p", str(pid), "-iTCP:%d" % port, "-sTCP:LISTEN", "-t"])
-    return str(pid) in (out or "").split()
+# Is the server on a port a job of the user's (that pid, or its parent, as with vLLM's engine)? Every listener the
+# tunnel could reach at 127.0.0.1:<port> must be the user's: on a shared machine any user can listen on a port, and
+# runs must not send prompts to someone else's server.
+OWNER = HELPERS + r"""
+REACH = {"/proc/net/tcp": ("0100007F", "00000000"),
+         "/proc/net/tcp6": ("0" * 32, "0000000000000000FFFF00000100007F")}
 
 def parent(pid):
     try:
@@ -235,13 +210,54 @@ def parent(pid):
     except (OSError, ValueError, IndexError):
         return num(run(["ps", "-o", "ppid=", "-p", str(pid)]))
 
-ok = False
-for candidate in (pid, parent(pid)):
+def mine(candidate):
     p = proc(candidate) if candidate and candidate > 1 else None
-    if p is not None and p[0] == ME and listens(candidate):
-        ok = True
-        break
-print(json.dumps({"ok": ok}))
+    return p is not None and p[0] == ME
+
+def owned(pid, port):
+    candidates = [c for c in (pid, parent(pid)) if mine(c)]
+    if not candidates:
+        return False
+    if os.path.isdir("/proc/%d" % pid):
+        socks = []
+        for name, addrs in REACH.items():
+            try:
+                with open(name) as f:
+                    rows = list(f)[1:]
+            except OSError:
+                continue
+            for line in rows:
+                parts = line.split()
+                if len(parts) > 9 and parts[3] == "0A":
+                    addr, _, hexport = parts[1].rpartition(":")
+                    if int(hexport, 16) == port and addr.upper() in addrs:
+                        socks.append((int(parts[7]), parts[9]))
+        if not socks or any(uid != ME for uid, _ in socks):
+            return False
+        inodes = set(inode for _, inode in socks)
+        for c in candidates:
+            try:
+                links = [os.readlink("/proc/%d/fd/%s" % (c, fd)) for fd in os.listdir("/proc/%d/fd" % c)]
+            except OSError:
+                continue
+            if any(l.startswith("socket:[") and l[8:-1] in inodes for l in links):
+                return True
+        return False
+    out = run(["lsof", "-n", "-P", "-iTCP:%d" % port, "-sTCP:LISTEN", "-F", "pun"]) or ""
+    listeners, cur = [], {}
+    for line in out.splitlines():
+        if line[:1] == "p":
+            cur = {"pid": num(line[1:]), "uid": None}
+        elif line[:1] == "u":
+            cur["uid"] = num(line[1:])
+        elif line[:1] == "n" and line[1:].rsplit(":", 1)[0] in ("127.0.0.1", "*", "[::]", "[::ffff:127.0.0.1]"):
+            listeners.append(dict(cur))
+    return bool(listeners) and all(l["uid"] == ME for l in listeners) and \
+        any(l["pid"] in candidates for l in listeners)
+"""
+
+PORT_OWNER = OWNER + r"""
+print(json.dumps({"ok": owned(int(sys.argv[1]), int(sys.argv[2]))}))
 """
 
 
@@ -299,14 +315,27 @@ def stop_job(host: str, pid: int, started: str, cmd: str, *, ssh: str = "ssh", g
 # --- Use it: a model a job of the user's already serves, reached through a tunnel; nothing there is stopped ---------
 
 HOLD_READY = "traceharness forward ready"
-# Holds the tunnel open: says it is ready, then stays until this computer stops talking (stdin closes, or a minute
-# passes with no heartbeat).
-HOLD = r"""
-import select, sys
+# Holds the tunnel open while the server is still the user's: says it is ready, checks every 5 seconds, and leaves (so
+# the tunnel closes and runs stop using it) when the server stops or is no longer theirs, when stdin closes, or after a
+# minute with no heartbeat. argv: pid, port.
+HOLD = OWNER + r"""
+import select
+pid, port = int(sys.argv[1]), int(sys.argv[2])
+if not owned(pid, port):
+    sys.exit(3)
 print("@READY@", flush=True)
+quiet = 0
 while True:
-    r, _, _ = select.select([sys.stdin], [], [], 60)
-    if not r or not sys.stdin.readline():
+    r, _, _ = select.select([sys.stdin], [], [], 5)
+    if r:
+        if not sys.stdin.readline():
+            break
+        quiet = 0
+    else:
+        quiet += 5
+        if quiet >= 60:
+            break
+    if not owned(pid, port):
         break
 """.replace("@READY@", HOLD_READY)
 FIRST_FORWARD_PORT = 11700
@@ -333,7 +362,7 @@ class Forward(Tunnel):
             local = _free_port(FIRST_FORWARD_PORT)
             args = [*ssh_args(self.host, self._ssh, extra=("-o", "ExitOnForwardFailure=yes", "-L",
                                                             f"127.0.0.1:{local}:127.0.0.1:{self.port}")),
-                    _remote("python3", "-c", HOLD)]
+                    _remote("python3", "-c", HOLD, str(self.pid), str(self.port))]
             if not self._launch(args, HOLD_READY, 30):
                 return self._fail(sid, self._why(f"Could not open a tunnel to {self.host}."))
             self.url = f"http://127.0.0.1:{local}"
@@ -359,8 +388,7 @@ class Forward(Tunnel):
         models.register(self.host, self.url + "/v1", list(shown), api=shown)
         self.state = "ready"
         self._step(sid, "done", ", ".join(ok))
-        if self.proc is not None:
-            threading.Thread(target=self._watch, daemon=True).start()
+        threading.Thread(target=self._watch if self.proc is not None else self._guard_here, daemon=True).start()
 
     def _watch(self) -> None:
         p = self.proc
@@ -371,6 +399,16 @@ class Forward(Tunnel):
             self.error = f"The connection to {self.host} dropped. Use it again to go on."
             self.state = "dropped"
             self._kill()
+
+    def _guard_here(self) -> None:
+        """This computer has no tunnel to close: the same check, every 5 seconds, here."""
+        while not self._stopped.wait(5):
+            if not _owns_port(HERE, self.pid, self.port, self._ssh):
+                if not self._stopped.is_set():
+                    models.unregister(self.host)
+                    self.error = f"The server on port {self.port} stopped. Use it again to go on."
+                    self.state = "dropped"
+                return
 
     def stop(self) -> None:
         self._stopped.set()

@@ -207,6 +207,18 @@ class UseTest(Base):
             self.assertEqual(c.post("/api/remote/machine/unuse", json={"id": f["id"]}, headers=h).json(), {"stopped": True})
         self.assertEqual(self.models.served_ids(), [])
 
+    def test_the_tunnel_closes_when_the_server_stops(self):
+        job, port = self.ollama_job("acme-coder")
+        f = machine.use("rocco", job.pid, port, ssh=self.ssh)
+        self.assertEqual(f["state"], "ready", f)
+        job.kill()
+        job.wait()
+        deadline = time.time() + 20
+        while time.time() < deadline and self.models.served_ids():
+            time.sleep(0.2)
+        self.assertEqual(self.models.served_ids(), [])
+        self.assertEqual(machine._FORWARDS[f["id"]].state, "dropped")
+
     def test_a_port_that_is_not_your_jobs_is_refused(self):
         job, port = self.ollama_job("acme-coder")
         other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
