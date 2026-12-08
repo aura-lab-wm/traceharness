@@ -28,3 +28,10 @@
 .rg-mh-link{min-width:20rem;flex:1}
 .rg-mh-json{width:100%;min-height:18rem;margin-top:var(--rig-s3)}
 @container (max-width:900px){.rg-mh-pick{grid-template-columns:minmax(0,1fr) auto}.rg-mh-job{grid-template-columns:minmax(0,1fr)}}
+.rg-mh-rows{margin:var(--rig-s3) 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--rig-s1)}
+.rg-mh-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--rig-s1) var(--rig-s3);align-items:baseline;padding:var(--rig-s2) var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-sm)}
+.rg-mh-row.queued,.rg-mh-row.none{color:var(--rig-mute)}
+.rg-mh-row.running{border-color:var(--rig-text)}
+.rg-mh-row.fail .rg-mh-state{color:var(--rig-red-t)}
+.rg-mh-steps{grid-column:1/-1;display:flex;flex-direction:column;gap:var(--rig-s1);min-width:0}
+.rg-mh-steps ol{margin:0;padding-left:2.5em;overflow-wrap:anywhere}

@@ -11,6 +11,7 @@ import * as R from '../remote/remoteApi'
 import { Gpus } from './Gpus'
 import { Picks } from './Picks'
 import { HarnessPick } from './HarnessPick'
+import { RunPanel } from './RunPanel'
 import { HERE, bestGpu, machineStatus, pagesOpened, pullName, rememberPage, serveHere, startUsing, stopJob, stopUsing } from './machineApi'
 import './machine.css'
 
@@ -149,6 +150,8 @@ export function MachinePage({ host }) {
               <Picks host={host} status={status} gpu={gpu} field={field} onServe={onServe} busy={busy} />
               <h3>Harness</h3>
               <HarnessPick value={harness} onChange={setHarness} />
+              <h3>Runs</h3>
+              <RunPanel field={field} models={readyModels(host, served, used)} harness={harness} />
             </div>
           </>}
     </div>

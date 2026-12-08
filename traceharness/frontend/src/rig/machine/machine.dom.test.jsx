@@ -135,3 +135,83 @@ describe('the machine badge', () => {
     expect(env.calls.some(([, u]) => u.startsWith('/remote/machine'))).toBe(false)
   })
 })
+
+/* The stream of one run, driven by hand (the rig's own stub has no addEventListener). */
+class FakeES {
+  constructor(url) { this.url = url; this.listeners = {}; FakeES.instances.push(this) }
+  addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn) }
+  close() { this.closed = true }
+  emit(data) { if (this.onmessage) this.onmessage({ data: JSON.stringify(data) }) }
+}
+FakeES.instances = []
+
+function running({ calls = [] } = {}) {
+  const base = machine({ calls })
+  const served = { id: 's1', host: 'rocco', gpu: { index: 1 }, state: 'ready', steps: [], pulls: {}, models: [{ name: 'acme-coder-7b', tools: 'ok' }] }
+  const data = { ...base.data, '/remote/served': { served: [served] } }
+  let job = null
+  let live = []
+  const fetchImpl = vi.fn(async (url, opts = {}) => {
+    const u = String(url).replace(/^\/api/, '')
+    const body = opts.body ? JSON.parse(opts.body) : null
+    if (u === '/jobs' && opts.method === 'POST') {
+      calls.push(['POST', u, body])
+      job = { id: 'j1', status: 'running', out: body.out, tasks: body.tasks, repeats: body.repeats, total: 2, done: 0, running: [], results: [], errors: [] }
+      return json(job)
+    }
+    if (u === '/jobs') return json(job ? [job] : [])
+    if (u.startsWith('/live')) return json(live)
+    return base.fetchImpl(url, opts)
+  })
+  const step = (fn) => { const r = fn({ job, live }); job = r.job || job; live = r.live || live }
+  return { data, fetchImpl, calls, step }
+}
+
+describe('runs on a machine', () => {
+  it('Start posts the served model, the harness inline and one run at a time, under <model>-<date>', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-08T12:00:00'))
+    const env = running()
+    await open(env)
+    const start = await waitFor(() => { const b = screen.getByRole('button', { name: 'Start' }); expect(b.disabled).toBe(false); return b })
+    expect(screen.getByRole('textbox', { name: 'Output name' }).value).toBe('acme-coder-7b-20261208')
+    await act(async () => { fireEvent.click(start) })
+    await waitFor(() => expect(env.calls.find(([m, u]) => m === 'POST' && u === '/jobs')).toBeTruthy())
+    expect(env.calls.find(([m, u]) => m === 'POST' && u === '/jobs')[2]).toEqual({
+      out: 'acme-coder-7b-20261208', models: ['rocco/acme-coder-7b'], harnesses: ['built_h1'],
+      harness_inline: { built_h1: { id: 'built_h1' } }, tasks: ['t1', 't2'], repeats: 1, parallel: 1 })
+    vi.useRealTimers()
+  })
+
+  it('each task gets a row: queued, then running with its steps as they are written, then done', async () => {
+    const env = running()
+    await open(env)
+    const start = await waitFor(() => { const b = screen.getByRole('button', { name: 'Start' }); expect(b.disabled).toBe(false); return b })
+    FakeES.instances = []
+    vi.stubGlobal('EventSource', FakeES)
+    await act(async () => { fireEvent.click(start) })
+    const rows = await waitFor(() => { const r = document.querySelectorAll('[data-el~="mh-row"]'); expect(r).toHaveLength(2); return r })
+    expect([...rows].map((r) => r.dataset.state)).toEqual(['queued', 'queued'])
+    env.step(({ job }) => ({ live: [{ dir: job.out, run_id: 'r1', task_id: 't1', repeat_index: 0, state: 'running' }] }))
+    const row = await waitFor(() => { const r = document.querySelector('[data-el~="mh-row"][data-state="running"]'); expect(r).toBeTruthy(); return r }, { timeout: 5000 })
+    const es = await waitFor(() => { expect(FakeES.instances.length).toBeGreaterThan(0); return FakeES.instances.at(-1) })
+    expect(es.url).toContain('/r1/stream')
+    act(() => { es.emit({ seq: 2, span: 'execute_tool', 'gen_ai.tool.name': 'read_file', args: "{'path': 'pkg/rows.py'}", status: 'ok' }) })
+    await waitFor(() => expect(row.textContent).toContain('read_file'))
+    env.step(({ job }) => ({ job: { ...job, status: 'finished', done: 2, results: [
+      { run_id: 'r1', task: 't1', repeat: 0, hidden_pass: true, steps: 6, model: 'rocco/acme-coder-7b', harness: 'built_h1' },
+      { run_id: 'r2', task: 't2', repeat: 0, hidden_pass: false, steps: 30, model: 'rocco/acme-coder-7b', harness: 'built_h1' }] },
+    live: [] }))
+    await waitFor(() => expect([...document.querySelectorAll('[data-el~="mh-row"]')].map((r) => r.dataset.state)).toEqual(['pass', 'fail']), { timeout: 5000 })
+  })
+
+  it('Start waits for a served model, and for the coding field', async () => {
+    const env = machine()
+    await open(env)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(true))
+    expect(el('mh-run').textContent).toContain('Serve a model above')
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Browser use' })) })
+    expect(el('mh-run').textContent).toContain('next project')
+  })
+})
+
