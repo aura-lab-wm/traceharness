@@ -20,7 +20,7 @@ function Pick({ p, host, engines, onServe, busy }) {
   return (
     <li className="rg-mh-pick" data-el="mh-pick">
       <span className="rg-mh-pname"><b>{p.name}</b>{p.installed && <span className="rg-tag">downloaded</span>}</span>
-      <span className="rg-small rg-dim">{p.params} · {p.quant} · needs {p.need_gb} GB · ≈ {fmt.int(Math.round(p.tps || 0))} tok/s (estimate)</span>
+      <span className="rg-small rg-dim">{p.params} · {p.quant} · needs {Number(p.need_gb).toFixed(1)} GB · ≈ {fmt.int(Math.round(p.tps || 0))} tok/s (estimate)</span>
       <span className={p.now ? 'rg-small rg-new-ok' : 'rg-small rg-mh-warn'}>{p.now ? 'fits now' : 'fits if you stop your job'}</span>
       <button type="button" className="rg-btn" disabled={busy || !!off || engineMissing} data-hint={off || undefined} onClick={() => onServe(p)}>Serve</button>
     </li>

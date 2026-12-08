@@ -1,6 +1,6 @@
 /* Rig · machine/machine.css — a machine's page */
 .rg-mh{display:flex;flex-direction:column;gap:var(--rig-s4);min-width:0}
-.rg-mh h3{margin:var(--rig-s2) 0 var(--rig-s2);font-size:var(--rig-fs-md)}
+.rig .rg-mh h3{margin:var(--rig-s5) 0 var(--rig-s2);font-size:var(--rig-fs-md)}
 .rg-mh-switch,.rg-mh-acts,.rg-mh-jobacts,.rg-mh-another{gap:var(--rig-s2);align-items:end}
 .rg-mh-sec{min-width:0}
 .rg-mh-gpus,.rg-mh-jobs,.rg-mh-picklist,.rg-mh-models{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--rig-s2)}
@@ -35,3 +35,4 @@
 .rg-mh-row.fail .rg-mh-state{color:var(--rig-red-t)}
 .rg-mh-steps{grid-column:1/-1;display:flex;flex-direction:column;gap:var(--rig-s1);min-width:0}
 .rg-mh-steps ol{margin:0;padding-left:2.5em;overflow-wrap:anywhere}
+.rig .rg-mh-out{min-width:20rem}

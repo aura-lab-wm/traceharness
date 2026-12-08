@@ -74,7 +74,7 @@ export function RunPanel({ field, models, harness }) {
       <div className="rg-row rg-wrap rg-mh-acts">
         <NumberField label="Repeats" value={rep} min={REPEATS[0]} max={REPEATS[1]} onChange={setRep} disabled={running} />
         <label className="rg-fld">Output name
-          <input className="rg-inp rg-mono" aria-label="Output name" value={out} disabled={running}
+          <input className="rg-inp rg-mono rg-mh-out" aria-label="Output name" value={out} disabled={running}
             onChange={(e) => { setEdited(true); setOut(cleanOut(e.target.value)) }} /></label>
         <button type="button" className="rg-btn pri" disabled={!!why} onClick={start}>Start</button>
       </div>

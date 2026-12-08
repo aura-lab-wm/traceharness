@@ -124,13 +124,13 @@ export function MachinePage({ host }) {
   })
 
   if (!host) return (
-    <div className="rg-page rg-mh" data-el="mh-page">
+    <div className="rg-dpad rg-mh" data-el="mh-page">
       <PageHeader title="Run on a machine" subtitle="Pick the machine whose GPUs the runs use: this computer, or one of your SSH config." />
       <Switcher host={null} />
     </div>
   )
   return (
-    <div className="rg-page rg-mh" data-el="mh-page">
+    <div className="rg-dpad rg-mh" data-el="mh-page">
       <PageHeader title={name}
         subtitle={host === HERE ? 'This computer: its own chip and memory serve the model.' : `${host} over SSH: its GPUs serve the model; the agent and the recordings stay on this computer.`}
         primary={{ label: 'Refresh', onClick: () => { load(); refreshServed() }, el: 'mh-refresh' }} />
