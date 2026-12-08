@@ -136,8 +136,9 @@ if os.path.realpath(folder) != folder:
 refuse_unless_ours()
 log_path = os.path.join(folder, "ollama.log")
 # CUDA counts the fastest card first unless told otherwise; nvidia-smi, and so the GPU picked, counts by PCI bus
+# a 32k context and one request at a time: what "fits" was worked out for, and runs on one model queue
 env = dict(os.environ, CUDA_VISIBLE_DEVICES=gpu, CUDA_DEVICE_ORDER="PCI_BUS_ID", OLLAMA_HOST="127.0.0.1:%d" % port,
-           OLLAMA_MODELS=folder)
+           OLLAMA_MODELS=folder, OLLAMA_CONTEXT_LENGTH="32768", OLLAMA_NUM_PARALLEL="1")
 
 def die_with_watch():
     # Linux: if this watchdog is killed outright, Ollama gets SIGTERM instead of holding the GPU on its own

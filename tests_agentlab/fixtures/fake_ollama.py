@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A stand-in for `ollama serve` in the remote-model tests: answers on OLLAMA_HOST with /api/version, /api/tags,
 /api/pull (streamed progress; a name containing "missing" fails as Ollama does) and /v1/chat/completions (one plain
-answer). Pulled models are remembered in OLLAMA_MODELS/pulled.txt; what it was started with goes to
+answer; a model named with "notools" refuses a call that sends tools, as Ollama does for models without tool use). Pulled models are remembered in OLLAMA_MODELS/pulled.txt; what it was started with goes to
 OLLAMA_MODELS/started.json, so a test can see the GPU and port it was given."""
 import json
 import os
@@ -54,6 +54,8 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/v1/chat/completions":
             if body.get("model") not in pulled():
                 return self.send(404, {"error": {"message": f"model {body.get('model')!r} not found"}})
+            if body.get("tools") and "notools" in body["model"]:
+                return self.send(400, {"error": {"message": f"registry.ollama.ai/library/{body['model']} does not support tools"}})
             return self.send(200, {"choices": [{"message": {"role": "assistant", "content": "done"}, "finish_reason": "stop"}],
                                    "usage": {"prompt_tokens": 20, "completion_tokens": 2}})
         self.send(404, {"error": "not found"})
@@ -63,5 +65,6 @@ if __name__ == "__main__":
     if sys.argv[1:2] != ["serve"]:
         sys.exit("fake ollama: only `serve`")
     with open(os.path.join(os.environ.get("OLLAMA_MODELS", "."), "started.json"), "w") as f:
-        json.dump({"pid": os.getpid(), **{k: os.environ.get(k) for k in ("CUDA_VISIBLE_DEVICES", "CUDA_DEVICE_ORDER", "OLLAMA_HOST", "OLLAMA_MODELS")}}, f)
+        json.dump({"pid": os.getpid(), **{k: os.environ.get(k) for k in ("CUDA_VISIBLE_DEVICES", "CUDA_DEVICE_ORDER", "OLLAMA_HOST", "OLLAMA_MODELS",
+                                                       "OLLAMA_CONTEXT_LENGTH", "OLLAMA_NUM_PARALLEL")}}, f)
     ThreadingHTTPServer((HOST, int(PORT)), H).serve_forever()

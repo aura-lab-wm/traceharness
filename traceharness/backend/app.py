@@ -757,7 +757,7 @@ def _expand_harnesses(job: dict) -> list[HarnessConfig]:
     return out
 
 
-_NOT_SERVED = "{} is not being served. Start it again under Serve a model on a machine."
+_NOT_SERVED = "{} is no longer served: open the machine's page and serve it again."
 
 
 def _served_provider(job: dict, cell: dict, temperature):

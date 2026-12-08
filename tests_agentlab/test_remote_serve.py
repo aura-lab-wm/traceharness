@@ -93,7 +93,23 @@ class ServeTest(Base):
         self.assertEqual(d["folder"], self.models_dir)
         self.assertEqual([m["name"] for m in d["models"]], ["llama3:8b"])
         self.assertEqual(self.started()["CUDA_VISIBLE_DEVICES"], "1")
+        self.wait(lambda: models.served_model("gpu13/llama3:8b") is not None)      # once it answered a tool call
         self.assertEqual(models.served_model("gpu13/llama3:8b"), {"base_url": s.url + "/v1", "api_model": "llama3:8b"})
+        self.assertEqual(s.as_dict()["models"][0]["tools"], "ok")
+
+    def test_ollama_starts_with_a_32k_context_and_one_request(self):
+        self.served()
+        started = self.started()
+        self.assertEqual((started["OLLAMA_CONTEXT_LENGTH"], started["OLLAMA_NUM_PARALLEL"]), ("32768", "1"))
+
+    def test_a_model_that_cannot_call_tools_is_not_offered(self):
+        s = self.served()
+        self.assertEqual(self.pulled(s, "acme-notools:7b")["state"], "done")
+        tools = {m["name"]: m["tools"] for m in s.as_dict()["models"]}
+        self.assertIn("cannot call tools", tools["acme-notools:7b"])
+        self.assertIsNone(models.served_model("gpu13/acme-notools:7b"))
+        self.pulled(s, "qwen2.5-coder:7b")
+        self.assertIsNotNone(models.served_model("gpu13/qwen2.5-coder:7b"))
 
     def test_a_download_shows_its_progress_then_the_model_runs_here_at_no_cost(self):
         s = self.served()
@@ -159,6 +175,9 @@ class ServeTest(Base):
         self.assertIn("dropped", s.error)
         self.assertTrue(gone_within(pid, 15))
         self.assertIsNone(models.served_model("gpu13/qwen2.5-coder:7b"))
+        job = {"id": "j1", "out": "served_t", "seed": 0, "results": [], "running": [], "errors": [], "price": None}
+        with self.assertRaisesRegex(ValueError, "open the machine's page and serve it again"):
+            A._served_provider(job, {"model": "gpu13/qwen2.5-coder:7b"}, temperature=0.0)
 
 
 class RefusedTest(Base):

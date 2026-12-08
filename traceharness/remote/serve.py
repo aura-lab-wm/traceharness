@@ -52,6 +52,32 @@ def probe(host: str, *, ssh: str = "ssh") -> dict:
         return {"host": host, "error": f"{host} answered something unexpected; is python3 installed there?"}
 
 
+NOOP_TOOL = {"type": "function", "function": {"name": "noop", "description": "Does nothing.",
+                                             "parameters": {"type": "object", "properties": {}}}}
+
+
+def tool_check(base_url: str, model: str, timeout: float = 300) -> str | None:
+    """None when `model` answers a call that sends a tool (every run's call does), else why not. The first call loads
+    the model, hence the long wait."""
+    body = {"model": model, "max_tokens": 32, "tools": [NOOP_TOOL],
+            "messages": [{"role": "user", "content": "Call the noop tool."}]}
+    req = urllib.request.Request(base_url.rstrip("/") + "/chat/completions", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with _LOCAL.open(req, timeout=timeout) as r:
+            json.load(r)
+        return None
+    except urllib.error.HTTPError as e:
+        try:
+            said = json.loads(e.read().decode()).get("error")
+            said = said.get("message") if isinstance(said, dict) else said
+        except (ValueError, AttributeError):
+            said = None
+        return f"{model} cannot call tools here: {said or f'HTTP {e.code}'}"
+    except (OSError, ValueError) as e:
+        return f"{model} did not answer a test call: {e}"
+
+
 def _get_json(url: str, timeout: float = 5) -> dict:
     with _LOCAL.open(url, timeout=timeout) as r:
         return json.loads(r.read().decode())
@@ -64,6 +90,7 @@ class Served(Tunnel):
         self.card: dict | None = None          # the GPU as the probe saw it
         self.models: list[dict] = []
         self.pulls: dict[str, dict] = {}
+        self.tools: dict[str, str] = {}      # name -> "checking", "ok" or why it cannot be used for runs
         self._mine = threading.Lock()
 
     def as_dict(self) -> dict:
@@ -127,7 +154,33 @@ class Served(Tunnel):
         found = [{"name": m["name"], "size": m.get("size")} for m in tags.get("models") or [] if m.get("name")]
         with self._mine:
             self.models = found
-        models.register(self.host, self.url + "/v1", [m["name"] for m in found])
+        self._register()
+        threading.Thread(target=self._check_new, daemon=True).start()
+
+    def _register(self) -> None:
+        """Only models that answered a tool call are offered for runs."""
+        with self._mine:
+            for m in self.models:
+                m["tools"] = self.tools.get(m["name"], "checking")
+            ok = [m["name"] for m in self.models if m["tools"] == "ok"]
+        models.register(self.host, self.url + "/v1", ok)
+
+    def _check(self, name: str) -> None:
+        with self._mine:
+            if name in self.tools:
+                return
+            self.tools[name] = "checking"
+        said = tool_check(self.url + "/v1", name)
+        with self._mine:
+            self.tools[name] = "ok" if said is None else said
+        if not self._stopped.is_set():
+            self._register()
+
+    def _check_new(self) -> None:
+        for m in list(self.models):
+            if self._stopped.is_set():
+                return
+            self._check(m["name"])
 
     def refresh(self) -> None:
         try:
@@ -183,6 +236,8 @@ class Served(Tunnel):
                         totals[key], done[key] = int(line["total"]), int(line.get("completed") or 0)
                     state = "done" if line.get("status") == "success" else "pulling"
                     if state == "done":
+                        self._pull_set(name, status="checking that it can call tools")
+                        self._check(name)
                         self.refresh()      # listed first, so a page that sees "done" also sees the model
                     self._pull_set(name, state=state, status=line.get("status") or "", total=sum(totals.values()) or None,
                                    completed=sum(done.values()))
