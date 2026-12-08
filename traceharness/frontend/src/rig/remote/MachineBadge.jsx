@@ -1,6 +1,6 @@
 /* Rig · remote/MachineBadge.jsx — which machine this console runs on, at the right of the top bar (docs/REMOTE.md),
-   like VS Code's corner badge. Here: "This computer", with Connect to a machine…, Serve a model on a machine…, and any
-   connection or served model still open. On another machine: its name, the folder and Disconnect, which returns the
+   like VS Code's corner badge. Here: "This computer", with Connect to a machine…, each machine connected to before
+   (one click connects again), Serve a model on a machine…, and any connection or served model still open. On another machine: its name, the folder and Disconnect, which returns the
    tab to this computer's console. */
 import { useEffect, useState } from 'react'
 import { useApi, invalidate } from '../data'
@@ -41,9 +41,11 @@ export function MachineBadge() {
   const here = useApi(away ? '/remote/here' : null)
   const remote = away && here.data ? here.data.remote : null
   const [open, setOpen] = useState(false)
+  const [preset, setPreset] = useState(null)   // a machine connected to before, to connect to again
   const [used, setUsed] = useState(R.usedHere)
+  const known = away ? [] : R.knownMachines()
   const back = useDisconnectOnReturn(MODE !== 'export' && !away)
-  const live = useApi(!away && (used || back) ? '/remote/status' : null)
+  const live = useApi(!away && (used || back || known.length > 0) ? '/remote/status' : null)
   const serving = useApi(!away && used ? '/remote/served' : null)
   const [serve, setServe] = useState(null)   // null: closed; {}: a new one; { start }: one already serving
   useConnectionId(!!remote)
@@ -61,6 +63,8 @@ export function MachineBadge() {
     )
   }
   const conns = (live.data && live.data.connections) || []
+  const again = known.filter((k) => !conns.some((c) => c.host === k.host && c.folder === k.folder))
+  const connect = (k) => { setPreset(k); setOpen(true) }
   const served = (serving.data && serving.data.served) || []
   const stopServing = (id) => R.stopServed(id).catch(() => {}).finally(() => { invalidate('/remote/served'); invalidate('/models') })
   const started = () => { R.markUsed(); setUsed(true) }
@@ -69,7 +73,8 @@ export function MachineBadge() {
       <Menu el="machine-menu" buttonClassName="rg-rem-btn" buttonLabel="Which machine this console works on"
         label={<><Icon name="monitor" size={14} /><span className="rg-rem-lbl">This computer</span></>}
         items={[
-          { label: 'Connect to a machine…', el: 'machine-connect', onClick: () => setOpen(true) },
+          { label: 'Connect to a machine…', el: 'machine-connect', onClick: () => connect(null) },
+          ...again.map((k) => ({ label: `Connect to ${k.host} · ${k.folder}`, el: 'machine-again', onClick: () => connect(k) })),
           ...conns.flatMap((c) => [
             c.url && { label: `Open ${c.host} · ${c.folder}`, onClick: () => R.goTo(R.remoteUrl(c.url, c.id)) },
             { label: `Disconnect ${c.host}`, onClick: () => R.disconnectMachine(c.id).finally(() => invalidate('/remote/status')) },
@@ -80,7 +85,8 @@ export function MachineBadge() {
             { label: `Stop serving on ${x.host}`, onClick: () => stopServing(x.id) },
           ]),
         ]} />
-      <ConnectDialog open={open} onClose={() => setOpen(false)} onStart={started} />
+      <ConnectDialog key={preset ? `${preset.host}\u0000${preset.folder}` : 'new'} open={open} preset={preset}
+        onClose={() => { setOpen(false); setPreset(null) }} onStart={started} />
       {serve && <ServeDialog start={serve.start || null} onClose={() => setServe(null)} onStart={started} />}
     </span>
   )

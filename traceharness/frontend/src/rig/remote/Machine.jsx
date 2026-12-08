@@ -5,13 +5,15 @@ import { useApi } from '../data'
 
 const MARK = { todo: '○', doing: '…', done: '✓', failed: '✗' }
 
-export function useMachine(open) {
+/** `start`: a machine to begin on (one connected to before); a name no Host of the config has goes in the typed field. */
+export function useMachine(open, start = null) {
   const hosts = useApi(open ? '/remote/hosts' : null)
   const aliases = (hosts.data && hosts.data.aliases) || []
   const patterns = (hosts.data && hosts.data.patterns) || []
-  const [pick, setPick] = useState(null)
-  const [typed, setTyped] = useState('')
-  const chosen = pick === null ? aliases[0] || '' : pick
+  const [pick, setPick] = useState(start)
+  const [typed, setTyped] = useState(start || '')
+  const unlisted = pick !== null && pick !== '' && !!hosts.data && !aliases.includes(pick)
+  const chosen = pick === null ? aliases[0] || '' : unlisted ? '' : pick
   return { loaded: !!hosts.data, aliases, patterns, chosen, typed, host: chosen || typed.trim(), setPick, setTyped }
 }
 

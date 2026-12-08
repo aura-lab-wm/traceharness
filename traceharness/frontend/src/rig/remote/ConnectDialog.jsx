@@ -1,7 +1,8 @@
 /* Rig · remote/ConnectDialog.jsx — Connect to a machine (docs/REMOTE.md): pick a machine of your SSH config and the
    folder TraceHarness may use there, Check what it has, then Connect: each step ticks, and the tab moves to the
-   console on that machine. */
-import { useEffect, useState } from 'react'
+   console on that machine, which is then kept (remoteApi.rememberMachine). Opened on one of those (`preset`), it
+   connects at once. */
+import { useEffect, useRef, useState } from 'react'
 import { fmt } from '../data'
 import { Modal } from '../ui'
 import { MachineFields, NoHosts, Steps, useMachine } from './Machine'
@@ -23,9 +24,9 @@ function CheckLines({ c, host }) {
   )
 }
 
-export function ConnectDialog({ open, onClose, onStart }) {
-  const m = useMachine(open)
-  const [folder, setFolder] = useState(R.DEFAULT_FOLDER)
+export function ConnectDialog({ open, onClose, onStart, preset = null }) {
+  const m = useMachine(open, preset && preset.host)
+  const [folder, setFolder] = useState(preset ? preset.folder : R.DEFAULT_FOLDER)
   const [said, setSaid] = useState(null)
   const [busy, setBusy] = useState(false)
   const [conn, setConn] = useState(null)
@@ -37,7 +38,7 @@ export function ConnectDialog({ open, onClose, onStart }) {
     const t = setTimeout(() => {
       R.connectionStatus(conn.id).then((next) => {
         setConn(next)
-        if (next.state === 'ready' && next.url) R.goTo(R.remoteUrl(next.url, next.id))
+        if (next.state === 'ready' && next.url) arrive(next)
       }, (e) => setConn({ ...conn, state: 'failed', error: e.message }))
     }, 500)
     return () => clearTimeout(t)
@@ -48,6 +49,8 @@ export function ConnectDialog({ open, onClose, onStart }) {
     try { setSaid(await R.checkMachine(host, folder.trim())) } catch (e) { setSaid({ error: e.message }) }
     setBusy(false)
   }
+  // connected: keep the machine and folder for next time, then go there
+  const arrive = (c) => { R.rememberMachine(host, folder.trim()); R.goTo(R.remoteUrl(c.url, c.id)) }
   const go = async () => {
     setBusy(true)
     try {
@@ -55,10 +58,17 @@ export function ConnectDialog({ open, onClose, onStart }) {
       R.markUsed()
       if (onStart) onStart()
       setConn(c)
-      if (c.state === 'ready' && c.url) R.goTo(R.remoteUrl(c.url, c.id))
+      if (c.state === 'ready' && c.url) arrive(c)
     } catch (e) { setConn({ state: 'failed', error: e.message, steps: [] }) }
     setBusy(false)
   }
+  // a machine connected to before: one click in the badge, so connect without a second one here
+  const started = useRef(false)
+  useEffect(() => {
+    if (!open || !preset || started.current) return
+    started.current = true
+    go()
+  })
   // closing while it connects ends that connection: nothing is left to start on the machine afterwards
   const close = () => {
     if (conn && conn.id && conn.state === 'connecting') R.disconnectMachine(conn.id).catch(() => {})

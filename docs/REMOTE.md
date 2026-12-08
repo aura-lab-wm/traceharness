@@ -14,6 +14,8 @@ its pages in the same browser tab. Only the page you look at crosses the network
    machine's Python, the datasets in that folder and whether TraceHarness has to be copied. **Connect** copies it the
    first time, starts it and opens the tunnel; the tab then shows the console on that machine, and the badge names it.
 4. **Disconnect** (the badge) brings the tab back to this computer and stops TraceHarness on the machine.
+5. Next time the badge lists the machine and folder you connected to (**Connect to rocco · /scratch/you/lab**): one
+   click connects again. The browser keeps the last five, by name and folder only.
 
 From a terminal: `traceharness remote rocco --folder /scratch/you/lab` prints the address to open; Ctrl-C disconnects.
 

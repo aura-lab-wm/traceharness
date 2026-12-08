@@ -14,6 +14,21 @@ export function markUsed() { try { sessionStorage.setItem(USED_KEY, '1') } catch
 export const CONNECTION_KEY = 'rig.remote.connection'
 export const DEFAULT_FOLDER = '~/traceharness-lab'
 
+/** The machines this browser connected to, newest first: the machine's name and the folder, nothing else (the keys
+ *  stay in ~/.ssh). The badge offers each again in one click. */
+export const MACHINES_KEY = 'rig.remote.machines'
+const MACHINES_MAX = 5
+export function knownMachines() {
+  try {
+    const v = JSON.parse(localStorage.getItem(MACHINES_KEY) || '[]')
+    return Array.isArray(v) ? v.filter((x) => x && typeof x.host === 'string' && typeof x.folder === 'string').map(({ host, folder }) => ({ host, folder })) : []
+  } catch { return [] }
+}
+export function rememberMachine(host, folder) {
+  const rest = knownMachines().filter((x) => !(x.host === host && x.folder === folder))
+  try { localStorage.setItem(MACHINES_KEY, JSON.stringify([{ host, folder }, ...rest].slice(0, MACHINES_MAX))) } catch { /* private window */ }
+}
+
 /** Leave for another console (the one on the machine, or this computer's again). A function of its own so a test can
  *  watch it instead of navigating. */
 export function goTo(url) { window.location.assign(url) }

@@ -166,6 +166,72 @@ async function openServe(env) {
   return el('serve-dialog')
 }
 
+describe('machines connected to before', () => {
+  const menu = async () => {
+    const badge = await waitFor(() => { const b = el('machine-badge'); expect(b).toBeTruthy(); return b })
+    act(() => { fireEvent.click(within(badge).getByRole('button')) })
+  }
+  const connectVia = async (folder) => {
+    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Connect to a machine…' })) })
+    const dlg = el('connect-dialog')
+    fireEvent.change(within(dlg).getByRole('textbox', { name: 'Folder on that machine' }), { target: { value: folder } })
+    await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Connect' })) })
+  }
+
+  it('are offered again in one click: the dialog opens filled in and connects at once', async () => {
+    const go = vi.spyOn(R, 'goTo').mockImplementation(() => {})
+    const first = local()
+    renderRig('#/rig/workspaces', { data: first.data, fetchImpl: first.fetchImpl })
+    await menu()
+    await connectVia('/scratch/lab')
+    await waitFor(() => expect(go).toHaveBeenCalled(), { timeout: 3000 })
+    const kept = localStorage.getItem(R.MACHINES_KEY)
+    expect(JSON.parse(kept)).toEqual([{ host: 'rocco', folder: '/scratch/lab' }])
+
+    resetRig(); sessionStorage.clear()
+    const again = local()
+    renderRig('#/rig/workspaces', { data: again.data, fetchImpl: again.fetchImpl, storage: { [R.MACHINES_KEY]: kept } })
+    await menu()
+    await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Connect to rocco · /scratch/lab' })) })
+    await waitFor(() => expect(again.calls.find((c) => c[1].endsWith('/api/remote/connect'))).toBeTruthy())
+    expect(again.calls.find((c) => c[1].endsWith('/api/remote/connect'))[2]).toEqual({ host: 'rocco', folder: '/scratch/lab' })
+    const dlg = el('connect-dialog')
+    expect(within(dlg).getByRole('textbox', { name: 'Folder on that machine' }).value).toBe('/scratch/lab')
+    expect(within(dlg).getByRole('combobox', { name: 'Machine' }).value).toBe('rocco')
+    expect(el('connect-steps')).toBeTruthy()
+  })
+
+  it('a connection that fails is not kept', async () => {
+    const { data, fetchImpl } = local()
+    const failing = vi.fn(async (url, opts) => (String(url).endsWith('/api/remote/connect') ? json({ detail: 'ssh: no route to host' }, 502) : fetchImpl(url, opts)))
+    renderRig('#/rig/workspaces', { data, fetchImpl: failing })
+    await menu()
+    await connectVia('/scratch/lab')
+    await waitFor(() => expect(el('connect-error')).toBeTruthy())
+    expect(localStorage.getItem(R.MACHINES_KEY)).toBeNull()
+  })
+
+  it('one with a connection still open is offered as Open, not twice', async () => {
+    sessionStorage.setItem('rig.remote.used', '1')
+    const { data, fetchImpl } = local({ connections: [{ id: 'abc', host: 'rocco', folder: '/scratch/x', state: 'ready', url: 'http://127.0.0.1:8810/' }] })
+    renderRig('#/rig/workspaces', { data, fetchImpl, storage: { [R.MACHINES_KEY]: JSON.stringify([{ host: 'rocco', folder: '/scratch/x' }, { host: 'gpu1', folder: '/data/lab' }]) } })
+    await menu()
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Open rocco · /scratch/x' })).toBeTruthy())
+    expect(screen.queryByRole('menuitem', { name: 'Connect to rocco · /scratch/x' })).toBeNull()
+    expect(screen.getByRole('menuitem', { name: 'Connect to gpu1 · /data/lab' })).toBeTruthy()
+  })
+
+  it('keeps five, newest first, each once; anything else stored there is ignored', () => {
+    for (const n of [1, 2, 3, 4, 5, 6]) R.rememberMachine(`m${n}`, '/lab')
+    R.rememberMachine('m3', '/lab')
+    expect(R.knownMachines().map((x) => x.host)).toEqual(['m3', 'm6', 'm5', 'm4', 'm2'])
+    localStorage.setItem(R.MACHINES_KEY, '{"not":"a list"}')
+    expect(R.knownMachines()).toEqual([])
+    localStorage.setItem(R.MACHINES_KEY, JSON.stringify([{ host: 'ok', folder: '/f' }, { host: 3 }, 'x', null]))
+    expect(R.knownMachines()).toEqual([{ host: 'ok', folder: '/f' }])
+  })
+})
+
 describe('serving a model on a machine', () => {
   it('lists the GPUs with their free memory, starts Ollama on the one picked and shows its models', async () => {
     const env = serving()
