@@ -99,22 +99,26 @@ except ValueError:
 """
 
 
-def parse_picks(text: str, free_gb: float) -> list[dict]:
-    """The picks that can be served (an Ollama name or a GGUF file), in llmfit's order. `now`: fits the free memory
-    without stopping anything."""
+def _read(text: str, free_gb: float) -> tuple[list[dict] | None, str | None]:
+    """(picks, None), or (None, why) in a sentence of our own."""
     try:
         raw = json.loads(text)
     except ValueError:
-        raw = _last_json(text)      # a login banner before the line
-    if "error" in raw:
-        raise ValueError(raw["error"])
+        try:
+            raw = _last_json(text)      # a login banner before the line
+        except ValueError:
+            return None, "llmfit gave an answer TraceHarness could not read."
+    if isinstance(raw.get("error"), str):
+        return None, raw["error"][:300]
     if not isinstance(raw.get("models"), list):
-        raise ValueError("llmfit's output changed: no models")
+        return None, "llmfit's output changed: no models"
     picks = []
     for m in raw["models"]:
-        for key in FIELDS_READ:
-            if key not in m:
-                raise ValueError(f"llmfit's output changed: no {key}")
+        missing = next((key for key in FIELDS_READ if key not in m), None)
+        if missing:
+            return None, f"llmfit's output changed: no {missing}"
+        if not isinstance(m["memory_required_gb"], (int, float)) or not isinstance(m["name"], str):
+            return None, "llmfit's output changed: a pick has no name or no memory need"
         gguf = next((g.get("repo") for g in m["gguf_sources"] or [] if isinstance(g, dict) and g.get("repo")), None)
         if not (m["ollama_name"] or gguf):
             continue
@@ -123,7 +127,16 @@ def parse_picks(text: str, free_gb: float) -> list[dict]:
                       "quant": m["best_quant"], "need_gb": need, "fit": m["fit_level"], "tps": m["estimated_tps"],
                       "ollama": m["ollama_name"] or None, "gguf": gguf, "installed": bool(m["installed"]),
                       "now": need <= free_gb, "original": m["name"].split("/")[0].lower() in ORIGINALS})
-    return sorted(picks, key=lambda p: not p["original"])     # stable: llmfit's order within each group
+    return sorted(picks, key=lambda p: not p["original"]), None     # stable: llmfit's order within each group
+
+
+def parse_picks(text: str, free_gb: float) -> list[dict]:
+    """The picks that can be served (an Ollama name or a GGUF file), models from their makers first, then in llmfit's
+    order. `now`: fits the free memory without stopping anything."""
+    picks, why = _read(text, free_gb)
+    if why:
+        raise ValueError(why)
+    return picks
 
 
 def picks(host: str, field: str, *, free_gb: float, mine_gb: float = 0, ssh: str = "ssh") -> dict:
@@ -142,7 +155,7 @@ def picks(host: str, field: str, *, free_gb: float, mine_gb: float = 0, ssh: str
     if r.returncode != 0:
         from traceharness.remote.connect import _said
         return {"error": _said(host, r.stderr, r.returncode)}
-    try:
-        return {"picks": parse_picks(r.stdout, free_gb), "free_gb": free_gb}
-    except ValueError as e:
-        return {"error": f"{host if host != HERE else 'This computer'}: {e}"}
+    found, why = _read(r.stdout, free_gb)
+    if why:
+        return {"error": f"{host if host != HERE else 'This computer'}: {why}"}
+    return {"picks": found, "free_gb": free_gb}

@@ -309,8 +309,8 @@ def status(host: str, *, ssh: str = "ssh") -> dict:
         return {"host": host, "error": _said(host, r.stderr, r.returncode)}
     try:
         return {**parse_machine(r.stdout), "host": host}
-    except ValueError as e:
-        return {"host": host, "error": f"{host}: {e}."}
+    except ValueError:
+        return {"host": host, "error": f"{host} gave no answer TraceHarness could read."}
 
 
 def stop_job(host: str, pid: int, started: str, cmd: str, *, ssh: str = "ssh", grace: float = 10) -> dict:
@@ -323,9 +323,10 @@ def stop_job(host: str, pid: int, started: str, cmd: str, *, ssh: str = "ssh", g
     if r.returncode != 0:
         return {"error": _said(host, r.stderr, r.returncode)}
     try:
-        return _last_json(r.stdout)
-    except ValueError as e:
-        return {"error": f"{host}: {e}."}
+        said = _last_json(r.stdout)
+    except ValueError:
+        return {"error": f"{host} gave no answer TraceHarness could read."}
+    return {"stopped": True} if said.get("stopped") is True else {"error": CHANGED}
 
 
 # --- Use it: a model a job of the user's already serves, reached through a tunnel; nothing there is stopped ---------

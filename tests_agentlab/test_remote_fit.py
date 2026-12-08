@@ -59,6 +59,16 @@ class ParseTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "llmfit's output changed: no memory_required_gb"):
             fit.parse_picks(json.dumps(data), free_gb=20)
 
+    def test_a_pick_with_no_memory_need_is_a_plain_error(self):
+        data = json.loads(sample())
+        data["models"][0]["memory_required_gb"] = None
+        with self.assertRaisesRegex(ValueError, "no name or no memory need"):
+            fit.parse_picks(json.dumps(data), free_gb=20)
+
+    def test_an_answer_that_is_not_json_is_a_sentence_not_a_parser_message(self):
+        with self.assertRaisesRegex(ValueError, "^llmfit gave an answer TraceHarness could not read.$"):
+            fit.parse_picks("Segmentation fault", free_gb=20)
+
     def test_an_error_from_the_machine_is_kept(self):
         with self.assertRaisesRegex(ValueError, "Could not download llmfit"):
             fit.parse_picks(json.dumps({"error": "Could not download llmfit: no route"}), free_gb=20)
@@ -75,7 +85,7 @@ class InstallTest(unittest.TestCase):
         buf = io.BytesIO()
         with tarfile.open(fileobj=buf, mode="w:gz") as t:
             info = tarfile.TarInfo(f"llmfit-v{fit.LLMFIT['version']}-{TARGET}/llmfit")
-            info.size, info.mode = len(body), 0o755
+            info.size, info.mode = len(body), 0o700
             t.addfile(info, io.BytesIO(body))
         self.tar = buf.getvalue()
         with open(os.path.join(self.release, name), "wb") as f:
@@ -107,7 +117,7 @@ class InstallTest(unittest.TestCase):
     def test_the_same_version_on_path_is_used(self):
         with open(os.path.join(self.bin, "llmfit"), "w") as f:
             f.write(stand_in())
-        os.chmod(os.path.join(self.bin, "llmfit"), 0o755)
+        os.chmod(os.path.join(self.bin, "llmfit"), 0o700)
         out = self.run_script({TARGET: "0" * 64})       # a download would fail the hash
         self.assertEqual(len(out["models"]), 3)
         self.assertFalse(os.path.exists(self.tool()))

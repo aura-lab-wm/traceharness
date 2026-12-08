@@ -79,7 +79,7 @@ def tool_check(base_url: str, model: str, timeout: float = 300) -> str | None:
             said = None
         return f"{model} cannot call tools here: {said or f'HTTP {e.code}'}"
     except (OSError, ValueError) as e:
-        return f"{model} did not answer a test call: {e}"
+        return f"{model} did not answer a test call (error id {log_error('tool check', e)})."
 
 
 def _get_json(url: str, timeout: float = 5) -> dict:
