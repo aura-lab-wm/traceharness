@@ -22,7 +22,7 @@ import os
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from . import connect, machine, mode, serve, ssh as S
+from . import connect, fit, machine, mode, serve, ssh as S
 
 DEFAULT_FOLDER = "~/traceharness-lab"
 router = APIRouter(prefix="/api/remote")
@@ -160,6 +160,23 @@ def machine_stop(body: JobIn):
     if body.pid <= 1 or any(len(x) > 200 or "\n" in x for x in (body.started, body.cmd)):
         raise HTTPException(400, "That is not a job TraceHarness can stop.")
     return machine.stop_job(host, body.pid, body.started, body.cmd, ssh=_ssh())
+
+
+class PicksIn(BaseModel):
+    host: str
+    field: str
+    free_gb: float
+    mine_gb: float = 0
+
+
+@router.post("/machine/picks")
+def machine_picks(body: PicksIn):
+    host = _machine(body.host)
+    if body.field not in fit.FIELDS:
+        raise HTTPException(400, "Choose coding, browser or computer.")
+    if not (0 <= body.free_gb <= 100000 and 0 <= body.mine_gb <= 100000):
+        raise HTTPException(400, "That memory size cannot be right.")
+    return fit.picks(host, body.field, free_gb=body.free_gb, mine_gb=body.mine_gb, ssh=_ssh())
 
 
 @router.post("/gpus")      # a POST: it logs in to the machine, and the cross-site guard covers writes only
