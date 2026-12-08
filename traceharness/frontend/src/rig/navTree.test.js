@@ -205,7 +205,7 @@ describe('Results is now Analysis', () => {
     expect(NAV_ALIASES.find((x) => x.old === 'Results')).toMatchObject({ now: 'Analysis', an: 'family' })
     // the live name wins over the old alias for My work; the two pages now under it are their real paths
     for (const gone of ['Analysis', 'Analysis › Trajectory features', 'Analysis › Report']) expect(NAV_ALIASES.some((x) => x.old === gone), gone).toBe(false)
-    expect(NAV_ALIASES.some((x) => /^Results ›/.test(x.now))).toBe(false)
+    expect(NAV_ALIASES.some((x) => x.now.startsWith('Results ›'))).toBe(false)
   })
   it('no Learn article, tour or glossary row sends the reader to Results', () => {
     const files = [...Object.entries(import.meta.glob('./learn/articles/*.json', { query: '?raw', import: 'default', eager: true })),

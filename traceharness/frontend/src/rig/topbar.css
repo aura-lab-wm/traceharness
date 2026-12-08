@@ -1,5 +1,5 @@
-/* Rig · topbar.css — the top bar, the strip under the workspace tabs (a workspace's sections, the Harnesses pages)
-   and the quiet line of a workspace page opened with none (TopBar.jsx). Paper on the board; the place in view is ink
+/* Rig · topbar.css — the top bar, a phone's strip under the workspace tabs (a workspace's sections, the Harnesses
+   pages) and the quiet line of a workspace page opened with none (TopBar.jsx). Paper on the board; the place in view is ink
    on a marker underline, a section in view an ink one. */
 
 /* ---------------------------------------------------------------- the bar */
@@ -64,7 +64,7 @@
 }
 @media (max-width:359px){.rig .rg-top-brand .rg-mark-w{display:none}}
 
-/* ---------------------------------------------------------------- the strip: a workspace's sections, or the Harnesses pages */
+/* ---------------------------------------------------------------- a phone's strip: a workspace's sections, or the Harnesses pages */
 .rig .rg-strip{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s5);flex:none;min-width:0;padding:var(--rig-s1) var(--rig-s4);background:var(--rig-panel);border-bottom:1px solid var(--rig-line)}
 .rig .rg-strip-g{display:flex;flex-wrap:wrap;align-items:center;gap:2px;min-width:0}
 .rig .rg-strip .rg-nav-it{display:inline-flex;align-items:center;flex:none;height:36px;padding:0 var(--rig-s2);border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-dim);font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
@@ -75,21 +75,7 @@
 /* a section's own name: the group's head, ink-underlined while its page or one of its pages is in view */
 .rig .rg-strip .rg-strip-head{margin-right:var(--rig-s1);color:var(--rig-text);font-size:var(--rig-fs-md);font-weight:var(--rig-fw-bold)}
 .rig .rg-strip .rg-strip-head.on{box-shadow:inset 0 -3px 0 var(--rig-text);border-radius:var(--rig-r-sm) var(--rig-r-sm) 0 0}
-.rig .rg-strip-name{flex:none;margin-right:var(--rig-s1);padding:0 var(--rig-s1);color:var(--rig-dim);font:var(--rig-fw-semi) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
 .rig .rg-strip .rg-strip-it.on{color:var(--rig-text);font-weight:var(--rig-fw-semi);box-shadow:inset 0 -3px 0 var(--rig-mark);border-radius:var(--rig-r-sm) var(--rig-r-sm) 0 0}
-/* a workspace's sections: Overview · Data · Results · Analysis as tabs, then, past a rule, the pages of the one in view */
-.rig .rg-strip-t{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:0;padding:0 var(--rig-s4)}
-.rig .rg-strip-t .rg-strip-tabs{flex:none;gap:2px;border-bottom:1px solid var(--rig-line-soft)}
-.rig .rg-strip-t .rg-strip-tab{height:44px;margin:0;padding:0 var(--rig-s3);color:var(--rig-dim);font-size:var(--rig-fs-md);font-weight:var(--rig-fw-semi)}
-.rig .rg-strip-t .rg-strip-tab:hover{color:var(--rig-text)}
-.rig .rg-strip-t .rg-strip-tab.on{color:var(--rig-text);box-shadow:inset 0 -3px 0 var(--rig-text);border-radius:var(--rig-r-sm) var(--rig-r-sm) 0 0}
-/* the pages of the section in view: their own row under the tabs, starting under the section's tab (TopBar.jsx
-   sets --rg-sub-x), on a band joined to the tab row, so they read as that section's pages */
-.rig .rg-strip-t .rg-strip-sub{flex-wrap:nowrap;gap:var(--rig-s1);margin:0 calc(-1 * var(--rig-s4));padding:var(--rig-s1) var(--rig-s4) var(--rig-s1) calc(var(--rig-s4) + var(--rg-sub-x, 0px));background:var(--rig-panel2);overflow-x:auto;scrollbar-width:none}
-.rig .rg-strip-t .rg-strip-sub::-webkit-scrollbar{display:none}
-.rig .rg-strip-t .rg-strip-it{height:32px;padding:0 var(--rig-s3);border-radius:var(--rig-r-sm);font-size:var(--rig-fs-sm)}
-.rig .rg-strip-t .rg-strip-it:hover{background:var(--rig-panel)}
-.rig .rg-strip-t .rg-strip-it.on{color:var(--rig-text);background:var(--rig-panel);box-shadow:inset 0 0 0 1px var(--rig-line);border-radius:var(--rig-r-sm)}
 /* phone: the groups are tabs; the pages of one sit under them */
 .rig .rg-strip-m{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0 var(--rig-s2)}
 .rig .rg-strip-tabs{display:flex;min-width:0;border-bottom:1px solid var(--rig-line-soft)}
@@ -104,7 +90,7 @@
 .rig .rg-nows-b:hover{background:var(--rig-panel3)}
 .rig .rg-nows-b:disabled{cursor:progress;opacity:.7}
 
-/* ---------------------------------------------------------------- the main sheet: tabs, strip, then the panes */
+/* ---------------------------------------------------------------- the main sheet: tabs, then the sidebar beside the panes (sidebar.css) */
 .rig .rg-work{flex-direction:column}
 .rig .rg-panes{display:flex;flex:1 1 auto;min-width:0;min-height:0}
 

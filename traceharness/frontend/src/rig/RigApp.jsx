@@ -22,6 +22,7 @@ import { parseHash, toHash, parseSpec, makeSpec, withChain, specKind, isRigHash,
 import { RigContext, PaneContext, useRig } from './context'
 import { navModel, alsoCalled, topModel, inWorkspace } from './navTree'
 import { TopBar, SectionBar, HarnessStrip, NoWorkspace, SearchButton } from './TopBar'
+import { WorkspaceSidebar } from './WorkspaceSidebar'
 import { redirectRoute, redirectSpec, doorsOf } from './redirects'
 import { getView, listDocks } from './registry'
 import { useApi, paths, useOverview, useDataset, useJobs, useCacheVersion, useConnection, normOverview, peek, findRunCached, resolveCondition, short } from './data'
@@ -65,6 +66,9 @@ const DOCKW_KEY = 'rig.dockW'
 const DOCK_MIN = 320, DOCK_DEFAULT = 420
 const clampDock = (w) => Math.round(Math.max(DOCK_MIN, Math.min(w, (typeof window !== 'undefined' ? window.innerWidth : 1600) * 0.6)))
 const readDockW = () => { try { const n = Number(localStorage.getItem(DOCKW_KEY)); return Number.isFinite(n) && n > 0 ? n : DOCK_DEFAULT } catch { return DOCK_DEFAULT } }
+const NAV_KEY = 'rig.nav'
+/** The sidebar as the reader left it ('open' | 'folded'), or null: open from 1280 px, folded below. */
+const readNav = () => { try { const v = localStorage.getItem(NAV_KEY); return v === 'open' || v === 'folded' ? v : null } catch { return null } }
 const readLab = () => { try { return localStorage.getItem(LAB_KEY) === 'on' } catch { return false } }
 const writeLab = (on) => { try { localStorage.setItem(LAB_KEY, on ? 'on' : 'off'); return true } catch { return false } }
 const validTheme = (t) => (THEME_NAMES[t] ? t : 'light')
@@ -210,6 +214,15 @@ export default function RigApp() {
   const [dockW, setDockWState] = useState(readDockW)
   const setDockW = useCallback((w) => { const v = clampDock(w); setDockWState(v); try { localStorage.setItem(DOCKW_KEY, String(v)) } catch { /* this visit only */ } }, [])
   const isMobile = useMedia(below('tablet'))
+  const navWide = useMedia(up('laptop'))
+  const [navPref, setNavPref] = useState(readNav)
+  const navFolded = navPref ? navPref === 'folded' : !navWide
+  const navRef = useRef({ folded: navFolded, shown: false })
+  const toggleNav = useCallback(() => {
+    const next = navRef.current.folded ? 'open' : 'folded'
+    setNavPref(next)
+    try { localStorage.setItem(NAV_KEY, next) } catch { /* this visit only */ }
+  }, [])
   // 768–1099px: a side panel is a drawer over the document, with a scrim
   const dockOverlay = useMedia(`${up('tablet')} and ${below('tablet-wide')}`)
   const prefersLight = useMedia('(prefers-color-scheme: light)')
@@ -703,6 +716,7 @@ export default function RigApp() {
       if (s.pal) return   // the palette handles its own keys
       if (keysOpen) { if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); setKeysOpen(false) } return }
       if (mod && k === 'j') { e.preventDefault(); toggleDock('buddy'); return }
+      if (mod && k === 'b' && !typing && !e.shiftKey && !e.altKey && navRef.current.shown) { e.preventDefault(); toggleNav(); return }
       if (mod && e.key === '\\') { e.preventDefault(); toggleSplit(); return }
       if (mod && e.shiftKey && e.key === 'Enter') { e.preventDefault(); toggleMax(); return }
       if (!typing && e.altKey && k === 'w') { e.preventDefault(); const p = s.panes[s.focus]; closeTab(s.focus, p.active); return }
@@ -735,7 +749,7 @@ export default function RigApp() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [setPalette, toggleDock, toggleSplit, toggleMax, setMax, closeTab, focusTab, setDock, setSheet, select, pop, keysOpen])
+  }, [setPalette, toggleDock, toggleSplit, toggleMax, setMax, closeTab, focusTab, setDock, setSheet, select, pop, keysOpen, toggleNav])
 
   useEffect(() => {
     const t = tabInfo(curSpec).title
@@ -790,6 +804,12 @@ export default function RigApp() {
   // an old address of a workspace's page, opened with none: it says so, and can be kept as one
   const loose = ownPage && !IS_STATIC && !wsInFocus && !(route.w && ws.status !== 'error')
   const keepAsWorkspace = useCallback((id) => commit({ ...routeRef.current, w: id }, true), [commit])
+  // the sidebar: a workspace's sections, or the Harnesses pages; a phone keeps the strips under the tabs. It is open
+  // while the tour runs, so every page the tour names is in sight
+  const navShown = !isMobile && (sections.length > 0 || !!top.strip)
+  const navClosed = navFolded && !tour
+  navRef.current = { folded: navClosed, shown: navShown }
+  const navW = !navShown ? '0px' : navClosed ? 'var(--rig-rail-w)' : 'var(--rig-side-w)'
   const side = (e) => !!e && (e.metaKey || e.ctrlKey)
   const help = helpItems({
     onAbout: (e) => openTab('start', { side: side(e) }),
@@ -808,22 +828,28 @@ export default function RigApp() {
 
   return (
     <RigContext.Provider value={rig}>
-      <div className={cx('rig', sideDock && 'has-side')} data-rig-theme={theme} data-rig-cvd={cvd ? '1' : undefined} data-rig-mobile={isMobile ? '1' : undefined} data-rig-max={route.max && !isMobile ? '1' : undefined} style={{ '--rig-dock-w': `${dockW}px` }}>
+      <div className={cx('rig', sideDock && 'has-side')} data-rig-theme={theme} data-rig-cvd={cvd ? '1' : undefined} data-rig-mobile={isMobile ? '1' : undefined} data-rig-max={route.max && !isMobile ? '1' : undefined} style={{ '--rig-dock-w': `${dockW}px`, '--rig-nav-w': navW }}>
         <a className="rg-skip" href="#rig-doc-main" data-el="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('rig-doc-main')?.focus() }}>Skip to document</a>
         <TopBar model={top} onGo={go} onHome={() => openTab(HOME_SPEC, { replace: true })} homeHere={isHere(HOME_SPEC)} onMenu={() => setSheet(route.sheet ? null : 'tabs')} end={controls} />
 
         <main className="rg-work" id="rig-work" data-panes ref={workRef}>
           <WorkspaceTabs />
-          <SectionBar sections={sections} onGo={go} />
-          <HarnessStrip strip={top.strip} onGo={go} />
-          {loose && <NoWorkspace dir={focusCtx.dir || conditionDir} onSaved={keepAsWorkspace} />}
-          <div className="rg-panes">
-            {panes.map((p, pi) => {
-              const o = panes.length > 1 ? panes[pi ? 0 : 1] : null
-              // a workspace put back draws its pages again, so each reads the tab state it saved
-              return <Pane key={`${ws.gen}:${pi}`} pi={pi} pane={p} focused={pi === focus} nPanes={panes.length} lab={lab} onDocs={() => setSheet(route.sheet ? null : 'tabs')}
-                other={o && o.tabs.length ? { pi: pi ? 0 : 1, active: o.active, title: tabInfo(o.tabs[o.active]).title } : null} />
-            })}
+          {isMobile && <>
+            <SectionBar sections={sections} onGo={go} />
+            <HarnessStrip strip={top.strip} onGo={go} />
+            {loose && <NoWorkspace dir={focusCtx.dir || conditionDir} onSaved={keepAsWorkspace} />}
+          </>}
+          <div className="rg-work-row">
+            {navShown && <WorkspaceSidebar sections={sections} strip={top.strip} loose={loose} dir={focusCtx.dir || conditionDir} onSaved={keepAsWorkspace}
+              onGo={go} folded={navClosed} onFold={toggleNav} />}
+            <div className="rg-panes">
+              {panes.map((p, pi) => {
+                const o = panes.length > 1 ? panes[pi ? 0 : 1] : null
+                // a workspace put back draws its pages again, so each reads the tab state it saved
+                return <Pane key={`${ws.gen}:${pi}`} pi={pi} pane={p} focused={pi === focus} nPanes={panes.length} lab={lab} onDocs={() => setSheet(route.sheet ? null : 'tabs')}
+                  other={o && o.tabs.length ? { pi: pi ? 0 : 1, active: o.active, title: tabInfo(o.tabs[o.active]).title } : null} />
+              })}
+            </div>
           </div>
         </main>
 
@@ -1240,6 +1266,7 @@ const KEYS = [
   ['Open to the side from the palette or a link', [MOD, '↵ / click']],
   ['Ask Buddy', [MOD, 'J']],
   ['Split view on / off', [MOD, '\\']],
+  ['Fold or open the sidebar', [MOD, 'B']],
   ['Maximize the document / restore', [MOD, 'Shift', 'Enter']],
   ['Next / previous tab', ['Alt', '] / [']],
   ['Close the tab', ['Alt', 'W']],

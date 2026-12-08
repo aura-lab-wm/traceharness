@@ -1,0 +1,44 @@
+/* Rig · sidebar.css — the left sidebar of a workspace's pages (WorkspaceSidebar.jsx): open at --rig-side-w with
+   every section and its pages, folded to the --rig-rail-w rail of icons. The place in view is ink on a marker bar. */
+
+.rig .rg-work-row{display:flex;flex:1 1 auto;min-width:0;min-height:0}
+.rig .rg-wsnav{display:flex;flex-direction:column;flex:none;width:var(--rig-side-w);min-height:0;background:var(--rig-panel);border-right:1px solid var(--rig-line)}
+.rig .rg-wsnav.folded{width:var(--rig-rail-w)}
+.rig .rg-wsnav-list{display:flex;flex-direction:column;gap:var(--rig-s3);flex:1 1 auto;min-height:0;padding:var(--rig-s3) var(--rig-s2);overflow-y:auto;scrollbar-width:thin}
+.rig .rg-wsnav-g{display:flex;flex-direction:column;gap:1px;min-width:0}
+
+.rig .rg-wsnav .rg-nav-it{display:flex;align-items:center;gap:var(--rig-s2);width:100%;min-width:0;height:var(--rig-h-ctl);padding:0 var(--rig-s2);border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-dim);font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans);text-align:left;white-space:nowrap}
+.rig .rg-wsnav .rg-nav-it:hover{background:var(--rig-panel2);color:var(--rig-text)}
+.rig .rg-wsnav .rg-nav-it:disabled{cursor:progress;opacity:.6}
+.rig .rg-wsnav .rg-nav-it[data-here]{cursor:default}
+.rig .rg-wsnav .rg-nav-it[data-here]:hover{background:none}
+.rig .rg-wsnav .rg-nav-it .rg-ico{flex:none;width:16px;height:16px}
+.rig .rg-wsnav .rg-top-lbl{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* a section's own name: ink, its icon beside it; the pages under it indented to the name */
+.rig .rg-wsnav .rg-wsnav-head{color:var(--rig-text);font-weight:var(--rig-fw-semi)}
+.rig .rg-wsnav .rg-wsnav-it{padding-left:calc(var(--rig-s2) + 16px + var(--rig-s2))}
+.rig .rg-wsnav-gname{padding:var(--rig-s1) var(--rig-s2);color:var(--rig-mute);font:var(--rig-fw-semi) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans)}
+/* the page in view */
+.rig .rg-wsnav .rg-nav-it[aria-current="page"]{background:var(--rig-panel2);color:var(--rig-text);font-weight:var(--rig-fw-semi);box-shadow:inset 3px 0 0 var(--rig-mark)}
+
+/* folded: an icon and a short word under it; a section with pages opens a menu of them beside the rail */
+/* not a scroll box when folded: a scroll box would clip the menu beside the rail, and scroll sideways to show it */
+.rig .rg-wsnav.folded{position:relative;z-index:1}
+.rig .rg-wsnav.folded .rg-wsnav-list{gap:var(--rig-s1);padding:var(--rig-s2) var(--rig-s1);overflow:visible}
+.rig .rg-wsnav .rg-wsnav-rail{flex-direction:column;justify-content:center;gap:2px;height:auto;min-height:52px;padding:var(--rig-s1) 2px;font-size:var(--rig-fs-2xs);text-align:center}
+.rig .rg-wsnav .rg-wsnav-rail .rg-top-lbl{max-width:100%}
+.rig .rg-wsnav .rg-wsnav-rail.on,.rig .rg-wsnav .rg-wsnav-rail[aria-current]{background:var(--rig-panel2);color:var(--rig-text);box-shadow:inset 3px 0 0 var(--rig-mark)}
+.rig .rg-wsnav.folded .rg-menu{display:block;position:relative}
+.rig .rg-wsnav.folded .rg-menu-list{left:calc(100% + var(--rig-s1));top:0;right:auto;min-width:13rem}
+
+/* the fold button, at the foot */
+.rig .rg-wsnav-fold{display:flex;align-items:center;gap:var(--rig-s2);flex:none;height:var(--rig-h-ctl);margin:var(--rig-s1) var(--rig-s2) var(--rig-s2);padding:0 var(--rig-s2);border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-mute);font:var(--rig-fw-medium) var(--rig-fs-xs)/1 var(--rig-sans)}
+.rig .rg-wsnav-fold:hover{background:var(--rig-panel2);color:var(--rig-text)}
+.rig .rg-wsnav.folded .rg-wsnav-fold{justify-content:center;margin:var(--rig-s1)}
+
+/* a workspace's page opened with none: the quiet line at the top of the sidebar */
+.rig .rg-wsnav .rg-nows{border-bottom:1px solid var(--rig-line-soft);padding:var(--rig-s2) var(--rig-s3)}
+.rig .rg-wsnav .rg-nows.compact{justify-content:center;padding:var(--rig-s2) var(--rig-s1)}
+.rig .rg-wsnav .rg-nows.compact .rg-nows-b{display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none}
+
+@media print{.rig .rg-wsnav{display:none}}

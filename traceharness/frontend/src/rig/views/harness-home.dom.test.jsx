@@ -46,7 +46,7 @@ describe('Customize opens One run with Advanced settings open', () => {
     expect(container.querySelector('[data-el="harness-composer"]')).toBeTruthy()
     expect(advanced()).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Advanced settings' }).getAttribute('aria-expanded')).toBe('true')
-    expect([...document.querySelectorAll('[data-el="topbar"] [aria-current], .rg-strip [aria-current]')].map((b) => b.getAttribute('aria-label'))).toEqual(['Harnesses', 'One run'])
+    expect([...document.querySelectorAll('[data-el="topbar"] [aria-current], .rg-wsnav [aria-current]')].map((b) => b.getAttribute('aria-label'))).toEqual(['Harnesses', 'One run'])
     // the wizard's way back and its reset are where Customize had them
     const nav = within(container.querySelector('[data-el="minimal-customize-nav"]'))
     expect(nav.getByRole('button', { name: 'Back to Minimal Wizard' }).getAttribute('data-spec')).toBe('shallowWizard')

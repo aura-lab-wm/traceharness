@@ -302,7 +302,7 @@ describe('Rig shell', () => {
     expect(Number(localStorage.getItem('rig.dockW'))).toBe(w0 + 24)
     expect(container.querySelector('.rig').style.getPropertyValue('--rig-dock-w')).toBe(`${w0 + 24}px`)
   })
-  it('the top bar is the same places on every page; inside a workspace the strip under it holds Overview, Data, Analysis and My work', async () => {
+  it('the top bar is the same places on every page; inside a workspace the sidebar holds Overview, Data, Analysis and My work', async () => {
     const top = () => [...document.querySelectorAll('[data-el="topbar"] .rg-nav-it')].map((b) => b.getAttribute('aria-label'))
     const want = ['My Workspaces', 'New workspace', 'Harnesses', 'Learn', 'Settings']
     for (const hash of ['#/rig/home', '#/rig/an:mini:outcomes', '#/rig/task:mini:alpha-1:baseline:t2:1', '#/rig/harnesses:view:versions']) {
@@ -317,10 +317,11 @@ describe('Rig shell', () => {
     const w = srv.add('mini', 'Mini study')
     const { container } = renderRig(`#/rig/an:mini:outcomes?w=${w.id}`, { fetchImpl: async (url, o) => (String(url).includes('/workspaces') ? srv.fetch(url, o) : { ok: false, status: 404, statusText: 'nf', headers: { get: () => 'application/json' }, json: async () => ({}) }) })
     const nav = await screen.findByRole('navigation', { name: 'Workspace sections' })
-    const kidsOf = (id) => within(nav.querySelector(`[data-kids="${id}"]`)).getAllByRole('button').map((b) => b.getAttribute('aria-label'))
-    expect([...nav.querySelectorAll('.rg-strip-tab')].map((b) => b.getAttribute('aria-label'))).toEqual(['Overview', 'Data', 'Analysis', 'My work'])
+    const kidsOf = (id) => [...nav.querySelectorAll(`[data-kids="${id}"] .rg-wsnav-it`)].map((b) => b.getAttribute('aria-label'))
+    expect([...nav.querySelectorAll('.rg-wsnav-head')].map((b) => b.getAttribute('aria-label'))).toEqual(['Overview', 'Data', 'Analysis', 'My work'])
     expect(kidsOf('results')).toEqual(['Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity', 'Trajectory features', 'Report'])
-    expect(nav.querySelector('[data-kids="data"]')).toBeNull()
+    // every section's pages are listed, not only the one in view
+    expect(kidsOf('data')).toEqual(['Tasks', 'Runs'])
     expect(within(nav).getByRole('button', { name: 'Outcomes' }).getAttribute('aria-current')).toBe('page')
     expect(within(nav).getByRole('button', { name: 'Analysis' }).getAttribute('aria-current')).toBe('location')
     act(() => { fireEvent.click(within(nav).getByRole('button', { name: 'Report' })) })
@@ -331,7 +332,7 @@ describe('Rig shell', () => {
     // a place of its own or the place that holds it, and on a Harnesses page that page in the strip; a workspace's own
     // page with no workspace open marks its section and page in the strip of the dataset in focus; About TraceHarness
     // marks Help
-    const cur = () => [...document.querySelectorAll('[data-el="topbar"] [aria-current], .rg-strip [aria-current]')].map((b) => b.getAttribute('aria-label'))
+    const cur = () => [...document.querySelectorAll('[data-el="topbar"] [aria-current], .rg-wsnav [aria-current]')].map((b) => b.getAttribute('aria-label'))
     for (const [spec, want] of [
       ['workspaces', ['My Workspaces']], ['new', ['New workspace']], ['home', ['New workspace']], ['canvas', ['New workspace']],
       ['ds:mini', ['Overview']], ['q:mini', ['Overview']], ['tasks:mini', ['Data', 'Tasks']], ['run:a00003', ['Data', 'Runs']],
