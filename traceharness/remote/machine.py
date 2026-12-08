@@ -7,7 +7,11 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import threading
 
+from traceharness.remote import models, serve
+from traceharness.remote.connect import Tunnel, _free_port, _said
+from traceharness.remote.serve import _get_json, tool_check
 from traceharness.remote.ssh import _remote, ssh_args
 
 HERE = "here"
@@ -216,7 +220,6 @@ def _last_json(text: str) -> dict:
 
 def status(host: str, *, ssh: str = "ssh") -> dict:
     """What `host` has right now, or {host, error} with a sentence."""
-    from traceharness.remote.connect import _said
     try:
         r = subprocess.run(_cmd(host, ssh, MACHINE_PROBE), capture_output=True, text=True, timeout=40, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
@@ -231,7 +234,6 @@ def status(host: str, *, ssh: str = "ssh") -> dict:
 
 def stop_job(host: str, pid: int, started: str, cmd: str, *, ssh: str = "ssh", grace: float = 10) -> dict:
     """Stops one of the user's jobs if it is still the one listed: {stopped: True} or {error: sentence}."""
-    from traceharness.remote.connect import _said
     try:
         r = subprocess.run(_cmd(host, ssh, STOP_SCRIPT, str(pid), started, cmd, str(grace)), capture_output=True,
                            text=True, timeout=grace + 40, stdin=subprocess.DEVNULL)
@@ -243,3 +245,127 @@ def stop_job(host: str, pid: int, started: str, cmd: str, *, ssh: str = "ssh", g
         return _last_json(r.stdout)
     except ValueError as e:
         return {"error": f"{host}: {e}."}
+
+
+# --- Use it: a model a job of the user's already serves, reached through a tunnel; nothing there is stopped ---------
+
+HOLD_READY = "traceharness forward ready"
+# Holds the tunnel open: says it is ready, then stays until this computer stops talking (stdin closes, or a minute
+# passes with no heartbeat).
+HOLD = r"""
+import select, sys
+print("@READY@", flush=True)
+while True:
+    r, _, _ = select.select([sys.stdin], [], [], 60)
+    if not r or not sys.stdin.readline():
+        break
+""".replace("@READY@", HOLD_READY)
+FIRST_FORWARD_PORT = 11700
+_FORWARDS: dict[str, Forward] = {}
+
+
+class Forward(Tunnel):
+    def __init__(self, host: str, pid: int, port: int, ssh: str):
+        super().__init__(host, (("tunnel", f"Reaching the server on port {port}"),
+                                ("check", "Checking it can call tools")), ssh)
+        self.pid, self.port, self.models = pid, port, []
+
+    def as_dict(self) -> dict:
+        return {"id": self.id, "host": self.host, "pid": self.pid, "port": self.port, "url": self.url,
+                "models": list(self.models), "state": self.state, "error": self.error,
+                "steps": [dict(s) for s in self.steps]}
+
+    def _run(self) -> None:
+        sid = "tunnel"
+        self._step(sid, "doing")
+        if self.host == HERE:
+            self.url = f"http://127.0.0.1:{self.port}"
+        else:
+            local = _free_port(FIRST_FORWARD_PORT)
+            args = [*ssh_args(self.host, self._ssh, extra=("-o", "ExitOnForwardFailure=yes", "-L",
+                                                            f"127.0.0.1:{local}:127.0.0.1:{self.port}")),
+                    _remote("python3", "-c", HOLD)]
+            if not self._launch(args, HOLD_READY, 30):
+                return self._fail(sid, self._why(f"Could not open a tunnel to {self.host}."))
+            self.url = f"http://127.0.0.1:{local}"
+        self._step(sid, "done", self.url)
+        sid = "check"
+        self._step(sid, "doing")
+        try:
+            listed = _get_json(self.url + "/v1/models", timeout=10).get("data") or []
+            names = [m["id"] for m in listed if isinstance(m, dict) and m.get("id")]
+        except (OSError, ValueError, TypeError, AttributeError):
+            return self._fail(sid, f"Nothing on port {self.port} of {self.host} answered as an OpenAI-compatible server.")
+        ok, why = [], []
+        for name in names:
+            said = tool_check(self.url + "/v1", name, timeout=120)
+            if said:
+                why.append(said)
+            else:
+                ok.append(name)
+        if not ok:
+            return self._fail(sid, why[0] if why else "That server lists no model.")
+        shown = {short_name(n): n for n in ok}
+        self.models = list(shown)
+        models.register(self.host, self.url + "/v1", list(shown), api=shown)
+        self.state = "ready"
+        self._step(sid, "done", ", ".join(ok))
+        if self.proc is not None:
+            threading.Thread(target=self._watch, daemon=True).start()
+
+    def _watch(self) -> None:
+        p = self.proc
+        if p:
+            p.wait()
+        if not self._stopped.is_set():
+            models.unregister(self.host)
+            self.error = f"The connection to {self.host} dropped. Use it again to go on."
+            self.state = "dropped"
+            self._kill()
+
+    def stop(self) -> None:
+        self._stopped.set()
+        self._kill()
+        if self.state == "ready":
+            models.unregister(self.host)
+        self.state = "stopped"
+        _FORWARDS.pop(self.id, None)
+
+
+def short_name(name: str) -> str:
+    """A served model's name for runs: llama.cpp lists the file it loaded, so a path keeps only its file name."""
+    if "/" in name and (name.startswith("/") or name.endswith(".gguf")):
+        name = name.rsplit("/", 1)[1]
+    return name[:-5] if name.endswith(".gguf") else name
+
+
+def use(host: str, pid: int, port: int, *, ssh: str = "ssh") -> dict:
+    """Runs here use the model a job of the user's serves on `port` there. One served model per machine."""
+    busy = [s for s in serve.live() if s["host"] == host] + \
+           [f for f in _FORWARDS.values() if f.host == host and f.state == "ready"]
+    if busy:
+        return {"id": None, "host": host, "pid": pid, "port": port, "url": None, "models": [], "state": "failed",
+                "error": f"Stop the model served on {host} first.", "steps": []}
+    f = Forward(host, pid, port, ssh)
+    _FORWARDS[f.id] = f
+    f._run()
+    if f.state != "ready":
+        _FORWARDS.pop(f.id, None)
+    return f.as_dict()
+
+
+def forwards() -> list[dict]:
+    return [f.as_dict() for f in list(_FORWARDS.values()) if f.state == "ready"]
+
+
+def stop_forward(fid: str) -> bool:
+    f = _FORWARDS.get(fid)
+    if f is None:
+        return False
+    f.stop()
+    return True
+
+
+def stop_forwards() -> None:
+    for f in list(_FORWARDS.values()):
+        f.stop()

@@ -179,6 +179,32 @@ def machine_picks(body: PicksIn):
     return fit.picks(host, body.field, free_gb=body.free_gb, mine_gb=body.mine_gb, ssh=_ssh())
 
 
+class UseIn(BaseModel):
+    host: str
+    pid: int
+    port: int
+
+
+@router.post("/machine/use")
+def machine_use(body: UseIn):
+    host = _machine(body.host)
+    if not (1024 <= body.port <= 65535):
+        raise HTTPException(400, "That port cannot be a model server's.")
+    return machine.use(host, body.pid, body.port, ssh=_ssh())
+
+
+@router.get("/machine/used")
+def machine_used():
+    _here_only()
+    return {"used": machine.forwards()}
+
+
+@router.post("/machine/unuse")
+def machine_unuse(body: IdIn):
+    _here_only()
+    return {"stopped": machine.stop_forward(body.id)}
+
+
 @router.post("/gpus")      # a POST: it logs in to the machine, and the cross-site guard covers writes only
 def gpus(body: HostIn):
     return serve.probe(_host(body.host), ssh=_ssh())

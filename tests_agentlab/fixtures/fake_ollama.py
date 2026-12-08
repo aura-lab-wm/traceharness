@@ -37,6 +37,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"version": "0.0-fake"})
         if self.path == "/api/tags":
             return self.send(200, {"models": [{"name": n, "size": 4_700_000_000} for n in pulled()]})
+        if self.path == "/v1/models":
+            return self.send(200, {"object": "list", "data": [{"id": n, "object": "model"} for n in pulled()]})
         self.send(404, {"error": "not found"})
 
     def do_POST(self):

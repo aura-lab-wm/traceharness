@@ -18,9 +18,11 @@ _SERVED: dict[str, dict] = {}
 _KNOWN: set[str] = set()      # machines that served a model in this console, so a stopped one is named as stopped
 
 
-def register(machine: str, base_url: str, names: list[str]) -> None:
+def register(machine: str, base_url: str, names: list[str], api: dict[str, str] | None = None) -> None:
+    """`api` maps a shown name to the name the server knows it by, when they differ (llama.cpp lists its file path)."""
     with _LOCK:
-        _SERVED[machine] = {"base_url": base_url.rstrip("/"), "models": list(dict.fromkeys(names))}
+        _SERVED[machine] = {"base_url": base_url.rstrip("/"), "models": list(dict.fromkeys(names)),
+                            "api": dict(api or {})}
         _KNOWN.add(machine)
 
 
@@ -32,7 +34,9 @@ def unregister(machine: str) -> None:
 def _lookup(model_id: str) -> dict | None:
     machine, _, name = (model_id or "").partition("/")
     s = _SERVED.get(machine)
-    return {"base_url": s["base_url"], "api_model": name} if s and name in s["models"] else None
+    if not s or name not in s["models"]:
+        return None
+    return {"base_url": s["base_url"], "api_model": s.get("api", {}).get(name, name)}
 
 
 def served_model(model_id: str) -> dict | None:

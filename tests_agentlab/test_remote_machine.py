@@ -136,6 +136,84 @@ class StopTest(Base):
         self.assertEqual(r, {"error": "That job has already ended or changed; refresh the page."})
 
 
+FAKE_SSH = os.path.join(LAB, "tests_agentlab", "fixtures", "fake_ssh.py")
+FAKE_OLLAMA = os.path.join(LAB, "tests_agentlab", "fixtures", "fake_ollama.py")
+
+
+class UseTest(Base):
+    """Use it: a job of yours already serves a model; a tunnel reaches it and runs use it, nothing is stopped."""
+
+    def setUp(self):
+        super().setUp()
+        from traceharness.remote import models
+        self.models = models
+        self.ssh = _bin(self.bin, "ssh", f'exec "{sys.executable}" "{FAKE_SSH}" "$@"')
+        self.addCleanup(machine.stop_forwards)
+        self.addCleanup(lambda: models.unregister("rocco"))
+
+    def ollama_job(self, *names):
+        store = tempfile.mkdtemp()
+        with open(os.path.join(store, "pulled.txt"), "w") as f:
+            f.write("\n".join(names) + "\n")
+        import socket
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        p = subprocess.Popen([sys.executable, FAKE_OLLAMA, "serve"],
+                             env={**os.environ, "OLLAMA_HOST": f"127.0.0.1:{port}", "OLLAMA_MODELS": store})
+        self.kids.append(p)
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+                break
+            except OSError:
+                time.sleep(0.1)
+        return p, port
+
+    def test_use_registers_the_served_model_without_stopping_anything(self):
+        job, port = self.ollama_job("acme-coder")
+        f = machine.use("rocco", job.pid, port, ssh=self.ssh)
+        self.assertEqual(f["state"], "ready", f)
+        self.assertEqual(self.models.served_ids(), ["rocco/acme-coder"])
+        machine.stop_forward(f["id"])
+        self.assertEqual(self.models.served_ids(), [])
+        self.assertIsNone(job.poll())
+
+    def test_a_model_listed_by_its_file_path_runs_under_its_file_name(self):
+        job, port = self.ollama_job("/data/models/acme-coder-7b-Q4_K_M.gguf")
+        f = machine.use("rocco", job.pid, port, ssh=self.ssh)
+        self.assertEqual(f["models"], ["acme-coder-7b-Q4_K_M"])
+        self.assertEqual(self.models.served_model("rocco/acme-coder-7b-Q4_K_M")["api_model"],
+                         "/data/models/acme-coder-7b-Q4_K_M.gguf")
+
+    def test_a_server_that_refuses_tools_is_not_registered(self):
+        job, port = self.ollama_job("acme-notools")
+        f = machine.use("rocco", job.pid, port, ssh=self.ssh)
+        self.assertEqual(f["state"], "failed")
+        self.assertIn("cannot call tools", f["error"])
+        self.assertEqual(self.models.served_ids(), [])
+
+    def test_the_routes_use_list_and_unuse(self):
+        from fastapi.testclient import TestClient
+        from traceharness.backend import app as A
+        from traceharness.remote import api
+        job, port = self.ollama_job("acme-coder")
+        c, h = TestClient(A.app), {"Origin": "http://testserver"}
+        with mock.patch.object(api, "_hosts", return_value={"aliases": ["rocco"], "patterns": []}), \
+                mock.patch.object(api, "_ssh", return_value=self.ssh):
+            f = c.post("/api/remote/machine/use", json={"host": "rocco", "pid": job.pid, "port": port}, headers=h).json()
+            self.assertEqual([u["id"] for u in c.get("/api/remote/machine/used").json()["used"]], [f["id"]])
+            self.assertEqual(c.post("/api/remote/machine/unuse", json={"id": f["id"]}, headers=h).json(), {"stopped": True})
+        self.assertEqual(self.models.served_ids(), [])
+
+    def test_a_machine_already_serving_a_model_is_refused(self):
+        from traceharness.remote import serve
+        with mock.patch.object(serve, "live", return_value=[{"host": "rocco", "state": "ready"}]):
+            f = machine.use("rocco", 4242, 8080, ssh=self.ssh)
+        self.assertEqual((f["state"], f["error"]), ("failed", "Stop the model served on rocco first."))
+
+
 class ParseTest(unittest.TestCase):
     def test_a_login_banner_before_the_json_is_skipped(self):
         line = json.dumps({"kind": "cpu", "gpus": [], "apple": None, "cpu": {"cores": 4, "ram_mib": 8000},
