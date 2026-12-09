@@ -69,6 +69,15 @@ describe('narrow windows', () => {
   })
 })
 
+describe('the task table from a mid pane up', () => {
+  it('keeps a row to one line: the failure chips sit beside the task name and the run-number line is dropped', () => {
+    const block = [...sheet('./views/analysis.css').matchAll(/@container \(min-width:901px\)\{([\s\S]*?)\n\}/g)].map((m) => m[1]).find((b) => b.includes('.rg-an-trow{')) || ''
+    expect(block).toMatch(/\.rg-an-trow\{min-height:2\.75rem;padding-block:var\(--rig-s2\)\}/)
+    expect(block).toMatch(/\.rg-an-trow \.t-name>\[data-el="task-title"\]\{flex-basis:auto\}/)
+    expect(block).toMatch(/\.rg-an-trow \.t-rib \.rg-an-rib\.ribn\{display:none\}/)
+  })
+})
+
 describe('the page header on a wide pane', () => {
   it('puts the dataset badge, the Asking sentence and the counts on one line under the title', () => {
     const css = sheet('./primitives.css')
@@ -101,8 +110,8 @@ describe('the sidebar width', () => {
 describe('Tasks', () => {
   it('gives the runs column room for the table\'s longest strip, wide or narrow', () => {
     const rows = [...sheet('views/analysis.css').matchAll(/\.rg-an-trow\{[^}]*?grid-template-columns:([^;]*);/g)].map((m) => m[1])
-    expect(rows).toHaveLength(3)
-    for (const cols of rows.slice(0, 2)) expect(cols).toContain('minmax(calc(var(--rig-an-ribn, 1) * (var(--rig-an-cell) + var(--rig-s1)) - var(--rig-s1)),1fr)')
+    expect(rows).toHaveLength(4)   // the table, a wide pane, a mid pane, a phone
+    for (const cols of rows.slice(0, 3)) expect(cols).toContain('minmax(calc(var(--rig-an-ribn, 1) * (var(--rig-an-cell) + var(--rig-s1)) - var(--rig-s1)),1fr)')
   })
 })
 
