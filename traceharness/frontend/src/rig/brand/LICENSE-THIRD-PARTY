@@ -16,7 +16,6 @@ read-only; nothing was sent anywhere. The app loads them from this folder (no ne
      claudecode.svg
      codex.svg
      cursor.svg
-     deepseek-color.svg
      deepseek.svg
      gemini-color.svg
      gemini.svg
@@ -34,7 +33,6 @@ read-only; nothing was sent anywhere. The app loads them from this folder (no ne
      openai.svg
      openhands-color.svg
      openhands.svg
-     qwen-color.svg
      qwen.svg
 
 2. SWE-agent, https://github.com/SWE-agent/SWE-agent at 3ea751c087f32b16e039a2233dd6eefecef325d5

@@ -127,6 +127,21 @@ describe('the logo files', () => {
       if (b.ink !== 'art') expect(svgs, id).toContain(f.mono)
     }
   })
+  it('no mark drawn in its own colours holds purple, violet or indigo: such a logo is drawn in the text\'s ink', () => {
+    const purple = (hex) => {
+      const h = hex.length === 4 ? '#' + [...hex.slice(1)].map((c) => c + c).join('') : hex
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn
+      if (!d) return false
+      const l = (mx + mn) / 2, s = d / (1 - Math.abs(2 * l - 1))
+      const hue = ((mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 + 360) % 360
+      return s > 0.12 && hue >= 226 && hue <= 322
+    }
+    for (const [id, b] of Object.entries(BRANDS)) {
+      if (b.ink !== 'color' && b.ink !== 'dark-mono') continue
+      const cols = readFileSync(DIR + filesOf(id).color, 'utf8').match(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g) || []
+      expect(cols.filter(purple), id).toEqual([])
+    }
+  })
   it('only the files a brand uses were copied in', () => {
     const used = new Set(Object.keys(BRANDS).flatMap((id) => Object.values(filesOf(id)).filter(Boolean)))
     expect(svgs.filter((f) => !used.has(f))).toEqual([])
