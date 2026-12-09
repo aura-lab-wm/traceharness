@@ -93,7 +93,35 @@ class ServeTest(Base):
         self.assertEqual(d["folder"], self.models_dir)
         self.assertEqual([m["name"] for m in d["models"]], ["llama3:8b"])
         self.assertEqual(self.started()["CUDA_VISIBLE_DEVICES"], "1")
+        # a model already in the folder is listed, not loaded onto the GPU to test it: only one you ask for is
+        time.sleep(1)
+        self.assertEqual(s.as_dict()["models"][0]["tools"], "not checked")
+        self.assertFalse(os.path.exists(os.path.join(self.models_dir, "chats.txt")))
+        self.assertIsNone(models.served_model("gpu13/llama3:8b"))
+        self.pulled(s, "llama3:8b")
         self.assertEqual(models.served_model("gpu13/llama3:8b"), {"base_url": s.url + "/v1", "api_model": "llama3:8b"})
+        self.assertEqual(s.as_dict()["models"][0]["tools"], "ok")
+
+    def test_a_check_that_failed_once_is_tried_again(self):
+        s = self.served()
+        self.pulled(s, "qwen2.5-coder:7b")
+        s.tools["qwen2.5-coder:7b"] = "qwen2.5-coder:7b did not answer a test call: timed out"
+        s._check("qwen2.5-coder:7b")
+        self.assertEqual(s.tools["qwen2.5-coder:7b"], "ok")
+
+    def test_ollama_starts_with_a_32k_context_and_one_request(self):
+        self.served()
+        started = self.started()
+        self.assertEqual((started["OLLAMA_CONTEXT_LENGTH"], started["OLLAMA_NUM_PARALLEL"]), ("32768", "1"))
+
+    def test_a_model_that_cannot_call_tools_is_not_offered(self):
+        s = self.served()
+        self.assertEqual(self.pulled(s, "acme-notools:7b")["state"], "done")
+        tools = {m["name"]: m["tools"] for m in s.as_dict()["models"]}
+        self.assertIn("cannot call tools", tools["acme-notools:7b"])
+        self.assertIsNone(models.served_model("gpu13/acme-notools:7b"))
+        self.pulled(s, "qwen2.5-coder:7b")
+        self.assertIsNotNone(models.served_model("gpu13/qwen2.5-coder:7b"))
 
     def test_a_download_shows_its_progress_then_the_model_runs_here_at_no_cost(self):
         s = self.served()
@@ -159,6 +187,14 @@ class ServeTest(Base):
         self.assertIn("dropped", s.error)
         self.assertTrue(gone_within(pid, 15))
         self.assertIsNone(models.served_model("gpu13/qwen2.5-coder:7b"))
+        job = {"id": "j1", "out": "served_t", "seed": 0, "results": [], "running": [], "errors": [], "price": None}
+        with self.assertRaisesRegex(ValueError, "open the machine's page and serve it again"):
+            A._served_provider(job, {"model": "gpu13/qwen2.5-coder:7b"}, temperature=0.0)
+        # the page still hears about it, with the reason, until it is served again or dismissed
+        self.assertEqual(serve.live(), [])
+        self.assertEqual([(x["id"], x["state"]) for x in serve.shown()], [(s.id, "dropped")])
+        again = self.served()
+        self.assertEqual([x["id"] for x in serve.shown()], [again.id])
 
 
 class RefusedTest(Base):
@@ -251,3 +287,71 @@ class RoutesTest(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+FAKE_LLAMA = os.path.join(LAB, "tests_agentlab", "fixtures", "fake_llama_server.py")
+
+
+class HereTest(unittest.TestCase):
+    """This computer serves a pick with llama.cpp: no ssh, no Ollama."""
+
+    def setUp(self):
+        self.bin = tempfile.mkdtemp()
+        self.exe = _bin(self.bin, "llama-server", f'exec "{sys.executable}" "{FAKE_LLAMA}" "$@"') or \
+            os.path.join(self.bin, "llama-server")
+        self.args = os.path.join(self.bin, "args.json")
+        os.environ["FAKE_LLAMA_ARGS"] = self.args
+        self.addCleanup(os.environ.pop, "FAKE_LLAMA_ARGS", None)
+        self.addCleanup(serve.stop_all)
+
+    def ready(self, s):
+        deadline = time.time() + 30
+        while time.time() < deadline and s.state not in ("ready", "failed"):
+            time.sleep(0.1)
+        return s.as_dict()
+
+    def test_this_computer_serves_a_gguf_pick_with_llama_cpp(self):
+        d = self.ready(serve.serve_here("acme/coder-7b-instruct-GGUF", "Q4_K_M", exe=self.exe))
+        self.assertEqual(d["state"], "ready", d)
+        with open(self.args) as f:
+            args = json.load(f)["args"]
+        for a in ("--jinja", "-c", "32768", "--parallel", "1", "-hf", "acme/coder-7b-instruct-GGUF:Q4_K_M"):
+            self.assertIn(a, args)
+        self.assertEqual([m["name"] for m in d["models"]], ["coder-7b-instruct:Q4_K_M"])
+        self.assertIsNotNone(models.served_model("here/coder-7b-instruct:Q4_K_M"))
+        self.assertIn(d["id"], [x["id"] for x in serve.live()])
+
+    def test_stop_all_ends_llama_server(self):
+        s = serve.serve_here("acme/coder-7b-instruct-GGUF", "Q4_K_M", exe=self.exe)
+        self.assertEqual(self.ready(s)["state"], "ready")
+        with open(self.args) as f:
+            pid = json.load(f)["pid"]
+        serve.stop_all()
+        self.assertTrue(gone_within(pid, 15))
+        self.assertEqual(models.served_ids(), [])
+
+    def test_a_model_that_cannot_call_tools_fails_with_the_reason(self):
+        d = self.ready(serve.serve_here("acme/notools-GGUF", "Q4_K_M", exe=self.exe))
+        self.assertEqual(d["state"], "failed")
+        self.assertIn("--jinja", d["error"])
+        self.assertEqual([(x["state"], "--jinja" in x["error"]) for x in serve.shown()], [("failed", True)])
+        r = TestClient(A.app).get("/api/remote/served").json()["served"]
+        self.assertEqual([x["state"] for x in r], ["failed"])
+
+    def test_a_name_that_is_not_a_hugging_face_repo_is_refused(self):
+        with self.assertRaises(ValueError):
+            serve.serve_here("../etc", "Q4_K_M", exe=self.exe)
+        with self.assertRaises(ValueError):
+            serve.serve_here("acme/coder-GGUF", "Q4 K", exe=self.exe)
+
+    def test_a_second_model_here_is_refused(self):
+        self.ready(serve.serve_here("acme/coder-7b-instruct-GGUF", "Q4_K_M", exe=self.exe))
+        with self.assertRaisesRegex(ValueError, "Stop the model served on this computer first"):
+            serve.serve_here("acme/coder-14b-instruct-GGUF", "Q4_K_M", exe=self.exe)
+
+    def test_the_route_refuses_a_bad_name_with_the_sentence(self):
+        r = TestClient(A.app).post("/api/remote/serve-here", json={"gguf": "../x", "quant": "Q4"},
+                                   headers={"Origin": "http://testserver"})
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("Hugging Face GGUF repository", r.text)
+

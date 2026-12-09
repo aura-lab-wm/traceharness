@@ -18,9 +18,11 @@ _SERVED: dict[str, dict] = {}
 _KNOWN: set[str] = set()      # machines that served a model in this console, so a stopped one is named as stopped
 
 
-def register(machine: str, base_url: str, names: list[str]) -> None:
+def register(machine: str, base_url: str, names: list[str], api: dict[str, str] | None = None) -> None:
+    """`api` maps a shown name to the name the server knows it by, when they differ (llama.cpp lists its file path)."""
     with _LOCK:
-        _SERVED[machine] = {"base_url": base_url.rstrip("/"), "models": list(dict.fromkeys(names))}
+        _SERVED[machine] = {"base_url": base_url.rstrip("/"), "models": list(dict.fromkeys(names)),
+                            "api": dict(api or {})}
         _KNOWN.add(machine)
 
 
@@ -32,7 +34,9 @@ def unregister(machine: str) -> None:
 def _lookup(model_id: str) -> dict | None:
     machine, _, name = (model_id or "").partition("/")
     s = _SERVED.get(machine)
-    return {"base_url": s["base_url"], "api_model": name} if s and name in s["models"] else None
+    if not s or name not in s["models"]:
+        return None
+    return {"base_url": s["base_url"], "api_model": s.get("api", {}).get(name, name)}
 
 
 def served_model(model_id: str) -> dict | None:
@@ -136,8 +140,9 @@ if os.path.realpath(folder) != folder:
 refuse_unless_ours()
 log_path = os.path.join(folder, "ollama.log")
 # CUDA counts the fastest card first unless told otherwise; nvidia-smi, and so the GPU picked, counts by PCI bus
+# a 32k context and one request at a time: what "fits" was worked out for, and runs on one model queue
 env = dict(os.environ, CUDA_VISIBLE_DEVICES=gpu, CUDA_DEVICE_ORDER="PCI_BUS_ID", OLLAMA_HOST="127.0.0.1:%d" % port,
-           OLLAMA_MODELS=folder)
+           OLLAMA_MODELS=folder, OLLAMA_CONTEXT_LENGTH="32768", OLLAMA_NUM_PARALLEL="1")
 
 def die_with_watch():
     # Linux: if this watchdog is killed outright, Ollama gets SIGTERM instead of holding the GPU on its own

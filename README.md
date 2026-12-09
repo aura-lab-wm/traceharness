@@ -284,3 +284,5 @@ If you use the 500 runs in `data/runs/real_swe_agent_500`, also cite Nebius, [SW
 ## License
 
 MIT for the software (see [`LICENSE`](LICENSE)); the Nebius trajectories in `data/runs/real_swe_agent_500/` stay CC-BY-4.0 and fall outside the MIT grant.
+
+A machine's page asks [llmfit](https://github.com/AlexsJones/llmfit) (MIT, by Alex Jones) which models fit; TraceHarness downloads one fixed release on the machine and checks it against the SHA-256 it keeps.

@@ -29,7 +29,7 @@ export const NAV = [
   // `short`: the word under the icon when the list is folded to its 76 px rail
   { id: 'workspaces', label: 'My Workspaces', short: 'Workspaces', icon: 'home', el: 'nav-workspaces', kinds: ['workspaces'], children: [] },
   // the three doors (load, import, record) are inside the page; the old Add data pages and Datasets live behind them
-  { id: 'new', label: 'New workspace', short: 'New', icon: 'plus', el: 'nav-new', tour: 'add-data', kinds: ['new', 'home', 'canvas', 'sources', 'capture', 'recommend'], add: true, children: [] },
+  { id: 'new', label: 'New workspace', short: 'New', icon: 'plus', el: 'nav-new', tour: 'add-data', kinds: ['new', 'home', 'canvas', 'sources', 'capture', 'recommend', 'machine'], add: true, children: [] },
   { id: 'overview', label: 'Overview', icon: 'mark', el: 'nav-overview outline-overview', tour: 'nav-overview', kinds: ['ds', 'q'], dataset: true, children: [] },
   { id: 'data', label: 'Data', icon: 'database', el: 'nav-data', tour: 'nav-data', kinds: ['tasks', 'task', 'lanes', 'field', 'run', 'span', 'cmp', 'fork'], dataset: true,
     children: [
@@ -189,6 +189,7 @@ export const NEW_MENU = [
   { label: 'Which benchmark?', spec: makeSpec('new', 'hf', 'benchmark'), el: 'nav-new-benchmark' },
   { label: 'Record a new session', spec: makeSpec('new', 'record'), el: 'nav-new-record' },
   { label: 'Run a model', spec: makeSpec('new', 'record', 'run'), el: 'nav-new-run' },
+  { label: 'Run on a machine', spec: makeSpec('machine', 'here'), el: 'nav-new-machine' },
   { label: 'Datasets on the Map', spec: 'canvas', el: 'nav-new-map' },
 ]
 /** Where every New workspace button opens (the top bar, the + on the tab row, My Workspaces): the three doors. */

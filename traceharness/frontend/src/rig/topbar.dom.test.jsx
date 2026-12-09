@@ -65,9 +65,12 @@ describe('the top bar replaces the left list', () => {
     expect(shown()).toBe('new')
     fireEvent.click(bar().querySelector('[data-el="nav-new-menu"] button'))
     const items = [...bar().querySelectorAll('[data-el="nav-new-menu"] [role="menuitem"]')].map((b) => b.textContent)
-    expect(items).toEqual(['Load existing data', 'Import files', 'Hugging Face', 'Which benchmark?', 'Record a new session', 'Run a model', 'Datasets on the Map'])
+    expect(items).toEqual(['Load existing data', 'Import files', 'Hugging Face', 'Which benchmark?', 'Record a new session', 'Run a model', 'Run on a machine', 'Datasets on the Map'])
     fireEvent.click(bar().querySelector('[data-el="nav-new-file"]'))
     expect(shown()).toBe('new:files')
+    fireEvent.click(bar().querySelector('[data-el="nav-new-menu"] button'))
+    fireEvent.click(bar().querySelector('[data-el="nav-new-machine"]'))
+    expect(shown()).toBe('machine:here')
   })
   it('the logo opens My Workspaces, and says so where it is', () => {
     renderRig('#/rig/settings')

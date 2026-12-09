@@ -7,7 +7,11 @@ them to runs as `<machine>/<model>` until it stops. One Ollama per machine, so a
 from __future__ import annotations
 
 import json
+import os
 import re
+import secrets
+import shutil
+import signal
 import subprocess
 import threading
 import time
@@ -52,6 +56,32 @@ def probe(host: str, *, ssh: str = "ssh") -> dict:
         return {"host": host, "error": f"{host} answered something unexpected; is python3 installed there?"}
 
 
+NOOP_TOOL = {"type": "function", "function": {"name": "noop", "description": "Does nothing.",
+                                             "parameters": {"type": "object", "properties": {}}}}
+
+
+def tool_check(base_url: str, model: str, timeout: float = 300) -> str | None:
+    """None when `model` answers a call that sends a tool (every run's call does), else why not. The first call loads
+    the model, hence the long wait."""
+    body = {"model": model, "max_tokens": 32, "tools": [NOOP_TOOL],
+            "messages": [{"role": "user", "content": "Call the noop tool."}]}
+    req = urllib.request.Request(base_url.rstrip("/") + "/chat/completions", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with _LOCAL.open(req, timeout=timeout) as r:
+            json.load(r)
+        return None
+    except urllib.error.HTTPError as e:
+        try:
+            said = json.loads(e.read().decode()).get("error")
+            said = said.get("message") if isinstance(said, dict) else said
+        except (ValueError, AttributeError):
+            said = None
+        return f"{model} cannot call tools here: {said or f'HTTP {e.code}'}"
+    except (OSError, ValueError) as e:
+        return f"{model} did not answer a test call (error id {log_error('tool check', e)})."
+
+
 def _get_json(url: str, timeout: float = 5) -> dict:
     with _LOCAL.open(url, timeout=timeout) as r:
         return json.loads(r.read().decode())
@@ -64,6 +94,7 @@ class Served(Tunnel):
         self.card: dict | None = None          # the GPU as the probe saw it
         self.models: list[dict] = []
         self.pulls: dict[str, dict] = {}
+        self.tools: dict[str, str] = {}      # name -> "checking", "ok" or why it cannot be used for runs
         self._mine = threading.Lock()
 
     def as_dict(self) -> dict:
@@ -127,7 +158,28 @@ class Served(Tunnel):
         found = [{"name": m["name"], "size": m.get("size")} for m in tags.get("models") or [] if m.get("name")]
         with self._mine:
             self.models = found
-        models.register(self.host, self.url + "/v1", [m["name"] for m in found])
+        self._register()
+
+    def _register(self) -> None:
+        """Only models that answered a tool call are offered for runs. A model is tested when you ask for it (a
+        download, even of one already there), never just for being in the folder: the test loads it onto the GPU."""
+        with self._mine:
+            for m in self.models:
+                m["tools"] = self.tools.get(m["name"], "not checked")
+            ok = [m["name"] for m in self.models if m["tools"] == "ok"]
+        models.register(self.host, self.url + "/v1", ok)
+
+    def _check(self, name: str) -> None:
+        with self._mine:
+            if self.tools.get(name) in ("ok", "checking"):     # a check that failed is tried again
+                return
+            self.tools[name] = "checking"
+        said = tool_check(self.url + "/v1", name)
+        with self._mine:
+            self.tools[name] = "ok" if said is None else said
+        if not self._stopped.is_set():
+            self._register()
+
 
     def refresh(self) -> None:
         try:
@@ -183,6 +235,8 @@ class Served(Tunnel):
                         totals[key], done[key] = int(line["total"]), int(line.get("completed") or 0)
                     state = "done" if line.get("status") == "success" else "pulling"
                     if state == "done":
+                        self._pull_set(name, status="checking that it can call tools")
+                        self._check(name)
                         self.refresh()      # listed first, so a page that sees "done" also sees the model
                     self._pull_set(name, state=state, status=line.get("status") or "", total=sum(totals.values()) or None,
                                    completed=sum(done.values()))
@@ -217,14 +271,165 @@ def serve(host: str, gpu: int, folder: str | None = None, *, ssh: str = "ssh") -
                     return s
                 raise ValueError(f"{host} is already serving models on GPU {s.gpu}. Stop that first: one Ollama per "
                                  f"machine keeps each model's name pointing at one place.")
+        _refuse_if_used(host)
+        _forget_ended(host)
         s = Served(host, gpu, folder, ssh=ssh)
         _ALL[s.id] = s
     s.start()
     return s
 
 
+GGUF_REPO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}/[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")
+QUANT = re.compile(r"^[A-Za-z0-9_]{1,20}$")
+TIMEOUT_HERE = 1800       # llama-server downloads the file before it answers
+
+
+class LocalServed:
+    """llama.cpp's llama-server on this computer, serving one GGUF pick: it downloads the file, then answers. Same
+    as_dict() as Served, so the page and stop treat both alike. It ends when this console ends."""
+
+    def __init__(self, gguf: str, quant: str, exe: str):
+        self.id = secrets.token_hex(6)
+        self.host, self.gpu, self.gguf, self.quant, self.exe = "here", 0, gguf, quant, exe
+        base = gguf.rsplit("/", 1)[1]
+        self.alias = f"{base[:-5] if base.lower().endswith('-gguf') else base}:{quant}"
+        self.url: str | None = None
+        self.error: str | None = None
+        self.state = "connecting"
+        self.tools = "checking"
+        self.proc: subprocess.Popen | None = None
+        self._tail: list[str] = []
+        self._stopped = threading.Event()
+
+    def alive(self) -> bool:
+        return self.state in ("connecting", "ready") and (self.proc is None or self.proc.poll() is None)
+
+    def as_dict(self) -> dict:
+        step = {"id": "start", "label": f"Starting llama.cpp with {self.gguf}:{self.quant}",
+                "state": {"connecting": "doing", "ready": "done"}.get(self.state, "failed"),
+                "detail": self._tail[-1] if self._tail and self.state == "connecting" else ""}
+        return {"id": self.id, "host": "here", "gpu": {"index": 0, "name": "This computer"}, "folder": None,
+                "url": self.url, "error": self.error, "state": self.state, "steps": [step],
+                "models": [{"name": self.alias, "size": None, "tools": self.tools}], "pulls": {}}
+
+    def start(self) -> None:
+        port = _free_port(FIRST_PORT)
+        self.url = f"http://127.0.0.1:{port}"
+        self.proc = subprocess.Popen([self.exe, "-hf", f"{self.gguf}:{self.quant}", "--alias", self.alias, "--jinja",
+                                      "-c", "32768", "--parallel", "1", "--host", "127.0.0.1", "--port", str(port)],
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                     text=True, start_new_session=True)
+        threading.Thread(target=self._drain, daemon=True).start()
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _drain(self) -> None:
+        for line in self.proc.stderr:
+            if line.strip():
+                self._tail = (self._tail + [line.strip()[:200]])[-20:]
+
+    def _fail(self, why: str) -> None:
+        if not self._stopped.is_set():
+            self.error, self.state = why, "failed"
+        self._kill()
+
+    def _run(self) -> None:
+        deadline = time.time() + TIMEOUT_HERE
+        while not self._stopped.is_set():
+            if self.proc.poll() is not None:
+                return self._fail("llama.cpp stopped: " + (self._tail[-1] if self._tail else "no reason given"))
+            try:
+                _get_json(self.url + "/v1/models", timeout=3)
+                break
+            except (OSError, ValueError):
+                if time.time() > deadline:
+                    return self._fail("llama.cpp did not answer within 30 minutes.")
+                time.sleep(1)
+        if self._stopped.is_set():
+            return
+        said = tool_check(self.url + "/v1", self.alias)
+        self.tools = "ok" if said is None else said
+        if said:
+            return self._fail(said)
+        models.register("here", self.url + "/v1", [self.alias])
+        self.state = "ready"
+        threading.Thread(target=self._watch, daemon=True).start()
+
+    def _watch(self) -> None:
+        self.proc.wait()
+        if not self._stopped.is_set():
+            models.unregister("here")
+            self.error, self.state = "llama.cpp stopped on its own.", "dropped"
+
+    def _kill(self) -> None:
+        p = self.proc
+        if p and p.poll() is None:
+            try:
+                os.killpg(p.pid, signal.SIGTERM)
+                p.wait(timeout=10)
+            except (OSError, subprocess.TimeoutExpired):
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)
+                except OSError:
+                    pass
+                p.wait(timeout=5)
+
+    def stop(self) -> None:
+        self._stopped.set()
+        self._kill()
+        if self.state == "ready":
+            models.unregister("here")
+        self.state = "stopped"
+        with _LOCK:
+            _ALL.pop(self.id, None)
+
+
+def serve_here(gguf: str, quant: str, *, exe: str | None = None) -> LocalServed:
+    """A GGUF pick served on this computer with llama.cpp. One served model here at a time."""
+    if not GGUF_REPO.match(gguf or "") or ".." in gguf or not QUANT.match(quant or ""):
+        raise ValueError("That is not a Hugging Face GGUF repository and quantization (for example "
+                         "unsloth/Qwen2.5-Coder-7B-Instruct-GGUF and Q4_K_M).")
+    exe = exe or shutil.which("llama-server")
+    if not exe:
+        raise ValueError("Install llama.cpp (brew install llama.cpp) to serve a model on this computer.")
+    with _LOCK:
+        if any(s.host == "here" and s.alive() for s in _ALL.values()):
+            raise ValueError("Stop the model served on this computer first.")
+        _refuse_if_used("here")
+        _forget_ended("here")
+        s = LocalServed(gguf, quant, exe)
+        _ALL[s.id] = s
+    s.start()
+    return s
+
+
+# One served model per machine, whichever way it is served: machine.py adds its own check (a model a job serves).
+USED_CHECKS: list = []
+
+
+def _refuse_if_used(host: str) -> None:
+    if any(check(host) for check in USED_CHECKS):
+        where = "this computer" if host == "here" else host
+        raise ValueError(f"Stop using the model a job of yours serves on {where} first.")
+
+
+def _forget_ended(host: str) -> None:
+    """A new start replaces what failed or dropped there before (the caller holds _LOCK)."""
+    for sid in [sid for sid, s in _ALL.items() if s.host == host and not s.alive()]:
+        _ALL.pop(sid)
+
+
+def serving(host: str) -> bool:
+    return any(s.host == host and s.alive() for s in list(_ALL.values()))
+
+
 def live() -> list[dict]:
     return [s.as_dict() for s in list(_ALL.values()) if s.alive()]
+
+
+def shown() -> list[dict]:
+    """What the page shows: everything serving or starting, and what failed or dropped since, with its reason, until
+    it is served again or dismissed (Stop)."""
+    return [s.as_dict() for s in list(_ALL.values()) if s.state in ("connecting", "ready", "failed", "dropped")]
 
 
 def get(sid: str) -> Served | None:

@@ -1,0 +1,272 @@
+// @vitest-environment jsdom
+/* A machine's page (docs/REMOTE.md): its GPUs and the jobs on them, Stop and Use it on your own, the models that fit
+   per field, and Serve. Every value here is invented. */
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { renderRig, resetRig, rigFixture } from '../../../test/rig-testing'
+import { MACHINES_KEY } from '../remote/remoteApi'
+
+afterEach(() => { resetRig(); vi.restoreAllMocks(); localStorage.clear(); sessionStorage.clear() })
+const el = (name) => document.querySelector(`[data-el~="${name}"]`)
+const json = (body, status = 200) => ({ ok: status < 400, status, statusText: 'x', headers: { get: () => 'application/json' }, json: async () => body })
+
+const MINE = { pid: 4242, mine: true, mib: 38000, seconds: 3600, started: '123', cmd: 'llama-server -m acme-coder-27b.gguf --port 8086', server: { engine: 'llama.cpp', port: 8086 } }
+const OTHER = { pid: 5151, mine: false, mib: 900, seconds: null, started: null, cmd: null, server: null }
+const TWO_GPUS = { host: 'rocco', kind: 'nvidia', apple: null, cpu: { cores: 64, ram_mib: 512000 }, engines: { ollama: true, llama_server: false },
+  gpus: [{ index: 0, uuid: 'GPU-a', name: 'NVIDIA A100-PCIE-40GB', total_mib: 40960, used_mib: 38237, free_mib: 2723, util: 96, jobs: [MINE] },
+    { index: 1, uuid: 'GPU-b', name: 'NVIDIA A100 80GB PCIe', total_mib: 81920, used_mib: 1000, free_mib: 80920, util: 3, jobs: [OTHER] }] }
+const FULL = { ...TWO_GPUS, gpus: TWO_GPUS.gpus.map((g) => ({ ...g, used_mib: g.total_mib - 200, free_mib: 200, jobs: [OTHER] })) }
+const PICK = (o) => ({ provider: 'acme', params: '7.6B', quant: 'Q8_0', need_gb: 10.2, fit: 'perfect', tps: 112.3, ollama: null, gguf: 'acme/coder-7b-GGUF', installed: false, now: true, original: true, ...o })
+const PICKS = {
+  coding: [PICK({ name: 'Qwen/acme-coder-7b', ollama: 'acme-coder:7b' }), PICK({ name: 'someone/acme-coder-7b-remix', original: false })],
+  computer: [PICK({ name: 'google/acme-vision-12b', need_gb: 25, params: '12B', gguf: 'acme/vision-12b-GGUF' })],
+}
+const CATALOG = { harnesses: [{ id: 'claude_code', name: 'Claude Code', hash: 'h1', blocks: [{ type: 'prompt', text: 'x' }], summary: 's' }] }
+
+function machine({ status = TWO_GPUS, calls = [] } = {}) {
+  const data = { ...rigFixture(), '/remote/here': { remote: null }, '/remote/hosts': { aliases: ['rocco'], patterns: [] },
+    '/remote/served': { served: [] }, '/remote/machine/used': { used: [] }, '/blocks/catalog': CATALOG }
+  let served = null
+  const fetchImpl = vi.fn(async (url, opts = {}) => {
+    const u = String(url).replace(/^\/api/, '')
+    const body = opts.body ? JSON.parse(opts.body) : null
+    calls.push([opts.method || 'GET', u, body])
+    if (u === '/remote/machine') return json(status)
+    if (u === '/remote/machine/picks') return json({ picks: PICKS[body.field] || [], free_gb: body.free_gb })
+    if (u === '/remote/machine/stop') return json({ stopped: true })
+    if (u === '/remote/served/stop' || u === '/remote/machine/unuse') return json({ stopped: true })
+    if (u === '/remote/machine/use') return json({ id: 'f1', host: 'rocco', state: 'ready', models: ['acme-coder-27b'], error: null, steps: [] })
+    if (u === '/remote/serve') { served = { id: 's1', host: 'rocco', gpu: { index: body.gpu }, state: 'ready', steps: [], models: [], pulls: {} }; return json(served) }
+    if (u.startsWith('/remote/served?id=')) return json(served)
+    if (u === '/remote/served/pull') { served = { ...served, pulls: { [body.name]: { name: body.name, state: 'pulling', completed: 1, total: 4 } } }; return json(served.pulls[body.name]) }
+    if (u === '/blocks/compile') return json({ ok: true, hash: 'h1', harness: { id: 'built_h1' }, warnings: [] })
+    return json({ detail: 'not primed' }, 404)
+  })
+  return { data, fetchImpl, calls }
+}
+
+async function open(env, spec = 'machine:rocco') {
+  renderRig(`#/rig/${spec}`, env)
+  return waitFor(() => { const g = el('mh-gpus'); expect(g).toBeTruthy(); return g })
+}
+
+describe('a machine over ssh', () => {
+  it('shows each GPU, your job with Stop and Use it, and another user\'s job with neither', async () => {
+    const env = machine()
+    const gpus = await open(env)
+    const [g0, g1] = within(gpus).getAllByRole('listitem').filter((li) => li.dataset.el === 'mh-gpu')
+    expect(g0.textContent).toContain('NVIDIA A100-PCIE-40GB')
+    expect(g0.textContent).toContain('37.3 of 40.0 GB used')
+    expect(g0.textContent).toContain('busy')
+    const mine = within(g0).getByText(/your job/).closest('[data-el~="mh-job"]')
+    expect(mine.textContent).toContain('llama-server -m acme-coder-27b.gguf')
+    expect(within(mine).getByRole('button', { name: 'Use it' })).toBeTruthy()
+    expect(within(mine).getByRole('button', { name: 'Stop' })).toBeTruthy()
+    const other = within(g1).getByText(/another user's job/).closest('[data-el~="mh-job"]')
+    expect(within(other).queryAllByRole('button')).toHaveLength(0)
+  })
+
+  it('Stop asks first, then sends the job as it was listed', async () => {
+    const env = machine()
+    const gpus = await open(env)
+    const mine = within(gpus).getByText(/your job/).closest('[data-el~="mh-job"]')
+    act(() => { fireEvent.click(within(mine).getByRole('button', { name: 'Stop' })) })
+    expect(env.calls.some(([, u]) => u === '/remote/machine/stop')).toBe(false)
+    await act(async () => { fireEvent.click(within(mine).getByRole('button', { name: 'Stop it' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/machine/stop')[2]).toEqual({ host: 'rocco', pid: 4242, started: '123', cmd: MINE.cmd }))
+  })
+
+  it('Use it reaches the model your job serves', async () => {
+    const env = machine()
+    const gpus = await open(env)
+    await act(async () => { fireEvent.click(within(gpus).getByRole('button', { name: 'Use it' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/machine/use')[2]).toEqual({ host: 'rocco', pid: 4242, port: 8086 }))
+  })
+
+  it('lists the models that fit the GPU with the most room, makers first, remixes folded', async () => {
+    const env = machine()
+    await open(env)
+    const picks = await waitFor(() => { const p = el('mh-picks'); expect(p.textContent).toContain('acme-coder-7b'); return p })
+    expect(env.calls.find(([, u]) => u === '/remote/machine/picks')[2]).toEqual({ host: 'rocco', field: 'coding', free_gb: 79, mine_gb: 0 })
+    expect(within(picks).getByText('Qwen/acme-coder-7b')).toBeTruthy()
+    expect(picks.querySelector('details').textContent).toContain('someone/acme-coder-7b-remix')
+    expect(picks.textContent).toContain('10.2 GB')
+    expect(picks.textContent).toContain('estimate')
+  })
+
+  it('each field asks for its own models', async () => {
+    const env = machine()
+    await open(env)
+    await waitFor(() => expect(el('mh-picks').textContent).toContain('acme-coder-7b'))
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Computer use' })) })
+    await waitFor(() => expect(el('mh-picks').textContent).toContain('google/acme-vision-12b'))
+    expect(env.calls.filter(([, u]) => u === '/remote/machine/picks').at(-1)[2].field).toBe('computer')
+  })
+
+  it('Serve starts Ollama on that GPU and downloads the pick by its Ollama name', async () => {
+    const env = machine()
+    await open(env)
+    const picks = await waitFor(() => { const p = el('mh-picks'); expect(p.textContent).toContain('acme-coder-7b'); return p })
+    const row = within(picks).getByText('Qwen/acme-coder-7b').closest('[data-el~="mh-pick"]')
+    await act(async () => { fireEvent.click(within(row).getByRole('button', { name: 'Serve' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/served/pull')).toBeTruthy())
+    expect(env.calls.find(([, u]) => u === '/remote/serve')[2]).toEqual({ host: 'rocco', gpu: 1, folder: null })
+    expect(env.calls.find(([, u]) => u === '/remote/served/pull')[2]).toEqual({ id: 's1', name: 'acme-coder:7b' })
+  })
+
+  it('says plainly when nothing fits anywhere, and offers no Serve', async () => {
+    const env = machine({ status: FULL })
+    await open(env)
+    await waitFor(() => expect(el('mh-picks').textContent).toContain('Nothing fits on rocco right now'))
+    expect(screen.queryByRole('button', { name: 'Serve' })).toBeNull()
+    expect(env.calls.some(([, u]) => u === '/remote/machine/picks')).toBe(false)
+  })
+})
+
+describe('a model that stopped being served', () => {
+  const withState = (extra) => { const env = machine(); return { ...env, data: { ...env.data, ...extra } } }
+
+  it('a dropped connection says why and offers Serve again on the same GPU', async () => {
+    const dropped = { id: 's1', host: 'rocco', gpu: { index: 1 }, folder: '/data/models', state: 'dropped', error: 'The connection to rocco dropped, so Ollama there stopped.', steps: [], models: [], pulls: {} }
+    const env = withState({ '/remote/served': { served: [dropped] } })
+    await open(env)
+    const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
+    expect(box.textContent).toContain('The connection to rocco dropped')
+    await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Serve again' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/serve')[2]).toEqual({ host: 'rocco', gpu: 1, folder: '/data/models' }))
+  })
+
+  it('a model that failed its start says why and can be dismissed', async () => {
+    const failed = { id: 's9', host: 'rocco', gpu: { index: 1 }, folder: null, state: 'failed', error: 'acme-coder cannot call tools here: no tool support', steps: [], models: [], pulls: {} }
+    const env = withState({ '/remote/served': { served: [failed] } })
+    await open(env)
+    const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
+    expect(box.textContent).toContain('cannot call tools here')
+    expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(true)
+    await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Dismiss' })) })
+    await waitFor(() => expect(env.calls.some(([, u, b]) => u === '/remote/served/stop' && b.id === 's9')).toBe(true))
+  })
+
+  it('a dropped Use it says why and offers Use it again', async () => {
+    const used = { id: 'f1', host: 'rocco', pid: 4242, port: 8086, state: 'dropped', error: 'The connection to rocco dropped. Use it again to go on.', models: ['acme-coder-27b'], steps: [] }
+    const env = withState({ '/remote/machine/used': { used: [used] } })
+    await open(env)
+    const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
+    expect(box.textContent).toContain('Use it again to go on')
+    expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(true)
+    await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Use it again' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/machine/use')[2]).toEqual({ host: 'rocco', pid: 4242, port: 8086 }))
+  })
+
+  it('while a job\'s model is in use, Serve waits and says why', async () => {
+    const used = { id: 'f1', host: 'rocco', pid: 4242, port: 8086, state: 'ready', error: null, models: ['acme-coder-27b'], steps: [] }
+    const env = withState({ '/remote/machine/used': { used: [used] } })
+    await open(env)
+    const picks = await waitFor(() => { const p = el('mh-picks'); expect(p.textContent).toContain('acme-coder-7b'); return p })
+    expect(within(picks).getAllByRole('button', { name: 'Serve' }).every((b) => b.disabled)).toBe(true)
+    expect(picks.textContent).toContain('Stop using the model your job serves')
+  })
+
+  it('a model already in the folder is listed as not checked, and is not offered for runs', async () => {
+    const served = { id: 's1', host: 'rocco', gpu: { index: 1 }, folder: '/data/models', state: 'ready', error: null, steps: [], pulls: {}, models: [{ name: 'acme-old:7b', tools: 'not checked' }] }
+    const env = withState({ '/remote/served': { served: [served] } })
+    await open(env)
+    const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
+    expect(box.textContent).toContain('not checked')
+    expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(true)
+  })
+})
+
+describe('the machine badge', () => {
+  it('lists this computer and the machines used before, without asking the server anything', async () => {
+    localStorage.setItem(MACHINES_KEY, JSON.stringify([{ host: 'rocco', folder: '/data/lab' }]))
+    const env = machine()
+    renderRig('#/rig/workspaces', env)
+    const badge = await waitFor(() => { const b = el('machine-badge'); expect(b).toBeTruthy(); return b })
+    act(() => { fireEvent.click(within(badge).getByRole('button')) })
+    expect(screen.getByRole('menuitem', { name: "This computer's page" })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: "rocco's page" })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: /Serve a model/ })).toBeNull()
+    expect(env.calls.some(([, u]) => u.startsWith('/remote/machine'))).toBe(false)
+  })
+})
+
+/* The stream of one run, driven by hand (the rig's own stub has no addEventListener). */
+class FakeES {
+  constructor(url) { this.url = url; this.listeners = {}; FakeES.instances.push(this) }
+  addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn) }
+  close() { this.closed = true }
+  emit(data) { if (this.onmessage) this.onmessage({ data: JSON.stringify(data) }) }
+}
+FakeES.instances = []
+
+function running({ calls = [] } = {}) {
+  const base = machine({ calls })
+  const served = { id: 's1', host: 'rocco', gpu: { index: 1 }, state: 'ready', steps: [], pulls: {}, models: [{ name: 'acme-coder-7b', tools: 'ok' }] }
+  const data = { ...base.data, '/remote/served': { served: [served] } }
+  let job = null
+  let live = []
+  const fetchImpl = vi.fn(async (url, opts = {}) => {
+    const u = String(url).replace(/^\/api/, '')
+    const body = opts.body ? JSON.parse(opts.body) : null
+    if (u === '/jobs' && opts.method === 'POST') {
+      calls.push(['POST', u, body])
+      job = { id: 'j1', status: 'running', out: body.out, tasks: body.tasks, repeats: body.repeats, total: 2, done: 0, running: [], results: [], errors: [] }
+      return json(job)
+    }
+    if (u === '/jobs') return json(job ? [job] : [])
+    if (u.startsWith('/live')) return json(live)
+    return base.fetchImpl(url, opts)
+  })
+  const step = (fn) => { const r = fn({ job, live }); job = r.job || job; live = r.live || live }
+  return { data, fetchImpl, calls, step }
+}
+
+describe('runs on a machine', () => {
+  it('Start posts the served model, the harness inline and one run at a time, under <model>-<date>', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-08T12:00:00'))
+    const env = running()
+    await open(env)
+    const start = await waitFor(() => { const b = screen.getByRole('button', { name: 'Start' }); expect(b.disabled).toBe(false); return b })
+    expect(screen.getByRole('textbox', { name: 'Output name' }).value).toBe('acme-coder-7b-20261208')
+    await act(async () => { fireEvent.click(start) })
+    await waitFor(() => expect(env.calls.find(([m, u]) => m === 'POST' && u === '/jobs')).toBeTruthy())
+    expect(env.calls.find(([m, u]) => m === 'POST' && u === '/jobs')[2]).toEqual({
+      out: 'acme-coder-7b-20261208', models: ['rocco/acme-coder-7b'], harnesses: ['built_h1'],
+      harness_inline: { built_h1: { id: 'built_h1' } }, tasks: ['t1', 't2'], repeats: 1, parallel: 1 })
+    vi.useRealTimers()
+  })
+
+  it('each task gets a row: queued, then running with its steps as they are written, then done', async () => {
+    const env = running()
+    await open(env)
+    const start = await waitFor(() => { const b = screen.getByRole('button', { name: 'Start' }); expect(b.disabled).toBe(false); return b })
+    FakeES.instances = []
+    vi.stubGlobal('EventSource', FakeES)
+    await act(async () => { fireEvent.click(start) })
+    const rows = await waitFor(() => { const r = document.querySelectorAll('[data-el~="mh-row"]'); expect(r).toHaveLength(2); return r })
+    expect([...rows].map((r) => r.dataset.state)).toEqual(['queued', 'queued'])
+    env.step(({ job }) => ({ live: [{ dir: job.out, run_id: 'r1', task_id: 't1', repeat_index: 0, state: 'running' }] }))
+    const row = await waitFor(() => { const r = document.querySelector('[data-el~="mh-row"][data-state="running"]'); expect(r).toBeTruthy(); return r }, { timeout: 5000 })
+    const es = await waitFor(() => { expect(FakeES.instances.length).toBeGreaterThan(0); return FakeES.instances.at(-1) })
+    expect(es.url).toContain('/r1/stream')
+    act(() => { es.emit({ seq: 2, span: 'execute_tool', 'gen_ai.tool.name': 'read_file', args: "{'path': 'pkg/rows.py'}", status: 'ok' }) })
+    await waitFor(() => expect(row.textContent).toContain('read_file'))
+    env.step(({ job }) => ({ job: { ...job, status: 'finished', done: 2, results: [
+      { run_id: 'r1', task: 't1', repeat: 0, hidden_pass: true, steps: 6, model: 'rocco/acme-coder-7b', harness: 'built_h1' },
+      { run_id: 'r2', task: 't2', repeat: 0, hidden_pass: false, steps: 30, model: 'rocco/acme-coder-7b', harness: 'built_h1' }] },
+    live: [] }))
+    await waitFor(() => expect([...document.querySelectorAll('[data-el~="mh-row"]')].map((r) => r.dataset.state)).toEqual(['pass', 'fail']), { timeout: 5000 })
+  })
+
+  it('Start waits for a served model, and for the coding field', async () => {
+    const env = machine()
+    await open(env)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(true))
+    expect(el('mh-run').textContent).toContain('Serve a model above')
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Browser use' })) })
+    expect(el('mh-run').textContent).toContain('next project')
+  })
+})
+

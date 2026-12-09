@@ -8,7 +8,15 @@
 
   POST /api/remote/gpus                {host}: the machine's GPUs, whether it has Ollama, where models would go
   POST /api/remote/serve               {host, gpu, folder?}: start (or reuse) Ollama on that GPU; its steps
-  GET  /api/remote/served?id=          its steps, models and downloads; with no id, every one still serving
+  GET  /api/remote/served?id=          its steps, models and downloads; with no id, every one serving, and what
+                                       failed or dropped since, with the reason
+  POST /api/remote/machine             {host}: its GPUs, chip and jobs now (`here` is this computer)
+  POST /api/remote/machine/stop        {host, pid, started, cmd}: stop a job of yours, if it is still that job
+  POST /api/remote/machine/picks       {host, field, free_gb, mine_gb}: the models llmfit says fit there
+  POST /api/remote/machine/use         {host, pid, port}: runs here use the model a job of yours serves
+  GET  /api/remote/machine/used        those in use, and any whose connection dropped
+  POST /api/remote/machine/unuse       {id}: stop using it (the job goes on)
+  POST /api/remote/serve-here          {gguf, quant}: llama.cpp serves a GGUF pick on this computer
   POST /api/remote/served/pull         {id, name}: download a model there
   GET  /api/remote/served/size?id=&name=  its download size from the Ollama registry, and whether it fits the GPU
   POST /api/remote/served/stop         {id}: stop Ollama there; its models leave the model list
@@ -22,7 +30,7 @@ import os
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from . import connect, mode, serve, ssh as S
+from . import connect, fit, machine, mode, serve, ssh as S
 
 DEFAULT_FOLDER = "~/traceharness-lab"
 router = APIRouter(prefix="/api/remote")
@@ -35,6 +43,11 @@ class HostIn(BaseModel):
 
 class IdIn(BaseModel):
     id: str
+
+
+class HereServeIn(BaseModel):
+    gguf: str
+    quant: str
 
 
 class ServeIn(BaseModel):
@@ -71,6 +84,14 @@ def _host(host: str) -> str:
     if not S.valid_host(host, _hosts()):
         raise HTTPException(400, "That machine is not in your SSH config.")
     return host
+
+
+def _machine(host: str) -> str:
+    """`here` is this computer; any other name must be in the SSH config."""
+    if host == machine.HERE:
+        _here_only()
+        return host
+    return _host(host)
 
 
 def _folder(folder: str) -> str:
@@ -134,6 +155,78 @@ def _served(sid: str) -> serve.Served:
     return s
 
 
+@router.post("/machine")      # a POST: it logs in to the machine
+def machine_status(body: HostIn):
+    return machine.status(_machine(body.host), ssh=_ssh())
+
+
+class JobIn(BaseModel):
+    host: str
+    pid: int
+    started: str
+    cmd: str
+
+
+@router.post("/machine/stop")
+def machine_stop(body: JobIn):
+    host = _machine(body.host)
+    if body.pid <= 1 or any(len(x) > 200 or "\n" in x for x in (body.started, body.cmd)):
+        raise HTTPException(400, "That is not a job TraceHarness can stop.")
+    return machine.stop_job(host, body.pid, body.started, body.cmd, ssh=_ssh())
+
+
+class PicksIn(BaseModel):
+    host: str
+    field: str
+    free_gb: float
+    mine_gb: float = 0
+
+
+@router.post("/machine/picks")
+def machine_picks(body: PicksIn):
+    host = _machine(body.host)
+    if body.field not in fit.FIELDS:
+        raise HTTPException(400, "Choose coding, browser or computer.")
+    if not (0 <= body.free_gb <= 100000 and 0 <= body.mine_gb <= 100000):
+        raise HTTPException(400, "That memory size cannot be right.")
+    return fit.picks(host, body.field, free_gb=body.free_gb, mine_gb=body.mine_gb, ssh=_ssh())
+
+
+class UseIn(BaseModel):
+    host: str
+    pid: int
+    port: int
+
+
+@router.post("/machine/use")
+def machine_use(body: UseIn):
+    host = _machine(body.host)
+    if body.pid <= 1 or not (1024 <= body.port <= 65535):
+        raise HTTPException(400, "That is not a model server TraceHarness can use.")
+    return machine.use(host, body.pid, body.port, ssh=_ssh())
+
+
+@router.get("/machine/used")
+def machine_used():
+    _here_only()
+    return {"used": machine.forwards()}
+
+
+@router.post("/machine/unuse")
+def machine_unuse(body: IdIn):
+    _here_only()
+    return {"stopped": machine.stop_forward(body.id)}
+
+
+@router.post("/serve-here")
+def serve_here(body: HereServeIn):
+    _here_only()
+    try:
+        return serve.serve_here(body.gguf, body.quant).as_dict()
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+
+
 @router.post("/gpus")      # a POST: it logs in to the machine, and the cross-site guard covers writes only
 def gpus(body: HostIn):
     return serve.probe(_host(body.host), ssh=_ssh())
@@ -152,7 +245,7 @@ def start_serving(body: ServeIn):
 @router.get("/served")
 def served(id: str | None = None):
     _here_only()
-    return {"served": serve.live()} if id is None else _served(id).as_dict()
+    return {"served": serve.shown()} if id is None else _served(id).as_dict()
 
 
 @router.post("/served/pull")

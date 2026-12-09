@@ -1,0 +1,38 @@
+/* Rig · machine/machine.css — a machine's page */
+.rg-mh{display:flex;flex-direction:column;gap:var(--rig-s4);min-width:0}
+.rig .rg-mh h3{margin:var(--rig-s5) 0 var(--rig-s2);font-size:var(--rig-fs-md)}
+.rg-mh-switch,.rg-mh-acts,.rg-mh-jobacts,.rg-mh-another{gap:var(--rig-s2);align-items:end}
+.rg-mh-sec{min-width:0}
+.rg-mh-gpus,.rg-mh-jobs,.rg-mh-picklist,.rg-mh-models{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--rig-s2)}
+.rg-mh-gpu{display:flex;flex-direction:column;gap:var(--rig-s1);padding:var(--rig-s3) var(--rig-s4);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel)}
+.rg-mh-gpu.on{border-color:var(--rig-text)}
+.rg-mh-gpuhead{display:flex;gap:var(--rig-s2);align-items:center;cursor:pointer}
+.rg-mh-mem{display:block;height:6px;border-radius:3px;background:var(--rig-panel2);overflow:hidden}
+.rg-mh-mem span{display:block;height:100%;background:var(--rig-dim)}
+.rg-mh-warn{color:var(--rig-red-t)}
+.rg-mh-jobs{margin-top:var(--rig-s2)}
+.rg-mh-job{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--rig-s1) var(--rig-s3);align-items:center;padding-top:var(--rig-s2);border-top:1px solid var(--rig-line);overflow-wrap:anywhere}
+.rg-mh-job.other{grid-template-columns:minmax(0,1fr) auto;color:var(--rig-dim)}
+.rg-mh-pick{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,2fr) auto auto;gap:var(--rig-s1) var(--rig-s3);align-items:center;padding:var(--rig-s2) 0;border-bottom:1px solid var(--rig-line);overflow-wrap:anywhere}
+.rg-mh-pname{display:flex;gap:var(--rig-s2);align-items:baseline;flex-wrap:wrap;min-width:0}
+.rg-mh-others summary{cursor:pointer;margin:var(--rig-s3) 0 var(--rig-s2);color:var(--rig-dim)}
+.rg-mh-another{margin-top:var(--rig-s3)}
+.rg-mh-another .rg-inp{min-width:22rem}
+.rg-mh-serving{padding:var(--rig-s3) var(--rig-s4);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel2)}
+.rg-mh-serving p{margin:0 0 var(--rig-s2);display:flex;gap:var(--rig-s2);align-items:baseline;flex-wrap:wrap}
+.rg-mh-list{display:flex;flex-direction:column;gap:var(--rig-s1)}
+.rg-mh-opt{display:flex;gap:var(--rig-s2);align-items:baseline;padding:var(--rig-s2) var(--rig-s3);border:1px solid transparent;border-radius:var(--rig-r-sm);cursor:pointer}
+.rg-mh-opt.on{border-color:var(--rig-line);background:var(--rig-panel2)}
+.rg-mh-opt>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rg-mh-acts{margin-top:var(--rig-s3)}
+.rg-mh-link{min-width:20rem;flex:1}
+.rg-mh-json{width:100%;min-height:18rem;margin-top:var(--rig-s3)}
+@container (max-width:900px){.rg-mh-pick{grid-template-columns:minmax(0,1fr) auto}.rg-mh-job{grid-template-columns:minmax(0,1fr)}}
+.rg-mh-rows{margin:var(--rig-s3) 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--rig-s1)}
+.rg-mh-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--rig-s1) var(--rig-s3);align-items:baseline;padding:var(--rig-s2) var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-sm)}
+.rg-mh-row.queued,.rg-mh-row.none{color:var(--rig-mute)}
+.rg-mh-row.running{border-color:var(--rig-text)}
+.rg-mh-row.fail .rg-mh-state{color:var(--rig-red-t)}
+.rg-mh-steps{grid-column:1/-1;display:flex;flex-direction:column;gap:var(--rig-s1);min-width:0}
+.rg-mh-steps ol{margin:0;padding-left:2.5em;overflow-wrap:anywhere}
+.rig .rg-mh-out{min-width:20rem}

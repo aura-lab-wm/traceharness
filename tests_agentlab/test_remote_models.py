@@ -72,7 +72,7 @@ class JobsTest(unittest.TestCase):
             r = self.c.post("/api/jobs", json={"out": "served_t", "models": ["gpu14/qwen2.5-coder:7b"], "harnesses": ["baseline"],
                                                "tasks": ["t01_slugify"], "repeats": 1})
         self.assertEqual(r.status_code, 400)
-        self.assertIn("gpu14/qwen2.5-coder:7b is not being served", r.json()["detail"])
+        self.assertIn("gpu14/qwen2.5-coder:7b is no longer served: open the machine's page", r.json()["detail"])
 
     def test_the_run_uses_the_served_endpoint_at_no_cost_and_never_the_lab_key(self):
         A.SETTINGS["openrouter_key"] = "sk-or-lab-key"
@@ -112,7 +112,7 @@ class JobsTest(unittest.TestCase):
         self.assertEqual(job["status"], "finished")
         self.assertEqual(len(job["errors"]), 2, job["errors"])
         for e in job["errors"]:
-            self.assertIn("gpu13/qwen2.5-coder:7b is not being served", e)
+            self.assertIn("gpu13/qwen2.5-coder:7b is no longer served: open the machine's page", e)
         self.assertEqual(endpoints, [])
 
     def test_runs_of_a_model_stopped_after_the_job_started_never_go_to_the_lab_endpoint(self):

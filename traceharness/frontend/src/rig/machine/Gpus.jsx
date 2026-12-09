@@ -1,0 +1,54 @@
+/* Rig · machine/Gpus.jsx — what a machine has now: each GPU with the memory used, how busy it is, and the jobs on it.
+   Your own job gets Stop (asked first) and, when it serves a model, Use it; another user's job shows only that the
+   memory is taken. An Apple chip is one row with its shared memory; a machine with no GPU shows its CPU and memory. */
+import { useState } from 'react'
+import { fmt } from '../data'
+import { ConfirmAction } from '../ui'
+import { gbOf, room } from './machineApi'
+
+const BUSY = 80
+const gbText = (mib) => (mib / 1024).toFixed(1)
+const age = (s) => (s == null ? '' : s >= 86400 ? `${Math.floor(s / 86400)} d` : s >= 3600 ? `${Math.floor(s / 3600)} h` : `${Math.max(1, Math.floor(s / 60))} min`)
+const errText = (e) => String((e && (e.detail || e.message)) || e || 'unknown error')
+
+function Job({ host, job, onStop, onUse, busy }) {
+  const [err, setErr] = useState('')
+  const mem = job.mib ? `${gbOf(job.mib)} GB` : ''
+  if (!job.mine) return <li className="rg-mh-job other" data-el="mh-job"><span>another user's job</span><span className="rg-small rg-dim">{mem}</span></li>
+  return (
+    <li className="rg-mh-job" data-el="mh-job">
+      <span><b>your job</b> <span className="rg-mono rg-small">{job.cmd}</span></span>
+      <span className="rg-small rg-dim">{[mem, age(job.seconds)].filter(Boolean).join(' · ')}</span>
+      <span className="rg-row rg-mh-jobacts">
+        {job.server && <button type="button" className="rg-btn" disabled={busy} data-hint={`Runs here use the model it serves on port ${job.server.port}; nothing is stopped.`}
+          onClick={() => onUse(job).catch((e) => setErr(errText(e)))}>Use it</button>}
+        <ConfirmAction label="Stop" confirmLabel="Stop it" danger disabled={busy} el="mh-stop"
+          detail={`Stops ${job.cmd} on ${host === 'here' ? 'this computer' : host}${mem ? ` and frees ${mem}` : ''}.`}
+          onConfirm={() => onStop(job).catch((e) => setErr(errText(e)))} />
+      </span>
+      {err && <span className="rg-new-warn" role="alert">{err}</span>}
+    </li>
+  )
+}
+
+export function Gpus({ host, status, gpu, onGpu, onStop, onUse, busy }) {
+  if (status.kind === 'cpu') {
+    return <p className="rg-small" data-el="mh-gpus">No GPU here: {fmt.int(status.cpu.cores)} CPU cores{status.cpu.ram_mib ? `, ${gbOf(status.cpu.ram_mib)} GB of memory` : ''}. This page serves models on a GPU or an Apple chip.</p>
+  }
+  return (
+    <ul className="rg-mh-gpus" data-el="mh-gpus" aria-label="GPUs">{status.gpus.map((g) => {
+      const r = room(g)
+      return (
+        <li key={g.index} className={g.index === gpu ? 'rg-mh-gpu on' : 'rg-mh-gpu'} data-el="mh-gpu">
+          <label className="rg-mh-gpuhead">
+            <input type="radio" name="mh-gpu" checked={g.index === gpu} onChange={() => onGpu(g.index)} aria-label={status.kind === 'apple' ? g.name : `GPU ${g.index}`} />
+            <b>{status.kind === 'apple' ? g.name : `GPU ${g.index} · ${g.name}`}</b>
+          </label>
+          <span className="rg-mh-mem" aria-hidden="true"><span style={{ width: `${Math.min(100, (100 * g.used_mib) / (g.total_mib || 1))}%` }} /></span>
+          <span className="rg-small">{gbText(g.used_mib)} of {gbText(g.total_mib)} GB used · {r.free.toFixed(1)} GB free{g.util != null ? ` · ${fmt.rate(g.util / 100)} busy` : ''}</span>
+          {g.util != null && g.util >= BUSY && <span className="rg-small rg-mh-warn">busy: other work may slow your runs</span>}
+          {(g.jobs || []).length > 0 && <ul className="rg-mh-jobs">{g.jobs.map((j) => <Job key={j.pid} host={host} job={j} onStop={onStop} onUse={onUse} busy={busy} />)}</ul>}
+        </li>)
+    })}</ul>
+  )
+}

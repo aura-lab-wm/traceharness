@@ -40,28 +40,35 @@ From a terminal: `traceharness remote rocco --folder /scratch/you/lab` prints th
   (this computer sends it a heartbeat; silence stops it). A dropped connection leaves the machine badge's list at
   once, and the badge offers to connect to that machine again.
 
-## Serve a model on a machine
+## A machine's page
 
-Run an open model on a GPU of a lab machine and use it from this computer, at $0 and with no key. Only the model runs
-on the machine; the agent, its tools and its runs stay here. This does not need **Connect**: it opens its own SSH
-connection.
+One page per machine: this computer, or any machine of your SSH config. It shows what the machine has now, the models
+that fit it, and runs that use it. Only the model runs on the machine; the agent, its tools and the recordings stay on
+this computer, at $0 and with no key. It does not need **Connect**: it opens its own SSH connection.
 
-1. The machine needs [Ollama](https://ollama.com) installed and a GPU your login can see (`nvidia-smi` lists it after
-   `ssh <machine>`). A machine that lends GPUs through a queue or a lease, where you ask for a GPU before you can see
-   one, is not supported yet; **Find GPUs** says so.
-2. Open the machine badge and choose **Serve a model on a machine…**. Pick the machine (set up for SSH as in step 1 of Connect) and press **Find GPUs**: each GPU
-   is listed with its free memory and how busy it is. Pick one (none is picked for you, since the machines are shared)
-   and press **Start**.
-3. Type an Ollama model name, such as `qwen2.5-coder:7b`. **Size** reads the download size from the Ollama registry and
-   says whether it fits the GPU's free memory. That is an estimate: it allows a fifth more than the download for the
-   model's working memory. **Download** shows its progress.
-4. Downloaded models appear in **Run a model** as `<machine>/<model>` (`gpu13/qwen2.5-coder:7b`) at $0, and runs record
-   that full name. The Experiments workspace reads the runner's own catalog and does not list them. A harness whose
-   Sentinel asks an LLM for a second opinion still does that with the lab key; Run a model says so before you start.
-5. **Stop serving**, in the dialog or from the badge, stops Ollama and frees the GPU. A job that names a model no
-   longer served is refused with a sentence; start serving again to use it.
+1. Open it from the machine badge (**This computer's page**, a machine used before, or **Another machine's page…**) or
+   from **New workspace › Run on a machine**.
+2. **GPUs**: each GPU with its memory used and how busy it is, and the jobs on it. A job of yours gets **Stop** (asked
+   first; it stops only if the job is still the one listed) and, when it serves a model (llama.cpp's `llama-server`,
+   vLLM or Ollama), **Use it**: runs here use that model through a tunnel and nothing is stopped. A job of another user
+   shows only the memory it holds. An Apple chip is shown with its shared memory.
+3. **Models that fit**, per field (Coding, Browser use, Computer use), for the GPU you pick: the picks of
+   [llmfit](https://github.com/AlexsJones/llmfit) run on that machine, for the free memory plus what your own jobs there
+   hold. Models from their makers come first; fine-tunes and remixes by others are folded below. Only models that can
+   be served (an Ollama name or a GGUF file) are listed. The speed is llmfit's estimate.
+4. **Serve** starts the pick: Ollama on a machine over SSH (the machine needs [Ollama](https://ollama.com)), llama.cpp's
+   `llama-server` on this computer. It starts with a 32,768-token context and one request at a time. A model is offered
+   for runs only after one test call with a tool succeeds. **Another model…** takes a name of your own.
+5. **Harness**: the common coding harnesses of the blocks catalog (Codex, agy, Qwen Code, Cursor and Cline make the same
+   loop, so they are one entry). **Edit** keeps a changed copy in this browser; **Import** takes a JSON file or a
+   Hugging Face or GitHub link.
+6. **Start** posts the same job as Run a model, one run at a time, to `data/runs/<model>-<date>`. Each task gets a row:
+   queued, running with its tool calls as the ledger is written, then passed or failed with a link to the run.
+   Browser use and Computer use list the models that fit; their runs come in later versions.
 
-One machine serves from one GPU at a time. To move to another GPU, stop and start again.
+One machine serves one model at a time (Serve or Use it). Stop serving or stop using it first to change. A served model
+that stops (Stop serving, the console exiting, the connection dropping) is no longer offered, and a job that names it
+is refused with a sentence.
 
 Where things go on the machine:
 
@@ -71,9 +78,11 @@ Where things go on the machine:
   again before Ollama starts, and a folder that fails it is refused with a sentence. Models stay after you stop, so the
   next start finds them; delete the folder to remove them.
 - Ollama's log: `ollama.log` in the models folder.
+- llmfit: `~/.traceharness-remote/tools/llmfit-v1.1.22/`, downloaded from its release once and checked against the
+  SHA-256 kept in TraceHarness, or the same version already on your PATH. On this computer it goes in the same place.
 - Ollama listens on `127.0.0.1` of the machine, on a free port, and reaches this computer through your SSH
-  connection (see Safety below for who else can reach it). It runs only while this console serves it: it stops on **Stop serving**, when the console exits, and
-  within a minute of the connection dropping. On Linux it also stops if the process that watches it is killed.
+  connection (see Safety below for who else can reach it). It runs only while this console serves it: it stops on
+  **Stop serving**, when the console exits, and within a minute of the connection dropping. On Linux it also stops if the process that watches it is killed.
 
 ## Safety
 
@@ -87,3 +96,7 @@ Where things go on the machine:
 - A served model's Ollama listens on `127.0.0.1` of the machine, and anyone else logged in to that machine can reach
   it while it runs: they could send it prompts, or download or delete models in its folder through Ollama's own API.
   Serve on a machine only if you trust its other users, and stop serving when you are done.
+- **Use it** sends your runs' prompts to a server a job of yours runs. Before the tunnel opens, and every 5 seconds
+  while it is open, the machine checks that every server reachable at `127.0.0.1:<port>` belongs to you and that the
+  job you chose (or its parent) is one of them; the tunnel closes as soon as that is no longer true. This check needs
+  `/proc`, so on a machine over SSH it works on Linux only.

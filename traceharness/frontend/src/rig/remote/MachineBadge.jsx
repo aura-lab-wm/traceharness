@@ -1,13 +1,15 @@
 /* Rig · remote/MachineBadge.jsx — which machine this console runs on, at the right of the top bar (docs/REMOTE.md),
-   like VS Code's corner badge. Here: "This computer", with Connect to a machine…, each machine connected to before
-   (one click connects again), Serve a model on a machine…, and any connection or served model still open. On another machine: its name, the folder and Disconnect, which returns the
-   tab to this computer's console. */
+   like VS Code's corner badge. Here: "This computer", with each machine's page (its GPUs, the models that fit, runs on
+   it), Connect to a machine…, each machine connected to before (one click connects again), and any connection still
+   open. On another machine: its name, the folder and Disconnect, which returns the tab to this computer's console. */
 import { useEffect, useState } from 'react'
 import { useApi, invalidate } from '../data'
 import { Icon, Menu } from '../ui'
 import { MODE, useEnvironment } from '../../environment'
+import { useRig } from '../context'
+import { makeSpec } from '../route'
+import { pagesOpened } from '../machine/machineApi'
 import { ConnectDialog } from './ConnectDialog'
-import { ServeDialog } from './ServeDialog'
 import * as R from './remoteApi'
 import './remote.css'
 
@@ -46,8 +48,7 @@ export function MachineBadge() {
   const known = away ? [] : R.knownMachines()
   const back = useDisconnectOnReturn(MODE !== 'export' && !away)
   const live = useApi(!away && (used || back || known.length > 0) ? '/remote/status' : null)
-  const serving = useApi(!away && used ? '/remote/served' : null)
-  const [serve, setServe] = useState(null)   // null: closed; {}: a new one; { start }: one already serving
+  const { openTab } = useRig()
   useConnectionId(!!remote)
   if (MODE === 'export' || (away && !remote)) return null
   if (remote) {
@@ -65,29 +66,26 @@ export function MachineBadge() {
   const conns = (live.data && live.data.connections) || []
   const again = known.filter((k) => !conns.some((c) => c.host === k.host && c.folder === k.folder))
   const connect = (k) => { setPreset(k); setOpen(true) }
-  const served = (serving.data && serving.data.served) || []
-  const stopServing = (id) => R.stopServed(id).catch(() => {}).finally(() => { invalidate('/remote/served'); invalidate('/models') })
   const started = () => { R.markUsed(); setUsed(true) }
+  const pages = [...new Set([...pagesOpened(), ...known.map((k) => k.host)])]
+  const page = (host) => openTab(makeSpec('machine', host))
   return (
     <span className="rg-rem-badge" data-el="machine-badge">
       <Menu el="machine-menu" buttonClassName="rg-rem-btn" buttonLabel="Which machine this console works on"
         label={<><Icon name="monitor" size={14} /><span className="rg-rem-lbl">This computer</span></>}
         items={[
+          { label: "This computer's page", el: 'machine-page-here', onClick: () => page('here') },
+          ...pages.map((h) => ({ label: `${h}'s page`, el: 'machine-page', onClick: () => page(h) })),
+          { label: "Another machine's page…", el: 'machine-page-new', onClick: () => openTab('machine') },
           { label: 'Connect to a machine…', el: 'machine-connect', onClick: () => connect(null) },
           ...again.map((k) => ({ label: `Connect to ${k.host} · ${k.folder}`, el: 'machine-again', onClick: () => connect(k) })),
           ...conns.flatMap((c) => [
             c.url && { label: `Open ${c.host} · ${c.folder}`, onClick: () => R.goTo(R.remoteUrl(c.url, c.id)) },
             { label: `Disconnect ${c.host}`, onClick: () => R.disconnectMachine(c.id).finally(() => invalidate('/remote/status')) },
           ]),
-          { label: 'Serve a model on a machine…', el: 'machine-serve', onClick: () => setServe({}) },
-          ...served.flatMap((x) => [
-            { label: `Models on ${x.host} · GPU ${x.gpu.index}`, onClick: () => setServe({ start: x }) },
-            { label: `Stop serving on ${x.host}`, onClick: () => stopServing(x.id) },
-          ]),
         ]} />
       <ConnectDialog key={preset ? `${preset.host}\u0000${preset.folder}` : 'new'} open={open} preset={preset}
         onClose={() => { setOpen(false); setPreset(null) }} onStart={started} />
-      {serve && <ServeDialog start={serve.start || null} onClose={() => setServe(null)} onStart={started} />}
     </span>
   )
 }
