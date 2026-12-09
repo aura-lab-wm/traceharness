@@ -8,6 +8,8 @@
    ============================================================================ */
 @font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/ibm-plex-mono.woff2) format('woff2')}
 @font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:500;font-display:swap;src:url(./fonts/ibm-plex-mono-500.woff2) format('woff2')}
+@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url(./fonts/instrument-sans-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url(./fonts/instrument-sans-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:'Atkinson Hyperlegible Next';font-style:normal;font-weight:200 800;font-display:swap;src:url(./fonts/atkinson-hyperlegible-next-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:'Atkinson Hyperlegible Next';font-style:normal;font-weight:200 800;font-display:swap;src:url(./fonts/atkinson-hyperlegible-next-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:'Atkinson Hyperlegible Mono';font-style:normal;font-weight:200 800;font-display:swap;src:url(./fonts/atkinson-hyperlegible-mono-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
@@ -242,16 +244,16 @@
      Shadows are a 1px ring; cards lift with --rig-lift. The board dot grid is board-dot; the old dot
      token stays but nothing paints it.
      ========================================================================== */
-  --rig-bg-l:#e7ecef; --rig-panel-l:#ffffff; --rig-panel2-l:#f3f5f7; --rig-panel3-l:#e9edf1; --rig-code-l:#f3f5f7; --rig-wash-l:#fff0b3;
-  --rig-line-soft-l:#e2e7eb; --rig-line-l:#c8d1d9; --rig-line2-l:#98a3b0; --rig-line3-l:#5b6880;
-  --rig-text-l:#15213a; --rig-dim-l:#47546b; --rig-mute-l:#586377; --rig-unk-l:#586377; --rig-faint-l:#a3aeba;
-  --rig-sel-l:#15213a; --rig-sel-h-l:#22314f; --rig-sel-t-l:#15213a; --rig-sel-ink-l:#ffffff;
+  --rig-bg-l:#eef1f6; --rig-panel-l:#ffffff; --rig-panel2-l:#f4f6fa; --rig-panel3-l:#ebeef5; --rig-code-l:#f4f6fa; --rig-wash-l:#fff0b3;
+  --rig-line-soft-l:#e1e6ee; --rig-line-l:#c8d1d9; --rig-line2-l:#98a3b0; --rig-line3-l:#5b6880;
+  --rig-text-l:#131a2a; --rig-dim-l:#47546b; --rig-mute-l:#586377; --rig-unk-l:#586377; --rig-faint-l:#a3aeba;
+  --rig-sel-l:#131a2a; --rig-sel-h-l:#22314f; --rig-sel-t-l:#131a2a; --rig-sel-ink-l:#ffffff;
   --rig-sky-l:#46a485; --rig-sky-t-l:#30725f; --rig-red-l:#c2362b; --rig-red-t-l:#6a1b11; --rig-amb-l:#a35a00; --rig-amb-t-l:#8a4b00;
-  --rig-qty-l:#6e7787; --rig-ser1-l:#2463d1; --rig-ser2-l:#6e93d6; --rig-ser3-l:#a9c0e8; --rig-ser4-l:#4b5361; --rig-ser5-l:#8a919c; --rig-ser6-l:#c3c8cf;
-  --rig-on-accent-l:#ffffff; --rig-brand-l:#15213a; --rig-brand2-l:#ffd23f;
+  --rig-qty-l:#6e7787; --rig-ser1-l:#0b4fa8; --rig-ser2-l:#6e93d6; --rig-ser3-l:#a9c0e8; --rig-ser4-l:#4b5361; --rig-ser5-l:#8a919c; --rig-ser6-l:#c3c8cf;
+  --rig-on-accent-l:#ffffff; --rig-brand-l:#131a2a; --rig-brand2-l:#0b4fa8;
   --rig-cx-k-i-bg-l:#eef1f4; --rig-cx-k-i-l:#47546b; --rig-cx-k-e-bg-l:#e6edf9; --rig-cx-k-e-l:#1f4fa8; --rig-cx-k-t-bg-l:#e2f1e8; --rig-cx-k-t-l:#12633a; --rig-cx-k-b-bg-l:#f6ecd9; --rig-cx-k-b-l:#7a4300; --rig-cx-k-s-bg-l:#15213a; --rig-cx-k-s-l:#ffffff;
   --rig-ph-explore-l:#3fa9e5; --rig-ph-reproduce-l:#b98a14; --rig-ph-edit-l:#623877; --rig-ph-test-l:#2f969e; --rig-ph-lookup-l:#cc4b7e; --rig-ph-env-l:#4d5158; --rig-ph-submit-l:#5b6acb; --rig-ph-other-l:#b3bac4;
-  --rig-shadow-l:0 0 0 1px #c8d1d9,0 18px 30px -18px rgba(21,33,58,.45); --rig-scrim-l:rgba(21,33,58,.32); --rig-dot-l:rgba(0,0,0,.075); --rig-lift-l:rgba(21,33,58,.42);
+  --rig-shadow-l:0 0 0 1px #e1e6ee,0 1px 0 rgba(19,26,42,.04),0 10px 26px -14px rgba(19,26,42,.22); --rig-scrim-l:rgba(21,33,58,.32); --rig-dot-l:rgba(0,0,0,.075); --rig-lift-l:rgba(19,26,42,.26);
   --rig-bg-d:#0c121d; --rig-panel-d:#182233; --rig-panel2-d:#1e293b; --rig-panel3-d:#253247; --rig-code-d:#141d2c; --rig-wash-d:#44391a;
   --rig-line-soft-d:#253144; --rig-line-d:#314058; --rig-line2-d:#46566f; --rig-line3-d:#8f9cb2;
   --rig-text-d:#e9eef5; --rig-dim-d:#c5cedb; --rig-mute-d:#a3afc2; --rig-unk-d:#a3afc2; --rig-faint-d:#4a5870;
@@ -284,7 +286,7 @@
   --rig-shadow-hcl:0 0 0 1px #000000; --rig-scrim-hcl:rgba(0,0,0,.45); --rig-dot-hcl:rgba(0,0,0,.14); --rig-lift-hcl:rgba(0,0,0,0);
   /* Pinboard: the board (canvas ground) and its dot grid, the marker (what is in focus or selected; ink on it),
      and the model palette m1-m12 (entityColor.js slots; every one >= 3:1 on paper and board, none green, none red). */
-  --rig-board-l:#e7ecef; --rig-board-dot-l:#b3bec8; --rig-mark-l:#ffd23f; --rig-mark-soft-l:#fff0b3; --rig-mark-line-l:#e7c52f; --rig-mark-ink-l:#15213a; --rig-m1-l:#2463d1; --rig-m2-l:#0b7c88; --rig-m3-l:#b4307f; --rig-m4-l:#9a5b00; --rig-m5-l:#641fdb; --rig-m6-l:#4d4d19; --rig-m7-l:#958811; --rig-m8-l:#178ecf; --rig-m9-l:#7b198d; --rig-m10-l:#17515c; --rig-m11-l:#c95cbe; --rig-m12-l:#e93c8a;
+  --rig-board-l:#eef1f6; --rig-board-dot-l:#dde2ea; --rig-mark-l:#dfe9f9; --rig-mark-soft-l:#e8f0fb; --rig-mark-line-l:#0b4fa8; --rig-mark-ink-l:#131a2a; --rig-m1-l:#2463d1; --rig-m2-l:#0b7c88; --rig-m3-l:#b4307f; --rig-m4-l:#9a5b00; --rig-m5-l:#641fdb; --rig-m6-l:#4d4d19; --rig-m7-l:#958811; --rig-m8-l:#178ecf; --rig-m9-l:#7b198d; --rig-m10-l:#17515c; --rig-m11-l:#c95cbe; --rig-m12-l:#e93c8a;
   --rig-board-d:#0c121d; --rig-board-dot-d:#2c394d; --rig-mark-d:#ffd23f; --rig-mark-soft-d:#44391a; --rig-mark-line-d:#8a7424; --rig-mark-ink-d:#15213a; --rig-m1-d:#6c97e8; --rig-m2-d:#2bb0bc; --rig-m3-d:#eb4ca6; --rig-m4-d:#d8963a; --rig-m5-d:#b2a7ec; --rig-m6-d:#7e7e12; --rig-m7-d:#d7e963; --rig-m8-d:#3a859a; --rig-m9-d:#ce20df; --rig-m10-d:#9ef1eb; --rig-m11-d:#be71c9; --rig-m12-d:#e2365c;
   --rig-board-hc:#000000; --rig-board-dot-hc:#3a3a40; --rig-mark-hc:#ffd23f; --rig-mark-soft-hc:#3a3000; --rig-mark-line-hc:#ffd23f; --rig-mark-ink-hc:#000000; --rig-m1-hc:#6c97e8; --rig-m2-hc:#2bb0bc; --rig-m3-hc:#eb4ca6; --rig-m4-hc:#d8963a; --rig-m5-hc:#b2a7ec; --rig-m6-hc:#7e7e12; --rig-m7-hc:#d7e963; --rig-m8-hc:#3a859a; --rig-m9-hc:#ce20df; --rig-m10-hc:#9ef1eb; --rig-m11-hc:#be71c9; --rig-m12-hc:#e2365c;
   --rig-board-hcl:#ffffff; --rig-board-dot-hcl:#c4c4ca; --rig-mark-hcl:#ffd23f; --rig-mark-soft-hcl:#fff0b3; --rig-mark-line-hcl:#000000; --rig-mark-ink-hcl:#000000; --rig-m1-hcl:#2463d1; --rig-m2-hcl:#0b7c88; --rig-m3-hcl:#b4307f; --rig-m4-hcl:#9a5b00; --rig-m5-hcl:#641fdb; --rig-m6-hcl:#4d4d19; --rig-m7-hcl:#958811; --rig-m8-hcl:#178ecf; --rig-m9-hcl:#7b198d; --rig-m10-hcl:#17515c; --rig-m11-hcl:#c95cbe; --rig-m12-hcl:#e93c8a;
@@ -296,7 +298,7 @@
   --rig-sel-cvd-hc:#ffffff; --rig-sel-h-cvd-hc:#d6d6d6; --rig-sel-t-cvd-hc:#ffffff; --rig-wash-cvd-hc:#2a2a2a;
   --rig-sky-cvd-hcl:#005a8c; --rig-sky-t-cvd-hcl:#004a73; --rig-red-cvd-hcl:#a84800; --rig-red-t-cvd-hcl:#7a3300; --rig-amb-cvd-hcl:#7a6800; --rig-amb-t-cvd-hcl:#544700;
   --rig-sel-cvd-hcl:#000000; --rig-sel-h-cvd-hcl:#2e2e33; --rig-sel-t-cvd-hcl:#000000; --rig-wash-cvd-hcl:#e6e6e6;
-  --rig-font-sans:'Atkinson Hyperlegible Next',system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --rig-font-sans:'Instrument Sans','Atkinson Hyperlegible Next',system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
   --rig-font-mono:'Atkinson Hyperlegible Mono',ui-monospace,Menlo,monospace;
   --rig-font-note:'Literata',Georgia,'Times New Roman',serif;
   color-scheme:light;

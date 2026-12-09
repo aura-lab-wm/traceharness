@@ -12,7 +12,7 @@
 .rig .rg-top-nav{display:flex;align-items:center;gap:2px;flex:0 1 auto;min-width:0}
 .rig .rg-top-it{display:inline-flex;align-items:center;flex:none;height:var(--rig-h-ctl);padding:0 var(--rig-s3);border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-dim);font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
 .rig .rg-top-it:hover{background:var(--rig-panel2);color:var(--rig-text)}
-.rig .rg-top-it.on{color:var(--rig-text);font-weight:var(--rig-fw-semi);box-shadow:inset 0 -3px 0 var(--rig-mark);border-radius:var(--rig-r-sm) var(--rig-r-sm) 0 0}
+.rig .rg-top-it.on{color:var(--rig-text);font-weight:var(--rig-fw-semi);box-shadow:inset 0 -3px 0 var(--rig-mark-line);border-radius:var(--rig-r-sm) var(--rig-r-sm) 0 0}
 .rig .rg-top-it[data-here]{cursor:default}
 .rig .rg-top-it[data-here]:hover{background:none}
 /* New workspace and its ▾: one place, two targets */
@@ -75,7 +75,7 @@
 /* a section's own name: the group's head, ink-underlined while its page or one of its pages is in view */
 .rig .rg-strip .rg-strip-head{margin-right:var(--rig-s1);color:var(--rig-text);font-size:var(--rig-fs-md);font-weight:var(--rig-fw-bold)}
 .rig .rg-strip .rg-strip-head.on{box-shadow:inset 0 -3px 0 var(--rig-text);border-radius:var(--rig-r-sm) var(--rig-r-sm) 0 0}
-.rig .rg-strip .rg-strip-it.on{color:var(--rig-text);font-weight:var(--rig-fw-semi);box-shadow:inset 0 -3px 0 var(--rig-mark);border-radius:var(--rig-r-sm) var(--rig-r-sm) 0 0}
+.rig .rg-strip .rg-strip-it.on{color:var(--rig-text);font-weight:var(--rig-fw-semi);box-shadow:inset 0 -3px 0 var(--rig-mark-line);border-radius:var(--rig-r-sm) var(--rig-r-sm) 0 0}
 /* phone: the groups are tabs; the pages of one sit under them */
 .rig .rg-strip-m{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0 var(--rig-s2)}
 .rig .rg-strip-tabs{display:flex;min-width:0;border-bottom:1px solid var(--rig-line-soft)}

@@ -70,10 +70,10 @@ describe('narrow windows', () => {
 })
 
 describe('the open sidebar', () => {
-  it('marks the section page a run, a task or a view sits under: ink words on the soft mark bar', () => {
+  it('marks the section page a run, a task or a view sits under: ink words on a soft pill of the mark colour', () => {
     const rule = body('sidebar.css', '.rig .rg-wsnav .rg-wsnav-it.on[aria-current="location"]')
     expect(rule).toContain('color:var(--rig-text)')
-    expect(rule).toContain('box-shadow:inset 3px 0 0 var(--rig-mark-line)')
+    expect(rule).toContain('background:color-mix(in srgb,var(--rig-mark-line) 11%,var(--rig-panel))')
   })
 })
 

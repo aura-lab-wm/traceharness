@@ -126,6 +126,8 @@
      a Fail; the brick accent is left to focus and the logo. */
   /* a paper card on the board lifts a little: a hairline under it and a soft drop, in the theme's lift colour */
   --rig-card-shadow:0 1px 0 color-mix(in srgb,var(--rig-lift) 15%,transparent),0 14px 26px -18px var(--rig-lift);
+  /* the primary action's colour: cobalt on Paper (the Signal look), the first factor colour in every theme */
+  --rig-accent:var(--rig-ser1);
   --rig-sel-bg:var(--rig-wash);--rig-sel-bg2:var(--rig-wash);
   --rig-sel-mark:var(--rig-text);--rig-sel-edge:color-mix(in srgb,var(--rig-sel-mark) 45%,transparent);
   /* one colour per model (em, a ringed dot, from the twelve-tone model palette m1-m12) and per harness (eh, a shape
@@ -217,14 +219,14 @@
 /* ---------------------------------------------------------------- buttons, inputs */
 .rg-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:0 10px;border:1px solid var(--rig-line2);border-radius:var(--rig-r-sm);background:var(--rig-panel);color:var(--rig-text);font:var(--rig-fw-semi) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap;text-decoration:none}
 .rg-btn:hover{border-color:var(--rig-line3);background:var(--rig-panel2)}
-.rg-btn.pri{background:var(--rig-text);border-color:var(--rig-text);color:var(--rig-panel);font-weight:600}
+.rg-btn.pri{background:var(--rig-accent);border-color:var(--rig-accent);color:var(--rig-on-accent);font-weight:600}
 .rg-btn.pri:hover{filter:brightness(1.06)}
 .rg-btn.warn{background:var(--rig-red-bg);border-color:var(--rig-red);color:var(--rig-red-t);font-weight:600}
 .rg-btn.ghost{background:none;border-color:transparent;color:var(--rig-dim)}
 .rg-btn.ghost:hover{color:var(--rig-text);background:var(--rig-panel2)}
 .rg-btn.lg{min-height:40px;padding:0 14px;font-size:var(--rig-fs-sm)}
 .rg-btn:disabled{opacity:.5;filter:none}
-.rg-btn.pri .rg-kbd{background:color-mix(in srgb,var(--rig-panel) 12%,transparent);border-color:color-mix(in srgb,var(--rig-panel) 25%,transparent);color:var(--rig-panel)}
+.rg-btn.pri .rg-kbd{background:color-mix(in srgb,var(--rig-on-accent) 12%,transparent);border-color:color-mix(in srgb,var(--rig-on-accent) 25%,transparent);color:var(--rig-on-accent)}
 .rg-go{all:unset;cursor:pointer}
 .rg-go:focus-visible{outline:var(--rig-focus-ring);outline-offset:var(--rig-focus-offset)}
 .rg-tlink{all:unset;cursor:pointer;font-family:var(--rig-sans);font-size:var(--rig-fs-xs)}
@@ -664,11 +666,11 @@ button.rg-chip:hover,a.rg-chip:hover{filter:brightness(1.12)}
 .rg-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;border:1px solid var(--rig-line3);border-radius:var(--rig-r-sm);background:var(--rig-panel);color:var(--rig-text);white-space:nowrap;text-decoration:none;transition:background-color var(--rig-dur-1) var(--rig-ease),border-color var(--rig-dur-1) var(--rig-ease),color var(--rig-dur-1) var(--rig-ease)}
 .rg-btn:hover{background:var(--rig-panel2);border-color:var(--rig-text)}
 .rg-btn .rg-ico{width:14px;height:14px;color:var(--rig-dim)}
-/* the primary action is a square ink fill (Studio's solid button); oxide is kept for selection, focus and links */
-.rg-btn.pri{background:var(--rig-text);border-color:var(--rig-text);color:var(--rig-panel);box-shadow:none}
+/* the primary action is a cobalt fill (the Signal look); ink is kept for selection and focus */
+.rg-btn.pri{background:var(--rig-accent);border-color:var(--rig-accent);color:var(--rig-on-accent);box-shadow:none}
 .rg-btn.pri .rg-ico{color:inherit}
-.rg-btn.pri:hover{filter:none;background:var(--rig-dim);border-color:var(--rig-dim)}
-.rg-btn.pri .rg-kbd{background:color-mix(in srgb,var(--rig-panel) 16%,transparent);border-color:color-mix(in srgb,var(--rig-panel) 24%,transparent);color:var(--rig-panel);box-shadow:none}
+.rg-btn.pri:hover{filter:none;background:color-mix(in srgb,var(--rig-accent) 82%,var(--rig-text));border-color:color-mix(in srgb,var(--rig-accent) 82%,var(--rig-text))}
+.rg-btn.pri .rg-kbd{background:color-mix(in srgb,var(--rig-on-accent) 16%,transparent);border-color:color-mix(in srgb,var(--rig-on-accent) 24%,transparent);color:var(--rig-on-accent);box-shadow:none}
 .rg-btn.ghost{background:none;border-color:transparent;color:var(--rig-dim)}
 .rg-btn.ghost:hover{background:var(--rig-panel3);border-color:transparent;color:var(--rig-text)}
 /* a ghost button with words is a secondary button: it keeps a visible edge at rest (an icon-only ghost stays bare) */
