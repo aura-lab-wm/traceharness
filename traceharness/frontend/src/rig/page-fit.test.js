@@ -78,6 +78,15 @@ describe('the task table from a mid pane up', () => {
   })
 })
 
+describe('a document page on a very wide window', () => {
+  it('stops at 1,600 px and sits in the middle; a run, a trajectory and the canvas still take the whole window', () => {
+    const rig = sheet('rig.css')
+    expect(rig).toContain('--rig-page-max:1600px')
+    expect(rig).toContain(':where(.rg-dpad){max-width:var(--rig-page-max);margin-inline:auto}')
+    expect(rig).toContain('.rg-dpad.rg-traj-doc,.rg-dpad.rg-traj-main,.rg-dpad.rg-ws-doc,.rg-an-report{max-width:none}')
+  })
+})
+
 describe('the page header', () => {
   const css = sheet('./primitives.css')
   const blockOf = (w, has) => [...css.matchAll(new RegExp(`@container \\(min-width:${w}px\\)\\{([\\s\\S]*?)\\n\\}`, 'g'))].map((m) => m[1]).find((b) => b.includes(has)) || ''

@@ -534,13 +534,15 @@ button.rg-stat:hover{background:var(--rig-panel2)}
 }
 
 /* ---------------------------------------------------------------- one UI, full window
-   The Rig is TraceHarness's only interface, so it takes the whole window at every size: no document
-   is a 1240px column centred between empty margins. Tables, panels, grids and figures use the
-   width they are given; running prose keeps its own measure (the 72ch/80ch rules on paragraphs),
-   so lines stay readable. Phone gutters are untouched (this block is desktop-only). */
+   The Rig is TraceHarness's only interface, so it takes the whole window: no document is a 1240px
+   column centred between empty margins. Tables, panels, grids and figures use the width they are
+   given, up to --rig-page-max (1,600 px): past that a row of figures is too long to read across, so a
+   document page stops there and sits in the middle. A run, a trajectory and the canvas keep the whole
+   window. Running prose keeps its own measure (the 72ch/80ch rules on paragraphs). Phone gutters are
+   untouched (this block is desktop-only). */
 @media (min-width:768px){
   .rg-dpad{padding:var(--rig-s5) var(--rig-gutter) var(--rig-s7)}
-  :where(.rg-dpad){max-width:none;margin-inline:0}
+  :where(.rg-dpad){max-width:var(--rig-page-max);margin-inline:auto}
   .rg-dpad.rg-traj-doc,.rg-dpad.rg-traj-main,.rg-dpad.rg-ws-doc,.rg-an-report{max-width:none}
   .rg-an-main>*,.rg-an-xp>*{max-width:none}
 }
@@ -780,7 +782,7 @@ button.rg-chip:hover,a.rg-chip:hover{filter:brightness(1.12)}
    Layers       --rig-z-* mirror the literals in use today, so swapping one in changes no stacking. */
 .rig{
   --rig-s0:2px;--rig-s8:64px;--rig-gutter:var(--rig-s5);--rig-measure:68ch;
-  --rig-r-xs:4px;--rig-r-sm:7px;--rig-r-md:9px;--rig-r-lg:12px;--rig-r-full:999px;--rig-r-panel:12px;
+  --rig-r-xs:4px;--rig-r-sm:7px;--rig-r-md:9px;--rig-r-lg:12px;--rig-r-full:999px;--rig-r-panel:12px;--rig-page-max:1600px;
   --rig-fs-2xs:13px;--rig-fs-xs:13px;--rig-fs-sm:15px;--rig-fs-md:15px;--rig-fs-lg:18px;--rig-fs-xl:24px;--rig-fs-2xl:28px;
   /* a page's title (h1): one size on every page and pane width */
   --rig-fs-title:20px;
