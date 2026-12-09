@@ -137,7 +137,7 @@ describe('the logo files', () => {
   })
   it('no mark drawn in its own colours holds purple, violet or indigo: such a logo is drawn in the text\'s ink', () => {
     const purple = (hex) => {
-      const h = hex.length === 4 ? '#' + [...hex.slice(1)].map((c) => c + c).join('') : hex
+      const h = hex.length === 4 ? '#' + hex.slice(1).split('').map((c) => c + c).join('') : hex
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn
       if (!d) return false
       const l = (mx + mn) / 2, s = d / (1 - Math.abs(2 * l - 1))
