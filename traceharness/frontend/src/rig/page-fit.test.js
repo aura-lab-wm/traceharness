@@ -69,6 +69,19 @@ describe('narrow windows', () => {
   })
 })
 
+describe('the page header on a wide pane', () => {
+  it('puts the dataset badge, the Asking sentence and the counts on one line under the title', () => {
+    const css = sheet('./primitives.css')
+    const block = [...css.matchAll(/@container \(min-width:901px\)\{([\s\S]*?)\n\}/g)].map((m) => m[1]).find((b) => b.includes('.rg-ph-main{')) || ''
+    expect(block).toMatch(/\.rg-ph-main\{[^}]*flex-direction:row;flex-wrap:wrap/)
+    // the title keeps a line of its own, first; the three context pieces follow it in reading order
+    expect(block).toMatch(/\.rg-ph-main>\.rg-ph-tl,\.rg-ph-main>\.rg-ph-title\{order:0;flex:1 0 100%\}/)
+    expect(block).toMatch(/\.rg-ph-main>\.rg-wsb\{order:1[^}]*\}/)
+    expect(block).toMatch(/\.rg-ph-main>\.rg-ph-ctx\{order:2[^}]*\}/)
+    expect(block).toMatch(/\.rg-ph-main>\.rg-ph-meta\{order:3[^}]*\}/)
+  })
+})
+
 describe('the open sidebar', () => {
   it('marks the section page a run, a task or a view sits under: ink words on a soft pill of the mark colour', () => {
     const rule = body('sidebar.css', '.rig .rg-wsnav .rg-wsnav-it.on[aria-current="location"]')

@@ -76,6 +76,16 @@
 .rg-ph-ctx{min-width:0;max-width:100%;margin:var(--rig-s1) 0 2px}
 /* .rig scope: the rig-wide .rg-asking margin would otherwise win and leave 12px under the line */
 .rig .rg-ph-ctx>.rg-asking{margin:0}
+/* a wide pane: the title keeps its line; under it the dataset badge, the Asking sentence and the counts share one
+   line (and wrap), instead of taking a line each */
+@container (min-width:901px){
+  .rg-ph-main{flex-direction:row;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s4)}
+  .rg-ph-main>.rg-ph-tl,.rg-ph-main>.rg-ph-title{order:0;flex:1 0 100%}
+  .rg-ph-main>.rg-wsb{order:1;margin-bottom:0}
+  .rg-ph-main>.rg-ph-ctx{order:2;margin:0}
+  .rg-ph-main>.rg-ph-meta{order:3}
+  .rg-ph-main>.rg-eyebrow,.rg-ph-main>.rg-ph-lede,.rg-ph-main>.rg-ph-also{order:4;flex:1 0 100%}
+}
 .rig .rg-ph-lede{margin:var(--rig-s1) 0 0;color:var(--rig-dim);font-size:var(--rig-fs-sm);line-height:var(--rig-lead-lg);max-width:var(--rig-measure)}
 .rg-ph-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%;margin-left:auto}
 @container (max-width:640px){.rig .rg-ph-sec .rg-ph-title{font-size:var(--rig-fs-lg)}.rg-ph-actions{margin-left:0}}
