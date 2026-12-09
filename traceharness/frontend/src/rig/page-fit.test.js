@@ -78,16 +78,24 @@ describe('the task table from a mid pane up', () => {
   })
 })
 
-describe('the page header on a wide pane', () => {
-  it('puts the dataset badge, the Asking sentence and the counts on one line under the title', () => {
-    const css = sheet('./primitives.css')
-    const block = [...css.matchAll(/@container \(min-width:901px\)\{([\s\S]*?)\n\}/g)].map((m) => m[1]).find((b) => b.includes('.rg-ph-main{')) || ''
+describe('the page header', () => {
+  const css = sheet('./primitives.css')
+  const blockOf = (w, has) => [...css.matchAll(new RegExp(`@container \\(min-width:${w}px\\)\\{([\\s\\S]*?)\\n\\}`, 'g'))].map((m) => m[1]).find((b) => b.includes(has)) || ''
+  it('from a mid pane up puts the title first, on a line of its own, then the badge, the Asking sentence and the counts', () => {
+    const block = blockOf(901, '.rg-ph-main{')
     expect(block).toMatch(/\.rg-ph-main\{[^}]*flex-direction:row;flex-wrap:wrap/)
-    // the title keeps a line of its own, first; the three context pieces follow it in reading order
     expect(block).toMatch(/\.rg-ph-main>\.rg-ph-tl,\.rg-ph-main>\.rg-ph-title\{order:0;flex:1 0 100%\}/)
     expect(block).toMatch(/\.rg-ph-main>\.rg-wsb\{order:1[^}]*\}/)
     expect(block).toMatch(/\.rg-ph-main>\.rg-ph-ctx\{order:2[^}]*\}/)
     expect(block).toMatch(/\.rg-ph-main>\.rg-ph-meta\{order:3[^}]*\}/)
+  })
+  it('on a wide pane puts the badge and the Asking sentence on one line, the counts and where the data came from on the next', () => {
+    const block = blockOf(1200, '.rg-wsb-ds{display:contents}')
+    // the badge's parts join the header's own line: the badge first, its "imported from" note after the counts
+    expect(block).toMatch(/\.rg-ph-main>\.rg-wsb,\.rg-ph-main>\.rg-wsb>\.rg-wsb-ds\{display:contents\}/)
+    expect(block).toMatch(/\.rg-ph-main \.rg-wsb-ds>\.rg-wsb-from,\.rg-ph-main \.rg-wsb-ds>\.rg-kind-note\{order:4\}/)
+    // the dataset switch's menu hangs from the header, which now stands in for the badge's own box
+    expect(block).toMatch(/\.rg-ph-main\{position:relative\}/)
   })
 })
 
