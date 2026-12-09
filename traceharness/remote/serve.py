@@ -88,10 +88,11 @@ def _get_json(url: str, timeout: float = 5) -> dict:
 
 
 class Served(Tunnel):
-    def __init__(self, host: str, gpu: int, folder: str | None = None, *, ssh: str = "ssh"):
+    def __init__(self, host: str, gpu, folder: str | None = None, *, ssh: str = "ssh"):
         super().__init__(host, STEPS, ssh)
-        self.gpu, self.folder = gpu, folder
-        self.card: dict | None = None          # the GPU as the probe saw it
+        self.gpus, self.folder = models.gpu_list(gpu), folder
+        self.gpu = self.gpus[0]
+        self.cards: list[dict] = []            # the GPUs as the probe saw them
         self.models: list[dict] = []
         self.pulls: dict[str, dict] = {}
         self.tools: dict[str, str] = {}      # name -> "checking", "ok" or why it cannot be used for runs
@@ -99,7 +100,8 @@ class Served(Tunnel):
 
     def as_dict(self) -> dict:
         with self._mine:
-            return {"id": self.id, "host": self.host, "gpu": dict(self.card or {"index": self.gpu}),
+            cards = [dict(c) for c in self.cards] or [{"index": g} for g in self.gpus]
+            return {"id": self.id, "host": self.host, "gpu": cards[0], "gpus": cards,
                     "folder": self.folder, "url": self.url, "error": self.error, "state": self.state,
                     "steps": [dict(s) for s in self.steps], "models": [dict(m) for m in self.models],
                     "pulls": {k: dict(v) for k, v in self.pulls.items()}}
@@ -115,18 +117,19 @@ class Served(Tunnel):
                 return self._fail(sid, info["no_gpu"])
             if not info["ollama"]:
                 return self._fail(sid, f"Ollama is not installed on {self.host}, so it cannot serve models there.")
-            card = next((g for g in info["gpus"] if g["index"] == self.gpu), None)
-            if card is None:
-                return self._fail(sid, f"{self.host} has no GPU {self.gpu}.")
-            self.card, self.folder = card, self.folder or info["models_dir"]
+            cards = [g for g in info["gpus"] if g["index"] in self.gpus]
+            missing = [g for g in self.gpus if g not in {c["index"] for c in cards}]
+            if missing:
+                return self._fail(sid, f"{self.host} has no GPU {missing[0]}.")
+            self.cards, self.folder = cards, self.folder or info["models_dir"]
             if self._cancelled():
                 return
-            self._step(sid, "done", f"GPU {self.gpu}: {card['name']}")
+            self._step(sid, "done", f"{models.gpu_words(self.gpus)}: {', '.join(c['name'] for c in cards)}")
 
             sid = "start"
             self._step(sid, "doing")
             port = _free_port(FIRST_PORT)
-            if not self._launch(models.serve_args(self.host, self.gpu, self.folder, info["port"], port, self._ssh),
+            if not self._launch(models.serve_args(self.host, self.gpus, self.folder, info["port"], port, self._ssh),
                                 models.READY_LINE, TIMEOUT["start"]):
                 return self._fail(sid, self._why(f"Ollama did not start on {self.host}."))
             self._step(sid, "done")
@@ -261,15 +264,16 @@ class Served(Tunnel):
             _ALL.pop(self.id, None)
 
 
-def serve(host: str, gpu: int, folder: str | None = None, *, ssh: str = "ssh") -> Served:
-    """The Ollama serving on `host`, if it runs on `gpu`, or a new one, started. Another GPU of a machine already
-    serving is a ValueError with the sentence to show."""
+def serve(host: str, gpu, folder: str | None = None, *, ssh: str = "ssh") -> Served:
+    """The Ollama serving on `host`, if it runs on `gpu` (one number or several), or a new one, started. Other GPUs of
+    a machine already serving are a ValueError with the sentence to show."""
+    gpus = models.gpu_list(gpu)
     with _LOCK:
         for s in _ALL.values():
             if s.host == host and s.alive():
-                if s.gpu == gpu:
+                if s.gpus == gpus:
                     return s
-                raise ValueError(f"{host} is already serving models on GPU {s.gpu}. Stop that first: one Ollama per "
+                raise ValueError(f"{host} is already serving models on {models.gpu_words(s.gpus)}. Stop that first: one Ollama per "
                                  f"machine keeps each model's name pointing at one place.")
         _refuse_if_used(host)
         _forget_ended(host)

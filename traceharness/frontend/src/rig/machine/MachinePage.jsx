@@ -13,7 +13,7 @@ import { Gpus } from './Gpus'
 import { Picks } from './Picks'
 import { HarnessPick } from './HarnessPick'
 import { RunPanel } from './RunPanel'
-import { HERE, bestGpu, machineStatus, pagesOpened, pullName, rememberPage, serveHere, startUsing, stopJob, stopUsing } from './machineApi'
+import { HERE, bestGpu, gpuArg, gpuWords, machineStatus, pagesOpened, pullName, rememberPage, serveHere, startUsing, stopJob, stopUsing } from './machineApi'
 import './machine.css'
 
 export const FIELDS = [['coding', 'Coding'], ['browser', 'Browser use'], ['computer', 'Computer use']]
@@ -43,6 +43,8 @@ function Switcher({ host }) {
   )
 }
 
+// the GPUs a served Ollama sees (one from a server that only says `gpu`)
+const servedGpus = (s) => (s.gpus || [s.gpu]).map((g) => g.index)
 const SERVED_WORD = { ready: 'Serving', connecting: 'Starting', failed: 'Could not serve', dropped: 'Stopped serving' }
 const TOOLS_WORD = { ok: 'ready for runs', checking: 'checking it can call tools', 'not checked': 'not checked: Serve it to use it for runs' }
 
@@ -53,7 +55,7 @@ function Serving({ host, served, used, onStop, onServeAgain, onUseAgain }) {
   const ended = served && (served.state === 'failed' || served.state === 'dropped')
   return (
     <section className="rg-mh-sec rg-mh-serving" data-el="mh-serving" aria-label="Served now">
-      {served && <p><b>{SERVED_WORD[served.state] || served.state}</b> on {host === HERE ? where : `${host}, GPU ${served.gpu.index}`}
+      {served && <p><b>{SERVED_WORD[served.state] || served.state}</b> on {host === HERE ? where : `${host}, ${gpuWords(servedGpus(served))}`}
         {served.error && <span className="rg-new-warn" role="alert">{served.error}</span>}
         {served.state === 'dropped' && host !== HERE && <button type="button" className="rg-btn pri" onClick={() => onServeAgain(served)}>Serve again</button>}
         <button type="button" className="rg-btn" onClick={() => onStop(R.stopServed(served.id))}>{ended ? 'Dismiss' : 'Stop serving'}</button></p>}
@@ -82,7 +84,7 @@ export function MachinePage({ host }) {
   const name = host === HERE ? 'This computer' : host
   const [status, setStatus] = useState(null)
   const [err, setErr] = useState(null)
-  const [gpu, setGpu] = useState(null)
+  const [gpus, setGpus] = useState([])
   const [field, setField] = useState('coding')
   const [busy, setBusy] = useState(false)
   const [actErr, setActErr] = useState('')
@@ -93,10 +95,14 @@ export function MachinePage({ host }) {
     return machineStatus(host).then((s) => {
       if (s.error) { setErr(new Error(s.error)); return }
       setStatus(s)
-      setGpu((cur) => (cur != null && s.gpus.some((g) => g.index === cur) ? cur : bestGpu(s.gpus)))
+      setGpus((cur) => {
+        const kept = cur.filter((i) => s.gpus.some((g) => g.index === i))
+        const best = bestGpu(s.gpus)
+        return kept.length ? kept : best == null ? [] : [best]
+      })
     }, (e) => setErr(e))
   }
-  useEffect(() => { setStatus(null); setGpu(null); if (host) { rememberPage(host); load() } }, [host])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setStatus(null); setGpus([]); if (host) { rememberPage(host); load() } }, [host])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const servedAll = useApi(host ? '/remote/served' : null)
   const usedAll = useApi(host ? '/remote/machine/used' : null)
@@ -118,7 +124,9 @@ export function MachinePage({ host }) {
   const onStop = (job) => act(async () => { const r = await stopJob(host, job); if (r.error) throw new Error(r.error); await load() })
   const onUse = (job) => act(async () => { const r = await startUsing(host, job); if (r.state !== 'ready') throw new Error(r.error || 'That server could not be used.'); refreshServed() })
   const onStopServing = (p) => act(async () => { await p; refreshServed(); await load() })
-  const onServeAgain = (was) => act(async () => { await R.serveModel(host, was.gpu.index, was.folder || null); refreshServed() })
+  const onServeAgain = (was) => act(async () => { await R.serveModel(host, gpuArg(servedGpus(was)), was.folder || null); refreshServed() })
+  // the last ticked GPU stays: a model needs one
+  const onGpu = (i) => setGpus((cur) => (cur.includes(i) ? (cur.length > 1 ? cur.filter((x) => x !== i) : cur) : [...cur, i].sort((a, b) => a - b)))
   const onUseAgain = (was) => onUse({ pid: was.pid, server: { port: was.port } })
   const using = !!used && used.state === 'ready'
   const blocked = using ? `Stop using the model your job serves on ${host === HERE ? 'this computer' : host} first: one served model per machine.` : ''
@@ -131,9 +139,9 @@ export function MachinePage({ host }) {
       return
     }
     let s = served && (served.state === 'ready' || served.state === 'connecting') ? served : null
-    if (!s || s.gpu.index !== gpu) {
-      if (s) throw new Error(`${host} serves on GPU ${s.gpu.index}; stop serving there first.`)
-      s = await R.serveModel(host, gpu, null)
+    if (!s || servedGpus(s).join() !== gpus.join()) {
+      if (s) throw new Error(`${host} serves on ${gpuWords(servedGpus(s))}; stop serving there first.`)
+      s = await R.serveModel(host, gpuArg(gpus), null)
     }
     for (let i = 0; i < 300 && s.state === 'connecting'; i++) { await sleep(POLL_MS); s = await R.servedStatus(s.id) }
     if (s.state !== 'ready') throw new Error(s.error || `Ollama did not start on ${host}.`)
@@ -159,8 +167,8 @@ export function MachinePage({ host }) {
             <div className="rg-mh-flow">
               <div className="rg-mh-main">
                 <section className="rg-mh-card" aria-label={status.kind === 'apple' ? 'Chip' : 'GPUs'}>
-                  <h3><span className="rg-mh-n">1</span>{status.kind === 'apple' ? 'This computer\'s chip' : status.kind === 'cpu' ? 'Processor' : 'Pick a GPU'}</h3>
-                  <Gpus host={host} status={status} gpu={gpu} onGpu={setGpu} onStop={onStop} onUse={onUse} busy={busy} />
+                  <h3><span className="rg-mh-n">1</span>{status.kind === 'apple' ? 'This computer\'s chip' : status.kind === 'cpu' ? 'Processor' : (status.gpus || []).length > 1 ? 'Pick one GPU or more' : 'Pick a GPU'}</h3>
+                  <Gpus host={host} status={status} gpus={gpus} onGpu={onGpu} onStop={onStop} onUse={onUse} busy={busy} />
                   {actErr && <p className="rg-new-warn" role="alert" data-el="mh-error">{actErr}</p>}
                   <Serving host={host} served={served} used={used} onStop={onStopServing} onServeAgain={onServeAgain} onUseAgain={onUseAgain} />
                 </section>
@@ -168,7 +176,7 @@ export function MachinePage({ host }) {
                   <div className="rg-mh-cardhead"><h3><span className="rg-mh-n">2</span>Pick a model that fits</h3>
                     <Tabs tabs={FIELD_TABS} value={field} onChange={setField} label="Field" idBase="mh-field" el="mh-fields" /></div>
                   <div role="tabpanel" id={`mh-field-${field}-panel`} aria-labelledby={`mh-field-${field}`} className="rg-mh-panel">
-                    <Picks host={host} status={status} gpu={gpu} field={field} onServe={onServe} busy={busy} blocked={blocked} />
+                    <Picks host={host} status={status} gpus={gpus} field={field} onServe={onServe} busy={busy} blocked={blocked} />
                   </div>
                 </section>
                 <section className="rg-mh-card">
@@ -180,7 +188,7 @@ export function MachinePage({ host }) {
                 <section className="rg-mh-card">
                   <h3>This run</h3>
                   <RunPanel field={field} models={readyModels(host, served, used)} harness={harness}
-                    where={host === HERE ? 'This computer' : gpu != null ? `${host}, GPU ${gpu}` : host} />
+                    where={host === HERE ? 'This computer' : gpus.length ? `${host}, ${gpuWords(gpus)}` : host} />
                 </section>
               </aside>
             </div>

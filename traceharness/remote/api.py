@@ -7,7 +7,7 @@
   POST /api/remote/disconnect  {id}: stop it, and the helper on the machine
 
   POST /api/remote/gpus                {host}: the machine's GPUs, whether it has Ollama, where models would go
-  POST /api/remote/serve               {host, gpu, folder?}: start (or reuse) Ollama on that GPU; its steps
+  POST /api/remote/serve               {host, gpu, folder?}: start (or reuse) Ollama on that GPU, or a list of GPUs; its steps
   GET  /api/remote/served?id=          its steps, models and downloads; with no id, every one serving, and what
                                        failed or dropped since, with the reason
   POST /api/remote/machine             {host}: its GPUs, chip and jobs now (`here` is this computer)
@@ -28,9 +28,9 @@ from __future__ import annotations
 import os
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
-from . import connect, fit, machine, mode, serve, ssh as S
+from . import connect, fit, machine, mode, models, serve, ssh as S
 
 DEFAULT_FOLDER = "~/traceharness-lab"
 router = APIRouter(prefix="/api/remote")
@@ -52,8 +52,13 @@ class HereServeIn(BaseModel):
 
 class ServeIn(BaseModel):
     host: str
-    gpu: int
+    gpu: int | list[int]     # one GPU, or several that one Ollama splits a model across
     folder: str | None = None
+
+    @field_validator("gpu")
+    @classmethod
+    def _gpus(cls, v):
+        return models.gpu_list(v)
 
 
 class PullIn(BaseModel):
@@ -263,7 +268,8 @@ def size(id: str, name: str):
     estimate, which the page says."""
     s = _served(id)
     got = serve.registry_size(name)
-    free = (s.card or {}).get("free_mib")
+    frees = [c.get("free_mib") for c in s.cards]
+    free = sum(frees) if frees and None not in frees else None
     fits = None if got is None or free is None else got * serve.FITS_FACTOR <= free * 2 ** 20
     return {"name": name, "bytes": got, "fits": fits, "estimate": True}
 

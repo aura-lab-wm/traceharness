@@ -39,7 +39,11 @@ function machine({ status = TWO_GPUS, calls = [] } = {}) {
     if (u === '/remote/machine/stop') return json({ stopped: true })
     if (u === '/remote/served/stop' || u === '/remote/machine/unuse') return json({ stopped: true })
     if (u === '/remote/machine/use') return json({ id: 'f1', host: 'rocco', state: 'ready', models: ['acme-coder-27b'], error: null, steps: [] })
-    if (u === '/remote/serve') { served = { id: 's1', host: 'rocco', gpu: { index: body.gpu }, state: 'ready', steps: [], models: [], pulls: {} }; return json(served) }
+    if (u === '/remote/serve') {
+      const gpus = [body.gpu].flat().map((index) => ({ index }))
+      served = { id: 's1', host: 'rocco', gpu: gpus[0], gpus, state: 'ready', steps: [], models: [], pulls: {} }
+      return json(served)
+    }
     if (u.startsWith('/remote/served?id=')) return json(served)
     if (u === '/remote/served/pull') { served = { ...served, pulls: { [body.name]: { name: body.name, state: 'pulling', completed: 1, total: 4 } } }; return json(served.pulls[body.name]) }
     if (u === '/blocks/compile') return json({ ok: true, hash: 'h1', harness: { id: 'built_h1' }, warnings: [] })
@@ -127,6 +131,32 @@ describe('a machine over ssh', () => {
     expect(env.calls.find(([, u]) => u === '/remote/served/pull')[2]).toEqual({ id: 's1', name: 'acme-coder:7b' })
   })
 
+  it('a second GPU can be ticked: the models that fit count both GPUs\' room, and Serve starts one Ollama on both', async () => {
+    const env = machine()
+    await open(env)
+    await waitFor(() => expect(el('mh-picks').textContent).toContain('acme-coder-7b'))
+    const g0 = screen.getByRole('checkbox', { name: 'GPU 0' }), g1 = screen.getByRole('checkbox', { name: 'GPU 1' })
+    expect([g0.checked, g1.checked]).toEqual([false, true])
+    act(() => { fireEvent.click(g0) })
+    expect([g0.checked, g1.checked]).toEqual([true, true])
+    await waitFor(() => expect(env.calls.filter(([, u]) => u === '/remote/machine/picks').at(-1)[2].free_gb).toBeCloseTo(81.7, 5))
+    expect(env.calls.filter(([, u]) => u === '/remote/machine/picks').at(-1)[2].mine_gb).toBeCloseTo(37.1, 5)
+    expect(el('mh-picks').textContent).toContain("the 2 GPUs' 120 GB")
+    expect(document.querySelector('.rg-mh-side').textContent).toContain('rocco, GPUs 0 and 1')
+    const row = await waitFor(() => within(el('mh-picks')).getByText('Qwen/acme-coder-7b').closest('[data-el~="mh-pick"]'))
+    await act(async () => { fireEvent.click(within(row).getByRole('button', { name: 'Serve' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/served/pull')).toBeTruthy())
+    expect(env.calls.find(([, u]) => u === '/remote/serve')[2]).toEqual({ host: 'rocco', gpu: [0, 1], folder: null })
+  })
+
+  it('the last ticked GPU stays ticked: a model needs at least one', async () => {
+    const env = machine()
+    await open(env)
+    const g1 = await waitFor(() => screen.getByRole('checkbox', { name: 'GPU 1' }))
+    act(() => { fireEvent.click(g1) })
+    expect(g1.checked).toBe(true)
+  })
+
   it('says plainly when nothing fits anywhere, and offers no Serve', async () => {
     const env = machine({ status: FULL })
     await open(env)
@@ -147,6 +177,16 @@ describe('a model that stopped being served', () => {
     expect(box.textContent).toContain('The connection to rocco dropped')
     await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Serve again' })) })
     await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/serve')[2]).toEqual({ host: 'rocco', gpu: 1, folder: '/data/models' }))
+  })
+
+  it('an Ollama dropped on two GPUs names both and serves again on both', async () => {
+    const dropped = { id: 's1', host: 'rocco', gpu: { index: 0 }, gpus: [{ index: 0 }, { index: 1 }], folder: '/data/models', state: 'dropped', error: 'The connection to rocco dropped, so Ollama there stopped.', steps: [], models: [], pulls: {} }
+    const env = withState({ '/remote/served': { served: [dropped] } })
+    await open(env)
+    const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
+    expect(box.textContent).toContain('rocco, GPUs 0 and 1')
+    await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Serve again' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/serve')[2]).toEqual({ host: 'rocco', gpu: [0, 1], folder: '/data/models' }))
   })
 
   it('a model that failed its start says why and can be dismissed', async () => {

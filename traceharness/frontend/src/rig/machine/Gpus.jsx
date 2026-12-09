@@ -1,6 +1,7 @@
 /* Rig · machine/Gpus.jsx — what a machine has now: each GPU with the memory used, how busy it is, and the jobs on it.
    Your own job gets Stop (asked first) and, when it serves a model, Use it; another user's job shows only that the
-   memory is taken. An Apple chip is one row with its shared memory; a machine with no GPU shows its CPU and memory. */
+   memory is taken. An Apple chip is one row with its shared memory; a machine with no GPU shows its CPU and memory.
+   More than one GPU can be ticked: the model is then split across them. */
 import { useState } from 'react'
 import { fmt } from '../data'
 import { ConfirmAction } from '../ui'
@@ -31,7 +32,7 @@ function Job({ host, job, onStop, onUse, busy }) {
   )
 }
 
-export function Gpus({ host, status, gpu, onGpu, onStop, onUse, busy }) {
+export function Gpus({ host, status, gpus, onGpu, onStop, onUse, busy }) {
   if (status.kind === 'cpu') {
     return <p className="rg-small" data-el="mh-gpus">No GPU here: {fmt.int(status.cpu.cores)} CPU cores{status.cpu.ram_mib ? `, ${gbOf(status.cpu.ram_mib)} GB of memory` : ''}. This page serves models on a GPU or an Apple chip.</p>
   }
@@ -42,9 +43,9 @@ export function Gpus({ host, status, gpu, onGpu, onStop, onUse, busy }) {
       const mine = Math.min(g.used_mib || 0, (g.jobs || []).filter((j) => j.mine && j.mib).reduce((a, j) => a + j.mib, 0))
       const others = Math.max(0, (g.used_mib || 0) - mine)
       return (
-        <li key={g.index} className={g.index === gpu ? 'rg-mh-gpu on' : 'rg-mh-gpu'} data-el="mh-gpu">
+        <li key={g.index} className={gpus.includes(g.index) ? 'rg-mh-gpu on' : 'rg-mh-gpu'} data-el="mh-gpu">
           <label className="rg-mh-gpuhead">
-            <input type="radio" name="mh-gpu" checked={g.index === gpu} onChange={() => onGpu(g.index)} aria-label={status.kind === 'apple' ? g.name : `GPU ${g.index}`} />
+            <input type="checkbox" checked={gpus.includes(g.index)} onChange={() => onGpu(g.index)} aria-label={status.kind === 'apple' ? g.name : `GPU ${g.index}`} />
             <b>{status.kind === 'apple' ? g.name : `GPU ${g.index}`}</b>
             {status.kind !== 'apple' && <span className="rg-small rg-dim">{g.name}</span>}
           </label>
