@@ -63,9 +63,10 @@ describe('one ink accent, one marker', () => {
       expect(ratio(`sel-${t}`, `sel-ink-${t}`)).toBeGreaterThanOrEqual(4.5)
     }
   })
-  it('the marker is a cobalt tint on Paper (the Signal look) and the yellow #ffd23f elsewhere, ink on it at 7:1 or more', () => {
+  it('the marker is a blue of the Signal look on Paper and Graphite and the yellow #ffd23f in High contrast, ink on it at 7:1 or more', () => {
     expect(tok('mark-l')).toBe('#dfe9f9')
-    for (const t of ['d', 'hc', 'hcl']) expect(tok(`mark-${t}`)).toBe('#ffd23f')
+    expect(tok('mark-d')).toBe('#8fb4f2')
+    for (const t of ['hc', 'hcl']) expect(tok(`mark-${t}`)).toBe('#ffd23f')
     for (const t of ['l', 'd', 'hc', 'hcl']) expect(ratio(`mark-ink-${t}`, `mark-${t}`), t).toBeGreaterThanOrEqual(7)
   })
   it('the primary action is the cobalt accent on Paper, white on it at 4.5:1 or more', () => {
