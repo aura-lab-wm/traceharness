@@ -97,25 +97,35 @@ describe('dataset tab (the Overview)', () => {
     expect(rows.harnesses).toBe('baseline, terse')
     expect(rows.folder).toBe('data/runs/mini')
   })
-  it('the task list of Data › Tasks is on the Overview, worst first, with the counts where to look next gave', () => {
+  it('every task is on the Overview as a column of its runs; the list with its filters is Data › Tasks, one click away', () => {
     const { container } = renderRig('#/rig/ds:mini:alpha-1:baseline')
     const sec = container.querySelector('[data-el="where-to-look-next"]')
-    // the same rows as Data › Tasks: a run ribbon, Pass · Fail, outcome bar, spread, mean tokens, probe
-    const rows = [...sec.querySelectorAll('[data-el="task-outcome-table"] .rg-an-trow:not(.th)')]
-    expect(rows.map((r) => r.querySelector('.t-name b').textContent)).toEqual(['t2', 't1'])          // t2 is mixed: first
-    expect(rows[0].querySelector('.t-cnt').textContent).toBe('1 pass · 1 fail')
-    expect(rows[0].querySelector('.t-rib .rg-an-rib')).toBeTruthy()
-    for (const id of ['task-quick-filters', 'task-search', 'task-filter-select', 'task-failure-filter', 'task-sort', 'repeat-coverage']) expect(sec.querySelector(`[data-el~="${id}"]`), id).toBeTruthy()
-    expect(sec.querySelector('[data-el="task-sort"] select').value).toBe('priority')
+    const cols = [...sec.querySelectorAll('[data-el="task-grid"] .rg-ov-task')]
+    expect(cols.map((c) => c.querySelector('.sr-only').textContent)).toEqual(['t1', 't2'])
+    // t2 is mixed: one square passes, one fails; the column names its counts and opens the task
+    expect([...cols[1].querySelectorAll('i')].map((i) => i.className).sort()).toEqual(['f', 'p'])
+    expect(cols[1].getAttribute('data-hint')).toBe('t2: 1 pass, 1 fail')
+    expect(cols[1].getAttribute('href')).toBe('#/rig/task:mini:alpha-1:baseline:t2')
+    // the long list with its filters is no longer on this page
+    expect(sec.querySelector('[data-el="task-outcome-table"]')).toBeNull()
+    expect(sec.querySelector('[data-el="task-search"]')).toBeNull()
     const counts = sec.querySelector('[data-el="tasks-count"]')
     expect(counts.textContent).toBe('1 task with a failure or an ungraded run · 1 task passes every run')
-    // its own filters: typing here leaves Data › Tasks as it was
-    act(() => { fireEvent.change(within(sec).getByRole('searchbox'), { target: { value: 't1' } }) })
-    expect([...sec.querySelectorAll('.rg-an-trow:not(.th) .t-name b')].map((b) => b.textContent)).toEqual(['t1'])
-    // the whole page, one click away
+    // the whole list, one click away
     act(() => { fireEvent.click(sec.querySelector('[data-el="explore-trajectories-cta"]')) })
     expect(location.hash).toContain('tasks:mini:alpha-1:baseline')
     expect([...container.querySelectorAll('.rg-an-trow:not(.th) .t-name b')].map((b) => b.textContent)).toEqual(['t2', 't1'])
+  })
+  it('the Overview draws tokens per run and the widest gaps between runs of one task when token counts are recorded', () => {
+    const { container } = renderRig('#/rig/ds:mini:alpha-1:baseline')
+    const hist = container.querySelector('[data-el="token-histogram"]')
+    expect(hist).toBeTruthy()
+    expect(hist.querySelectorAll('.rg-ov-col').length).toBeGreaterThan(1)
+    const gaps = container.querySelector('[data-el="widest-gaps"]')
+    expect(gaps).toBeTruthy()
+    expect(gaps.querySelector('.rg-ov-gap .x').textContent).toMatch(/^\d+(\.\d)?×$/)
+    // two tasks named t1 and t2 carry no app in their names: no pass-rate-by-group card
+    expect(container.querySelector('[data-el="group-rates"]')).toBeNull()
   })
   it('the header has no Explore button: the tasks are on the page', () => {
     const { container } = renderRig('#/rig/ds:mini:alpha-1:baseline')
