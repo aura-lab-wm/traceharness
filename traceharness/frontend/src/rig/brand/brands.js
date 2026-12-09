@@ -37,6 +37,12 @@ export const BRANDS = {
   cursor: { label: 'Cursor', ink: 'mono' },
   copilot: { label: 'GitHub Copilot', ink: 'mono' },
   antigravity: { label: 'Google Antigravity', ink: 'color' },
+  chrome: { label: 'Google Chrome', ink: 'mono' },
+  gimp: { label: 'GIMP', ink: 'mono' },
+  libreoffice: { label: 'LibreOffice', ink: 'mono' },
+  thunderbird: { label: 'Thunderbird', ink: 'mono' },
+  vlc: { label: 'VLC media player', ink: 'mono' },
+  ubuntu: { label: 'Ubuntu', ink: 'mono' },
 }
 
 // a word that starts a word: not after a letter (digits, "-", "/", "." and the start are fine)
@@ -73,6 +79,15 @@ const RULES = {
     ['kimi', [W('kimi')]],
     ['qwen', [W('qwen')]],
     ['grok', [W('grok')]],
+  ],
+  // the app a group of tasks runs in, as the task ids name it (OSWorld: chrome, libreoffice-calc, os)
+  app: [
+    ['chrome', [/^(?:google-)?chrome$/]],
+    ['gimp', [/^gimp$/]],
+    ['libreoffice', [/^libreoffice(?:-|$)/]],
+    ['thunderbird', [/^thunderbird$/]],
+    ['vlc', [/^vlc$/]],
+    ['ubuntu', [/^(?:os|ubuntu)$/]],
   ],
   source: [
     // SWE-bench itself and its own sets (Verified, Lite, Multimodal); not another team's benchmark that borrows the

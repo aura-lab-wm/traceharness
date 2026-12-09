@@ -35,6 +35,12 @@
 .rig .rg-logo[data-brand="cursor"]{--rg-logo-m:url(./cursor.svg)}
 .rig .rg-logo[data-brand="copilot"]{--rg-logo-m:url(./githubcopilot.svg)}
 .rig .rg-logo[data-brand="antigravity"]{--rg-logo-c:url(./antigravity-color.svg);--rg-logo-m:url(./antigravity.svg)}
+.rig .rg-logo[data-brand="chrome"]{--rg-logo-m:url(./googlechrome.svg)}
+.rig .rg-logo[data-brand="gimp"]{--rg-logo-m:url(./gimp.svg)}
+.rig .rg-logo[data-brand="libreoffice"]{--rg-logo-m:url(./libreoffice.svg)}
+.rig .rg-logo[data-brand="thunderbird"]{--rg-logo-m:url(./thunderbird.svg)}
+.rig .rg-logo[data-brand="vlc"]{--rg-logo-m:url(./vlcmediaplayer.svg)}
+.rig .rg-logo[data-brand="ubuntu"]{--rg-logo-m:url(./ubuntu.svg)}
 
 /* a name with its logo: the logo stays with the name's first part */
 .rig .rg-logo-n{white-space:nowrap}

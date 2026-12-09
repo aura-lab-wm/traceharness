@@ -77,6 +77,14 @@ describe('brandOf: sources and public datasets', () => {
     expect(brandOf('dataset', 'SWE-bench/SWE-smith-trajectories')).toBe('swebench')
     for (const n of ['ByteDance-Seed/Multi-SWE-bench_trajs', 'acme/SWE-chat', 'acme/traceharness-runs']) expect(brandOf('dataset', n)).toBeNull()
   })
+  it('an app, by the group name a task id carries: one mark per app, none for a group of several apps', () => {
+    expect(brandOf('app', 'chrome')).toBe('chrome')
+    expect(['libreoffice-calc', 'libreoffice-impress', 'libreoffice-writer'].map((n) => brandOf('app', n))).toEqual(['libreoffice', 'libreoffice', 'libreoffice'])
+    expect(['gimp', 'thunderbird', 'vlc', 'os'].map((n) => brandOf('app', n))).toEqual(['gimp', 'thunderbird', 'vlc', 'ubuntu'])
+    expect(brandOf('app', 'multi-apps')).toBeNull()
+    expect(brandOf('app', 'vs-code')).toBeNull()
+    expect(brandOf('model', 'chrome')).toBeNull()
+  })
   it('an unknown kind matches nothing', () => expect(brandOf('planet', 'gemini-9')).toBeNull())
 })
 

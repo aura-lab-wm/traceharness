@@ -10,6 +10,7 @@ import { useMemo } from 'react'
 import { makeSpec } from './route'
 import { fmt, short, verdict } from './data'
 import { Go } from './ui'
+import { BrandMark } from './brand/BrandMark'
 import { taskGroups, tokenBins, widestGaps, groupRates } from './overviewShape'
 import './OverviewCharts.css'
 
@@ -37,7 +38,7 @@ export function TaskGrid({ dir, c, t, oracle }) {
         const clean = rows.filter((x) => x.o.p > 0 && !x.o.f && !x.o.u).length
         return (
           <div key={g.name} className="rg-ov-group" data-el="task-group">
-            {g.name && <div className="rg-ov-gname"><b>{g.name}</b><span>{fmt.of(clean, rows.length)} always pass</span></div>}
+            {g.name && <div className="rg-ov-gname"><b><BrandMark kind="app" name={g.name} />{g.name}</b><span>{fmt.of(clean, rows.length)} always pass</span></div>}
             <div className="rg-ov-cells">{rows.map((x) => (
               <Go key={x.t} link spec={makeSpec('task', ...cs, x.t)} className="rg-ov-task"
                 tip={`${x.t}: ${int(x.o.p)} pass, ${int(x.o.f)} fail${x.o.u ? `, ${int(x.o.u)} ungraded` : ''}`}>
@@ -62,7 +63,7 @@ export function GroupRates({ t }) {
       <p className="rg-ds-tcount">Hardest first, over graded runs.</p>
       <ul className="rg-ov-ratel">{rows.map((r) => (
         <li key={r.name} data-hint={`${r.name}: ${fmt.frac(r.p, r.known)} graded runs pass · ${fmt.of(r.clean, r.tasks)} tasks pass every run`}>
-          <span className="n">{r.name}</span>
+          <span className="n"><BrandMark kind="app" name={r.name} />{r.name}</span>
           <span className="rg-ov-bar"><i style={{ width: share(r.rate || 0, 1) }} /></span>
           <span className="v rg-mono">{fmt.rate(r.rate)}</span>
         </li>
