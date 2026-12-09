@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react'
 import { useRig } from '../context'
 import { invalidate, useApi } from '../data'
 import { makeSpec } from '../route'
-import { ErrorState, Loading, PageHeader, Tabs } from '../ui'
+import { ErrorState, Icon, Loading, PageHeader, Tabs } from '../ui'
+import { TASK_TYPES } from '../datasetInfo'
 import { MachineFields, useMachine } from '../remote/Machine'
 import * as R from '../remote/remoteApi'
 import { Gpus } from './Gpus'
@@ -16,6 +17,9 @@ import { HERE, bestGpu, machineStatus, pagesOpened, pullName, rememberPage, serv
 import './machine.css'
 
 export const FIELDS = [['coding', 'Coding'], ['browser', 'Browser use'], ['computer', 'Computer use']]
+// the tabs wear the icons the dataset list gives the same kinds of work
+const TYPE_OF = { coding: 'coding', browser: 'browser_use', computer: 'computer_use' }
+const FIELD_TABS = FIELDS.map(([v, l]) => [v, <><Icon name={TASK_TYPES[TYPE_OF[v]].icon} size={14} />{l}</>])
 const POLL_MS = 1000
 const errText = (e) => String((e && (e.detail || e.message)) || e || 'unknown error')
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -162,7 +166,7 @@ export function MachinePage({ host }) {
                 </section>
                 <section className="rg-mh-card">
                   <div className="rg-mh-cardhead"><h3><span className="rg-mh-n">2</span>Pick a model that fits</h3>
-                    <Tabs tabs={FIELDS} value={field} onChange={setField} label="Field" idBase="mh-field" el="mh-fields" /></div>
+                    <Tabs tabs={FIELD_TABS} value={field} onChange={setField} label="Field" idBase="mh-field" el="mh-fields" /></div>
                   <div role="tabpanel" id={`mh-field-${field}-panel`} aria-labelledby={`mh-field-${field}`} className="rg-mh-panel">
                     <Picks host={host} status={status} gpu={gpu} field={field} onServe={onServe} busy={busy} blocked={blocked} />
                   </div>

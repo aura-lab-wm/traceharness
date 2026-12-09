@@ -5,6 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { renderRig, resetRig, rigFixture } from '../../../test/rig-testing'
 import { MACHINES_KEY } from '../remote/remoteApi'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { Icon } from '../ui'
+import { TASK_TYPES } from '../datasetInfo'
 
 afterEach(() => { resetRig(); vi.restoreAllMocks(); localStorage.clear(); sessionStorage.clear() })
 const el = (name) => document.querySelector(`[data-el~="${name}"]`)
@@ -92,6 +95,16 @@ describe('a machine over ssh', () => {
     expect(picks.querySelector('details').textContent).toContain('someone/acme-coder-7b-remix')
     expect(picks.textContent).toContain('10.2 GB')
     expect(picks.textContent).toContain('estimate')
+  })
+
+  it('each field tab carries the icon the dataset list uses for that kind of work', async () => {
+    const env = machine()
+    await open(env)
+    for (const [name, type] of [['Coding', 'coding'], ['Browser use', 'browser_use'], ['Computer use', 'computer_use']]) {
+      const svg = screen.getByRole('tab', { name }).querySelector('svg')
+      expect(svg, name).toBeTruthy()
+      expect(svg.outerHTML).toBe(renderToStaticMarkup(<Icon name={TASK_TYPES[type].icon} size={14} />))
+    }
   })
 
   it('each field asks for its own models', async () => {
