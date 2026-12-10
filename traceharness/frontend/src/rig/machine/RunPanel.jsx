@@ -1,5 +1,5 @@
 /* Rig · machine/RunPanel.jsx — Start on a machine's page: the model it serves, the harness picked above, the lab's
-   coding tasks and repeats, one run at a time (a served model answers one request at a time). The job is the same one
+   coding tasks and repeats (browser use: BrowserRun.jsx), one run at a time (a served model answers one request at a time). The job is the same one
    Run a model posts; runs are written to data/runs/<name> here and follow below as they are written. */
 import { useEffect, useState } from 'react'
 import { api } from '../../api'
@@ -9,11 +9,11 @@ import { makeSpec } from '../route'
 import { NumberField } from '../NumberField'
 import { cleanOut } from '../views/new/flow'
 import { LiveRows } from './LiveRows'
+import { BrowserRun } from './BrowserRun'
 
 const REPEATS = [1, 20]
 const SUITES = [['core', 'core'], ['extended', 'extended'], ['full', 'all']]
 const NOT_YET = {
-  browser: 'Browser use runs need a browser task suite here: that is the next project. The models above are the ones that would fit.',
   computer: 'Computer use runs need a desktop to run in: a later project. The models above are the ones that would fit.',
 }
 const errText = (e) => String((e && (e.detail || e.message)) || e || 'unknown error')
@@ -62,9 +62,10 @@ export function RunPanel({ field, models, harness, where }) {
       <dl className="rg-mh-sum">
         <div><dt>Machine</dt><dd>{where}</dd></div>
         <div><dt>Model</dt><dd className="rg-mono">{chosen ? chosen.split('/').slice(1).join('/') : '—'}</dd></div>
-        <div><dt>Harness</dt><dd>{harness ? harness.label : '—'}</dd></div>
+        <div><dt>Harness</dt><dd>{field === 'browser' ? 'AgentLab GenericAgent' : harness ? harness.label : '—'}</dd></div>
         <div><dt>Cost</dt><dd>$0, no key</dd></div>
       </dl>
+      {field === 'browser' ? <BrowserRun model={chosen} /> : <>
       <h4 className="rg-mh-sub">Tasks</h4>
       <div className="rg-row rg-wrap rg-mh-suites" role="group" aria-label="Select a task set">{SUITES.map(([s, label]) => {
         const ids = all.filter((t) => s === 'full' || (t.suite || 'core') === s).map((t) => t.id)
@@ -90,6 +91,7 @@ export function RunPanel({ field, models, harness, where }) {
         <p className="rg-small">{fmt.int((job.results || []).length)} of {fmt.plural(job.total || 0, 'run')} written to <span className="rg-mono">data/runs/{job.out}</span>, one at a time.</p>
         <LiveRows job={job} />
         {(job.results || []).length > 0 && <button type="button" className="rg-btn" onClick={() => openTab(makeSpec('new', 'name', job.out, 'record'))}>Name the workspace</button>}
+      </>}
       </>}
     </section>
   )

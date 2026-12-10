@@ -1,0 +1,123 @@
+"""Browser-use runs started from a machine's page (traceharness/browser, docs/BROWSER.md).
+
+The agent's own Python is replaced by tests_agentlab/fixtures/fake_browser_python.py: it answers --list with two
+benchmarks and, for a run, writes each episode as AgentRewardBench files with one screenshot, as episodes.py does.
+"""
+import json
+import os
+import sys
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from fastapi.testclient import TestClient                  # noqa: E402
+
+from traceharness.backend import app as A                   # noqa: E402
+from traceharness.browser import jobs                       # noqa: E402
+from traceharness.remote import models                      # noqa: E402
+
+FAKE = os.path.join(os.path.dirname(__file__), "fixtures", "fake_browser_python.py")
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.runs = os.path.join(self.tmp, "data", "runs")
+        os.makedirs(self.runs)
+        for name, value in (("BROWSER_ROOT", os.path.join(self.tmp, "data", "browser")), ("RUNS_ROOT", self.runs)):
+            p = mock.patch.object(jobs, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        env = mock.patch.dict(os.environ, {"TRACEHARNESS_BROWSER_PYTHON": sys.executable + " " + FAKE})
+        env.start()
+        self.addCleanup(env.stop)
+        jobs.forget()
+        self.addCleanup(jobs.forget)
+        models.register("gpu13", "http://127.0.0.1:9/v1", ["acme-vision-27b"], api={"acme-vision-27b": "acme/vision-27b"})
+        self.addCleanup(models.unregister, "gpu13")
+        self.c = TestClient(A.app)
+
+    def wait(self, job_id, seconds=60):
+        end = time.time() + seconds
+        while time.time() < end:
+            j = self.c.get("/api/browser/runs", params={"id": job_id}).json()
+            if j["state"] in ("done", "failed", "stopped"):
+                return j
+            time.sleep(0.1)
+        self.fail("timed out")
+
+    def start(self, **kw):
+        body = {"model": "gpu13/acme-vision-27b", "benchmark": "miniwob", "tasks": ["miniwob.click-button", "miniwob.enter-text"],
+                "runs": 3, "temperature": 1.0, "out": "web_runs", **kw}
+        return self.c.post("/api/browser/runs", json=body)
+
+
+class SetupTest(Base):
+    def test_with_the_agents_python_it_lists_what_can_run_here(self):
+        s = self.c.get("/api/browser/setup").json()
+        self.assertTrue(s["ready"])
+        self.assertEqual([b["id"] for b in s["benchmarks"]], ["miniwob", "workarena_l1"])
+        self.assertEqual(s["benchmarks"][0]["tasks"][:2], ["miniwob.click-button", "miniwob.enter-text"])
+
+    def test_without_it_says_what_to_set(self):
+        with mock.patch.dict(os.environ, {"TRACEHARNESS_BROWSER_PYTHON": ""}):
+            jobs.forget()
+            s = self.c.get("/api/browser/setup").json()
+        self.assertFalse(s["ready"])
+        self.assertIn("TRACEHARNESS_BROWSER_PYTHON", s["why"])
+        self.assertEqual(s["benchmarks"], [])
+
+
+class RunTest(Base):
+    def test_each_task_runs_three_times_and_every_episode_lands_in_the_dataset_with_its_screenshots(self):
+        r = self.start()
+        self.assertEqual(r.status_code, 200, r.text)
+        j = self.wait(r.json()["id"])
+        self.assertEqual(j["state"], "done", j.get("error"))
+        self.assertEqual((j["done"], j["total"], j["passed"]), (6, 6, 3))
+        index = [json.loads(line) for line in open(os.path.join(self.runs, "web_runs", "index.jsonl"))]
+        self.assertEqual(len(index), 6)
+        runs = [d for d in os.listdir(os.path.join(self.runs, "web_runs")) if d.startswith("imp-")]
+        summary = json.load(open(os.path.join(self.runs, "web_runs", runs[0], "summary.json")))
+        self.assertEqual(summary["model"], "acme-vision-27b-t1.0")
+        self.assertTrue(os.listdir(os.path.join(self.runs, "web_runs", runs[0], "screens")))
+
+    def test_the_agent_is_pointed_at_the_machines_model(self):
+        j = self.wait(self.start().json()["id"])
+        said = json.load(open(os.path.join(jobs.BROWSER_ROOT, "web_runs", "asked.json")))
+        self.assertEqual(said["VLLM_API_URL"], "http://127.0.0.1:9/v1")
+        self.assertEqual(said["model"], "acme/vision-27b")
+        self.assertEqual((said["runs"], said["temperature"]), ("3", "1.0"))
+        self.assertEqual(j["model"], "gpu13/acme-vision-27b")
+
+    def test_a_model_no_machine_serves_is_refused(self):
+        r = self.start(model="gpu13/not-served")
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("not served", r.json()["detail"])
+
+    def test_a_task_of_another_benchmark_or_a_bad_name_is_refused(self):
+        self.assertEqual(self.start(tasks=["workarena.servicenow.all-menu"]).status_code, 400)
+        self.assertEqual(self.start(out="../elsewhere").status_code, 422)
+        self.assertEqual(self.start(runs=0).status_code, 422)
+
+    def test_a_dataset_that_is_not_a_browser_run_is_not_written_into(self):
+        os.makedirs(os.path.join(self.runs, "someone_elses"))
+        r = self.start(out="someone_elses")
+        self.assertEqual(r.status_code, 409)
+
+    def test_what_stops_the_agent_before_any_episode_is_said(self):
+        j = self.wait(self.start(benchmark="workarena_l1", tasks=["workarena.servicenow.all-menu"]).json()["id"])
+        self.assertEqual(j["state"], "failed")
+        self.assertIn("Agree", j["error"])
+
+    def test_stop_ends_the_run(self):
+        j = self.start(tasks=["miniwob.slow"]).json()
+        self.c.post("/api/browser/runs/stop", json={"id": j["id"]})
+        self.assertEqual(self.wait(j["id"])["state"], "stopped")
+
+
+if __name__ == "__main__":
+    unittest.main()
