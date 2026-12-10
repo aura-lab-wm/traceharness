@@ -22,6 +22,7 @@ from traceharness.remote import models
 PREFIX = "@@TH "
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
 IMPORT_EVERY_S = 10
+KEEP_EVERY_S = 120     # between copies to the machine while a run goes on; one more when it ends
 LIST_TIMEOUT_S = 180
 TAIL = 30           # log lines kept to say why a run ended
 STEP_KEYS = ("n", "action", "think", "url", "error", "input_tokens", "output_tokens")
@@ -97,7 +98,7 @@ def setup() -> dict:
 
 class Run:
     def __init__(self, model: str, benchmark: str, tasks: list[str], runs: int, temperature: float, out: str,
-                 at_once: int, root: str, runs_root: str):
+                 at_once: int, root: str, runs_root: str, keep_on: tuple[str, str] | None = None):
         self.id = secrets.token_hex(6)
         self.model, self.benchmark, self.tasks, self.runs = model, benchmark, list(tasks), runs
         self.temperature, self.out, self.at_once = temperature, out, at_once
@@ -112,6 +113,8 @@ class Run:
         self._mine = threading.Lock()
         # every episode that started, by "run/task": how it stands and the steps said so far
         self.episodes: dict[str, dict] = {}
+        # (machine, lab folder there): where a copy is kept, and what the last copy said
+        self.keep_on, self.kept, self._last_keep = keep_on, None, time.time()
 
     def as_dict(self) -> dict:
         with self._mine:
@@ -119,7 +122,8 @@ class Run:
                     "runs": self.runs, "temperature": self.temperature, "out": self.out, "state": self.state,
                     "error": self.error, "total": self.total, "done": self.done, "passed": self.passed,
                     "errors": self.errors, "seconds": round(time.time() - self.started),
-                    "episodes": self._rows()}
+                    "episodes": self._rows(), "kept": dict(self.kept) if self.kept else None,
+                    "keep_on": {"host": self.keep_on[0], "folder": self.keep_on[1]} if self.keep_on else None}
 
     def _rows(self) -> list[dict]:
         """One row per episode: those running now first, then the finished ones, newest first."""
@@ -166,6 +170,16 @@ class Run:
                 self.error = f"Episodes are saved in {src} but could not be imported: {e}"
         self._last_import = time.time()
 
+    def _keep(self) -> None:
+        if not self.keep_on:
+            return
+        from . import keep
+        said = keep.keep(os.path.join(self.root, "import"), self.keep_on[0], self.keep_on[1], self.out,
+                         ssh=os.environ.get("TRACEHARNESS_SSH", "ssh"))
+        with self._mine:
+            self.kept = said
+        self._last_keep = time.time()
+
     def _read(self) -> None:
         with open(os.path.join(self.root, "run.log"), "a", encoding="utf-8") as log:
             for line in self.proc.stdout:
@@ -198,8 +212,11 @@ class Run:
                                      reward=ep.get("reward"), error=ep.get("error"), n_steps=int(ep.get("steps") or 0))
                 if said.get("episode") and time.time() - self._last_import >= IMPORT_EVERY_S:
                     self._import()
+                if said.get("episode") and time.time() - self._last_keep >= KEEP_EVERY_S:
+                    self._keep()
         code = self.proc.wait()
         self._import()
+        self._keep()
         with self._mine:
             for e in self.episodes.values():       # what was still going when the run ended did not finish
                 if e["state"] == "running":
@@ -230,7 +247,7 @@ class Run:
 
 
 def start(model: str, benchmark: str, tasks: list[str], runs: int, temperature: float, out: str,
-          at_once: int = 4) -> Run:
+          at_once: int = 4, keep_on: tuple[str, str] | None = None) -> Run:
     s = setup()
     if not s["ready"]:
         raise Refused(409, s["why"])
@@ -252,7 +269,7 @@ def start(model: str, benchmark: str, tasks: list[str], runs: int, temperature: 
             raise Refused(409, f"Runs are already being written to {out}.")
         name = model.split("/", 1)[1]
         label = f"{name}-t{float(temperature)}"
-        run = Run(model, benchmark, tasks, runs, temperature, out, at_once, root, runs_root)
+        run = Run(model, benchmark, tasks, runs, temperature, out, at_once, root, runs_root, keep_on)
         _ALL[run.id] = run
     args = [*_python(), "-m", "traceharness.browser.episodes", "--model", served["api_model"], "--label", label,
             "--benchmark", benchmark, "--tasks", ",".join(tasks), "--runs", str(runs), "--seed", "0",

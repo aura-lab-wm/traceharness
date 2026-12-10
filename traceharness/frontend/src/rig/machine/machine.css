@@ -74,6 +74,8 @@
 /* a browser-use run: what an episode last did under its name, and the episode opened to watch (BrowserEpisode.jsx) */
 .rg-mh-row>.rg-mh-last{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rg-mh-row.stopped,.rg-mh-row.error{color:var(--rig-dim)}
+/* the episodes of a run fill the card's width, as many columns as fit */
+.rg-mh-eps{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:var(--rig-s2)}
 .rg-mh-watch{display:grid;grid-template-columns:minmax(14rem,1fr) minmax(0,2fr);gap:var(--rig-s4);align-items:start}
 .rg-mh-watch-steps .rg-mh-rows{max-height:60vh;overflow:auto}
 .rg-mh-watch-steps .rg-mh-row{cursor:pointer}

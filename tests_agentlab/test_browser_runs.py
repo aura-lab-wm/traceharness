@@ -150,5 +150,56 @@ class LiveTest(Base):
         self.assertEqual((ep["state"], ep["reward"], len(ep["steps"])), ("fail", 0.0, 1))
 
 
+class KeepTest(Base):
+    """ssh is tests_agentlab/fixtures/fake_ssh.py: the machine is this computer, its home a temporary folder."""
+
+    def setUp(self):
+        super().setUp()
+        self.home, self.bin = tempfile.mkdtemp(), tempfile.mkdtemp()
+        fixtures = os.path.join(os.path.dirname(__file__), "fixtures")
+        self.ssh = os.path.join(self.bin, "ssh")
+        with open(self.ssh, "w") as f:
+            f.write(f'#!/bin/sh\nexec "{sys.executable}" "{os.path.join(fixtures, "fake_ssh.py")}" "$@"\n')
+        os.chmod(self.ssh, 0o700)
+        env = mock.patch.dict(os.environ, {"HOME": self.home, "TRACEHARNESS_SSH": self.ssh})
+        env.start()
+        self.addCleanup(env.stop)
+        hosts = mock.patch("traceharness.remote.api._hosts", lambda: {"aliases": ["gpu13"], "patterns": []})
+        hosts.start()
+        self.addCleanup(hosts.stop)
+        self.lab = os.path.join(self.home, "lab there")
+
+    def helper(self):
+        """A TraceHarness helper on the machine, as a console that connected once leaves it."""
+        d = os.path.join(self.home, ".traceharness-remote", "0.0.0-test", "venv", "bin")
+        os.makedirs(d)
+        repo = os.path.join(os.path.dirname(__file__), "..")
+        with open(os.path.join(d, "python"), "w") as f:
+            f.write(f'#!/bin/sh\nPYTHONPATH="{repo}" exec "{sys.executable}" "$@"\n')
+        os.chmod(os.path.join(d, "python"), 0o700)
+
+    def test_a_run_on_a_machines_model_leaves_a_copy_there_that_can_be_imported_later(self):
+        j = self.wait(self.start(keep_on={"host": "gpu13", "folder": self.lab}).json()["id"])
+        dest = os.path.join(self.lab, "incoming", "browser", "web_runs")
+        self.assertEqual(j["kept"], {"host": "gpu13", "path": dest, "imported": False, "error": None})
+        cleaned = [f for _dp, _dn, fn in os.walk(os.path.join(dest, "cleaned")) for f in fn]
+        shots = [f for _dp, _dn, fn in os.walk(os.path.join(dest, "screenshots")) for f in fn]
+        self.assertEqual((len(cleaned), len(shots)), (6, 6))
+
+    def test_with_a_helper_there_the_copy_is_also_a_dataset_of_that_lab(self):
+        self.helper()
+        j = self.wait(self.start(keep_on={"host": "gpu13", "folder": self.lab}).json()["id"])
+        self.assertTrue(j["kept"]["imported"], j["kept"])
+        index = os.path.join(self.lab, "data", "runs", "web_runs", "index.jsonl")
+        self.assertEqual(len(open(index).readlines()), 6)
+
+    def test_a_machine_that_is_not_in_the_ssh_config_is_refused(self):
+        self.assertEqual(self.start(keep_on={"host": "elsewhere", "folder": self.lab}).status_code, 400)
+
+    def test_without_a_place_to_keep_it_nothing_is_copied(self):
+        j = self.wait(self.start().json()["id"])
+        self.assertIsNone(j["kept"])
+
+
 if __name__ == "__main__":
     unittest.main()

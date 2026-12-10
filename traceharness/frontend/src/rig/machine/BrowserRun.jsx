@@ -5,11 +5,12 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../api'
 import { useRig } from '../context'
-import { useApi, datasetChanged, fmt } from '../data'
+import { useApi, invalidate, datasetChanged, fmt } from '../data'
 import { makeSpec } from '../route'
 import { NumberField } from '../NumberField'
 import { cleanOut } from '../views/new/flow'
 import { BrowserEpisodes } from './BrowserEpisode'
+import { knownMachines, rememberMachine } from '../remote/remoteApi'
 
 const FIRST = 12
 const TEMPS = [[1, '1.0, the model\'s own'], [0.1, '0.1, near-repeatable']]
@@ -25,31 +26,46 @@ function today() {
 export const browserOut = (benchmark, model) =>
   `${cleanOut(String(benchmark).split('_')[0])}-${cleanOut(String(model).split('/').pop().replace(/[.:]/g, '-'))}-${today()}`
 
-function Progress({ id }) {
+/** The newest browser-use run on this machine's model, read again every two seconds (so it is still here after a
+ *  reload), or null. */
+export function useBrowserRun(host) {
+  const got = useApi('/browser/runs', { poll: POLL_MS })
+  const runs = (got.data && got.data.runs) || []
+  return runs.find((r) => String(r.model || '').startsWith(`${host}/`)) || null
+}
+
+const STATE = { running: 'Running', done: 'Finished', stopped: 'Stopped', failed: 'Stopped on an error' }
+
+/** The run on this machine as it goes: how far it is, where it is saved, and a row per episode to open. */
+export function BrowserLive({ host }) {
   const { openTab } = useRig()
-  const got = useApi(`/browser/runs?id=${encodeURIComponent(id)}`, { poll: POLL_MS })
-  const run = got.data
+  const run = useBrowserRun(host)
   const [err, setErr] = useState('')
   useEffect(() => { if (run && run.done) datasetChanged(run.out) }, [run && run.done])   // eslint-disable-line react-hooks/exhaustive-deps
-  if (!run) return null
+  if (!run) return <p className="rg-small rg-dim" data-el="mh-browser-live">No run yet. Pick the tasks on the right and press Start: each episode shows here as it runs, and you can open one to watch it.</p>
   const going = run.state === 'running'
+  const kept = run.kept
   return (
-    <div className="rg-mh-sec" data-el="mh-browser-progress" role="status">
-      <p className="rg-small"><b>{going ? 'Running' : run.state === 'done' ? 'Finished' : run.state === 'stopped' ? 'Stopped' : 'Stopped on an error'}</b>:
-        {' '}{fmt.int(run.done)} of {fmt.plural(run.total, 'episode')}, {fmt.int(run.passed)} passed{run.errors ? `, ${fmt.plural(run.errors, 'error')}` : ''}.
-        {' '}Each finished one is in <span className="rg-mono">data/runs/{run.out}</span>.</p>
-      {run.error && <p className="rg-new-warn" role="alert">{run.error}</p>}
+    <div className="rg-mh-sec" data-el="mh-browser-live">
+      <div data-el="mh-browser-progress" role="status">
+        <p><b>{STATE[run.state] || run.state}</b>: {fmt.int(run.done)} of {fmt.plural(run.total, 'episode')}, {fmt.int(run.passed)} passed{run.errors ? `, ${fmt.plural(run.errors, 'error')}` : ''}.</p>
+        <p className="rg-small rg-dim">Saved on this computer as the dataset <span className="rg-mono">{run.out}</span>.
+          {kept && !kept.error && <> A copy is on {kept.host}: <span className="rg-mono">{kept.path}</span>{kept.imported ? ', and it is a dataset there too.' : '.'}</>}
+          {!kept && run.keep_on && <> A copy goes to {run.keep_on.host} every two minutes and when the run ends.</>}</p>
+        {kept && kept.error && <p className="rg-new-warn" role="alert">{kept.error}</p>}
+        {run.error && <p className="rg-new-warn" role="alert">{run.error}</p>}
+      </div>
       <div className="rg-row rg-wrap">
         <button type="button" className="rg-btn" disabled={!run.done} onClick={() => openTab(makeSpec('ds', run.out))}>Open the dataset</button>
-        {going && <button type="button" className="rg-btn" onClick={() => api('/browser/runs/stop', { method: 'POST', body: { id } }).catch((e) => setErr(errText(e)))}>Stop the run</button>}
+        {going && <button type="button" className="rg-btn" onClick={() => api('/browser/runs/stop', { method: 'POST', body: { id: run.id } }).catch((e) => setErr(errText(e)))}>Stop the run</button>}
       </div>
       {err && <p className="rg-new-warn" role="alert">{err}</p>}
-      <BrowserEpisodes id={id} episodes={run.episodes} />
+      <BrowserEpisodes id={run.id} episodes={run.episodes} />
     </div>
   )
 }
 
-export function BrowserRun({ model }) {
+export function BrowserRun({ model, host }) {
   const setup = useApi('/browser/setup')
   const s = setup.data
   const [benchId, setBenchId] = useState(null)
@@ -59,8 +75,9 @@ export function BrowserRun({ model }) {
   const [atOnce, setAtOnce] = useState(4)
   const [out, setOut] = useState('')
   const [edited, setEdited] = useState(false)
-  const [runId, setRunId] = useState(null)
   const [err, setErr] = useState('')
+  const [typed, setTyped] = useState(null)
+  const conns = useApi(host && host !== 'here' ? '/remote/status' : null)
   const benches = (s && s.benchmarks) || []
   const bench = benches.find((b) => b.id === benchId) || benches[0] || null
   const picked = tasks || (bench ? bench.tasks.slice(0, FIRST) : [])
@@ -72,11 +89,17 @@ export function BrowserRun({ model }) {
   const why = !model ? 'Serve a model above, or Use one a job of yours serves: it must read pictures.'
     : !picked.length ? 'Pick at least one task.' : !out ? 'Name where the runs go.' : ''
   const pick = (b) => { setBenchId(b.id); setTasks(null) }
+  // a copy of the run is kept in the machine's lab folder: the one this console connects to there, unless typed
+  const away = !!host && host !== 'here'
+  const lab = [...knownMachines(), ...((conns.data && conns.data.connections) || [])].find((k) => k.host === host)
+  const folder = (typed ?? (lab ? lab.folder : '')).trim()
+  const keepOn = away && folder ? { host, folder } : null
   async function start() {
     setErr('')
     try {
-      const r = await api('/browser/runs', { method: 'POST', body: { model, benchmark: bench.id, tasks: picked, runs, temperature: temp, out, at_once: atOnce } })
-      setRunId(r.id)
+      await api('/browser/runs', { method: 'POST', body: { model, benchmark: bench.id, tasks: picked, runs, temperature: temp, out, at_once: atOnce, ...(keepOn ? { keep_on: keepOn } : {}) } })
+      if (keepOn) rememberMachine(host, keepOn.folder)
+      invalidate('/browser/runs')
     } catch (e) { setErr(errText(e)) }
   }
   return (
@@ -106,11 +129,17 @@ export function BrowserRun({ model }) {
       <label className="rg-fld">Output name
         <input className="rg-inp rg-mono rg-mh-out" aria-label="Output name" value={out}
           onChange={(e) => { setEdited(true); setOut(cleanOut(e.target.value)) }} /></label>
+      {away && <div data-el="mh-browser-keep">
+        <label className="rg-fld">Folder on {host} for a copy
+          <input className="rg-inp rg-mono rg-mh-out" aria-label={`Folder on ${host} for a copy`} value={typed ?? (lab ? lab.folder : '')}
+            placeholder="its TraceHarness lab folder" onChange={(e) => setTyped(e.target.value)} /></label>
+        <p className="rg-small rg-dim">{keepOn ? `Saved on this computer, with a copy in that folder on ${host} (under incoming/browser), kept up to date while it runs.`
+          : `Empty: saved on this computer only.`}</p>
+      </div>}
       <p className="rg-small rg-dim">{fmt.plural(picked.length * runs, 'episode')}, up to {fmt.int(bench.max_steps)} steps each.</p>
       <button type="button" className="rg-btn pri rg-mh-start" disabled={!!why} onClick={start}>Start</button>
       {why && <p className="rg-small rg-dim" data-el="mh-run-why">{why}</p>}
       {err && <p className="rg-new-warn" role="alert">{err}</p>}
-      {runId && <Progress id={runId} />}
     </>
   )
 }

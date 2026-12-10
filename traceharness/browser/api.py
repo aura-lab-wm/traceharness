@@ -1,7 +1,8 @@
 """Browser-use runs from a machine's page (docs/BROWSER.md). This computer's console only.
 
   GET  /api/browser/setup        {ready, why, benchmarks: [{id, label, tasks, max_steps}]}
-  POST /api/browser/runs         {model, benchmark, tasks, runs, temperature, out, at_once}: start one; its progress
+  POST /api/browser/runs         {model, benchmark, tasks, runs, temperature, out, at_once, keep_on?}: start one
+                                 (keep_on {host, folder}: a copy is kept in that machine's lab folder); its progress
   GET  /api/browser/runs?id=     one run's progress and a row per episode, or {runs: [...]} without an id
   GET  /api/browser/runs/episode?id=&run=&task=         one episode's steps so far (action, reasoning, tokens)
   GET  /api/browser/runs/screen?id=&run=&task=&step=    the screenshot the agent saw at that step
@@ -25,6 +26,11 @@ def _here_only() -> None:
         raise HTTPException(404, "Not found")
 
 
+class KeepIn(BaseModel):
+    host: str = Field(max_length=80)
+    folder: str = Field(max_length=1024)
+
+
 class RunIn(BaseModel):
     model: str = Field(max_length=300)
     benchmark: str = Field(max_length=80)
@@ -33,6 +39,7 @@ class RunIn(BaseModel):
     temperature: float = Field(1.0, ge=0, le=2)
     out: str
     at_once: int = Field(4, ge=1, le=8)
+    keep_on: KeepIn | None = None      # the machine and its lab folder: a copy of the run is kept there
 
     @field_validator("out")
     @classmethod
@@ -55,9 +62,14 @@ def setup():
 @router.post("/runs")
 def start(body: RunIn):
     _here_only()
+    keep_on = None
+    if body.keep_on:
+        # the same checks a connection to that machine gets: a Host of the SSH config, a one-line folder
+        from traceharness.remote import api as remote_api
+        keep_on = (remote_api._host(body.keep_on.host), remote_api._folder(body.keep_on.folder))
     try:
         return jobs.start(body.model, body.benchmark, body.tasks, body.runs, body.temperature, body.out,
-                          body.at_once).as_dict()
+                          body.at_once, keep_on).as_dict()
     except jobs.Refused as e:
         raise HTTPException(e.status, str(e))
 

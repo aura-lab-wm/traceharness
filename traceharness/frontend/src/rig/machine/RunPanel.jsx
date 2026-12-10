@@ -25,7 +25,7 @@ function today() {
 }
 export const outFor = (model) => `${cleanOut(String(model).split('/').pop().replace(/[.:]/g, '-'))}-${today()}`
 
-export function RunPanel({ field, models, harness, where }) {
+export function RunPanel({ field, models, harness, where, host }) {
   const { openTab } = useRig()
   const ov = useOverview()
   const jobs = useJobs(2000)
@@ -65,7 +65,7 @@ export function RunPanel({ field, models, harness, where }) {
         <div><dt>Harness</dt><dd>{field === 'browser' ? 'AgentLab GenericAgent' : harness ? harness.label : '—'}</dd></div>
         <div><dt>Cost</dt><dd>$0, no key</dd></div>
       </dl>
-      {field === 'browser' ? <BrowserRun model={chosen} /> : <>
+      {field === 'browser' ? <BrowserRun model={chosen} host={host} /> : <>
       <h4 className="rg-mh-sub">Tasks</h4>
       <div className="rg-row rg-wrap rg-mh-suites" role="group" aria-label="Select a task set">{SUITES.map(([s, label]) => {
         const ids = all.filter((t) => s === 'full' || (t.suite || 'core') === s).map((t) => t.id)

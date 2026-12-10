@@ -6,7 +6,7 @@ import { useApi, fmt } from '../data'
 import { Modal } from '../ui'
 
 const POLL_MS = 2000
-const SHOWN = 14
+const SHOWN = 60
 const WORD = { running: 'running', pass: 'passed', fail: 'failed', error: 'error', stopped: 'stopped' }
 const short = (task) => task.slice(task.indexOf('.') + 1)
 const screenUrl = (id, e, n) => `/api/browser/runs/screen?id=${encodeURIComponent(id)}&run=${e.run}&task=${encodeURIComponent(e.task)}&step=${n}`
@@ -55,7 +55,7 @@ export function BrowserEpisodes({ id, episodes }) {
   const watched = open && episodes.find((e) => e.run === open.run && e.task === open.task)
   return (
     <>
-      <ul className="rg-mh-rows" aria-label="Episodes">{rows.map((e) => (
+      <ul className="rg-mh-rows rg-mh-eps" aria-label="Episodes">{rows.map((e) => (
         <li key={`${e.run}/${e.task}`} className={`rg-mh-row ${e.state}`} data-el="mh-browser-row" data-state={e.state}>
           <span className="rg-mono">{short(e.task)} <span className="rg-dim">· run {e.run}</span></span>
           <span className="rg-small rg-mh-state">{WORD[e.state] || e.state} · {fmt.plural(e.steps, 'step')}</span>

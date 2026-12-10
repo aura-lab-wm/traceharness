@@ -335,19 +335,20 @@ const episodeOf = (run) => {
     steps: Array.from({ length: row.steps }, (_, n) => ({ n, action: `click('${n + 5}')`, think: `thought ${n}`, url: 'miniwob/x.html', error: '', input_tokens: 1200 + n, output_tokens: 30 })) }
 }
 
-function browser({ setup = SETUP, calls = [] } = {}) {
+function browser({ setup = SETUP, calls = [], going = null } = {}) {
   const base = running({ calls })
-  let run = null
+  let run = going
   const fetchImpl = vi.fn(async (url, opts = {}) => {
     const u = String(url).replace(/^\/api/, '')
     const body = opts.body ? JSON.parse(opts.body) : null
     if (u === '/browser/setup') return json(setup)
     if (u === '/browser/runs' && opts.method === 'POST') {
       calls.push(['POST', u, body])
-      run = { id: 'b1', state: 'running', out: body.out, total: body.tasks.length * body.runs, done: 0, passed: 0, errors: 0, error: null }
+      run = { id: 'b1', model: body.model, state: 'running', out: body.out, total: body.tasks.length * body.runs, done: 0, passed: 0, errors: 0, error: null,
+        episodes: [], kept: null, keep_on: body.keep_on || null }
       return json(run)
     }
-    if (u.startsWith('/browser/runs?id=')) return json(run)
+    if (u === '/browser/runs') return json({ runs: run ? [run] : [] })
     if (u.startsWith('/browser/runs/episode?')) { calls.push(['GET', u, null]); return json(episodeOf(run)) }
     if (u === '/browser/runs/stop') { calls.push(['POST', u, body]); run = { ...run, state: 'stopped' }; return json({ stopped: true }) }
     return base.fetchImpl(url, opts)
@@ -376,6 +377,8 @@ describe('browser-use runs on a machine', () => {
     // 125 chips would bury the Start button: they wait folded under the two quick picks
     expect(el('mh-run').querySelector('details:not([open]) .rg-an-tchips')).toBeTruthy()
     expect(screen.getByRole('textbox', { name: 'Output name' }).value).toBe('miniwob-acme-coder-7b-20261210')
+    expect(screen.getByRole('textbox', { name: 'Folder on rocco for a copy' }).value).toBe('')
+    expect(el('mh-browser-keep').textContent).toContain('saved on this computer only')
     await act(async () => { fireEvent.click(start) })
     await waitFor(() => expect(env.calls.find(([m, u]) => m === 'POST' && u === '/browser/runs')).toBeTruthy())
     expect(env.calls.find(([m, u]) => m === 'POST' && u === '/browser/runs')[2]).toEqual({
@@ -416,6 +419,37 @@ describe('browser-use runs on a machine', () => {
     act(() => { fireEvent.click(within(dlg).getAllByRole('option')[0]) })
     expect(shot().getAttribute('src')).toContain('step=0')
     expect(dlg.textContent).toContain('thought 0')
+  })
+
+  it('the episodes fill the main card, the run is still shown after a reload, and it says where it is saved', async () => {
+    const going = { id: 'b9', model: 'rocco/acme-coder-7b', state: 'running', out: 'web-runs', total: 6, done: 2, passed: 1, errors: 0, error: null,
+      episodes: [{ run: 1, task: 'miniwob.task-01', state: 'pass', steps: 2, last: "click('6')" }],
+      keep_on: { host: 'rocco', folder: '/data/lab' }, kept: { host: 'rocco', path: '/data/lab/incoming/browser/web-runs', imported: true, error: null } }
+    const env = browser({ going })
+    await open(env)
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Browser use' })) })
+    const live = await waitFor(() => { const l = el('mh-browser-live'); expect(l.textContent).toContain('2 of 6 episodes'); return l }, { timeout: 5000 })
+    expect(live.closest('.rg-mh-main')).toBeTruthy()
+    expect(live.querySelectorAll('[data-el~="mh-browser-row"]')).toHaveLength(1)
+    expect(live.textContent).toContain('A copy is on rocco: /data/lab/incoming/browser/web-runs, and it is a dataset there too.')
+    // the harness card gives way to the run on this tab only
+    expect(screen.queryByRole('radiogroup', { name: 'Harness' })).toBeNull()
+  })
+
+  it('Start asks for a copy on the machine when the console knows its lab folder there', async () => {
+    localStorage.setItem(MACHINES_KEY, JSON.stringify([{ host: 'rocco', folder: '/data/lab' }]))
+    const env = browser()
+    await open(env)
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Browser use' })) })
+    const start = await waitFor(() => { const b = screen.getByRole('button', { name: 'Start' }); expect(b.disabled).toBe(false); return b })
+    const box = screen.getByRole('textbox', { name: 'Folder on rocco for a copy' })
+    expect(box.value).toBe('/data/lab')
+    // another folder can be typed, and is remembered for this machine
+    act(() => { fireEvent.change(box, { target: { value: '/data/other' } }) })
+    await act(async () => { fireEvent.click(start) })
+    const sent = await waitFor(() => { const c = env.calls.find(([m, u]) => m === 'POST' && u === '/browser/runs'); expect(c).toBeTruthy(); return c[2] })
+    expect(sent.keep_on).toEqual({ host: 'rocco', folder: '/data/other' })
+    expect(JSON.parse(localStorage.getItem(MACHINES_KEY))[0]).toEqual({ host: 'rocco', folder: '/data/other' })
   })
 
   it('another benchmark and its tasks can be picked, and how many runs each', async () => {

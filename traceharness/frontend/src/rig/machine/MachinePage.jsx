@@ -13,6 +13,7 @@ import { Gpus } from './Gpus'
 import { Picks } from './Picks'
 import { HarnessPick } from './HarnessPick'
 import { RunPanel } from './RunPanel'
+import { BrowserLive } from './BrowserRun'
 import { HERE, bestGpu, gpuArg, gpuWords, machineStatus, pagesOpened, pullName, rememberPage, serveHere, startUsing, stopJob, stopUsing } from './machineApi'
 import './machine.css'
 
@@ -179,15 +180,19 @@ export function MachinePage({ host }) {
                     <Picks host={host} status={status} gpus={gpus} field={field} onServe={onServe} busy={busy} blocked={blocked} />
                   </div>
                 </section>
-                <section className="rg-mh-card">
+                {/* browser use has one agent, so its third card is the run itself: the episodes as they go */}
+                {field === 'browser' ? <section className="rg-mh-card">
+                  <h3><span className="rg-mh-n">3</span>Runs</h3>
+                  <BrowserLive host={host} />
+                </section> : <section className="rg-mh-card">
                   <h3><span className="rg-mh-n">3</span>Pick a harness</h3>
                   <HarnessPick value={harness} onChange={setHarness} />
-                </section>
+                </section>}
               </div>
               <aside className="rg-mh-side" aria-label="This run">
                 <section className="rg-mh-card">
                   <h3>This run</h3>
-                  <RunPanel field={field} models={readyModels(host, served, used)} harness={harness}
+                  <RunPanel field={field} models={readyModels(host, served, used)} harness={harness} host={host}
                     where={host === HERE ? 'This computer' : gpus.length ? `${host}, ${gpuWords(gpus)}` : host} />
                 </section>
               </aside>
