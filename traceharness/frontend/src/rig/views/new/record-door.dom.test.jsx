@@ -83,3 +83,57 @@ describe('the Record door says what the command does', () => {
     expect(document.querySelector('[data-el="record-none"]').textContent).toMatch(/within about 10 s/)
   })
 })
+
+describe('the Record door says each thing once', () => {
+  const doc = () => ({ ...allowDoc([{ path: '/home/someone/practice', exists: true, default: false }]),
+    defaults: [{ source: 'claude_code', path: '~/.claude/projects', exists: true, listed: false },
+      { source: 'qwen_code', path: '~/.qwen/projects', exists: false, listed: false },
+      { source: 'cursor', path: '~/.cursor/projects', exists: false, listed: false }] })
+  const open = async () => {
+    renderRig('#/rig/new:record', { data: { ...data(), 'private:/capture/allowlist': doc() }, fetchImpl: server().fetch })
+    return waitFor(() => { const n = document.querySelector('[data-el="record-now"]'); expect(n).toBeTruthy(); return n })
+  }
+
+  it('numbers only the page\'s own steps, not the parts inside the door', async () => {
+    const now = await open()
+    expect(now.querySelectorAll('.rg-new-n')).toHaveLength(0)
+    expect([...now.querySelectorAll('h4')].map((h) => h.textContent)).toEqual(['Which agents to record', 'Agree, then start recording', 'Live status', 'Runs as they are written'])
+  })
+
+  it('folds the agents that are not on this computer into one line', async () => {
+    const now = await open()
+    const rows = [...now.querySelectorAll('[data-el="record-agent"]')]
+    expect(rows.map((r) => r.dataset.source)).toEqual(['claude_code'])
+    const absent = now.querySelector('[data-el="record-absent"]')
+    expect(absent.textContent).toMatch(/^Not on this computer: /)
+    expect(absent.textContent).toContain('Qwen Code')
+    expect(absent.textContent).toContain('Cursor')
+    expect(absent.querySelector('input')).toBeNull()
+  })
+
+  it('says what a folder outside the agents\' own is', async () => {
+    const now = await open()
+    const extra = now.querySelector('[data-el="record-extra"]')
+    expect(extra.previousElementSibling.textContent).toBe('Other folders you added')
+    expect(extra.textContent).toContain('/home/someone/practice')
+  })
+
+  it('shows one command; the once-only and the short one wait folded below it', async () => {
+    const now = await open()
+    const cmd = now.querySelector('[data-el="record-command"]')
+    const shown = [...cmd.querySelectorAll('[data-el="copy-command"]')].filter((c) => !c.closest('details'))
+    expect(shown).toHaveLength(1)
+    expect(shown[0].textContent).toMatch(/--watch/)
+    const folded = cmd.querySelector('details')
+    expect(folded.querySelector('summary').textContent).toBe('Other ways to start')
+    expect(folded.textContent).toMatch(/--backfill/)
+  })
+
+  it('says once that nothing is read before a yes, and names the badge once', async () => {
+    const now = await open()
+    const cmd = now.querySelector('[data-el="record-command"]')
+    expect(cmd.querySelector('p').textContent.match(/reads nothing/g)).toHaveLength(1)
+    expect(document.querySelector('.rg-new-recordd .rg-new-head').textContent).not.toMatch(/Badged/)
+  })
+})
+
