@@ -40,6 +40,13 @@ def main(argv):
     agent = f"GenericAgent-{a.label}"
     for r in range(1, int(a.runs) + 1):
         for i, t in enumerate(tasks):
+            raw = os.path.join(a.root, "raw", f"run{r}", t)
+            os.makedirs(raw, exist_ok=True)
+            say(start={"run": r, "task": t})
+            with open(os.path.join(raw, "screenshot_step_0.png"), "wb") as f:
+                f.write(PNG)
+            say(step={"run": r, "task": t, "n": 0, "action": "click('5')", "think": "click it", "url": "miniwob/x.html",
+                      "error": "", "input_tokens": 1200, "output_tokens": 30})
             if t == "miniwob.slow":
                 time.sleep(60)
             exp = f"{agent}_on_{a.benchmark}_run{r}"

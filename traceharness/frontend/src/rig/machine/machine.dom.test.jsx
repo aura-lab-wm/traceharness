@@ -328,6 +328,13 @@ const SETUP = { ready: true, why: null, benchmarks: [
   { id: 'miniwob', label: 'MiniWoB++ (practice web pages)', tasks: TASKS, max_steps: 10 },
   { id: 'workarena_l1', label: 'WorkArena L1 (ServiceNow)', tasks: ['workarena.servicenow.all-menu'], max_steps: 15 }] }
 
+// the episode being watched: its steps grow as the run's row for it does
+const episodeOf = (run) => {
+  const row = (run.episodes || [])[0] || { steps: 0, state: 'running' }
+  return { run: 1, task: 'miniwob.task-01', state: row.state, reward: row.state === 'pass' ? 1 : null, error: null,
+    steps: Array.from({ length: row.steps }, (_, n) => ({ n, action: `click('${n + 5}')`, think: `thought ${n}`, url: 'miniwob/x.html', error: '', input_tokens: 1200 + n, output_tokens: 30 })) }
+}
+
 function browser({ setup = SETUP, calls = [] } = {}) {
   const base = running({ calls })
   let run = null
@@ -341,6 +348,7 @@ function browser({ setup = SETUP, calls = [] } = {}) {
       return json(run)
     }
     if (u.startsWith('/browser/runs?id=')) return json(run)
+    if (u.startsWith('/browser/runs/episode?')) { calls.push(['GET', u, null]); return json(episodeOf(run)) }
     if (u === '/browser/runs/stop') { calls.push(['POST', u, body]); run = { ...run, state: 'stopped' }; return json({ stopped: true }) }
     return base.fetchImpl(url, opts)
   })
@@ -380,6 +388,34 @@ describe('browser-use runs on a machine', () => {
     expect(screen.getByRole('button', { name: 'Open the dataset' })).toBeTruthy()
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stop the run' })) })
     await waitFor(() => expect(env.calls.find(([, u]) => u === '/browser/runs/stop')[2]).toEqual({ id: 'b1' }))
+  })
+
+  it('each episode is a row, and clicking one shows its steps and the screen the agent saw, as they come', async () => {
+    const env = browser()
+    await open(env)
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Browser use' })) })
+    const start = await waitFor(() => { const b = screen.getByRole('button', { name: 'Start' }); expect(b.disabled).toBe(false); return b })
+    await act(async () => { fireEvent.click(start) })
+    env.step((r) => ({ ...r, episodes: [
+      { run: 1, task: 'miniwob.task-01', state: 'running', steps: 2, last: "click('6')" },
+      { run: 1, task: 'miniwob.task-02', state: 'pass', steps: 3, last: "click('9')" }] }))
+    const rows = await waitFor(() => { const r = document.querySelectorAll('[data-el~="mh-browser-row"]'); expect(r).toHaveLength(2); return r }, { timeout: 5000 })
+    expect([...rows].map((r) => r.dataset.state)).toEqual(['running', 'pass'])
+    expect(rows[0].textContent).toContain('task-01')
+    expect(rows[0].textContent).toContain("click('6')")
+    await act(async () => { fireEvent.click(within(rows[0]).getByRole('button', { name: /Watch/ })) })
+    const dlg = await waitFor(() => { const d = el('mh-browser-episode'); expect(d).toBeTruthy(); return d })
+    await waitFor(() => expect(within(dlg).getAllByRole('option')).toHaveLength(2))
+    // it follows the newest step: its screenshot and what the model thought
+    const shot = () => dlg.querySelector('img')
+    expect(shot().getAttribute('src')).toBe('/api/browser/runs/screen?id=b1&run=1&task=miniwob.task-01&step=1')
+    expect(dlg.textContent).toContain('thought 1')
+    env.step((r) => ({ ...r, episodes: [{ ...r.episodes[0], steps: 3, last: "click('7')" }, r.episodes[1]] }))
+    await waitFor(() => expect(shot().getAttribute('src')).toContain('step=2'), { timeout: 6000 })
+    // picking an earlier step stops following
+    act(() => { fireEvent.click(within(dlg).getAllByRole('option')[0]) })
+    expect(shot().getAttribute('src')).toContain('step=0')
+    expect(dlg.textContent).toContain('thought 0')
   })
 
   it('another benchmark and its tasks can be picked, and how many runs each', async () => {

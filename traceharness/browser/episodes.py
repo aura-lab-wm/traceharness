@@ -147,6 +147,25 @@ def write_episode(folder: Path, a, run: int) -> dict:
             "error": info.get("err_msg")}
 
 
+def _say_steps(r: int, name: str):
+    """Have BrowserGym say each step as it saves it: the action just chosen, on the page of that step's screenshot.
+    Returns what puts its own saving back."""
+    from browsergym.experiments import loop
+    saved = loop.StepInfo.save_step_info
+
+    def save_and_say(self, exp_dir, *args, **kw):
+        out = saved(self, exp_dir, *args, **kw)
+        obs, stats = self.obs or {}, self.stats or {}
+        think = getattr(self.agent_info, "think", None) if self.agent_info is not None else None
+        say(step={"run": r, "task": name, "n": self.step, "action": self.action, "think": (think or "")[:1500],
+                  "url": _page(str(obs.get("url") or "")), "error": str(obs.get("last_action_error") or "")[:400],
+                  "input_tokens": stats.get("input_tokens"), "output_tokens": stats.get("output_tokens")})
+        return out
+
+    loop.StepInfo.save_step_info = save_and_say
+    return lambda: setattr(loop.StepInfo, "save_step_info", saved)
+
+
 def one(job, a):
     r, name, exp, folder = job
     exp.exp_dir = folder          # BrowserGym names its own folder otherwise; this one says the run and the task
@@ -154,7 +173,12 @@ def one(job, a):
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / "exp_args.pkl", "wb") as f:
         pickle.dump(exp, f)
-    exp.run()
+    say(start={"run": r, "task": name})
+    restore = _say_steps(r, name)
+    try:
+        exp.run()
+    finally:
+        restore()
     return write_episode(folder, a, r)
 
 
@@ -191,6 +215,12 @@ def main(argv=None) -> int:
         return 2
     todo = plan(a)
     say(plan={"total": len(a.tasks) * a.runs, "to_do": len(todo)})
+    # episodes an earlier start of this run finished are counted, not run again
+    left = {(r, name) for r, name, _exp, _folder in todo}
+    for r in range(1, a.runs + 1):
+        for name in a.tasks:
+            if (r, name) not in left:
+                say(episode={**write_episode(Path(a.root) / "raw" / f"run{r}" / name, a, r), "earlier": True})
     with ProcessPoolExecutor(max_workers=a.jobs) as pool:
         futures = [pool.submit(one, j, a) for j in todo]
         for fut in as_completed(futures):

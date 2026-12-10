@@ -119,5 +119,36 @@ class RunTest(Base):
         self.assertEqual(self.wait(j["id"])["state"], "stopped")
 
 
+class LiveTest(Base):
+    def test_a_running_episode_shows_its_steps_and_the_screen_the_agent_saw(self):
+        j = self.start(tasks=["miniwob.slow"], runs=1).json()
+        q = {"id": j["id"], "run": 1, "task": "miniwob.slow"}
+        end = time.time() + 30
+        while time.time() < end:
+            rows = self.c.get("/api/browser/runs", params={"id": j["id"]}).json()["episodes"]
+            if rows and rows[0]["steps"] == 1:
+                break
+            time.sleep(0.1)
+        self.assertEqual(rows, [{"run": 1, "task": "miniwob.slow", "state": "running", "steps": 1, "last": "click('5')"}])
+        ep = self.c.get("/api/browser/runs/episode", params=q).json()
+        self.assertEqual(ep["state"], "running")
+        self.assertEqual([(s["n"], s["action"], s["think"], s["input_tokens"]) for s in ep["steps"]], [(0, "click('5')", "click it", 1200)])
+        shot = self.c.get("/api/browser/runs/screen", params={**q, "step": 0})
+        self.assertEqual((shot.status_code, shot.headers["content-type"]), (200, "image/png"))
+        self.assertTrue(shot.content.startswith(b"\x89PNG"))
+        for bad in ({**q, "step": 9}, {**q, "task": "miniwob.click-button", "step": 0}, {**q, "task": "../../x", "step": 0},
+                    {**q, "id": "nope", "step": 0}):
+            self.assertEqual(self.c.get("/api/browser/runs/screen", params=bad).status_code, 404, bad)
+        self.c.post("/api/browser/runs/stop", json={"id": j["id"]})
+        self.assertEqual(self.wait(j["id"])["state"], "stopped")
+
+    def test_finished_episodes_stay_listed_with_how_they_ended_and_their_steps(self):
+        j = self.wait(self.start(runs=1).json()["id"])
+        self.assertEqual(sorted((e["task"], e["state"], e["steps"]) for e in j["episodes"]),
+                         [("miniwob.click-button", "pass", 1), ("miniwob.enter-text", "fail", 1)])
+        ep = self.c.get("/api/browser/runs/episode", params={"id": j["id"], "run": 1, "task": "miniwob.enter-text"}).json()
+        self.assertEqual((ep["state"], ep["reward"], len(ep["steps"])), ("fail", 0.0, 1))
+
+
 if __name__ == "__main__":
     unittest.main()

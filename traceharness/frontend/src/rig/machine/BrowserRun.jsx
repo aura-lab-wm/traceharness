@@ -9,6 +9,7 @@ import { useApi, datasetChanged, fmt } from '../data'
 import { makeSpec } from '../route'
 import { NumberField } from '../NumberField'
 import { cleanOut } from '../views/new/flow'
+import { BrowserEpisodes } from './BrowserEpisode'
 
 const FIRST = 12
 const TEMPS = [[1, '1.0, the model\'s own'], [0.1, '0.1, near-repeatable']]
@@ -43,6 +44,7 @@ function Progress({ id }) {
         {going && <button type="button" className="rg-btn" onClick={() => api('/browser/runs/stop', { method: 'POST', body: { id } }).catch((e) => setErr(errText(e)))}>Stop the run</button>}
       </div>
       {err && <p className="rg-new-warn" role="alert">{err}</p>}
+      <BrowserEpisodes id={id} episodes={run.episodes} />
     </div>
   )
 }

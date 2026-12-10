@@ -2,12 +2,15 @@
 
   GET  /api/browser/setup        {ready, why, benchmarks: [{id, label, tasks, max_steps}]}
   POST /api/browser/runs         {model, benchmark, tasks, runs, temperature, out, at_once}: start one; its progress
-  GET  /api/browser/runs?id=     one run's progress, or {runs: [...]} without an id
+  GET  /api/browser/runs?id=     one run's progress and a row per episode, or {runs: [...]} without an id
+  GET  /api/browser/runs/episode?id=&run=&task=         one episode's steps so far (action, reasoning, tokens)
+  GET  /api/browser/runs/screen?id=&run=&task=&step=    the screenshot the agent saw at that step
   POST /api/browser/runs/stop    {id}
 """
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 
 from traceharness.remote import mode
@@ -68,6 +71,30 @@ def runs(id: str | None = None):
     if r is None:
         raise HTTPException(404, "No such browser run.")
     return r.as_dict()
+
+
+def _run(id: str):
+    _here_only()
+    r = jobs.get(id)
+    if r is None:
+        raise HTTPException(404, "No such browser run.")
+    return r
+
+
+@router.get("/runs/episode")
+def episode(id: str, run: int, task: str):
+    e = _run(id).episode(run, task)
+    if e is None:
+        raise HTTPException(404, "That episode has not started in this run.")
+    return e
+
+
+@router.get("/runs/screen")
+def screen(id: str, run: int, task: str, step: int):
+    path = _run(id).screen(run, task, step)
+    if path is None:
+        raise HTTPException(404, "No screenshot for that step yet.")
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
 @router.post("/runs/stop")

@@ -24,6 +24,7 @@ NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
 IMPORT_EVERY_S = 10
 LIST_TIMEOUT_S = 180
 TAIL = 30           # log lines kept to say why a run ended
+STEP_KEYS = ("n", "action", "think", "url", "error", "input_tokens", "output_tokens")
 NOT_SET = ("Set TRACEHARNESS_BROWSER_PYTHON to a Python that has agentlab and browsergym, then restart the console "
            "(docs/BROWSER.md).")
 
@@ -109,13 +110,43 @@ class Run:
         self._tail: list[str] = []
         self._last_import = 0.0
         self._mine = threading.Lock()
+        # every episode that started, by "run/task": how it stands and the steps said so far
+        self.episodes: dict[str, dict] = {}
 
     def as_dict(self) -> dict:
         with self._mine:
             return {"id": self.id, "model": self.model, "benchmark": self.benchmark, "tasks": len(self.tasks),
                     "runs": self.runs, "temperature": self.temperature, "out": self.out, "state": self.state,
                     "error": self.error, "total": self.total, "done": self.done, "passed": self.passed,
-                    "errors": self.errors, "seconds": round(time.time() - self.started)}
+                    "errors": self.errors, "seconds": round(time.time() - self.started),
+                    "episodes": self._rows()}
+
+    def _rows(self) -> list[dict]:
+        """One row per episode: those running now first, then the finished ones, newest first."""
+        eps = list(self.episodes.values())
+        order = [e for e in eps if e["state"] == "running"] + [e for e in reversed(eps) if e["state"] != "running"]
+        return [{"run": e["run"], "task": e["task"], "state": e["state"], "steps": max(len(e["steps"]), e["n_steps"]),
+                 "last": next((s["action"] for s in reversed(e["steps"]) if s.get("action")), None)} for e in order]
+
+    def _episode(self, run, task) -> dict:
+        key = f"{run}/{task}"
+        if key not in self.episodes:
+            self.episodes[key] = {"run": run, "task": task, "state": "running", "reward": None, "error": None,
+                                  "steps": [], "n_steps": 0}
+        return self.episodes[key]
+
+    def episode(self, run: int, task: str) -> dict | None:
+        with self._mine:
+            e = self.episodes.get(f"{run}/{task}")
+            return None if e is None else {**e, "steps": [dict(s) for s in e["steps"]]}
+
+    def screen(self, run: int, task: str, step: int) -> str | None:
+        """The screenshot the agent saw at that step, if this run has that episode and the file is there."""
+        with self._mine:
+            if f"{run}/{task}" not in self.episodes:
+                return None
+        path = os.path.join(self.root, "raw", f"run{int(run)}", task, f"screenshot_step_{int(step)}.png")
+        return path if os.path.isfile(path) else None
 
     def start(self, args: list[str], env: dict) -> None:
         os.makedirs(self.root, exist_ok=True)
@@ -149,16 +180,30 @@ class Run:
                         self.total = int(said["plan"].get("total") or self.total)
                     if "fatal" in said:
                         self.error = str(said["fatal"])
+                    if "start" in said:
+                        self._episode(said["start"].get("run"), said["start"].get("task"))
+                    st = said.get("step")
+                    if st:
+                        e = self._episode(st.get("run"), st.get("task"))
+                        if not any(x["n"] == st.get("n") for x in e["steps"]):
+                            e["steps"].append({k: st.get(k) for k in STEP_KEYS})
                     ep = said.get("episode")
                     if ep:
                         self.done += 1
                         self.passed += bool((ep.get("reward") or 0) >= 1)
                         self.errors += bool(ep.get("error"))
+                        if ep.get("task") is not None:
+                            e = self._episode(ep.get("run"), ep.get("task"))
+                            e.update(state="error" if ep.get("error") else "pass" if (ep.get("reward") or 0) >= 1 else "fail",
+                                     reward=ep.get("reward"), error=ep.get("error"), n_steps=int(ep.get("steps") or 0))
                 if said.get("episode") and time.time() - self._last_import >= IMPORT_EVERY_S:
                     self._import()
         code = self.proc.wait()
         self._import()
         with self._mine:
+            for e in self.episodes.values():       # what was still going when the run ended did not finish
+                if e["state"] == "running":
+                    e["state"] = "stopped"
             if self._stopped:
                 self.state = "stopped"
             elif code != 0 or (self.error and not self.done):
