@@ -1,2 +1,5 @@
 /* PagePath.jsx: the section's name before the page's own, quieter than it */
 .rg-ph-title .rg-ph-in{color:var(--rig-mute);font-weight:var(--rig-fw-regular)}
+/* the pane head above says the same path in its breadcrumb: the title then keeps the page's own name only (on a
+   phone the breadcrumb is not drawn, so the title keeps both) */
+@media (min-width:768px){.rg-pane:has(.rg-panehead .rg-crumb) .rg-ph-title .rg-ph-in{display:none}}

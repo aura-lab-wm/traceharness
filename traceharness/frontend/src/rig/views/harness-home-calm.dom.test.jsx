@@ -72,17 +72,22 @@ describe('Harnesses home: the prompt behind "Edit prompt"', () => {
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Advanced settings' })) })
     expect(screen.getByRole('region', { name: 'Advanced harness settings' })).toBeTruthy()
   })
-  it('Expand editor, on screen with the editor closed, opens it expanded, even after the reader closed it', async () => {
+  it('Edit prompt is the one way into the editor: Expand editor shows once it is open', async () => {
     renderRig('#/rig/harnesses', local())
     await waitFor(() => expect(box()).toBeTruthy())
-    act(() => { box().open = true; fireEvent(box(), new Event('toggle')) })
-    act(() => { box().open = false; fireEvent(box(), new Event('toggle')) })
     expect(box().open).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Expand editor' })).toBeNull()
+    act(() => { box().open = true; fireEvent(box(), new Event('toggle')) })
     const expand = screen.getByRole('button', { name: 'Expand editor' })
-    expect(folded(expand)).toBe(false)
     act(() => { fireEvent.click(expand) })
     expect(box().open).toBe(true)
     expect(screen.getByRole('button', { name: 'Reduce editor' }).getAttribute('aria-expanded')).toBe('true')
+  })
+  it('what is still to choose is said once, under Before this can run, not again in the run facts', async () => {
+    renderRig('#/rig/harnesses', local())
+    const facts = await waitFor(() => { const f = document.querySelector('[data-el="run-facts"]'); expect(f).toBeTruthy(); return f })
+    expect([...facts.querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['Engine', 'Prompt'])
+    expect(facts.textContent).not.toMatch(/Choose a/)
   })
   it('on a fixed preset, Customize tools and limits shows with the editor closed', async () => {
     renderRig('#/rig/harnesses:fixed:codex', local())

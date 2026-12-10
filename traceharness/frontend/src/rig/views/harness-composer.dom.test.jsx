@@ -808,6 +808,8 @@ describe('the unified member Harnesses composer', () => {
   it('expands the prompt editor without adding a nested main landmark or discarding text', async () => {
     render(<Composer />); await ready()
     fireEvent.change(prompt(), { target: { value: 'Prompt with a persistent edit.' } })
+    const editor = prompt().closest('details')
+    act(() => { editor.open = true; fireEvent(editor, new Event('toggle')) })
     fireEvent.click(screen.getByRole('button', { name: 'Expand editor' }))
     expect(screen.getByRole('button', { name: 'Reduce editor' }).getAttribute('aria-expanded')).toBe('true')
     expect(prompt().closest('section').classList.contains('is-expanded')).toBe(true)

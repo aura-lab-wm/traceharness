@@ -104,6 +104,8 @@ describe('the Record door says each thing once', () => {
     const now = await open()
     const rows = [...now.querySelectorAll('[data-el="record-agent"]')]
     expect(rows.map((r) => r.dataset.source)).toEqual(['claude_code'])
+    // every row left is on this computer, so the rows no longer say so
+    expect(rows[0].textContent).not.toMatch(/on this computer/)
     const absent = now.querySelector('[data-el="record-absent"]')
     expect(absent.textContent).toMatch(/^Not on this computer: /)
     expect(absent.textContent).toContain('Qwen Code')

@@ -78,6 +78,15 @@ describe('the task table from a mid pane up', () => {
   })
 })
 
+describe('a page says where it is once', () => {
+  it('the title drops its section name while the pane head above it shows the breadcrumb', () => {
+    expect(sheet('PagePath.css')).toContain('@media (min-width:768px){.rg-pane:has(.rg-panehead .rg-crumb) .rg-ph-title .rg-ph-in{display:none}}')
+  })
+  it('Harnesses hides its tab row while the open sidebar lists the same pages; folded or on a phone the row stays', () => {
+    expect(sheet('views/harness-composer.css')).toContain('.rig:has(.rg-wsnav[data-el="harness-pages"]:not(.folded)) .rg-composer>[data-el=harness-views]{display:none}')
+  })
+})
+
 describe('a document page on a very wide window', () => {
   it('stops at 1,600 px and sits in the middle; a run, a trajectory and the canvas still take the whole window', () => {
     const rig = sheet('rig.css')

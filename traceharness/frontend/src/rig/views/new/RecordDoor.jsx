@@ -58,7 +58,7 @@ function Agents({ al, onChanged }) {
                 onChange={() => change(d.listed ? { remove: [d.path] } : { add: [d.path] }, d.path)} />
               <span className="rg-new-agent"><BrandMark kind="agent" name={d.source} />{label}</span>
               <span className="rg-mono rg-small rg-dim">{d.path}</span>
-              <span className={d.exists ? 'rg-small rg-new-ok' : 'rg-small rg-mute'}>{d.exists ? 'on this computer' : 'not on this computer'}</span>
+              {!d.exists && <span className="rg-small rg-new-warnt">not on this computer any more</span>}
             </label>
           </li>)
       })}</ul>
