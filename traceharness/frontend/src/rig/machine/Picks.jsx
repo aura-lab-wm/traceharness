@@ -3,7 +3,7 @@
    the models this machine's page remembers: the ones served from it and the ones picked from a Hugging Face search.
    Serve starts a model there (Ollama on a machine over ssh, llama.cpp on this computer); "Or type a name…" takes a
    name of your own. */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { fmt } from '../data'
 import { BrandMark } from '../brand/BrandMark'
 import { HERE, forgetModel, gpuWords, hubFiles, hubSearch, keepModel, keptModels, machinePicks, roomOf } from './machineApi'
@@ -53,7 +53,9 @@ function Hub({ host, room, busy, onKept }) {
   const [repo, setRepo] = useState(null)          // the repository opened, { repo, quants, pictures, error }
   const [err, setErr] = useState('')
   const asked = text.trim()
+  const latest = useRef(0)          // only the repository opened last may show its sizes: answers can come back out of order
   useEffect(() => {
+    latest.current += 1
     setRepo(null); setErr('')
     if (asked.length < 2) { setFound(null); return undefined }
     let live = true
@@ -61,7 +63,10 @@ function Hub({ host, room, busy, onKept }) {
       (d) => { if (live) setFound(d) }, (e) => { if (live) setFound({ models: [], error: errText(e) }) }), SEARCH_WAIT_MS)
     return () => { live = false; clearTimeout(t) }
   }, [asked])
-  const open = (r) => hubFiles(r).then(setRepo, (e) => setErr(errText(e)))
+  const open = (r) => {
+    const mine = ++latest.current
+    hubFiles(r).then((d) => { if (mine === latest.current) setRepo(d) }, (e) => { if (mine === latest.current) setErr(errText(e)) })
+  }
   const keep = async (q) => {
     try {
       await keepModel(host, { name: repo.repo, gguf: repo.repo, quant: q.quant, gb: q.gb, pictures: repo.pictures })
@@ -137,12 +142,17 @@ export function Picks({ host, status, gpus, field, onServe, busy, blocked = '', 
   // the models this machine's page remembers, whatever the tab or the GPUs
   const [kept, setKept] = useState([])
   const [mineTick, setMineTick] = useState(0)
+  const [keptErr, setKeptErr] = useState('')
   useEffect(() => {
     let live = true
-    keptModels(host).then((d) => { if (live) setKept(d.models || []) }, () => { if (live) setKept([]) })
+    // a list that could not be read leaves the one already shown: the models are still kept
+    keptModels(host).then((d) => { if (live) setKept(d.models || []) }, () => {})
     return () => { live = false }
   }, [host, keptTick, mineTick])
-  const onForget = (p) => forgetModel(host, p).then(() => setMineTick((t) => t + 1), () => setMineTick((t) => t + 1))
+  const onForget = (p) => {
+    setKeptErr('')
+    forgetModel(host, p).then(() => setMineTick((t) => t + 1), (e) => setKeptErr(`${p.name} could not be forgotten: ${errText(e)}`))
+  }
   const [find, setFind] = useState('')
 
   const engines = status.engines || {}
@@ -184,6 +194,7 @@ export function Picks({ host, status, gpus, field, onServe, busy, blocked = '', 
       {kept.length > 0 && status.kind !== 'cpu' && (
         <div className="rg-mh-kept" data-el="mh-kept">
           <h3 className="rg-lbl">Your models on {name}</h3>
+          {keptErr && <p className="rg-new-warn" role="alert">{keptErr}</p>}
           <ul className="rg-mh-picklist">{kept.map((m) => (
             <Pick key={`${m.name}:${m.quant}`} host={host} engines={engines} onServe={onServe} busy={busy} blocked={blocked} free={r.free} scale={scale} field={field} onForget={onForget}
               p={{ ...m, need_gb: m.gb, kept: true, now: m.gb == null || m.gb <= r.free }} />))}</ul>

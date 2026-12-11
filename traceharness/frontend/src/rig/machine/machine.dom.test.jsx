@@ -31,7 +31,7 @@ const HUB = {
   files: { repo: 'acme/all-round-27b-GGUF', pictures: true, quants: [{ quant: 'Q4_K_M', gb: 16.6 }, { quant: 'Q8_0', gb: 29 }, { quant: 'BF16', gb: 154.7 }] },
 }
 
-function machine({ status = TWO_GPUS, calls = [], kept = [] } = {}) {
+function machine({ status = TWO_GPUS, calls = [], kept = [], hubFiles = null, forgetFails = false } = {}) {
   const data = { ...rigFixture(), '/remote/here': { remote: null }, '/remote/hosts': { aliases: ['rocco'], patterns: [] },
     '/remote/served': { served: [] }, '/remote/machine/used': { used: [] }, '/blocks/catalog': CATALOG }
   let served = null
@@ -42,9 +42,10 @@ function machine({ status = TWO_GPUS, calls = [], kept = [] } = {}) {
     if (u === '/remote/machine') return json(status)
     if (u.startsWith('/remote/kept?host=')) return json({ models: kept })
     if (u === '/remote/kept') { const { host: _h, ...entry } = body; kept = [entry, ...kept.filter((m) => m.name !== entry.name || m.quant !== entry.quant)]; return json({ models: kept }) }
+    if (u === '/remote/kept/forget' && forgetFails) return json({ detail: 'the lab folder is read-only' }, 500)
     if (u === '/remote/kept/forget') { kept = kept.filter((m) => m.name !== body.name || (m.quant || '') !== (body.quant || '')); return json({ models: kept }) }
     if (u.startsWith('/remote/hub/search?q=')) return json(HUB.search)
-    if (u.startsWith('/remote/hub/files?repo=')) return json(HUB.files)
+    if (u.startsWith('/remote/hub/files?repo=')) return json(hubFiles ? await hubFiles(decodeURIComponent(u.split('=')[1])) : HUB.files)
     if (u === '/remote/machine/picks') return json({ picks: PICKS[body.field] || [], free_gb: body.free_gb })
     if (u === '/remote/machine/stop') return json({ stopped: true })
     if (u === '/remote/served/stop' || u === '/remote/machine/unuse') return json({ stopped: true })
@@ -234,7 +235,7 @@ describe('the models of a machine', () => {
   it('kept models are cards on top of every tab; one that reads no pictures says so on a picture tab; Forget drops it', async () => {
     const env = machine({ kept: [{ name: 'acme/text-only-GGUF', gguf: 'acme/text-only-GGUF', ollama: null, quant: 'Q8_0', gb: 120, pictures: false }] })
     await open(env)
-    const mine = await waitFor(() => { const k = el('mh-kept'); expect(k).toBeTruthy(); return k })
+    await waitFor(() => expect(el('mh-kept')).toBeTruthy())
     expect(env.calls.find(([, u]) => u.startsWith('/remote/kept?host='))[1]).toBe('/remote/kept?host=rocco')
     const card = () => within(el('mh-kept')).getByText('text-only-GGUF').closest('[data-el="mh-pick"]')
     expect(card().textContent).toContain('larger than the free memory')
@@ -242,10 +243,36 @@ describe('the models of a machine', () => {
     expect(within(card()).getByRole('button', { name: 'Serve' }).disabled).toBe(false)      // your call: it is not blocked
     act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Browser use' })) })
     await waitFor(() => expect(card().textContent).toContain('not listed as reading pictures'))
-    expect(mine.isConnected || el('mh-kept')).toBeTruthy()
     await act(async () => { fireEvent.click(within(card()).getByRole('button', { name: 'Forget acme/text-only-GGUF' })) })
     await waitFor(() => expect(el('mh-kept')).toBeNull())
     expect(env.calls.find(([, u]) => u === '/remote/kept/forget')[2]).toEqual({ host: 'rocco', name: 'acme/text-only-GGUF', quant: 'Q8_0' })
+  })
+
+  it('the sizes shown are those of the repository clicked last, whichever answer comes back last', async () => {
+    const waiting = {}
+    const env = machine({ hubFiles: (repo) => new Promise((done) => { waiting[repo] = () => done({ ...HUB.files, repo, quants: [{ quant: repo.startsWith('acme') ? 'Q4_K_M' : 'Q8_0', gb: 5 }] }) }) })
+    await open(env)
+    const box = await waitFor(() => within(picks()).getByRole('searchbox', { name: 'Search Hugging Face for a model' }))
+    act(() => { fireEvent.change(box, { target: { value: 'all round' } }) })
+    const results = await waitFor(() => { const r = el('mh-hub-results'); expect(r).toBeTruthy(); return r }, { timeout: 3000 })
+    act(() => { fireEvent.click(within(results).getByRole('button', { name: /acme\/all-round-27b-GGUF/ })) })
+    act(() => { fireEvent.click(within(results).getByRole('button', { name: /someone\/all-round-27b-remix-GGUF/ })) })
+    await waitFor(() => expect(Object.keys(waiting)).toHaveLength(2))
+    await act(async () => { waiting['someone/all-round-27b-remix-GGUF']() })
+    await waitFor(() => expect(el('mh-hub-quants').textContent).toContain('someone/all-round-27b-remix-GGUF'))
+    await act(async () => { waiting['acme/all-round-27b-GGUF']() })       // the first click answers late
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
+    expect(el('mh-hub-quants').textContent).toContain('someone/all-round-27b-remix-GGUF')
+    expect(el('mh-hub-quants').textContent).toContain('Q8_0 · 5 GB')
+  })
+
+  it('a model that could not be forgotten stays, and the page says why', async () => {
+    const env = machine({ forgetFails: true, kept: [{ name: 'acme/text-only-GGUF', gguf: 'acme/text-only-GGUF', ollama: null, quant: 'Q8_0', gb: 12, pictures: false }] })
+    await open(env)
+    const mine = await waitFor(() => { const k = el('mh-kept'); expect(k).toBeTruthy(); return k })
+    await act(async () => { fireEvent.click(within(mine).getByRole('button', { name: 'Forget acme/text-only-GGUF' })) })
+    await waitFor(() => expect(within(el('mh-kept')).getByRole('alert').textContent).toContain('the lab folder is read-only'))
+    expect(within(el('mh-kept')).getByText('text-only-GGUF')).toBeTruthy()
   })
 
   it('a model served from the list is remembered for that machine', async () => {

@@ -26,8 +26,10 @@ MAX_KEPT = 50               # per machine
 PICTURES = "image-text-to-text"
 # the end of a GGUF file's name: Q4_K_M, IQ3_XXS, BF16 ..., after an optional split marker
 QUANT_RE = re.compile(r"(?:^|[-._])((?:I?Q\d[A-Z0-9_]*)|BF16|F16|F32)(?:-\d{5}-of-\d{5})?\.gguf$", re.I)
-NOT_THE_MODEL = ("mmproj", "imatrix", "mtp-")     # a picture projector, calibration data, a draft head
-QUANT_OK = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,39}")
+SPLIT_RE = re.compile(r"-\d{5}-of-\d{5}(?=\.gguf$)", re.I)
+NOT_THE_MODEL = ("mmproj", "imatrix")             # a picture projector, calibration data: wherever the name says so
+DRAFT = "mtp-"                                    # a draft head beside the model
+QUANT_OK = re.compile(r"[A-Za-z0-9_]{1,20}")      # what serving a quantization takes (serve.QUANT)
 OLLAMA_OK = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/:-]{0,199}")
 
 _LOCK = threading.Lock()
@@ -71,20 +73,25 @@ def files(repo: str, fetch=None) -> dict:
     except hf_fetch.HFError as e:
         return {"repo": repo, "quants": [], "pictures": False, "error": f"Hugging Face could not list {repo}: {e}"}
     info = info if isinstance(info, dict) else {}
-    sizes: dict[str, int] = {}
+    builds: dict[tuple[str, str], int] = {}       # (quantization, the file's name without its split marker) -> bytes
     projector = False
     for f in info.get("siblings") if isinstance(info.get("siblings"), list) else []:
         name = f.get("rfilename") if isinstance(f, dict) else None
         if not isinstance(name, str) or not name.lower().endswith(".gguf"):
             continue
         base = name.rsplit("/", 1)[-1].lower()
-        if base.startswith("mmproj"):
+        if "mmproj" in base:
             projector = True
-        if base.startswith(NOT_THE_MODEL):
+        if any(word in base for word in NOT_THE_MODEL) or base.startswith(DRAFT):
             continue
         m = QUANT_RE.search(name)
         if m and isinstance(f.get("size"), int):
-            sizes[m.group(1).upper()] = sizes.get(m.group(1).upper(), 0) + f["size"]
+            key = (m.group(1).upper(), SPLIT_RE.sub("", name))
+            builds[key] = builds.get(key, 0) + f["size"]          # the parts of one split file add up
+    # two builds can share a quantization (a base and an instruct one): the tag resolves to one, so show the larger
+    sizes: dict[str, int] = {}
+    for (quant, _stem), n in builds.items():
+        sizes[quant] = max(sizes.get(quant, 0), n)
     quants = [{"quant": q, "gb": round(n / 1e9, 1)} for q, n in sorted(sizes.items(), key=lambda kv: kv[1])]
     out = {"repo": repo, "quants": quants, "pictures": projector or _reads_pictures(info)}
     if not quants:
@@ -98,10 +105,17 @@ def kept_path() -> str:
 
 
 def _load() -> dict:
+    path = kept_path()
     try:
-        with open(kept_path(), encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
-    except (OSError, ValueError):
+    except OSError:
+        return {}
+    except ValueError:
+        try:                                 # set aside, so the next model kept does not write over it
+            os.replace(path, path + ".unreadable")
+        except OSError:
+            pass
         return {}
     return {h: [m for m in ms if isinstance(m, dict)] for h, ms in data.items() if isinstance(ms, list)} \
         if isinstance(data, dict) else {}

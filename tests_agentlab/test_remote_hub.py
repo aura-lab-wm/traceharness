@@ -85,6 +85,23 @@ class FilesTest(unittest.TestCase):
         # the picture projector is how a GGUF model reads pictures; the Hub's own tag can be missing
         self.assertTrue(got["pictures"])
 
+    def test_two_files_of_one_quantization_are_not_added_together(self):
+        # a base and an instruct build, or an old and a new set: the tag resolves to one of them, so the larger is shown
+        files = {"siblings": [
+            {"rfilename": "m-Q4_K_M.gguf", "size": 4 * GB}, {"rfilename": "m-it-Q4_K_M.gguf", "size": 5 * GB},
+            {"rfilename": "old/m-Q8_0-00001-of-00002.gguf", "size": 6 * GB}, {"rfilename": "old/m-Q8_0-00002-of-00002.gguf", "size": 2 * GB},
+            {"rfilename": "new/m-Q8_0.gguf", "size": 7 * GB}]}
+        got = hub.files("acme/m-GGUF", fetch=fetching({"blobs=true": files}))
+        self.assertEqual(got["quants"], [{"quant": "Q4_K_M", "gb": 5.0}, {"quant": "Q8_0", "gb": 8.0}])
+
+    def test_a_projector_or_calibration_file_is_never_a_size_wherever_its_name_says_so(self):
+        files = {"siblings": [
+            {"rfilename": "m-Q4_K_M.gguf", "size": 4 * GB}, {"rfilename": "m-vl-mmproj-f16.gguf", "size": GB},
+            {"rfilename": "m-imatrix-Q8_0.gguf", "size": GB}]}
+        got = hub.files("acme/m-GGUF", fetch=fetching({"blobs=true": files}))
+        self.assertEqual(got["quants"], [{"quant": "Q4_K_M", "gb": 4.0}])
+        self.assertTrue(got["pictures"])
+
     def test_no_projector_and_no_picture_tag_means_text_only(self):
         files = dict(FILES, siblings=[s for s in FILES["siblings"] if not s["rfilename"].startswith("mmproj")])
         got = hub.files("acme/all-round-27b-GGUF", fetch=fetching({"blobs=true": files}))
@@ -139,9 +156,14 @@ class KeptTest(unittest.TestCase):
         with open(self.path, "w") as f:
             f.write("{not json")
         self.assertEqual(hub.kept("gpu13"), [])
+        # the unreadable file is set aside, not written over by the next model kept
+        hub.keep("gpu13", self.entry())
+        with open(self.path + ".unreadable") as f:
+            self.assertEqual(f.read(), "{not json")
 
     def test_an_entry_that_could_not_be_served_is_refused(self):
         for bad in (self.entry(gguf="../x"), self.entry(quant="Q4 K;rm"), self.entry(name=""), self.entry(gb=-1),
+                    self.entry(quant="Q4-K.M"),      # serving takes letters, digits and _ only: do not keep what it would refuse
                     self.entry(gguf=None, ollama=None), self.entry(ollama="a b")):
             with self.assertRaises(ValueError, msg=str(bad)):
                 hub.keep("gpu13", bad)
@@ -180,6 +202,8 @@ class RoutesTest(unittest.TestCase):
         self.assertEqual(self.c.get("/api/remote/kept", params={"host": "here"}).json()["models"], [])
         self.assertEqual(self.c.post("/api/remote/kept", json=dict(entry, host="not-mine")).status_code, 400)
         self.assertEqual(self.c.post("/api/remote/kept", json=dict(entry, gguf="../x")).status_code, 400)
+        self.assertEqual(self.c.get("/api/remote/kept", params={"host": "not-mine"}).status_code, 400)
+        self.assertEqual(self.c.post("/api/remote/kept/forget", json={"host": "not-mine", "name": "acme/m-GGUF"}).status_code, 400)
         r = self.c.post("/api/remote/kept/forget", json={"host": "gpu13", "name": "acme/m-GGUF", "quant": "Q4_K_M"})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(self.c.get("/api/remote/kept", params={"host": "gpu13"}).json()["models"], [])
