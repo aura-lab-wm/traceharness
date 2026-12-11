@@ -66,6 +66,12 @@ class ParseTest(unittest.TestCase):
         self.assertEqual([p["name"] for p in fit.parse_picks(text, free_gb=20, field="browser")],
                          ["Qwen/all-round-27b", "Qwen/coder-14b-instruct", "someone/all-round-27b-remix"])
 
+    def test_a_pick_says_whether_it_reads_pictures(self):
+        data = json.loads(sample())
+        data["models"][0]["capability_ids"] = ["vision", "tool_use"]
+        a, b = fit.parse_picks(json.dumps(data), free_gb=20)
+        self.assertEqual((a["pictures"], b["pictures"]), (True, False))
+
     def test_a_missing_field_is_a_plain_error(self):
         data = json.loads(sample())
         del data["models"][0]["memory_required_gb"]

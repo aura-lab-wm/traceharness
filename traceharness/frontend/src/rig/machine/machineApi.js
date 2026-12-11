@@ -14,6 +14,14 @@ export const startUsing = (host, j) => post('/remote/machine/use', { host, pid: 
 export const stopUsing = (id) => post('/remote/machine/unuse', { id })
 export const serveHere = (gguf, quant) => post('/remote/serve-here', { gguf, quant })
 
+/* Models from the Hugging Face Hub, and the ones a machine's page remembers (remote/hub.py). */
+export const hubSearch = (text) => api(`/remote/hub/search?q=${encodeURIComponent(text)}`)
+export const hubFiles = (repo) => api(`/remote/hub/files?repo=${encodeURIComponent(repo)}`)
+export const keptModels = (host) => api(`/remote/kept?host=${encodeURIComponent(host)}`)
+export const keepModel = (host, m) => post('/remote/kept', {
+  host, name: m.name, gguf: m.gguf || null, ollama: m.ollama || null, quant: m.quant || '', gb: m.gb ?? null, pictures: !!m.pictures })
+export const forgetModel = (host, m) => post('/remote/kept/forget', { host, name: m.name, quant: m.quant || '' })
+
 /** What Ollama downloads for a pick: its own name, else the GGUF file on Hugging Face at llmfit's quantization. */
 export const pullName = (p) => p.ollama || `hf.co/${p.gguf}:${p.quant}`
 

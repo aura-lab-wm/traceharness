@@ -26,7 +26,12 @@ const PICKS = {
 }
 const CATALOG = { harnesses: [{ id: 'claude_code', name: 'Claude Code', hash: 'h1', blocks: [{ type: 'prompt', text: 'x' }], summary: 's' }] }
 
-function machine({ status = TWO_GPUS, calls = [] } = {}) {
+const HUB = {
+  search: { models: [{ repo: 'acme/all-round-27b-GGUF', downloads: 9231356, pictures: false }, { repo: 'someone/all-round-27b-remix-GGUF', downloads: 50, pictures: true }] },
+  files: { repo: 'acme/all-round-27b-GGUF', pictures: true, quants: [{ quant: 'Q4_K_M', gb: 16.6 }, { quant: 'Q8_0', gb: 29 }, { quant: 'BF16', gb: 154.7 }] },
+}
+
+function machine({ status = TWO_GPUS, calls = [], kept = [] } = {}) {
   const data = { ...rigFixture(), '/remote/here': { remote: null }, '/remote/hosts': { aliases: ['rocco'], patterns: [] },
     '/remote/served': { served: [] }, '/remote/machine/used': { used: [] }, '/blocks/catalog': CATALOG }
   let served = null
@@ -35,6 +40,11 @@ function machine({ status = TWO_GPUS, calls = [] } = {}) {
     const body = opts.body ? JSON.parse(opts.body) : null
     calls.push([opts.method || 'GET', u, body])
     if (u === '/remote/machine') return json(status)
+    if (u.startsWith('/remote/kept?host=')) return json({ models: kept })
+    if (u === '/remote/kept') { const { host: _h, ...entry } = body; kept = [entry, ...kept.filter((m) => m.name !== entry.name || m.quant !== entry.quant)]; return json({ models: kept }) }
+    if (u === '/remote/kept/forget') { kept = kept.filter((m) => m.name !== body.name || (m.quant || '') !== (body.quant || '')); return json({ models: kept }) }
+    if (u.startsWith('/remote/hub/search?q=')) return json(HUB.search)
+    if (u.startsWith('/remote/hub/files?repo=')) return json(HUB.files)
     if (u === '/remote/machine/picks') return json({ picks: PICKS[body.field] || [], free_gb: body.free_gb })
     if (u === '/remote/machine/stop') return json({ stopped: true })
     if (u === '/remote/served/stop' || u === '/remote/machine/unuse') return json({ stopped: true })
@@ -163,6 +173,89 @@ describe('a machine over ssh', () => {
     await waitFor(() => expect(el('mh-picks').textContent).toContain('Nothing fits on rocco right now'))
     expect(screen.queryByRole('button', { name: 'Serve' })).toBeNull()
     expect(env.calls.some(([, u]) => u === '/remote/machine/picks')).toBe(false)
+  })
+})
+
+describe('the models of a machine', () => {
+  const MANY = Array.from({ length: 12 }, (_, i) => PICK({ name: `Qwen/acme-coder-${i + 1}b`, gguf: `acme/coder-${i + 1}b-GGUF` }))
+  const picks = () => el('mh-picks')
+  const names = () => [...picks().querySelectorAll('[data-el="mh-pick"]')].filter((li) => li.offsetParent !== undefined && !li.closest('details:not([open])')).map((li) => li.dataset.name)
+
+  it('a find box narrows a long list and opens the folded models that match', async () => {
+    const env = machine()
+    const was = PICKS.coding
+    PICKS.coding = [...MANY, PICK({ name: 'someone/special-remix', original: false })]
+    try {
+      await open(env)
+      const find = await waitFor(() => within(picks()).getByRole('searchbox', { name: 'Find a model in this list' }))
+      expect(names()).toHaveLength(12)
+      act(() => { fireEvent.change(find, { target: { value: 'CODER-12' } }) })
+      expect(names()).toEqual(['Qwen/acme-coder-12b'])
+      act(() => { fireEvent.change(find, { target: { value: 'special' } }) })
+      expect(names()).toEqual(['someone/special-remix'])
+      act(() => { fireEvent.change(find, { target: { value: 'nothing-like-this' } }) })
+      expect(picks().textContent).toContain('No model in this list has “nothing-like-this” in its name')
+    } finally { PICKS.coding = was }
+  })
+
+  it('a short list has no find box', async () => {
+    const env = machine()
+    await open(env)
+    await waitFor(() => expect(names().length).toBeGreaterThan(0))
+    expect(within(picks()).queryByRole('searchbox', { name: 'Find a model in this list' })).toBeNull()
+  })
+
+  it('a Hugging Face search lists repositories; one opens to its sizes; a size becomes a card that is remembered', async () => {
+    const env = machine()
+    await open(env)
+    const box = await waitFor(() => within(picks()).getByRole('searchbox', { name: 'Search Hugging Face for a model' }))
+    act(() => { fireEvent.change(box, { target: { value: 'all round 27b' } }) })
+    const results = await waitFor(() => { const r = el('mh-hub-results'); expect(r).toBeTruthy(); return r }, { timeout: 3000 })
+    expect(env.calls.find(([, u]) => u.startsWith('/remote/hub/search'))[1]).toBe('/remote/hub/search?q=all%20round%2027b')
+    expect(results.textContent).toContain('acme/all-round-27b-GGUF')
+    expect(results.textContent).toContain('9,231,356 downloads')
+    act(() => { fireEvent.click(within(results).getByRole('button', { name: /acme\/all-round-27b-GGUF/ })) })
+    const sizes = await waitFor(() => { const q = el('mh-hub-quants'); expect(q).toBeTruthy(); return q })
+    expect(env.calls.find(([, u]) => u.startsWith('/remote/hub/files'))[1]).toBe('/remote/hub/files?repo=acme%2Fall-round-27b-GGUF')
+    // GPU 1 is ticked: 79 GB free. The 154.7 GB file is said to be larger than that, the others not
+    expect(within(sizes).getByRole('button', { name: /Q4_K_M · 16.6 GB/ }).textContent).not.toContain('larger')
+    expect(within(sizes).getByRole('button', { name: /BF16 · 154.7 GB/ }).textContent).toContain('larger than the free memory')
+    act(() => { fireEvent.click(within(sizes).getByRole('button', { name: /Q4_K_M · 16.6 GB/ })) })
+    await waitFor(() => expect(env.calls.find(([m, u]) => m === 'POST' && u === '/remote/kept')[2]).toEqual(
+      { host: 'rocco', name: 'acme/all-round-27b-GGUF', gguf: 'acme/all-round-27b-GGUF', ollama: null, quant: 'Q4_K_M', gb: 16.6, pictures: true }))
+    const mine = await waitFor(() => { const k = el('mh-kept'); expect(k).toBeTruthy(); return k })
+    const card = within(mine).getByText('all-round-27b-GGUF').closest('[data-el="mh-pick"]')
+    for (const said of ['acme', 'file 16.6 GB', 'Q4_K_M', 'reads pictures', 'fits the free memory']) expect(card.textContent).toContain(said)
+    // Serve pulls exactly that file
+    await act(async () => { fireEvent.click(within(card).getByRole('button', { name: 'Serve' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/served/pull')[2].name).toBe('hf.co/acme/all-round-27b-GGUF:Q4_K_M'))
+  })
+
+  it('kept models are cards on top of every tab; one that reads no pictures says so on a picture tab; Forget drops it', async () => {
+    const env = machine({ kept: [{ name: 'acme/text-only-GGUF', gguf: 'acme/text-only-GGUF', ollama: null, quant: 'Q8_0', gb: 120, pictures: false }] })
+    await open(env)
+    const mine = await waitFor(() => { const k = el('mh-kept'); expect(k).toBeTruthy(); return k })
+    expect(env.calls.find(([, u]) => u.startsWith('/remote/kept?host='))[1]).toBe('/remote/kept?host=rocco')
+    const card = () => within(el('mh-kept')).getByText('text-only-GGUF').closest('[data-el="mh-pick"]')
+    expect(card().textContent).toContain('larger than the free memory')
+    expect(card().textContent).not.toContain('screenshots')
+    expect(within(card()).getByRole('button', { name: 'Serve' }).disabled).toBe(false)      // your call: it is not blocked
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Browser use' })) })
+    await waitFor(() => expect(card().textContent).toContain('not listed as reading pictures'))
+    expect(mine.isConnected || el('mh-kept')).toBeTruthy()
+    await act(async () => { fireEvent.click(within(card()).getByRole('button', { name: 'Forget acme/text-only-GGUF' })) })
+    await waitFor(() => expect(el('mh-kept')).toBeNull())
+    expect(env.calls.find(([, u]) => u === '/remote/kept/forget')[2]).toEqual({ host: 'rocco', name: 'acme/text-only-GGUF', quant: 'Q8_0' })
+  })
+
+  it('a model served from the list is remembered for that machine', async () => {
+    const env = machine()
+    await open(env)
+    const card = await waitFor(() => { const c = picks().querySelector('[data-name="Qwen/acme-coder-7b"]'); expect(c).toBeTruthy(); return c })
+    await act(async () => { fireEvent.click(within(card).getByRole('button', { name: 'Serve' })) })
+    await waitFor(() => expect(env.calls.find(([m, u]) => m === 'POST' && u === '/remote/kept')).toBeTruthy(), { timeout: 4000 })
+    expect(env.calls.find(([m, u]) => m === 'POST' && u === '/remote/kept')[2]).toEqual(
+      { host: 'rocco', name: 'Qwen/acme-coder-7b', gguf: 'acme/coder-7b-GGUF', ollama: 'acme-coder:7b', quant: 'Q8_0', gb: 10.2, pictures: false })
   })
 })
 

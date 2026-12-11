@@ -37,7 +37,7 @@ ORIGINALS = {"qwen", "google", "meta-llama", "mistralai", "microsoft", "deepseek
              "zai-org", "moonshotai", "allenai", "huggingfacetb", "bigcode", "codellama", "tiiuae", "01-ai", "baidu",
              "tencent", "internlm", "openbmb", "stepfun-ai", "minimaxai", "xiaomimimo", "ai21labs", "cohereforai"}
 FIELDS_READ = ("name", "provider", "parameter_count", "best_quant", "memory_required_gb", "fit_level", "estimated_tps",
-               "ollama_name", "gguf_sources", "installed", "category")
+               "ollama_name", "gguf_sources", "installed", "category", "capability_ids")
 
 # argv: version, release URL, {target: sha256} as JSON, then llmfit's own arguments. Prints one JSON line.
 FIT_SCRIPT = r"""
@@ -135,7 +135,8 @@ def _read(text: str, free_gb: float, field: str | None = None) -> tuple[list[dic
                       "quant": m["best_quant"], "need_gb": need, "fit": m["fit_level"], "tps": m["estimated_tps"],
                       "ollama": m["ollama_name"] or None, "gguf": gguf, "installed": bool(m["installed"]),
                       "now": need <= free_gb, "original": m["name"].split("/")[0].lower() in ORIGINALS,
-                      "coding": m["category"] == "Coding"})
+                      "coding": m["category"] == "Coding",
+                      "pictures": isinstance(m["capability_ids"], list) and "vision" in m["capability_ids"]})
     # stable: llmfit's order within each group. On the coding tab, models filed under Coding lead their group
     return sorted(picks, key=lambda p: (not p["original"], field == "coding" and not p["coding"])), None
 

@@ -58,6 +58,12 @@ this computer, at $0 and with no key. It does not need **Connect**: it opens its
    be served (an Ollama name or a GGUF file) are listed. The speed is llmfit's estimate. Every model llmfit says fits
    is considered, not its first few hundred. Coding lists any model that calls tools, with the ones llmfit files
    under coding first; Browser use and Computer use list the ones that also read pictures.
+   A list of nine or more has a find box. Above the list, **Your models** are the ones this machine's page remembers:
+   every model served from it, and the ones you pick from **Search Hugging Face**. The search lists repositories
+   with GGUF files, most downloaded first; opening one shows its quantizations with their file sizes, and picking a
+   size adds its card. What you type in the search goes to huggingface.co. A kept model is shown on every tab with
+   its file size against the free memory (a model needs somewhat more memory than its file), and Forget removes it.
+   They are stored in `data/remote/kept_models.json` of the lab.
 4. **Serve** starts the pick: Ollama on a machine over SSH (the machine needs [Ollama](https://ollama.com)), llama.cpp's
    `llama-server` on this computer. It starts with a 32,768-token context and one request at a time. A model is offered
    for runs only after one test call with a tool succeeds. **Another model…** takes a name of your own.

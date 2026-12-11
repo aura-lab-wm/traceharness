@@ -14,7 +14,7 @@ import { Picks } from './Picks'
 import { HarnessPick } from './HarnessPick'
 import { RunPanel } from './RunPanel'
 import { BrowserLive } from './BrowserRun'
-import { HERE, bestGpu, gpuArg, gpuWords, machineStatus, pagesOpened, pullName, rememberPage, serveHere, startUsing, stopJob, stopUsing } from './machineApi'
+import { HERE, bestGpu, gpuArg, gpuWords, keepModel, machineStatus, pagesOpened, pullName, rememberPage, serveHere, startUsing, stopJob, stopUsing } from './machineApi'
 import './machine.css'
 
 export const FIELDS = [['coding', 'Coding'], ['browser', 'Browser use'], ['computer', 'Computer use']]
@@ -89,6 +89,7 @@ export function MachinePage({ host }) {
   const [err, setErr] = useState(null)
   const [gpus, setGpus] = useState([])
   const [field, setField] = useState('coding')
+  const [keptTick, setKeptTick] = useState(0)
   const [busy, setBusy] = useState(false)
   const [actErr, setActErr] = useState('')
   const [harness, setHarness] = useState(null)
@@ -138,12 +139,16 @@ export function MachinePage({ host }) {
   const modelGpus = usedGpu ? [usedGpu.index] : served && served.state === 'ready' ? servedGpus(served) : gpus
   const inUse = using ? { id: `${host}/${used.models[0]}`, name: used.models[0], onStop: () => onStopServing(stopUsing(used.id)),
     where: host === HERE ? `Served by your job on port ${used.port}` : `Served by your job on ${usedGpu ? `GPU ${usedGpu.index}` : host}, port ${used.port}` } : null
+  // a model served once stays on this machine's page (Picks: Your models). Remembering is an extra: a model that
+  // is serving is not reported as failed because the note of it could not be written
+  const remember = (m) => keepModel(host, m).then(() => setKeptTick((t) => t + 1), () => {})
   const onServe = (pick) => act(async () => {
     if (host === HERE) {
       const [gguf, quant] = pick.typed ? pick.typed.split(':') : [pick.gguf, pick.quant]
       const r = await serveHere(gguf, quant || '')
       if (r.state === 'failed') throw new Error(r.error)
       refreshServed()
+      remember(pick.typed ? { name: gguf, gguf, quant: quant || '' } : { ...pick, gb: pick.need_gb })
       return
     }
     let s = served && (served.state === 'ready' || served.state === 'connecting') ? served : null
@@ -155,6 +160,7 @@ export function MachinePage({ host }) {
     if (s.state !== 'ready') throw new Error(s.error || `Ollama did not start on ${host}.`)
     await R.pullModel(s.id, pick.typed || pullName(pick))
     refreshServed()
+    remember(pick.typed ? { name: pick.typed, ollama: pick.typed } : { ...pick, gb: pick.need_gb })
   })
 
   if (!host) return (
@@ -185,7 +191,7 @@ export function MachinePage({ host }) {
                   <div className="rg-mh-cardhead"><h3><span className="rg-mh-n">2</span>Pick a model that fits</h3>
                     <Tabs tabs={FIELD_TABS} value={field} onChange={setField} label="Field" idBase="mh-field" el="mh-fields" /></div>
                   <div role="tabpanel" id={`mh-field-${field}-panel`} aria-labelledby={`mh-field-${field}`} className="rg-mh-panel">
-                    <Picks host={host} status={status} gpus={gpus} field={field} onServe={onServe} busy={busy} blocked={blocked} inUse={inUse} />
+                    <Picks host={host} status={status} gpus={gpus} field={field} onServe={onServe} busy={busy} blocked={blocked} inUse={inUse} keptTick={keptTick} />
                   </div>
                 </section>
                 {/* browser use has one agent, so its third card is the run itself: the episodes as they go */}

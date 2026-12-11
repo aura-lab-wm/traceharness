@@ -47,6 +47,29 @@
 .rg-mh-pick{align-content:start}
 .rig .rg-mh-scale{margin:0 0 var(--rig-s3)}
 .rg-mh-others summary{cursor:pointer;margin:var(--rig-s4) 0 var(--rig-s3);color:var(--rig-dim)}
+/* a card's buttons: Serve takes the row, Forget sits before it */
+.rg-mh-pick-acts{grid-column:1/-1;gap:var(--rig-s2);margin-top:var(--rig-s1);min-width:0}
+.rg-mh-pick .rg-mh-pick-acts .rg-btn{margin-top:0}
+.rg-mh-pick .rg-mh-pick-acts .rg-btn:last-child{flex:1 1 auto}
+.rg-mh-nopic{grid-column:1/-1;color:var(--rig-amb-t)}
+/* the models this page remembers, above llmfit's list; the find box over that list */
+.rg-mh-kept{margin-bottom:var(--rig-s5);padding-bottom:var(--rig-s5);border-bottom:1px solid var(--rig-line)}
+.rg-mh-kept .rg-lbl{margin:0 0 var(--rig-s3)}
+.rg-mh-find{margin:0 0 var(--rig-s3);max-width:min(24rem,100%)}
+/* Hugging Face search: results as rows, then the sizes of the one opened */
+.rg-mh-hub{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0;margin-top:var(--rig-s5);padding-top:var(--rig-s4);border-top:1px solid var(--rig-line)}
+.rg-mh-hub>.rg-fld{max-width:min(24rem,100%)}
+.rig .rg-mh-hub p{margin:0}
+.rg-mh-hublist{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;min-width:0;max-height:22rem;overflow:auto;border:1px solid var(--rig-line-soft);border-radius:var(--rig-r-md)}
+.rig .rg-mh-hubrow{all:unset;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--rig-s1) var(--rig-s3);width:100%;padding:var(--rig-s2) var(--rig-s3);border-bottom:1px solid var(--rig-line-soft);cursor:pointer}
+.rg-mh-hublist li:last-child .rg-mh-hubrow{border-bottom:0}
+.rig .rg-mh-hubrow:hover{background:var(--rig-row-hover)}
+.rig .rg-mh-hubrow:focus-visible{outline:2px solid var(--rig-sel);outline-offset:-2px}
+.rg-mh-hubrow .rg-mh-pname{grid-column:auto;flex:1 1 14rem}
+.rg-mh-quants{display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0}
+.rg-mh-quants .rg-row{gap:var(--rig-s2)}
+.rg-btn.rg-mh-big{color:var(--rig-amb-t)}
+.rg-mh-back{min-height:0;padding:0 var(--rig-s1)}
 .rg-mh-another{margin-top:var(--rig-s4)}
 .rg-mh-another .rg-inp{min-width:min(22rem,100%)}
 .rg-mh-serving{margin-top:var(--rig-s4);padding:var(--rig-s3) var(--rig-s4);border-radius:var(--rig-r-md);background:var(--rig-panel2)}

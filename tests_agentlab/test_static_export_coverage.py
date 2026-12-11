@@ -37,6 +37,12 @@ EXCLUDED_FROM_EXPORT = {
         "the models jobs on your machines serve to this console right now: an exported file uses none",
     "/api/remote/served/size":
         "a model's download size, asked before downloading it to a machine: an exported file downloads nothing",
+    "/api/remote/hub/search":
+        "a machine's page asks Hugging Face for models: a file opened from disk has no machine to serve one on",
+    "/api/remote/hub/files":
+        "the sizes of one Hugging Face repository, for the same page",
+    "/api/remote/kept":
+        "the models a machine's page remembers: part of working on a machine, which an export does not do",
     "/api/browser/setup":
         "whether this computer can start browser-use runs (docs/BROWSER.md): an exported file starts none",
     "/api/browser/runs":
