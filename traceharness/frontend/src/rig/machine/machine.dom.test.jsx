@@ -217,7 +217,31 @@ describe('a model that stopped being served', () => {
     await open(env)
     const picks = await waitFor(() => { const p = el('mh-picks'); expect(p.textContent).toContain('acme-coder-7b'); return p })
     expect(within(picks).getAllByRole('button', { name: 'Serve' }).every((b) => b.disabled)).toBe(true)
-    expect(picks.textContent).toContain('Stop using the model your job serves')
+    expect(picks.textContent).toContain('To serve another model from this list, stop using this one first')
+  })
+
+  it('the model in use shows where it is: on its GPU\'s card, at the top of the models, and as the run\'s machine', async () => {
+    const used = { id: 'f1', host: 'rocco', pid: 4242, port: 8086, state: 'ready', error: null, models: ['acme-coder-27b'], steps: [] }
+    const env = withState({ '/remote/machine/used': { used: [used] } })
+    const gpus = await open(env)
+    const g0 = within(gpus).getAllByRole('listitem').filter((li) => li.dataset.el === 'mh-gpu')[0]
+    // GPU 0 holds the job (pid 4242) whose model the runs use, though GPU 1 is the one ticked
+    const job = await waitFor(() => { const j = g0.querySelector('[data-el~="mh-job"][data-in-use]'); expect(j).toBeTruthy(); return j })
+    expect(job.textContent).toContain('Serving acme-coder-27b')
+    expect(job.textContent).toContain('runs here use it')
+    expect(within(job).queryByRole('button', { name: 'Use it' })).toBeNull()
+    expect(within(job).getByRole('button', { name: 'Stop using' })).toBeTruthy()
+    const now = await waitFor(() => { const n = el('mh-in-use'); expect(n).toBeTruthy(); return n })
+    expect(now.closest('[data-el~="mh-picks"]')).toBeTruthy()
+    expect(now.textContent).toContain('rocco/acme-coder-27b')
+    expect(now.textContent).toContain('GPU 0')
+    expect(now.textContent).toContain('ready for runs')
+    expect(document.querySelector('.rg-mh-side').textContent).toContain('rocco, GPU 0')
+    // said on the card and at the top of the models, not a third time in a line under the GPUs
+    expect(screen.getAllByRole('button', { name: 'Stop using' })).toHaveLength(2)
+    expect(el('mh-serving')).toBeNull()
+    await act(async () => { fireEvent.click(within(now).getByRole('button', { name: 'Stop using' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/machine/unuse')[2]).toEqual({ id: 'f1' }))
   })
 
   it('a model already in the folder is listed as not checked, and is not offered for runs', async () => {
