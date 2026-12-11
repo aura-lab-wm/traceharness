@@ -53,6 +53,19 @@ class ParseTest(unittest.TestCase):
         self.assertEqual([(p["name"], p["original"]) for p in picks],
                          [("Qwen/coder-14b-instruct", True), ("someone/coder-7b-remix", False)])
 
+    def test_on_the_coding_tab_coding_models_lead_and_general_ones_follow(self):
+        data = json.loads(sample())
+        general = dict(data["models"][0], name="Qwen/all-round-27b", category="Multimodal")
+        remix = dict(data["models"][0], name="someone/all-round-27b-remix", category="Coding")
+        data["models"] = [general, remix, dict(data["models"][2], name="Qwen/coder-14b-instruct")]
+        text = json.dumps(data)
+        self.assertEqual([(p["name"], p["coding"]) for p in fit.parse_picks(text, free_gb=20, field="coding")],
+                         [("Qwen/coder-14b-instruct", True), ("Qwen/all-round-27b", False),
+                          ("someone/all-round-27b-remix", True)])
+        # on the other tabs llmfit's own order stands
+        self.assertEqual([p["name"] for p in fit.parse_picks(text, free_gb=20, field="browser")],
+                         ["Qwen/all-round-27b", "Qwen/coder-14b-instruct", "someone/all-round-27b-remix"])
+
     def test_a_missing_field_is_a_plain_error(self):
         data = json.loads(sample())
         del data["models"][0]["memory_required_gb"]
@@ -105,7 +118,8 @@ class InstallTest(unittest.TestCase):
 
     def test_it_installs_the_checked_release_and_runs_it(self):
         out = self.run_script({TARGET: hashlib.sha256(self.tar).hexdigest()})
-        self.assertEqual(len(out["models"]), 3)
+        # llmfit lists thousands; only the ones with an Ollama name or a GGUF file travel back
+        self.assertEqual([m["name"] for m in out["models"]], ["acme/coder-7b-instruct", "acme/coder-14b-instruct"])
         self.assertTrue(os.access(self.tool(), os.X_OK))
         self.assertEqual(os.stat(os.path.dirname(self.tool())).st_mode & 0o777, 0o700)
 
@@ -119,7 +133,7 @@ class InstallTest(unittest.TestCase):
             f.write(stand_in())
         os.chmod(os.path.join(self.bin, "llmfit"), 0o700)
         out = self.run_script({TARGET: "0" * 64})       # a download would fail the hash
-        self.assertEqual(len(out["models"]), 3)
+        self.assertEqual(len(out["models"]), 2)
         self.assertFalse(os.path.exists(self.tool()))
 
 
@@ -134,9 +148,18 @@ class PicksTest(unittest.TestCase):
             r = fit.picks("here", "coding", free_gb=12, mine_gb=8)
         self.assertEqual([p["now"] for p in r["picks"]], [True, False])
         args = seen["cmd"][seen["cmd"].index("recommend"):]
-        for flag in ("--use-case", "coding", "--capability", "tool_use", "--force-runtime", "llamacpp",
+        for flag in ("--capability", "tool_use", "--force-runtime", "llamacpp",
                      "--max-context", "32768", "--memory", "20480M"):
             self.assertIn(flag, args)
+
+    def test_llmfit_is_asked_for_every_model_that_fits_not_its_first_few_hundred(self):
+        # the makers' own models can rank below hundreds of remixes of them: a short list cuts them off
+        n = fit.COMMON[fit.COMMON.index("-n") + 1]
+        self.assertGreaterEqual(int(n), 100000)
+
+    def test_coding_takes_any_model_that_calls_tools_not_only_the_ones_filed_under_coding(self):
+        self.assertEqual(fit.FIELDS["coding"], ["--capability", "tool_use"])
+        self.assertNotIn("--use-case", fit.FIELDS["coding"])
 
     def test_browser_use_asks_for_vision_and_tools(self):
         self.assertEqual(fit.FIELDS["browser"], ["--capability", "vision,tool_use"])

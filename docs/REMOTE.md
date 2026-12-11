@@ -55,7 +55,9 @@ this computer, at $0 and with no key. It does not need **Connect**: it opens its
 3. **Models that fit**, per field (Coding, Browser use, Computer use), for the GPU you pick: the picks of
    [llmfit](https://github.com/AlexsJones/llmfit) run on that machine, for the free memory plus what your own jobs there
    hold. Models from their makers come first; fine-tunes and remixes by others are folded below. Only models that can
-   be served (an Ollama name or a GGUF file) are listed. The speed is llmfit's estimate.
+   be served (an Ollama name or a GGUF file) are listed. The speed is llmfit's estimate. Every model llmfit says fits
+   is considered, not its first few hundred. Coding lists any model that calls tools, with the ones llmfit files
+   under coding first; Browser use and Computer use list the ones that also read pictures.
 4. **Serve** starts the pick: Ollama on a machine over SSH (the machine needs [Ollama](https://ollama.com)), llama.cpp's
    `llama-server` on this computer. It starts with a 32,768-token context and one request at a time. A model is offered
    for runs only after one test call with a tool succeeds. **Another model…** takes a name of your own.

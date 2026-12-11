@@ -20,21 +20,24 @@ LLMFIT = {
     },
 }
 
-# browser use and computer use agents read screenshots, so they need a model that sees and calls tools
+# browser use and computer use agents read screenshots, so they need a model that sees and calls tools. A coding
+# agent needs one that calls tools: llmfit's own "coding" filing leaves out the general models most agents run on,
+# so it is not asked for; models filed under Coding are put first instead (_read)
 FIELDS = {
-    "coding": ["--use-case", "coding", "--capability", "tool_use"],
+    "coding": ["--capability", "tool_use"],
     "browser": ["--capability", "vision,tool_use"],
     "computer": ["--capability", "vision,tool_use"],
 }
-# both serving engines (Ollama, llama.cpp) load GGUF files; a 32k context with one request at a time
-COMMON = ["--json", "--codes", "recommend", "-n", "300", "--max-context", "32768", "--force-runtime", "llamacpp",
+# both serving engines (Ollama, llama.cpp) load GGUF files; a 32k context with one request at a time. Every model
+# that fits is asked for: a maker's own model can rank below hundreds of remixes of it, and a short list cuts it off
+COMMON = ["--json", "--codes", "recommend", "-n", "100000", "--max-context", "32768", "--force-runtime", "llamacpp",
           "--no-dashboard"]
 # makers who publish their own base models; anything else is a fine-tune or a remix of one, shown folded on the page
 ORIGINALS = {"qwen", "google", "meta-llama", "mistralai", "microsoft", "deepseek-ai", "ibm-granite", "nvidia", "openai",
              "zai-org", "moonshotai", "allenai", "huggingfacetb", "bigcode", "codellama", "tiiuae", "01-ai", "baidu",
              "tencent", "internlm", "openbmb", "stepfun-ai", "minimaxai", "xiaomimimo", "ai21labs", "cohereforai"}
 FIELDS_READ = ("name", "provider", "parameter_count", "best_quant", "memory_required_gb", "fit_level", "estimated_tps",
-               "ollama_name", "gguf_sources", "installed")
+               "ollama_name", "gguf_sources", "installed", "category")
 
 # argv: version, release URL, {target: sha256} as JSON, then llmfit's own arguments. Prints one JSON line.
 FIT_SCRIPT = r"""
@@ -93,13 +96,18 @@ except (OSError, subprocess.TimeoutExpired) as e:
 if r.returncode != 0:
     say("llmfit failed: %s" % ((r.stderr or "").strip().splitlines() or ["no reason given"])[-1])
 try:
-    print(json.dumps(json.loads(r.stdout)))
+    out = json.loads(r.stdout)
 except ValueError:
     say("llmfit gave an answer TraceHarness could not read.")
+# thousands fit; only a model with an Ollama name or a GGUF file can be served, so only those travel back
+if isinstance(out, dict) and isinstance(out.get("models"), list):
+    out["models"] = [m for m in out["models"] if not isinstance(m, dict) or m.get("ollama_name") or any(
+        isinstance(g, dict) and g.get("repo") for g in m.get("gguf_sources") or [])]
+print(json.dumps(out))
 """
 
 
-def _read(text: str, free_gb: float) -> tuple[list[dict] | None, str | None]:
+def _read(text: str, free_gb: float, field: str | None = None) -> tuple[list[dict] | None, str | None]:
     """(picks, None), or (None, why) in a sentence of our own."""
     try:
         raw = json.loads(text)
@@ -126,14 +134,16 @@ def _read(text: str, free_gb: float) -> tuple[list[dict] | None, str | None]:
         picks.append({"name": m["name"], "provider": m["provider"], "params": m["parameter_count"],
                       "quant": m["best_quant"], "need_gb": need, "fit": m["fit_level"], "tps": m["estimated_tps"],
                       "ollama": m["ollama_name"] or None, "gguf": gguf, "installed": bool(m["installed"]),
-                      "now": need <= free_gb, "original": m["name"].split("/")[0].lower() in ORIGINALS})
-    return sorted(picks, key=lambda p: not p["original"]), None     # stable: llmfit's order within each group
+                      "now": need <= free_gb, "original": m["name"].split("/")[0].lower() in ORIGINALS,
+                      "coding": m["category"] == "Coding"})
+    # stable: llmfit's order within each group. On the coding tab, models filed under Coding lead their group
+    return sorted(picks, key=lambda p: (not p["original"], field == "coding" and not p["coding"])), None
 
 
-def parse_picks(text: str, free_gb: float) -> list[dict]:
+def parse_picks(text: str, free_gb: float, field: str | None = None) -> list[dict]:
     """The picks that can be served (an Ollama name or a GGUF file), models from their makers first, then in llmfit's
     order. `now`: fits the free memory without stopping anything."""
-    picks, why = _read(text, free_gb)
+    picks, why = _read(text, free_gb, field)
     if why:
         raise ValueError(why)
     return picks
@@ -155,7 +165,7 @@ def picks(host: str, field: str, *, free_gb: float, mine_gb: float = 0, ssh: str
     if r.returncode != 0:
         from traceharness.remote.connect import _said
         return {"error": _said(host, r.stderr, r.returncode)}
-    found, why = _read(r.stdout, free_gb)
+    found, why = _read(r.stdout, free_gb, field)
     if why:
         return {"error": f"{host if host != HERE else 'This computer'}: {why}"}
     return {"picks": found, "free_gb": free_gb}
