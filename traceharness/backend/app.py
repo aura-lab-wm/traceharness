@@ -1137,6 +1137,11 @@ app.include_router(_remote_router)
 SHUTDOWN_HOOKS.append(_remote_connect.stop_all)   # leaving the console leaves nothing running on another machine
 from traceharness.remote import serve as _remote_serve                  # noqa: E402
 SHUTDOWN_HOOKS.append(_remote_serve.stop_all)     # nor Ollama holding a GPU there
+# --- browser-use runs started from a machine's page (docs/BROWSER.md) ---
+from traceharness.browser.api import router as _browser_router           # noqa: E402
+from traceharness.browser import jobs as _browser_jobs                   # noqa: E402
+app.include_router(_browser_router)
+SHUTDOWN_HOOKS.append(_browser_jobs.forget)       # leaving the console stops the browsers it started
 from traceharness.remote import machine as _remote_machine              # noqa: E402
 SHUTDOWN_HOOKS.append(_remote_machine.stop_forwards)   # nor a tunnel to a model a job there serves
 app.router.routes.sort(key=lambda r: 1 if getattr(r, "path", "") == "/{path:path}" else 0)

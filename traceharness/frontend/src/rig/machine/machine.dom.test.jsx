@@ -217,7 +217,31 @@ describe('a model that stopped being served', () => {
     await open(env)
     const picks = await waitFor(() => { const p = el('mh-picks'); expect(p.textContent).toContain('acme-coder-7b'); return p })
     expect(within(picks).getAllByRole('button', { name: 'Serve' }).every((b) => b.disabled)).toBe(true)
-    expect(picks.textContent).toContain('Stop using the model your job serves')
+    expect(picks.textContent).toContain('To serve another model from this list, stop using this one first')
+  })
+
+  it('the model in use shows where it is: on its GPU\'s card, at the top of the models, and as the run\'s machine', async () => {
+    const used = { id: 'f1', host: 'rocco', pid: 4242, port: 8086, state: 'ready', error: null, models: ['acme-coder-27b'], steps: [] }
+    const env = withState({ '/remote/machine/used': { used: [used] } })
+    const gpus = await open(env)
+    const g0 = within(gpus).getAllByRole('listitem').filter((li) => li.dataset.el === 'mh-gpu')[0]
+    // GPU 0 holds the job (pid 4242) whose model the runs use, though GPU 1 is the one ticked
+    const job = await waitFor(() => { const j = g0.querySelector('[data-el~="mh-job"][data-in-use]'); expect(j).toBeTruthy(); return j })
+    expect(job.textContent).toContain('Serving acme-coder-27b')
+    expect(job.textContent).toContain('runs here use it')
+    expect(within(job).queryByRole('button', { name: 'Use it' })).toBeNull()
+    expect(within(job).getByRole('button', { name: 'Stop using' })).toBeTruthy()
+    const now = await waitFor(() => { const n = el('mh-in-use'); expect(n).toBeTruthy(); return n })
+    expect(now.closest('[data-el~="mh-picks"]')).toBeTruthy()
+    expect(now.textContent).toContain('rocco/acme-coder-27b')
+    expect(now.textContent).toContain('GPU 0')
+    expect(now.textContent).toContain('ready for runs')
+    expect(document.querySelector('.rg-mh-side').textContent).toContain('rocco, GPU 0')
+    // said on the card and at the top of the models, not a third time in a line under the GPUs
+    expect(screen.getAllByRole('button', { name: 'Stop using' })).toHaveLength(2)
+    expect(el('mh-serving')).toBeNull()
+    await act(async () => { fireEvent.click(within(now).getByRole('button', { name: 'Stop using' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/machine/unuse')[2]).toEqual({ id: 'f1' }))
   })
 
   it('a model already in the folder is listed as not checked, and is not offered for runs', async () => {
@@ -318,8 +342,188 @@ describe('runs on a machine', () => {
     await open(env)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(true))
     expect(el('mh-run').textContent).toContain('Serve a model above')
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Computer use' })) })
+    expect(el('mh-run').textContent).toContain('later project')
+  })
+})
+
+const TASKS = Array.from({ length: 15 }, (_, i) => `miniwob.task-${String(i + 1).padStart(2, '0')}`)
+const SETUP = { ready: true, why: null, benchmarks: [
+  { id: 'miniwob', label: 'MiniWoB++ (practice web pages)', tasks: TASKS, max_steps: 10 },
+  { id: 'workarena_l1', label: 'WorkArena L1 (ServiceNow)', tasks: ['workarena.servicenow.all-menu'], max_steps: 15 }] }
+
+// the episode being watched: its steps grow as the run's row for it does
+const episodeOf = (run) => {
+  const row = (run.episodes || [])[0] || { steps: 0, state: 'running' }
+  return { run: 1, task: 'miniwob.task-01', state: row.state, reward: row.state === 'pass' ? 1 : null, error: null,
+    steps: Array.from({ length: row.steps }, (_, n) => ({ n, action: `click('${n + 5}')`, think: `thought ${n}`, url: 'miniwob/x.html', error: '', input_tokens: 1200 + n, output_tokens: 30 })) }
+}
+
+function browser({ setup = SETUP, calls = [], going = null } = {}) {
+  const base = running({ calls })
+  let run = going
+  const fetchImpl = vi.fn(async (url, opts = {}) => {
+    const u = String(url).replace(/^\/api/, '')
+    const body = opts.body ? JSON.parse(opts.body) : null
+    if (u === '/browser/setup') return json(setup)
+    if (u === '/browser/runs' && opts.method === 'POST') {
+      calls.push(['POST', u, body])
+      run = { id: 'b1', model: body.model, state: 'running', out: body.out, total: body.tasks.length * body.runs, done: 0, passed: 0, errors: 0, error: null,
+        episodes: [], kept: null, keep_on: body.keep_on || null }
+      return json(run)
+    }
+    if (u === '/browser/runs') return json({ runs: run ? [run] : [] })
+    if (u.startsWith('/browser/runs/episode?')) { calls.push(['GET', u, null]); return json(episodeOf(run)) }
+    if (u === '/browser/runs/stop') { calls.push(['POST', u, body]); run = { ...run, state: 'stopped' }; return json({ stopped: true }) }
+    return base.fetchImpl(url, opts)
+  })
+  const step = (fn) => { run = fn(run) }
+  return { data: base.data, fetchImpl, calls, step }
+}
+
+describe('browser-use runs on a machine', () => {
+  it('without the agent\'s Python set up, the Browser use tab says what to set and offers no Start', async () => {
+    const env = browser({ setup: { ready: false, why: 'Set TRACEHARNESS_BROWSER_PYTHON to a Python that has agentlab and browsergym', benchmarks: [] } })
+    await open(env)
     act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Browser use' })) })
-    expect(el('mh-run').textContent).toContain('next project')
+    await waitFor(() => expect(el('mh-run').textContent).toContain('TRACEHARNESS_BROWSER_PYTHON'))
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull()
+  })
+
+  it('Start sends the served model, the benchmark, the first 12 tasks three times each, and shows the run as it goes', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T12:00:00'))
+    const env = browser()
+    await open(env)
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Browser use' })) })
+    const start = await waitFor(() => { const b = screen.getByRole('button', { name: 'Start' }); expect(b.disabled).toBe(false); return b })
+    expect(el('mh-run').textContent).toContain('MiniWoB++ (practice web pages)')
+    // 125 chips would bury the Start button: they wait folded under the two quick picks
+    expect(el('mh-run').querySelector('details:not([open]) .rg-an-tchips')).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: 'Output name' }).value).toBe('miniwob-acme-coder-7b-20261210')
+    expect(screen.getByRole('textbox', { name: 'Folder on rocco for a copy' }).value).toBe('')
+    expect(el('mh-browser-keep').textContent).toContain('saved on this computer only')
+    await act(async () => { fireEvent.click(start) })
+    await waitFor(() => expect(env.calls.find(([m, u]) => m === 'POST' && u === '/browser/runs')).toBeTruthy())
+    expect(env.calls.find(([m, u]) => m === 'POST' && u === '/browser/runs')[2]).toEqual({
+      model: 'rocco/acme-coder-7b', benchmark: 'miniwob', tasks: TASKS.slice(0, 12), runs: 3, temperature: 1,
+      out: 'miniwob-acme-coder-7b-20261210', at_once: 4 })
+    vi.useRealTimers()
+    env.step((r) => ({ ...r, done: 5, passed: 4 }))
+    await waitFor(() => expect(el('mh-browser-progress').textContent).toContain('5 of 36 episodes'), { timeout: 5000 })
+    expect(el('mh-browser-progress').textContent).toContain('4 passed')
+    expect(screen.getByRole('button', { name: 'Open the dataset' })).toBeTruthy()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stop the run' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/browser/runs/stop')[2]).toEqual({ id: 'b1' }))
+  })
+
+  it('each episode is a row, and clicking one shows its steps and the screen the agent saw, as they come', async () => {
+    const env = browser()
+    await open(env)
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Browser use' })) })
+    const start = await waitFor(() => { const b = screen.getByRole('button', { name: 'Start' }); expect(b.disabled).toBe(false); return b })
+    await act(async () => { fireEvent.click(start) })
+    env.step((r) => ({ ...r, episodes: [
+      { run: 1, task: 'miniwob.task-01', state: 'running', steps: 2, last: "click('6')" },
+      { run: 1, task: 'miniwob.task-02', state: 'pass', steps: 3, last: "click('9')" }] }))
+    const rows = await waitFor(() => { const r = document.querySelectorAll('[data-el~="mh-browser-row"]'); expect(r).toHaveLength(2); return r }, { timeout: 5000 })
+    expect([...rows].map((r) => r.dataset.state)).toEqual(['running', 'pass'])
+    expect(rows[0].textContent).toContain('task-01')
+    expect(rows[0].textContent).toContain("click('6')")
+    await act(async () => { fireEvent.click(within(rows[0]).getByRole('button', { name: /Watch/ })) })
+    const dlg = await waitFor(() => { const d = el('mh-browser-episode'); expect(d).toBeTruthy(); return d })
+    const stepButtons = () => within(dlg).getAllByRole('button', { name: /^Step \d+/ })
+    await waitFor(() => expect(stepButtons()).toHaveLength(2))
+    // it follows the newest step: its screenshot and what the model thought
+    const shot = () => dlg.querySelector('img')
+    expect(shot().getAttribute('src')).toBe('/api/browser/runs/screen?id=b1&run=1&task=miniwob.task-01&step=1')
+    expect(dlg.textContent).toContain('thought 1')
+    env.step((r) => ({ ...r, episodes: [{ ...r.episodes[0], steps: 3, last: "click('7')" }, r.episodes[1]] }))
+    await waitFor(() => expect(shot().getAttribute('src')).toContain('step=2'), { timeout: 6000 })
+    // picking an earlier step stops following: a newer step arrives and the picked one stays
+    act(() => { fireEvent.click(stepButtons()[0]) })
+    expect(shot().getAttribute('src')).toContain('step=0')
+    expect(dlg.textContent).toContain('thought 0')
+    expect(stepButtons()[0].getAttribute('aria-pressed')).toBe('true')
+    env.step((r) => ({ ...r, episodes: [{ ...r.episodes[0], steps: 4, last: "click('8')" }, r.episodes[1]] }))
+    await waitFor(() => expect(stepButtons()).toHaveLength(4), { timeout: 6000 })
+    expect(shot().getAttribute('src')).toContain('step=0')
+    act(() => { fireEvent.click(within(dlg).getByRole('button', { name: 'Follow the newest step' })) })
+    expect(shot().getAttribute('src')).toContain('step=3')
+    // a screenshot that is not on disk yet says so, and is tried again when the next step comes
+    act(() => { fireEvent.error(shot()) })
+    expect(dlg.querySelector('img')).toBeNull()
+    expect(dlg.textContent).toContain('The screenshot of this step is not saved yet')
+    env.step((r) => ({ ...r, episodes: [{ ...r.episodes[0], steps: 5 }, r.episodes[1]] }))
+    await waitFor(() => expect(shot() && shot().getAttribute('src')).toContain('step=4'), { timeout: 6000 })
+    // when the episode ends, its steps are read once more, so the last page is listed
+    const before = env.calls.filter(([m, u]) => m === 'GET' && u.startsWith('/browser/runs/episode?')).length
+    env.step((r) => ({ ...r, episodes: [{ ...r.episodes[0], state: 'pass', steps: 6 }, r.episodes[1]] }))
+    await waitFor(() => expect(stepButtons()).toHaveLength(6), { timeout: 6000 })
+    expect(env.calls.filter(([m, u]) => m === 'GET' && u.startsWith('/browser/runs/episode?')).length).toBeGreaterThan(before)
+  }, 40000)
+
+  it('Start cannot be pressed twice, nor while a run on this machine is going', async () => {
+    const env = browser()
+    await open(env)
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Browser use' })) })
+    const start = await waitFor(() => { const b = screen.getByRole('button', { name: 'Start' }); expect(b.disabled).toBe(false); return b })
+    await act(async () => { fireEvent.click(start); fireEvent.click(start) })
+    await waitFor(() => expect(el('mh-run-why').textContent).toContain('A run is going on this machine'), { timeout: 5000 })
+    expect(env.calls.filter(([m, u]) => m === 'POST' && u === '/browser/runs')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(true)
+  })
+
+  it('an agent that lists no benchmark says so; the page stays up', async () => {
+    const env = browser({ setup: { ready: true, why: null, benchmarks: [] } })
+    await open(env)
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Browser use' })) })
+    await waitFor(() => expect(el('mh-run').textContent).toContain('lists no benchmark'))
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull()
+  })
+
+  it('the episodes fill the main card, the run is still shown after a reload, and it says where it is saved', async () => {
+    const going = { id: 'b9', model: 'rocco/acme-coder-7b', state: 'running', out: 'web-runs', total: 6, done: 2, passed: 1, errors: 0, error: null,
+      episodes: [{ run: 1, task: 'miniwob.task-01', state: 'pass', steps: 2, last: "click('6')" }],
+      keep_on: { host: 'rocco', folder: '/data/lab' }, kept: { host: 'rocco', path: '/data/lab/incoming/browser/web-runs', imported: true, error: null } }
+    const env = browser({ going })
+    await open(env)
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Browser use' })) })
+    const live = await waitFor(() => { const l = el('mh-browser-live'); expect(l.textContent).toContain('2 of 6 episodes'); return l }, { timeout: 5000 })
+    expect(live.closest('.rg-mh-main')).toBeTruthy()
+    expect(live.querySelectorAll('[data-el~="mh-browser-row"]')).toHaveLength(1)
+    expect(live.textContent).toContain('A copy is on rocco: /data/lab/incoming/browser/web-runs, and it is a dataset there too.')
+    // the harness card gives way to the run on this tab only
+    expect(screen.queryByRole('radiogroup', { name: 'Harness' })).toBeNull()
+  })
+
+  it('Start asks for a copy on the machine when the console knows its lab folder there', async () => {
+    localStorage.setItem(MACHINES_KEY, JSON.stringify([{ host: 'rocco', folder: '/data/lab' }]))
+    const env = browser()
+    await open(env)
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Browser use' })) })
+    const start = await waitFor(() => { const b = screen.getByRole('button', { name: 'Start' }); expect(b.disabled).toBe(false); return b })
+    const box = screen.getByRole('textbox', { name: 'Folder on rocco for a copy' })
+    expect(box.value).toBe('/data/lab')
+    // another folder can be typed, and is remembered for this machine
+    act(() => { fireEvent.change(box, { target: { value: '/data/other' } }) })
+    await act(async () => { fireEvent.click(start) })
+    const sent = await waitFor(() => { const c = env.calls.find(([m, u]) => m === 'POST' && u === '/browser/runs'); expect(c).toBeTruthy(); return c[2] })
+    expect(sent.keep_on).toEqual({ host: 'rocco', folder: '/data/other' })
+    expect(JSON.parse(localStorage.getItem(MACHINES_KEY))[0]).toEqual({ host: 'rocco', folder: '/data/other' })
+  })
+
+  it('another benchmark and its tasks can be picked, and how many runs each', async () => {
+    const env = browser()
+    await open(env)
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Browser use' })) })
+    await waitFor(() => expect(screen.getByRole('button', { name: /WorkArena/ })).toBeTruthy())
+    act(() => { fireEvent.click(screen.getByRole('button', { name: /WorkArena/ })) })
+    const runs = screen.getByRole('spinbutton', { name: 'Runs per task' })
+    act(() => { fireEvent.change(runs, { target: { value: '5' } }); fireEvent.blur(runs) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start' })) })
+    const sent = await waitFor(() => { const c = env.calls.find(([m, u]) => m === 'POST' && u === '/browser/runs'); expect(c).toBeTruthy(); return c[2] })
+    expect([sent.benchmark, sent.tasks, sent.runs]).toEqual(['workarena_l1', ['workarena.servicenow.all-menu'], 5])
   })
 })
 

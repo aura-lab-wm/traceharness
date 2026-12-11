@@ -37,6 +37,14 @@ EXCLUDED_FROM_EXPORT = {
         "the models jobs on your machines serve to this console right now: an exported file uses none",
     "/api/remote/served/size":
         "a model's download size, asked before downloading it to a machine: an exported file downloads nothing",
+    "/api/browser/setup":
+        "whether this computer can start browser-use runs (docs/BROWSER.md): an exported file starts none",
+    "/api/browser/runs":
+        "the progress of a browser-use run this console started: an exported file has none",
+    "/api/browser/runs/episode":
+        "the steps of an episode of a browser-use run while it goes on: an exported file has no run going",
+    "/api/browser/runs/screen":
+        "a screenshot of an episode while it goes on; a finished episode's screenshots are in its imported run",
     "/api/results/{name}":
         "one dataset's row by name, read only for the captured store, which no export carries: every exported "
         "dataset's row is in /api/overview",

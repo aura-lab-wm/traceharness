@@ -45,7 +45,7 @@ function Another({ host, onServe, busy }) {
   )
 }
 
-export function Picks({ host, status, gpus, field, onServe, busy, blocked = '' }) {
+export function Picks({ host, status, gpus, field, onServe, busy, blocked = '', inUse = null }) {
   const name = host === HERE ? 'this computer' : host
   const cards = (status.gpus || []).filter((x) => gpus.includes(x.index))
   const g = cards[0]
@@ -85,7 +85,13 @@ export function Picks({ host, status, gpus, field, onServe, busy, blocked = '' }
   return (
     <section className="rg-mh-sec" data-el="mh-picks" aria-label="Models that fit">
       {missing && status.kind !== 'cpu' && <p className="rg-new-warn">{host === HERE ? 'Install llama.cpp (brew install llama.cpp) to serve a model on this computer.' : `Install Ollama on ${host} to serve a model there.`} Use it still works for a model a job of yours serves.</p>}
-      {blocked && <p className="rg-small rg-mh-warn" data-el="mh-blocked">{blocked}</p>}
+      {inUse && <div className="rg-mh-pick rg-mh-now" data-el="mh-in-use">
+        <span className="rg-mh-pname"><BrandMark kind="model" name={inUse.name} /><b className="rg-mono">{inUse.id}</b></span>
+        <span className="rg-mh-tag ok">in use · ready for runs</span>
+        <span className="rg-small rg-dim">{inUse.where}. Start on the right runs with it.</span>
+        <button type="button" className="rg-btn" disabled={busy} onClick={inUse.onStop}>Stop using</button>
+      </div>}
+      {blocked && <p className="rg-small rg-dim" data-el="mh-blocked">{blocked}</p>}
       {body}
       {!missing && !nothing && status.kind !== 'cpu' && <Another host={host} onServe={onServe} busy={busy || !!blocked} />}
     </section>
