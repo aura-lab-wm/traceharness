@@ -80,6 +80,13 @@ def _int(v, otherwise: int = 0) -> int:
     return v if isinstance(v, int) and not isinstance(v, bool) else otherwise
 
 
+def _did_not_start(e: BaseException) -> str:
+    """What the page says; the system's own words stay in the console's log, under the id."""
+    from traceharness.backend.confine import log_error
+    return (f"The agent's Python did not start (error id {log_error('starting the browser agent', e)} in the "
+            "console's log): check TRACEHARNESS_BROWSER_PYTHON.")
+
+
 def setup() -> dict:
     """{ready, why, benchmarks: [{id, label, tasks, max_steps}]}, asked of the agent's Python once."""
     global _SETUP
@@ -101,7 +108,7 @@ def setup() -> dict:
                 out = {"ready": False, "why": f"The agent's Python could not list its benchmarks: {last[0][:300]}",
                        "benchmarks": []}
         except (OSError, subprocess.TimeoutExpired) as e:
-            out = {"ready": False, "why": f"The agent's Python did not start: {e}", "benchmarks": []}
+            out = {"ready": False, "why": _did_not_start(e), "benchmarks": []}
     with _LOCK:
         _SETUP = out
     return out
@@ -324,9 +331,13 @@ def start(model: str, benchmark: str, tasks: list[str], runs: int, temperature: 
     served = models.served_model(model)
     if served is None:
         raise Refused(409, f"{model} is not served now: serve it, or Use it, on its machine's page first.")
+    from traceharness.backend.confine import resolve_under
     browser_root, runs_root = _roots()
-    root = os.path.join(browser_root, out)
-    if os.path.isdir(os.path.join(runs_root, out)) and not os.path.isdir(root):
+    try:                                         # the one place a name from a request becomes a path
+        root, dataset = resolve_under(browser_root, out), resolve_under(runs_root, out)
+    except ValueError:
+        raise Refused(400, "That name cannot be a dataset's.") from None
+    if os.path.isdir(dataset) and not os.path.isdir(root):
         raise Refused(409, f"{out} is a dataset that browser runs did not write: pick another name.")
     with _LOCK:
         if any(r.out == out and r.state in GOING for r in _ALL.values()):
@@ -349,7 +360,7 @@ def start(model: str, benchmark: str, tasks: list[str], runs: int, temperature: 
     except OSError as e:
         with _LOCK:
             _ALL.pop(run.id, None)
-        raise Refused(409, f"The agent's Python did not start: {e}") from e
+        raise Refused(409, _did_not_start(e)) from e
     return run
 
 

@@ -119,6 +119,27 @@ class RunTest(Base):
         self.assertEqual(self.wait(j["id"])["state"], "stopped")
 
 
+class GuardTest(Base):
+    def test_a_python_that_cannot_start_is_said_without_the_systems_own_words(self):
+        with mock.patch.dict(os.environ, {"TRACEHARNESS_BROWSER_PYTHON": "/nowhere/at/all/python"}):
+            jobs._SETUP = None
+            s = self.c.get("/api/browser/setup").json()
+        jobs._SETUP = None
+        self.assertFalse(s["ready"])
+        self.assertIn("did not start", s["why"])
+        self.assertIn("error id", s["why"])
+        self.assertNotIn("/nowhere/at/all", s["why"])
+        self.assertNotIn("Errno", s["why"])
+
+    def test_the_runs_folder_is_inside_the_browser_folder(self):
+        j = self.wait(self.start(runs=1).json()["id"])
+        run = jobs.get(j["id"])
+        inside = os.path.realpath(jobs.BROWSER_ROOT) + os.sep
+        self.assertTrue(run.root.startswith(inside), run.root)
+        for bad in ("..", "a/../../b", ".hidden"):
+            self.assertIn(self.start(out=bad).status_code, (400, 422), bad)
+
+
 class SturdyTest(Base):
     """The stand-in child always prints log lines, bytes that are not UTF-8 and malformed or forged @@TH lines first."""
 
