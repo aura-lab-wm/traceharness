@@ -31,7 +31,7 @@ const HUB = {
   files: { repo: 'acme/all-round-27b-GGUF', pictures: true, quants: [{ quant: 'Q4_K_M', gb: 16.6 }, { quant: 'Q8_0', gb: 29 }, { quant: 'BF16', gb: 154.7 }] },
 }
 
-function machine({ status = TWO_GPUS, calls = [], kept = [], hubFiles = null, forgetFails = false } = {}) {
+function machine({ status = TWO_GPUS, calls = [], kept = [], hubFiles = null, forgetFails = false, servedList = null } = {}) {
   const data = { ...rigFixture(), '/remote/here': { remote: null }, '/remote/hosts': { aliases: ['rocco'], patterns: [] },
     '/remote/served': { served: [] }, '/remote/machine/used': { used: [] }, '/blocks/catalog': CATALOG }
   let served = null
@@ -40,6 +40,7 @@ function machine({ status = TWO_GPUS, calls = [], kept = [], hubFiles = null, fo
     const body = opts.body ? JSON.parse(opts.body) : null
     calls.push([opts.method || 'GET', u, body])
     if (u === '/remote/machine') return json(status)
+    if (u === '/remote/served' && servedList) return json({ served: servedList() })
     if (u.startsWith('/remote/kept?host=')) return json({ models: kept })
     if (u === '/remote/kept') { const { host: _h, ...entry } = body; kept = [entry, ...kept.filter((m) => m.name !== entry.name || m.quant !== entry.quant)]; return json({ models: kept }) }
     if (u === '/remote/kept/forget' && forgetFails) return json({ detail: 'the lab folder is read-only' }, 500)
@@ -287,7 +288,7 @@ describe('the models of a machine', () => {
 })
 
 describe('a model that stopped being served', () => {
-  const withState = (extra) => { const env = machine(); return { ...env, data: { ...env.data, ...extra } } }
+  const withState = (extra, opts) => { const env = machine(opts); return { ...env, data: { ...env.data, ...extra } } }
 
   it('a dropped connection says why and offers Serve again on the same GPU', async () => {
     const dropped = { id: 's1', host: 'rocco', gpu: { index: 1 }, folder: '/data/models', state: 'dropped', error: 'The connection to rocco dropped, so Ollama there stopped.', steps: [], models: [], pulls: {} }
@@ -304,7 +305,7 @@ describe('a model that stopped being served', () => {
     const env = withState({ '/remote/served': { served: [dropped] } })
     await open(env)
     const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
-    expect(box.textContent).toContain('rocco, GPUs 0 and 1')
+    expect(box.textContent).toContain('rocco · GPUs 0 and 1')
     await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Serve again' })) })
     await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/serve')[2]).toEqual({ host: 'rocco', gpu: [0, 1], folder: '/data/models' }))
   })
@@ -369,8 +370,64 @@ describe('a model that stopped being served', () => {
     const env = withState({ '/remote/served': { served: [served] } })
     await open(env)
     const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
-    expect(box.textContent).toContain('not checked')
+    expect(within(box).getByText('acme-old:7b').closest('[data-el="mh-model"]').textContent).toContain('downloaded')
     expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(true)
+  })
+
+  const PULL = 'hf.co/unsloth/Qwen3.8-27B-GGUF:Q4_K_M'
+  const busyServe = (pct) => ({ id: 's1', host: 'rocco', gpu: { index: 1 }, gpus: [{ index: 1 }], folder: null, state: 'ready', error: null, steps: [],
+    models: [{ name: 'qwen2.5-coder:7b', size: 4.7e9, tools: 'ok' }, { name: 'llama3.2-vision:11b', size: 7.8e9, tools: 'checking' },
+      { name: 'qwen3:8b', size: 5.2e9, tools: 'not checked' }, { name: 'tiny:1b', size: 1.3e9, tools: 'It answered without calling the tool it was given.' }],
+    pulls: { [PULL]: { name: PULL, state: 'pulling', status: 'pulling sha256:ab12', completed: pct * 166e6, total: 16.6e9, error: null } } })
+
+  it('a download shows its progress, and the panel stays on screen every time it is read again', async () => {
+    let pct = 14
+    const env = withState({ '/remote/served': { served: [busyServe(14)] } }, { servedList: () => { pct += 10; return [busyServe(pct)] } })
+    await open(env)
+    const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
+    expect(box.querySelector('[data-el="mh-serving-head"]').textContent).toContain('Serving on rocco · GPU 1')
+    const pull = () => el('mh-pull')
+    expect(pull().textContent).toContain('Qwen3.8-27B-GGUF')
+    expect(pull().textContent).toContain('14% · 2.3 of 16.6 GB')
+    expect(pull().querySelector('[role="progressbar"]').getAttribute('aria-valuenow')).toBe('14')
+    // the blink was the panel leaving the page while it was read again: watch for that across two reads
+    let left = 0
+    const watch = new MutationObserver(() => { if (!document.querySelector('[data-el~="mh-serving"]')) left += 1 })
+    watch.observe(document.body, { childList: true, subtree: true })
+    await waitFor(() => expect(Number(pull().querySelector('[role="progressbar"]').getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(34), { timeout: 5000 })
+    watch.disconnect()
+    expect(left).toBe(0)
+    const now = pull().querySelector('[role="progressbar"]').getAttribute('aria-valuenow')
+    expect(pull().textContent).toContain(`${now}% · `)
+  })
+
+  it('a download that failed says why and can be tried again', async () => {
+    const failed = { ...busyServe(14), models: [], pulls: { [PULL]: { name: PULL, state: 'failed', status: 'pulling 5fcd', completed: 17.4e9, total: 17.5e9,
+      error: "Ollama: file does not exist. Hugging Face's listing for this size can name a file it does not serve; another size of the same model may download." } } }
+    const env = withState({ '/remote/served': { served: [failed] } })
+    await open(env)
+    const row = await waitFor(() => { const r = el('mh-pull'); expect(r).toBeTruthy(); return r })
+    expect(within(row).getByRole('alert').textContent).toContain('another size of the same model may download')
+    expect(row.querySelector('[role="progressbar"]')).toBeNull()
+    await act(async () => { fireEvent.click(within(row).getByRole('button', { name: `Try ${PULL} again` })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/served/pull')[2]).toEqual({ id: 's1', name: PULL }))
+  })
+
+  it('each model says where it stands, and one that is only downloaded or failed its check can be tried for runs', async () => {
+    const env = withState({ '/remote/served': { served: [busyServe(14)] } })
+    await open(env)
+    const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
+    const row = (name) => within(box).getByText(name).closest('[data-el="mh-model"]')
+    expect(row('qwen2.5-coder:7b').textContent).toContain('ready for runs')
+    expect(row('qwen2.5-coder:7b').textContent).toContain('4.7 GB')
+    expect(within(row('qwen2.5-coder:7b')).queryByRole('button')).toBeNull()
+    expect(row('llama3.2-vision:11b').textContent).toContain('checking it can call tools')
+    expect(row('qwen3:8b').textContent).toContain('downloaded')
+    expect(row('tiny:1b').textContent).toContain('It answered without calling the tool it was given.')
+    await act(async () => { fireEvent.click(within(row('qwen3:8b')).getByRole('button', { name: 'Use qwen3:8b for runs' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/served/pull')[2]).toEqual({ id: 's1', name: 'qwen3:8b' }))
+    await act(async () => { fireEvent.click(within(row('tiny:1b')).getByRole('button', { name: 'Try tiny:1b again' })) })
+    await waitFor(() => expect(env.calls.filter(([, u]) => u === '/remote/served/pull').map((c) => c[2].name)).toEqual(['qwen3:8b', 'tiny:1b']))
   })
 })
 

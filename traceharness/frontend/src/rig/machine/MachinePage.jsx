@@ -3,7 +3,8 @@
    the model is served there, the agent and the recordings stay on this computer. */
 import { useEffect, useState } from 'react'
 import { useRig } from '../context'
-import { invalidate, useApi } from '../data'
+import { refresh, useApi } from '../data'
+import { BrandMark } from '../brand/BrandMark'
 import { makeSpec } from '../route'
 import { ErrorState, Icon, Loading, PageHeader, Tabs } from '../ui'
 import { TASK_TYPES } from '../datasetInfo'
@@ -47,31 +48,77 @@ function Switcher({ host }) {
 // the GPUs a served Ollama sees (one from a server that only says `gpu`)
 const servedGpus = (s) => (s.gpus || [s.gpu]).map((g) => g.index)
 const SERVED_WORD = { ready: 'Serving', connecting: 'Starting', failed: 'Could not serve', dropped: 'Stopped serving' }
-const TOOLS_WORD = { ok: 'ready for runs', checking: 'checking it can call tools', 'not checked': 'not checked: Serve it to use it for runs' }
+const gbOfBytes = (n) => (n == null ? null : `${(n / 1e9).toFixed(1)} GB`)
+/** A model's name without the hf.co/ it is pulled by, its quantization kept: what a person calls it. */
+const modelLabel = (name) => String(name).replace(/^hf\.co\//, '')
 
-function Serving({ host, served, used, onStop, onServeAgain, onUseAgain, onCard }) {
+function ModelRow({ x, onTry }) {
+  const tools = x.tools
+  const [word, tone] = tools === 'ok' ? ['ready for runs', 'ok'] : tools === 'checking' ? ['checking it can call tools…', 'busy']
+    : tools === 'not checked' ? ['downloaded', 'idle'] : [tools, 'bad']
+  return (
+    <li className="rg-mh-model" data-el="mh-model">
+      <span className="rg-mh-pname"><BrandMark kind="model" name={modelLabel(x.name)} /><b className="rg-mono">{x.name}</b></span>
+      {x.size != null && <span className="rg-small rg-dim rg-mh-msize">{gbOfBytes(x.size)}</span>}
+      <span className={`rg-mh-mstate ${tone}`}>{word}</span>
+      {tools === 'not checked' && <button type="button" className="rg-btn" aria-label={`Use ${x.name} for runs`} onClick={() => onTry(x.name)}>Use for runs</button>}
+      {tone === 'bad' && <button type="button" className="rg-btn" aria-label={`Try ${x.name} again`} onClick={() => onTry(x.name)}>Try again</button>}
+    </li>
+  )
+}
+
+function PullRow({ p, onTry }) {
+  const pct = p.total ? Math.min(100, Math.floor((100 * p.completed) / p.total)) : null
+  const checking = String(p.status || '').startsWith('checking')
+  return (
+    <li className={`rg-mh-pull${p.state === 'failed' ? ' failed' : ''}`} data-el="mh-pull">
+      <span className="rg-mh-pname"><BrandMark kind="model" name={modelLabel(p.name)} /><b className="rg-mono">{modelLabel(p.name)}</b></span>
+      {p.state === 'failed'
+        ? <span className="rg-mh-pullfail"><span className="rg-new-warn" role="alert">{p.error}</span>
+          <button type="button" className="rg-btn" aria-label={`Try ${p.name} again`} onClick={() => onTry(p.name)}>Try again</button></span>
+        : <>
+          <span className="rg-mh-bar" role="progressbar" aria-label={`Downloading ${p.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined}>
+            <i style={{ transform: `scaleX(${(pct ?? 0) / 100})` }} /></span>
+          <span className="rg-small rg-dim rg-mh-pullwords">{checking ? 'downloaded; checking it can call tools…'
+            : pct == null ? 'starting the download…' : `${pct}% · ${(p.completed / 1e9).toFixed(1)} of ${gbOfBytes(p.total)}`}</span>
+        </>}
+    </li>
+  )
+}
+
+function Serving({ host, served, used, onStop, onServeAgain, onUseAgain, onCard, onTry }) {
   // a model in use is named on the card of the job that serves it; here only when no card shows that job
   if (used && used.state === 'ready' && onCard) used = null
   if (!served && !used) return null
   const where = host === HERE ? 'this computer' : host
-  const pulls = served ? Object.values(served.pulls || {}) : []
+  const pulls = served ? Object.values(served.pulls || {}).filter((p) => p.state !== 'done') : []
   const ended = served && (served.state === 'failed' || served.state === 'dropped')
+  const models = served && !ended ? served.models || [] : []
   return (
     <section className="rg-mh-sec rg-mh-serving" data-el="mh-serving" aria-label="Served now">
-      {served && <p><b>{SERVED_WORD[served.state] || served.state}</b> on {host === HERE ? where : `${host}, ${gpuWords(servedGpus(served))}`}
-        {served.error && <span className="rg-new-warn" role="alert">{served.error}</span>}
-        {served.state === 'dropped' && host !== HERE && <button type="button" className="rg-btn pri" onClick={() => onServeAgain(served)}>Serve again</button>}
-        <button type="button" className="rg-btn" onClick={() => onStop(R.stopServed(served.id))}>{ended ? 'Dismiss' : 'Stop serving'}</button></p>}
-      {served && !ended && (served.models || []).length > 0 && <ul className="rg-mh-models">{served.models.map((x) => (
-        <li key={x.name}><span className="rg-mono">{host}/{x.name}</span> <span className={x.tools === 'ok' ? 'rg-small rg-new-ok' : 'rg-small rg-dim'}>{TOOLS_WORD[x.tools] || x.tools}</span></li>))}</ul>}
-      {served && !ended && pulls.filter((p) => p.state !== 'done').map((p) => (
-        <p key={p.name} className="rg-small" data-el="mh-pull">{p.name}: {p.state === 'failed' ? p.error : `downloading${p.total ? ` ${Math.floor((100 * p.completed) / p.total)}%` : ''}`}</p>))}
-      {used && used.state === 'ready' && <p><b>Using</b> the model your job serves on port {used.port}: <span className="rg-mono">{used.models.map((x) => `${host}/${x}`).join(', ')}</span>
-        <button type="button" className="rg-btn" onClick={() => onStop(stopUsing(used.id))}>Stop using</button></p>}
-      {used && used.state === 'dropped' && <p><b>No longer using</b> the model on port {used.port}
-        <span className="rg-new-warn" role="alert">{used.error}</span>
-        <button type="button" className="rg-btn pri" onClick={() => onUseAgain(used)}>Use it again</button>
-        <button type="button" className="rg-btn" onClick={() => onStop(stopUsing(used.id))}>Dismiss</button></p>}
+      {served && (
+        <div className="rg-mh-servhead" data-el="mh-serving-head">
+          <span className={`rg-mh-dot ${served.state}`} aria-hidden="true" />
+          <span><b>{SERVED_WORD[served.state] || served.state}</b> on {host === HERE ? where : `${host} · ${gpuWords(servedGpus(served))}`}</span>
+          <span className="rg-mh-servacts">
+            {served.state === 'dropped' && host !== HERE && <button type="button" className="rg-btn pri" onClick={() => onServeAgain(served)}>Serve again</button>}
+            <button type="button" className="rg-btn" onClick={() => onStop(R.stopServed(served.id))}>{ended ? 'Dismiss' : 'Stop serving'}</button>
+          </span>
+        </div>)}
+      {served && served.error && <p className="rg-new-warn" role="alert">{served.error}</p>}
+      {pulls.length > 0 && <ul className="rg-mh-pulls">{pulls.map((p) => <PullRow key={p.name} p={p} onTry={onTry} />)}</ul>}
+      {models.length > 0 && <ul className="rg-mh-models" aria-label={`Models on ${where}`}>{models.map((x) => <ModelRow key={x.name} x={x} onTry={onTry} />)}</ul>}
+      {used && used.state === 'ready' && (
+        <div className="rg-mh-servhead"><span className="rg-mh-dot ready" aria-hidden="true" />
+          <span><b>Using</b> the model your job serves on port {used.port}: <span className="rg-mono">{used.models.map((x) => `${host}/${x}`).join(', ')}</span></span>
+          <span className="rg-mh-servacts"><button type="button" className="rg-btn" onClick={() => onStop(stopUsing(used.id))}>Stop using</button></span></div>)}
+      {used && used.state === 'dropped' && (
+        <div className="rg-mh-servhead"><span className="rg-mh-dot dropped" aria-hidden="true" />
+          <span><b>No longer using</b> the model on port {used.port}</span>
+          <span className="rg-mh-servacts">
+            <button type="button" className="rg-btn pri" onClick={() => onUseAgain(used)}>Use it again</button>
+            <button type="button" className="rg-btn" onClick={() => onStop(stopUsing(used.id))}>Dismiss</button></span>
+          <span className="rg-new-warn rg-mh-servwhy" role="alert">{used.error}</span></div>)}
     </section>
   )
 }
@@ -116,7 +163,8 @@ export function MachinePage({ host }) {
     (served.models || []).some((x) => x.tools === 'checking'))
   useEffect(() => {
     if (!moving) return undefined
-    const t = setInterval(() => { invalidate('/remote/served'); invalidate('/models') }, POLL_MS)
+    // read again without dropping the answer on screen: dropping it is what made the panel blink
+    const t = setInterval(() => { refresh('/remote/served'); refresh('/models') }, POLL_MS)
     return () => clearInterval(t)
   }, [moving])
 
@@ -124,7 +172,7 @@ export function MachinePage({ host }) {
     setBusy(true); setActErr('')
     try { await work() } catch (e) { setActErr(errText(e)) } finally { setBusy(false) }
   }
-  const refreshServed = () => { invalidate('/remote/served'); invalidate('/remote/machine/used'); invalidate('/models') }
+  const refreshServed = () => { refresh('/remote/served'); refresh('/remote/machine/used'); refresh('/models') }
   const onStop = (job) => act(async () => { const r = await stopJob(host, job); if (r.error) throw new Error(r.error); await load() })
   const onUse = (job) => act(async () => { const r = await startUsing(host, job); if (r.state !== 'ready') throw new Error(r.error || 'That server could not be used.'); refreshServed() })
   const onStopServing = (p) => act(async () => { await p; refreshServed(); await load() })
@@ -132,6 +180,8 @@ export function MachinePage({ host }) {
   // the last ticked GPU stays: a model needs one
   const onGpu = (i) => setGpus((cur) => (cur.includes(i) ? (cur.length > 1 ? cur.filter((x) => x !== i) : cur) : [...cur, i].sort((a, b) => a - b)))
   const onUseAgain = (was) => onUse({ pid: was.pid, server: { port: was.port } })
+  // a model already downloaded there is checked for runs by asking for it again: that download ends at once
+  const onTry = (name) => act(async () => { if (served) { await R.pullModel(served.id, name); refreshServed() } })
   const using = !!used && used.state === 'ready' && (used.models || []).length > 0
   const blocked = using ? 'To serve another model from this list, stop using this one first: one served model per machine.' : ''
   // where the model the runs use is: the GPU that holds the job serving it, else the GPUs it was served on
@@ -185,7 +235,7 @@ export function MachinePage({ host }) {
                   <Gpus host={host} status={status} gpus={gpus} onGpu={onGpu} onStop={onStop} onUse={onUse} busy={busy}
                     used={used} onStopUsing={(u) => onStopServing(stopUsing(u.id))} />
                   {actErr && <p className="rg-new-warn" role="alert" data-el="mh-error">{actErr}</p>}
-                  <Serving host={host} served={served} used={used} onStop={onStopServing} onServeAgain={onServeAgain} onUseAgain={onUseAgain} onCard={!!usedGpu} />
+                  <Serving host={host} served={served} used={used} onStop={onStopServing} onServeAgain={onServeAgain} onUseAgain={onUseAgain} onCard={!!usedGpu} onTry={onTry} />
                 </section>
                 <section className="rg-mh-card">
                   <div className="rg-mh-cardhead"><h3><span className="rg-mh-n">2</span>Pick a model that fits</h3>

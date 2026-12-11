@@ -72,8 +72,33 @@
 .rg-mh-back{min-height:0;padding:0 var(--rig-s1)}
 .rg-mh-another{margin-top:var(--rig-s4)}
 .rg-mh-another .rg-inp{min-width:min(22rem,100%)}
-.rg-mh-serving{margin-top:var(--rig-s4);padding:var(--rig-s3) var(--rig-s4);border-radius:var(--rig-r-md);background:var(--rig-panel2)}
-.rig .rg-mh-serving p{margin:0 0 var(--rig-s2);display:flex;gap:var(--rig-s2);align-items:baseline;flex-wrap:wrap}
+/* what this machine serves: a status line, downloads as bars, then one row per model with where it stands. It is read
+   again every second while something moves, so numbers are tabular and the bar eases between readings (a transform:
+   motion never animates a layout property) */
+.rg-mh-serving{display:flex;flex-direction:column;gap:var(--rig-s3);margin-top:var(--rig-s4);padding:var(--rig-s4);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel)}
+.rig .rg-mh-serving p{margin:0;display:flex;gap:var(--rig-s2);align-items:baseline;flex-wrap:wrap}
+.rg-mh-servhead{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2) var(--rig-s3);min-width:0}
+.rg-mh-servacts{display:flex;flex-wrap:wrap;gap:var(--rig-s2);margin-left:auto}
+.rg-mh-servwhy{flex-basis:100%}
+.rg-mh-dot{flex:none;width:var(--rig-s2);height:var(--rig-s2);border-radius:var(--rig-r-full);background:var(--rig-line3)}
+.rg-mh-dot.ready{background:var(--rig-sky-t)}
+.rg-mh-dot.connecting{background:var(--rig-amb-t)}
+.rg-mh-dot.failed,.rg-mh-dot.dropped{background:var(--rig-red-t)}
+.rg-mh-pulls{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--rig-s2)}
+.rg-mh-pull{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0;padding:var(--rig-s3);border:1px solid var(--rig-line-soft);border-radius:var(--rig-r-md);background:var(--rig-panel2)}
+.rg-mh-bar{position:relative;display:block;height:6px;border-radius:var(--rig-r-full);background:var(--rig-panel3);overflow:hidden}
+.rg-mh-bar i{position:absolute;inset:0;transform-origin:left center;background:var(--rig-ser1);transition:transform var(--rig-dur-2) var(--rig-ease)}
+.rg-mh-pullwords{font-variant-numeric:tabular-nums}
+.rg-mh-pullfail{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2) var(--rig-s3)}
+.rg-mh-pullfail .rg-new-warn{flex:1 1 20rem}
+.rg-mh-serving .rg-mh-models{gap:0}
+.rg-mh-model{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s3);min-width:0;padding:var(--rig-s2) 0;border-top:1px solid var(--rig-line-soft)}
+.rg-mh-model .rg-mh-pname{flex:1 1 14rem}
+.rg-mh-msize{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rg-mh-mstate{padding:2px 8px;border-radius:var(--rig-r-full);font-size:var(--rig-fs-xs);font-weight:var(--rig-fw-medium);background:var(--rig-panel3);color:var(--rig-dim);white-space:nowrap}
+.rg-mh-mstate.ok{background:color-mix(in srgb,var(--rig-sky) 18%,var(--rig-panel));color:var(--rig-sky-t)}
+.rg-mh-mstate.bad{background:var(--rig-amb-bg);color:var(--rig-amb-t);white-space:normal}
+@media (prefers-reduced-motion:reduce){.rg-mh-bar i{transition:none}}
 .rg-mh-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:var(--rig-s3)}
 .rg-mh-opt{display:flex;gap:var(--rig-s2);align-items:baseline;padding:var(--rig-s3) var(--rig-s4);border:2px solid var(--rig-line-soft);border-radius:var(--rig-r-md);cursor:pointer}
 .rg-mh-opt.on{border-color:var(--rig-text)}

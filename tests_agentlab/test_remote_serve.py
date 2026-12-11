@@ -152,6 +152,15 @@ class ServeTest(Base):
         self.assertEqual(p["state"], "failed")
         self.assertIn("file does not exist", p["error"])
 
+    def test_a_hugging_face_size_with_a_file_missing_there_says_to_try_another_size(self):
+        # the Hub's listing for some sizes names a file the Hub does not serve; Ollama only says "file does not exist"
+        p = self.pulled(self.served(), "hf.co/acme/missing-model-GGUF:Q4_K_M")
+        self.assertEqual(p["state"], "failed")
+        self.assertIn("file does not exist", p["error"])
+        self.assertIn("another size", p["error"])
+        p = self.pulled(self.served(), "missing-model:1b")
+        self.assertNotIn("another size", p["error"])        # an Ollama name has no sizes to try
+
     def test_text_that_is_not_a_model_name_is_refused(self):
         s = self.served()
         for bad in ("", "../etc/passwd", "a b", "x" * 300, "qwen:7b\n"):
