@@ -41,12 +41,15 @@ function Agents({ al, onChanged }) {
   const off = !!busy || needToken
   const defaults = al.defaults || []
   const extra = (al.paths || []).filter((p) => !p.default)
+  // an agent that is not installed here has nothing to tick: those are named in one line under the list
+  const here = defaults.filter((d) => d.exists || d.listed)
+  const absent = defaults.filter((d) => !d.exists && !d.listed)
   const none = !(al.paths || []).length
   return (
     <section className="rg-new-rsec" aria-labelledby="rg-new-agents-h" data-el="record-agents">
-      <h4 id="rg-new-agents-h"><span className="rg-new-n">1</span>Which agents to record</h4>
+      <h4 id="rg-new-agents-h">Which agents to record</h4>
       <p className="rg-small rg-dim">Capture reads only the folders ticked here: each agent's usual session folder. {none ? 'Nothing is ticked yet, so the command below ticks every one that exists (--allow-defaults).' : 'The command below follows this list.'}</p>
-      <ul className="rg-new-agents">{defaults.map((d) => {
+      <ul className="rg-new-agents">{here.map((d) => {
         const label = agentWords([d.source])[0]
         return (
           <li key={d.path} data-el="record-agent" data-source={d.source} data-exists={d.exists ? '1' : '0'}>
@@ -55,10 +58,12 @@ function Agents({ al, onChanged }) {
                 onChange={() => change(d.listed ? { remove: [d.path] } : { add: [d.path] }, d.path)} />
               <span className="rg-new-agent"><BrandMark kind="agent" name={d.source} />{label}</span>
               <span className="rg-mono rg-small rg-dim">{d.path}</span>
-              <span className={d.exists ? 'rg-small rg-new-ok' : 'rg-small rg-mute'}>{d.exists ? 'on this computer' : 'not on this computer'}</span>
+              {!d.exists && <span className="rg-small rg-new-warnt">not on this computer any more</span>}
             </label>
           </li>)
       })}</ul>
+      {absent.length > 0 && <p className="rg-small rg-mute" data-el="record-absent">Not on this computer: {agentWords(absent.map((d) => d.source)).join(', ')}</p>}
+      {extra.length > 0 && <p className="rg-small rg-dim rg-new-extrah">Other folders you added</p>}
       {extra.length > 0 && <ul className="rg-new-agents" data-el="record-extra">{extra.map((p) => (
         <li key={p.path}><span className="rg-mono rg-small">{p.path}</span>{!p.exists && <span className="rg-small rg-new-warnt"> missing</span>}
           <button type="button" className="rg-btn ghost" disabled={off} onClick={() => change({ remove: [p.path] }, p.path)}>Remove</button></li>))}</ul>}
@@ -78,11 +83,11 @@ function Command({ al }) {
   const exact = al.terminal || null
   return (
     <section className="rg-new-rsec" aria-labelledby="rg-new-cmd-h" data-el="record-command">
-      <h4 id="rg-new-cmd-h"><span className="rg-new-n">2</span>Agree, then start recording</h4>
-      <p className="rg-small">Capture reads nothing until you say yes. Run this in any terminal on this computer: the first time, it lists the folders it will read and asks first. <b>Type yes</b>, or it reads nothing. It keeps running and looks for new and growing sessions every {WATCH_EVERY_S} s.</p>
+      <h4 id="rg-new-cmd-h">Agree, then start recording</h4>
+      <p className="rg-small">Run this in any terminal on this computer. The first time, it lists the folders it will read and asks first: <b>type yes</b>, or it reads nothing. It keeps running and looks for new and growing sessions every {WATCH_EVERY_S} s.</p>
       <CopyCmd cmd={captureCommand('watch', al, exact)} label="Start recording" />
-      <CopyCmd cmd={captureCommand('backfill', al, exact)} label="Or record what is already here, once" />
-      <About summary="A shorter command, or no terminal" el="record-exact">
+      <About summary="Other ways to start" el="record-exact">
+        <CopyCmd cmd={captureCommand('backfill', al, exact)} label="Record what is already here, once" />
         <div data-el="record-short">
           <p className="rg-small">The command above names this console's Python and its lab, <span className="rg-mono">{exact ? exact.lab : '…'}</span>, so the runs land here whatever the terminal has active. If the terminal already uses this console's Python and lab, the short form does the same:</p>
           <CopyCmd cmd={captureCommand('watch', al)} label="Short form" />
@@ -100,7 +105,7 @@ function Live({ st, al }) {
   const missing = (al.paths || []).filter((p) => !p.exists)
   return (
     <section className="rg-new-rsec" aria-labelledby="rg-new-live-h" data-el="record-live">
-      <h4 id="rg-new-live-h"><span className="rg-new-n">3</span>Live status</h4>
+      <h4 id="rg-new-live-h">Live status</h4>
       <p className="rg-new-state" data-el="record-watcher" data-state={sn.state || 'never_started'}><span className={up ? 'rg-new-dot on' : 'rg-new-dot'} aria-hidden="true" />
         <b>{STATE[sn.state] || 'Not running'}</b>
         <span className="rg-small rg-dim">{up ? `${fmt.plural(sn.roots || 0, 'folder')} · every ${Math.round(sn.interval_s || 0)} s · last pass ${localStamp(sn.last_tick_at)} · ${fmt.plural(sn.errors || 0, 'error')}`
@@ -122,7 +127,7 @@ function Runs({ st, runs }) {
   const shown = [...open.map((r) => ({ ...byId[r.run_id], ...r, live: true })), ...rows.filter((r) => r.open && !openIds.has(r.run_id)).map((r) => ({ ...r, live: true })), ...done]
   return (
     <section className="rg-new-rsec" aria-labelledby="rg-new-runs-h" data-el="record-runs">
-      <h4 id="rg-new-runs-h"><span className="rg-new-n">4</span>Runs as they are written</h4>
+      <h4 id="rg-new-runs-h">Runs as they are written</h4>
       <p className="rg-small rg-dim" data-el="record-counts">{fmt.plural(capturedCount(s, rows), 'run')} captured, {fmt.int(s.open_runs || 0)} of them still being written</p>
       {runs.error ? <p className="rg-new-warn">{errText(runs.error)}</p> : !shown.length
         ? <p className="rg-small rg-mute" data-el="record-none">None yet. Work in an agent you ticked: the command above looks every {WATCH_EVERY_S} s, so a session shows here within about 10 s of being written.</p>
@@ -188,8 +193,8 @@ export function RecordDoor({ tab, onTab, onUse }) {
     <section className="rg-new-recordd" aria-labelledby="rg-new-record-h">
       <div className="rg-new-head"><h3 className="sr-only" id="rg-new-record-h">Record a new session</h3>
         <p className="rg-small rg-dim">{tab === 'run'
-          ? 'A model run here on the lab\'s coding tasks, each run saved as it finishes. Badged Recorded.'
-          : 'Your own coding-agent sessions on this computer, read back as runs. Badged Captured.'}</p></div>
+          ? 'A model run here on the lab\'s coding tasks, each run saved as it finishes.'
+          : 'Your own coding-agent sessions on this computer, read back as runs.'}</p></div>
       <Tabs tabs={TABS} value={tab} onChange={onTab} label="Record new runs" idBase={idBase} el="new-record-tabs" />
       <div role="tabpanel" aria-labelledby={`${idBase}-${tab}`} className="rg-new-tabp" data-el={`new-record-${tab}`}>
         {tab === 'run' ? (can('run.local') ? <RunModel onUse={onUse} /> : <Unavailable capability="run.local" what="Running a model" />)

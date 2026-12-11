@@ -76,6 +76,28 @@
 .rg-ph-ctx{min-width:0;max-width:100%;margin:var(--rig-s1) 0 2px}
 /* .rig scope: the rig-wide .rg-asking margin would otherwise win and leave 12px under the line */
 .rig .rg-ph-ctx>.rg-asking{margin:0}
+/* from a mid pane up the title keeps its line, first; the badge, the Asking sentence and the counts follow it and
+   share a line where they fit */
+@container (min-width:901px){
+  .rg-ph-main{flex-direction:row;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s3)}
+  .rg-ph-main>.rg-ph-tl,.rg-ph-main>.rg-ph-title{order:0;flex:1 0 100%}
+  .rg-ph-main>.rg-wsb{order:1;margin-bottom:0}
+  .rg-ph-main>.rg-ph-ctx{order:2;margin:0}
+  .rg-ph-main>.rg-ph-meta{order:3}
+  .rg-ph-main>.rg-eyebrow,.rg-ph-main>.rg-ph-lede,.rg-ph-main>.rg-ph-learn{order:5;flex:1 0 100%}
+}
+/* a wide pane has room for the badge and the Asking sentence on one line, then the counts and where the data came
+   from on the next. The badge's parts join the header's own line (display:contents), so the header stands in for the
+   badge's box: the dataset switch's menu hangs from it */
+@container (min-width:1200px){
+  .rg-ph-main{position:relative}
+  .rg-ph-main>.rg-wsb,.rg-ph-main>.rg-wsb>.rg-wsb-ds{display:contents}
+  .rg-ph-main>.rg-wsb>*,.rg-ph-main .rg-wsb-ds>*{order:1}
+  .rg-ph-main>.rg-ph-ctx{flex:1 1 auto}
+  .rg-ph-main .rg-wsb-ds>.rg-wsb-from,.rg-ph-main .rg-wsb-ds>.rg-kind-note{order:4}
+  /* the two quiet notes (where the data came from, what the page is also called) share a line */
+  .rg-ph-main>.rg-ph-learn{flex:0 1 auto}
+}
 .rig .rg-ph-lede{margin:var(--rig-s1) 0 0;color:var(--rig-dim);font-size:var(--rig-fs-sm);line-height:var(--rig-lead-lg);max-width:var(--rig-measure)}
 .rg-ph-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%;margin-left:auto}
 @container (max-width:640px){.rig .rg-ph-sec .rg-ph-title{font-size:var(--rig-fs-lg)}.rg-ph-actions{margin-left:0}}

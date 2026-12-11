@@ -77,6 +77,14 @@ describe('brandOf: sources and public datasets', () => {
     expect(brandOf('dataset', 'SWE-bench/SWE-smith-trajectories')).toBe('swebench')
     for (const n of ['ByteDance-Seed/Multi-SWE-bench_trajs', 'acme/SWE-chat', 'acme/traceharness-runs']) expect(brandOf('dataset', n)).toBeNull()
   })
+  it('an app, by the group name a task id carries: one mark per app, none for a group of several apps', () => {
+    expect(brandOf('app', 'chrome')).toBe('chrome')
+    expect(['libreoffice-calc', 'libreoffice-impress', 'libreoffice-writer'].map((n) => brandOf('app', n))).toEqual(['libreoffice', 'libreoffice', 'libreoffice'])
+    expect(['gimp', 'thunderbird', 'vlc', 'os'].map((n) => brandOf('app', n))).toEqual(['gimp', 'thunderbird', 'vlc', 'ubuntu'])
+    expect(brandOf('app', 'multi-apps')).toBeNull()
+    expect(brandOf('app', 'vs-code')).toBeNull()
+    expect(brandOf('model', 'chrome')).toBeNull()
+  })
   it('an unknown kind matches nothing', () => expect(brandOf('planet', 'gemini-9')).toBeNull())
 })
 
@@ -125,6 +133,21 @@ describe('the logo files', () => {
       expect(f, id).not.toBeNull()
       if (b.ink !== 'mono') expect(svgs, id).toContain(f.color)
       if (b.ink !== 'art') expect(svgs, id).toContain(f.mono)
+    }
+  })
+  it('no mark drawn in its own colours holds purple, violet or indigo: such a logo is drawn in the text\'s ink', () => {
+    const purple = (hex) => {
+      const h = hex.length === 4 ? '#' + hex.slice(1).split('').map((c) => c + c).join('') : hex
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn
+      if (!d) return false
+      const l = (mx + mn) / 2, s = d / (1 - Math.abs(2 * l - 1))
+      const hue = ((mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 + 360) % 360
+      return s > 0.12 && hue >= 226 && hue <= 322
+    }
+    for (const [id, b] of Object.entries(BRANDS)) {
+      if (b.ink !== 'color' && b.ink !== 'dark-mono') continue
+      const cols = readFileSync(DIR + filesOf(id).color, 'utf8').match(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g) || []
+      expect(cols.filter(purple), id).toEqual([])
     }
   })
   it('only the files a brand uses were copied in', () => {

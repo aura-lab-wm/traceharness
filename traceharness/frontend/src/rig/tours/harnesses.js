@@ -3,7 +3,8 @@
    six shells. PURE. Each walks its page top to bottom (pageTours.js says how a step is written). */
 import { HEAD, when } from './words'
 
-const VIEWS = { id: 'views', title: 'Views', spots: [['[data-el="harness-views"]']], body: 'One run, Experiments, Saved versions, Configuration file and Runner jobs: one job each.' }
+// the strip is hidden while the open sidebar lists the same pages
+const VIEWS = { id: 'views', title: 'Views', spots: [['[data-el="harness-views"]', '[data-el="harness-pages"]']], body: 'One run, Experiments, Saved versions, Configuration file and Runner jobs: one job each.' }
 // on a phone the three lists fold into a summary with Edit selections
 const PICK = { id: 'pick', title: 'Harness, model, task', spots: [['.rg-composer-selectors, .rg-composer-setup-summary']],
   body: ({ q }) => (q.has('.rg-composer-setup-summary') ? 'Three choices make a run. After the tour, Edit selections opens their lists.' : 'Three choices make a run. After the tour, pick each from its list.') }

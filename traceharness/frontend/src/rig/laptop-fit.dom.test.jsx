@@ -15,6 +15,11 @@ describe('the top bar names every place', () => {
     expect(css).toMatch(/\.rig \.rg-top-it\{[^}]*white-space:nowrap/)
     expect(css).not.toMatch(/\.rg-top[^{]*\{[^}]*text-overflow:ellipsis/)
   })
+  it('below 1440 px the search field is its magnifier alone, so the places never run into the machine picker', () => {
+    const block = (css.match(/@media \(max-width:1439px\)\{([\s\S]*?)\n\}/) || [])[1] || ''
+    expect(block).toMatch(/\.rig \.rg-top \.rg-cmd\{width:var\(--rig-h-ctl\)/)
+    expect(block).toMatch(/\.rig \.rg-top \.rg-cmd-ph,\.rig \.rg-top \.rg-cmd-k\{display:none\}/)
+  })
   it('an icon that stands for a word keeps the word as its name', () => {
     renderRig('#/rig/ds:mini')
     const set = document.querySelector('.rg-top-set')

@@ -22,11 +22,11 @@ const errText = (e) => String((e && e.message) || e || 'unknown error')
 const usd = (x) => `$${Number(x || 0).toFixed(x && x < 0.1 ? 4 : 2)}`
 const toggle = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v])
 
-function Step({ n, head, el, children }) {
+function Step({ head, el, children }) {
   const id = `rg-new-run-${el}`
   return (
     <section className="rg-new-rsec" aria-labelledby={id} data-el={`run-${el}`}>
-      <h4 id={id}><span className="rg-new-n">{n}</span>{head}</h4>
+      <h4 id={id}>{head}</h4>
       {children}
     </section>
   )
@@ -41,7 +41,7 @@ function price(m, key) {
 
 function Models({ list, chosen, onChange, keyPresent, onSettings, locked }) {
   return (
-    <Step n={1} head="Model" el="models">
+    <Step head="Model" el="models">
       <ul className="rg-new-agents">{list.map((m) => {
         const nothing = isFree(m.id) || isServed(m)
         const off = !nothing && !keyPresent
@@ -61,7 +61,7 @@ function Models({ list, chosen, onChange, keyPresent, onSettings, locked }) {
 
 function Harnesses({ all, chosen, onChange, locked }) {
   return (
-    <Step n={2} head="Harness" el="harnesses">
+    <Step head="Harness" el="harnesses">
       <ul className="rg-new-agents">{all.map((h) => (
         <li key={h.id} data-el="run-harness" data-harness={h.id}>
           <label>
@@ -76,7 +76,7 @@ function Harnesses({ all, chosen, onChange, locked }) {
 
 function Tasks({ all, chosen, onChange, locked }) {
   return (
-    <Step n={3} head="Tasks" el="tasks">
+    <Step head="Tasks" el="tasks">
       <p className="rg-small rg-dim">The lab's coding tasks: a small Python repository with a bug, its issue text and hidden tests that grade the fix.</p>
       <div className="rg-row rg-wrap rg-new-acts rg-an-suites" role="group" aria-label="Select a task set">{SUITES.map(([s, label]) => {
         const ids = all.filter((t) => s === 'full' || (t.suite || 'core') === s).map((t) => t.id)
@@ -99,7 +99,7 @@ function Progress({ job }) {
   const live = ACTIVE.has(job.status)
   const state = { queued: 'Starting', running: 'Running', finished: 'Finished', cancelled: 'Cancelled', stopped: 'Stopped', error: 'Stopped on an error' }[job.status] || job.status
   return (
-    <Step n={5} head="Runs as they finish" el="live">
+    <Step head="Runs as they finish" el="live">
       <p className="rg-new-state" data-el="run-state" data-state={job.status}><span className={live ? 'rg-new-dot on' : 'rg-new-dot'} aria-hidden="true" />
         <b>{state}</b>
         <span className="rg-small rg-dim">{fmt.int(res.length)} of {fmt.plural(job.total || 0, 'run')} written to <span className="rg-mono">data/runs/{job.out}</span>{res.length ? ` · ${fmt.int(passed)} passed` : ''}{(job.running || []).length ? ` · ${fmt.int(job.running.length)} running` : ''}{job.stop_reason ? ` · ${job.stop_reason}` : ''}</span></p>
@@ -182,7 +182,7 @@ export function RunModel({ onUse }) {
         <Models list={list} chosen={mS} onChange={setModels} keyPresent={keyPresent} onSettings={() => openTab('settings')} locked={!!job} />
         <Harnesses all={H} chosen={hS} onChange={setHarnesses} locked={!!job} />
         <Tasks all={T} chosen={tS} onChange={setTasks} locked={!!job} />
-        <Step n={4} head="Runs and where they go" el="plan">
+        <Step head="Runs and where they go" el="plan">
           <div className="rg-grid rg-new-run-knobs">
             <NumberField label="Runs per task" min={REPEATS[0]} max={REPEATS[1]} noun="runs per task" value={rep} onChange={setRep} el="run-repeats" disabled={!!job} />
             {paid.length > 0 && <NumberField label="Stop at, in US dollars" min={CAP_USD[0]} max={CAP_USD[1]} step={0.5} noun="dollars" value={capUsd} onChange={setCapUsd} el="run-cap" disabled={!!job} />}

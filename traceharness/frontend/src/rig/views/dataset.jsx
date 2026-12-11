@@ -9,8 +9,9 @@
      · the runs: this condition in counts and where they came from (runner, a Hugging Face dataset, a file, an agent
        on this computer, with what it names), when they ran, the models and harnesses
      · model performance: one harness, every model
-     · the condition's tasks: Data › Tasks' own list (filters, rows, pager), worst first, with how many tasks have a
-       failure or an ungraded run and how many pass every run
+     · the condition's tasks: every task as a column of its runs, grouped by the app in its name, with how many tasks
+       have a failure or an ungraded run and how many pass every run; the list with filters is Data › Tasks
+     · pass rate by app, tokens per run and the widest gaps between runs of one task (OverviewCharts.jsx)
    An empty condition offers the conditions that do have runs.
    ==================================================================================== */
 import { useMemo, useRef } from 'react'
@@ -21,7 +22,8 @@ import { useRig } from '../context'
 import { Go, FailureChip, Loading, ErrorState, NotFound, Empty, Icon, failureModeOf,
   PageHeader, PanelState, Skeleton, AskingSentence, waitWords, Wb, NumberChips } from '../ui'
 import { useAnswers } from './questions'
-import { TaskList, useTaskRows, taskCounts } from './analysis'
+import { useTaskRows, taskCounts } from './analysis'
+import { TaskGrid, GroupRates, TokenHist, WidestGaps } from '../OverviewCharts'
 import { ModelTable } from '../ModelTable'
 import { RecordingProvenance } from '../RecordingProvenance'
 import { tokenCoverage, tokenCoverageHint } from '../provenance'
@@ -226,7 +228,7 @@ function HowRunsFail({ dir, d, oracle }) {
   )
 }
 
-/** The condition's tasks as Data › Tasks lists them, under its own filters, with how many need a look. */
+/** Every task of the condition as a column of its runs, with how many need a look; the list is Data › Tasks. */
 function Tasks({ dir, c, t, oracle }) {
   const cs = [dir, short(c.model), c.harness]
   const all = makeSpec('tasks', ...cs)
@@ -235,11 +237,11 @@ function Tasks({ dir, c, t, oracle }) {
   return (
     <section className="rg-ds-card rg-ds-tasks rg-cq" aria-label="The tasks of this condition" data-el="where-to-look-next">
       <div className="rg-ds-cardh">
-        <h2 className="rg-ds-h">Tasks, worst first <InfoTip label="About the tasks, worst first"><p>Every task of this condition, as Data › Tasks lists them: “priority” puts mixed outcomes first, then the most failures. A task opens all its runs. The filters here are this page’s own.</p></InfoTip></h2>
-        <Go spec={all} className="rg-tlink rg-ds-cardgo" el="explore-trajectories-cta">Data › Tasks as its own page →</Go>
+        <h2 className="rg-ds-h">Every task, run by run <InfoTip label="About the task grid"><p>Every task of this condition: one column is one task, and each square in it is one run, top to bottom in the order they ran. A column opens the task with all its runs. Data › Tasks lists them with filters, worst first.</p></InfoTip></h2>
+        <Go spec={all} className="rg-tlink rg-ds-cardgo" el="explore-trajectories-cta">Data › Tasks, as a list →</Go>
       </div>
       <p className="rg-ds-tcount" data-el="tasks-count">{nOpen ? `${count(nOpen, 'task')} with a failure or an ungraded run` : <>Every task of this <Term slug="condition">condition</Term> passes every graded run</>}{nClean > 0 && nOpen > 0 ? ` · ${count(nClean, 'task')} ${nClean === 1 ? 'passes' : 'pass'} every run` : ''}</p>
-      <TaskList dir={dir} c={c} d={t} mem={'ds-tasks:' + dir} allSpec={all} />
+      <TaskGrid dir={dir} c={c} t={t} oracle={oracle} />
     </section>
   )
 }
@@ -324,7 +326,11 @@ function Overview({ dir, c, row }) {
       more={<Go spec={res('family')} className="rg-tlink rg-ds-cardgo" el="figure-home">Every harness: Analysis › Model × harness →</Go>} />}
     <Runs dir={dir} row={row} c={c} d={d} all={R.data.length} oracle={oracle} />
     </div>
-    <Tasks dir={dir} c={c} t={t} oracle={oracle} />
+    <div className="rg-ds-main rg-cq" data-el="overview-main">
+      <Tasks dir={dir} c={c} t={t} oracle={oracle} />
+      <div className="rg-ov-pair"><GroupRates t={t} /><TokenHist list={d.list} oracle={oracle} /></div>
+      <WidestGaps dir={dir} c={c} t={t} oracle={oracle} />
+    </div>
   </section>)
 }
 

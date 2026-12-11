@@ -19,9 +19,9 @@
 .rig .rg-wsnav .rg-wsnav-it{padding-left:calc(var(--rig-s2) + 16px + var(--rig-s2))}
 .rig .rg-wsnav-gname{padding:var(--rig-s1) var(--rig-s2);color:var(--rig-mute);font:var(--rig-fw-semi) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans)}
 /* the page in view */
-.rig .rg-wsnav .rg-nav-it[aria-current="page"]{background:var(--rig-panel2);color:var(--rig-text);font-weight:var(--rig-fw-semi);box-shadow:inset 3px 0 0 var(--rig-mark)}
+.rig .rg-wsnav .rg-nav-it[aria-current="page"]{background:color-mix(in srgb,var(--rig-mark-line) 11%,var(--rig-panel));color:var(--rig-text);font-weight:var(--rig-fw-semi)}
 /* a page under a section page (a run under Runs, a view of Model × harness): that page in ink on the soft bar */
-.rig .rg-wsnav .rg-wsnav-it.on[aria-current="location"]{color:var(--rig-text);font-weight:var(--rig-fw-medium);box-shadow:inset 3px 0 0 var(--rig-mark-line)}
+.rig .rg-wsnav .rg-wsnav-it.on[aria-current="location"]{background:color-mix(in srgb,var(--rig-mark-line) 11%,var(--rig-panel));color:var(--rig-text);font-weight:var(--rig-fw-medium)}
 
 /* folded: an icon and a short word under it; a section with pages opens a menu of them beside the rail */
 /* not a scroll box when folded: a scroll box would clip the menu beside the rail, and scroll sideways to show it */
@@ -29,10 +29,10 @@
 .rig .rg-wsnav.folded .rg-wsnav-list{gap:var(--rig-s1);padding:var(--rig-s2) var(--rig-s1);overflow:visible}
 .rig .rg-wsnav .rg-wsnav-rail{flex-direction:column;justify-content:center;gap:2px;height:auto;min-height:52px;padding:var(--rig-s1) 2px;font-size:var(--rig-fs-2xs);text-align:center}
 .rig .rg-wsnav .rg-wsnav-rail .rg-top-lbl{max-width:100%}
-.rig .rg-wsnav .rg-wsnav-rail.on,.rig .rg-wsnav .rg-wsnav-rail[aria-current]{background:var(--rig-panel2);color:var(--rig-text);box-shadow:inset 3px 0 0 var(--rig-mark)}
+.rig .rg-wsnav .rg-wsnav-rail.on,.rig .rg-wsnav .rg-wsnav-rail[aria-current]{background:color-mix(in srgb,var(--rig-mark-line) 11%,var(--rig-panel));color:var(--rig-text)}
 .rig .rg-wsnav.folded .rg-menu{display:block;position:relative}
 .rig .rg-wsnav.folded .rg-menu-list{left:calc(100% + var(--rig-s1));top:0;right:auto;min-width:13rem}
-.rig .rg-wsnav.folded .rg-menu-it[aria-current="page"]{color:var(--rig-text);font-weight:var(--rig-fw-semi);box-shadow:inset 3px 0 0 var(--rig-mark)}
+.rig .rg-wsnav.folded .rg-menu-it[aria-current="page"]{background:color-mix(in srgb,var(--rig-mark-line) 11%,var(--rig-panel));color:var(--rig-text);font-weight:var(--rig-fw-semi)}
 
 /* the fold button, at the foot */
 .rig .rg-wsnav-fold{display:flex;align-items:center;gap:var(--rig-s2);flex:none;height:var(--rig-h-ctl);margin:var(--rig-s1) var(--rig-s2) var(--rig-s2);padding:0 var(--rig-s2);border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-mute);font:var(--rig-fw-medium) var(--rig-fs-xs)/1 var(--rig-sans)}

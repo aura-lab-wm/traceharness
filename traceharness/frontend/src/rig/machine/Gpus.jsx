@@ -1,6 +1,7 @@
 /* Rig · machine/Gpus.jsx — what a machine has now: each GPU with the memory used, how busy it is, and the jobs on it.
    Your own job gets Stop (asked first) and, when it serves a model, Use it; another user's job shows only that the
-   memory is taken. An Apple chip is one row with its shared memory; a machine with no GPU shows its CPU and memory. */
+   memory is taken. An Apple chip is one row with its shared memory; a machine with no GPU shows its CPU and memory.
+   More than one GPU can be ticked: the model is then split across them. */
 import { useState } from 'react'
 import { fmt } from '../data'
 import { ConfirmAction } from '../ui'
@@ -31,21 +32,26 @@ function Job({ host, job, onStop, onUse, busy }) {
   )
 }
 
-export function Gpus({ host, status, gpu, onGpu, onStop, onUse, busy }) {
+export function Gpus({ host, status, gpus, onGpu, onStop, onUse, busy }) {
   if (status.kind === 'cpu') {
     return <p className="rg-small" data-el="mh-gpus">No GPU here: {fmt.int(status.cpu.cores)} CPU cores{status.cpu.ram_mib ? `, ${gbOf(status.cpu.ram_mib)} GB of memory` : ''}. This page serves models on a GPU or an Apple chip.</p>
   }
   return (
     <ul className="rg-mh-gpus" data-el="mh-gpus" aria-label="GPUs">{status.gpus.map((g) => {
       const r = room(g)
+      const total = g.total_mib || 1
+      const mine = Math.min(g.used_mib || 0, (g.jobs || []).filter((j) => j.mine && j.mib).reduce((a, j) => a + j.mib, 0))
+      const others = Math.max(0, (g.used_mib || 0) - mine)
       return (
-        <li key={g.index} className={g.index === gpu ? 'rg-mh-gpu on' : 'rg-mh-gpu'} data-el="mh-gpu">
+        <li key={g.index} className={gpus.includes(g.index) ? 'rg-mh-gpu on' : 'rg-mh-gpu'} data-el="mh-gpu">
           <label className="rg-mh-gpuhead">
-            <input type="radio" name="mh-gpu" checked={g.index === gpu} onChange={() => onGpu(g.index)} aria-label={status.kind === 'apple' ? g.name : `GPU ${g.index}`} />
-            <b>{status.kind === 'apple' ? g.name : `GPU ${g.index} · ${g.name}`}</b>
+            <input type="checkbox" checked={gpus.includes(g.index)} onChange={() => onGpu(g.index)} aria-label={status.kind === 'apple' ? g.name : `GPU ${g.index}`} />
+            <b>{status.kind === 'apple' ? g.name : `GPU ${g.index}`}</b>
+            {status.kind !== 'apple' && <span className="rg-small rg-dim">{g.name}</span>}
           </label>
-          <span className="rg-mh-mem" aria-hidden="true"><span style={{ width: `${Math.min(100, (100 * g.used_mib) / (g.total_mib || 1))}%` }} /></span>
-          <span className="rg-small">{gbText(g.used_mib)} of {gbText(g.total_mib)} GB used · {r.free.toFixed(1)} GB free{g.util != null ? ` · ${fmt.rate(g.util / 100)} busy` : ''}</span>
+          <p className="rg-mh-free"><b>{r.free.toFixed(1)} GB</b> free{g.util != null ? <span>, {fmt.rate(g.util / 100)} busy</span> : null}</p>
+          <span className="rg-mh-mem" aria-hidden="true"><i className="mine" style={{ width: `${(100 * mine) / total}%` }} /><i className="others" style={{ width: `${(100 * others) / total}%` }} /></span>
+          <span className="rg-small rg-dim">{gbText(g.used_mib)} of {gbText(g.total_mib)} GB used{mine > 0 ? `, ${gbText(mine)} GB of it yours` : ''}</span>
           {g.util != null && g.util >= BUSY && <span className="rg-small rg-mh-warn">busy: other work may slow your runs</span>}
           {(g.jobs || []).length > 0 && <ul className="rg-mh-jobs">{g.jobs.map((j) => <Job key={j.pid} host={host} job={j} onStop={onStop} onUse={onUse} busy={busy} />)}</ul>}
         </li>)

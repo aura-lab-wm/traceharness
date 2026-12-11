@@ -26,6 +26,21 @@ export function room(gpu) {
   return { free: gb(gpu.free_mib || 0), mine: gb(mine) }
 }
 
+/** The room of several GPUs together, in GB: Ollama splits a model across the GPUs it is given. */
+export function roomOf(gpus) {
+  const sum = (k) => Math.round(gpus.reduce((a, g) => a + room(g)[k], 0) * 10) / 10
+  return { free: sum('free'), mine: sum('mine') }
+}
+
+/** "GPU 1", "GPUs 0 and 1", "GPUs 0, 1 and 2". */
+export function gpuWords(list) {
+  if (list.length === 1) return `GPU ${list[0]}`
+  return `GPUs ${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`
+}
+
+/** What the serve call takes: one GPU as a number, several as a list. */
+export const gpuArg = (list) => (list.length === 1 ? list[0] : list)
+
 /** The GPU a model would best go on: the most room, your own jobs counted as room. */
 export function bestGpu(gpus) {
   let best = null
