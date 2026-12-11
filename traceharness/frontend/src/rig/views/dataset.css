@@ -167,7 +167,7 @@
 @container (min-width:1180px){
   .rg-ds-cond{grid-template-columns:minmax(0,1fr) minmax(330px,400px);grid-template-rows:auto 1fr;grid-template-areas:"figs figs" "tasks rail";align-items:start}
   .rg-ds-cond>.rg-ds-figs{grid-area:figs}
-  .rg-ds-cond>.rg-ds-tasks{grid-area:tasks}
+  .rg-ds-cond>.rg-ds-main{grid-area:tasks}
   /* pinned beside the task list while it scrolls (the way Linear or Phoenix keep a side column), its own scroll
      when it is taller than the window, so the column never ends above an empty band */
   .rg-ds-cond>.rg-ds-rail{grid-area:rail;position:sticky;top:var(--rig-s3);display:flex;flex-direction:column;gap:var(--rig-gap-sec);max-height:calc(100dvh - 176px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;min-width:0}
@@ -200,7 +200,7 @@
 .rig .rg-ds-stats>.rg-ds-stat>.rg-ds-statgo:hover{background:var(--rig-panel2);color:var(--rig-text)}
 .rg-ds-stat>.rg-ds-statk{padding-right:var(--rig-s6)}
 /* one column: the findings, then the tasks, then the model table and the runs */
-@container (max-width:1179px){.rg-ds-cond>.rg-ds-tasks{order:1}.rg-ds-rail>.rg-ds-models{order:2}.rg-ds-rail>.rg-ds-runs{order:3}}
+@container (max-width:1179px){.rg-ds-cond>.rg-ds-main{order:1}.rg-ds-rail>.rg-ds-models{order:2}.rg-ds-rail>.rg-ds-runs{order:3}}
 /* the runs: this condition in counts beside where they came from when the card is wide, one above the other when not */
 .rg-ds-runb{display:grid;gap:var(--rig-s5);min-width:0}
 .rg-ds-rungrp{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0}

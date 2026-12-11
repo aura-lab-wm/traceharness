@@ -243,6 +243,9 @@
 
 /* ---- one job per view: the view strip under the title, one panel shown at a time */
 .rg-composer>.rg-scrollx,.rg-composer>[data-el=harness-views]{margin:0 0 var(--rig-s5)}
+/* the open sidebar lists these pages already, so the strip shows only where it does not: folded to its rail, or on a
+   phone, where there is no sidebar */
+.rig:has(.rg-wsnav[data-el="harness-pages"]:not(.folded)) .rg-composer>[data-el=harness-views]{display:none}
 .rg-composer-view[hidden]{display:none}
 .rg-composer-current{margin:0 0 var(--rig-s4)}
 .rg-composer-current strong{font-weight:var(--rig-fw-medium);color:var(--rig-text)}

@@ -25,7 +25,7 @@ function today() {
 }
 export const outFor = (model) => `${cleanOut(String(model).split('/').pop().replace(/[.:]/g, '-'))}-${today()}`
 
-export function RunPanel({ field, models, harness }) {
+export function RunPanel({ field, models, harness, where }) {
   const { openTab } = useRig()
   const ov = useOverview()
   const jobs = useJobs(2000)
@@ -59,8 +59,14 @@ export function RunPanel({ field, models, harness }) {
     <section className="rg-mh-sec rg-mh-run" data-el="mh-run" aria-label="Runs">
       {models.length > 1 && <div role="radiogroup" aria-label="Model for the runs" className="rg-mh-list">{models.map((m) => (
         <label key={m} className="rg-mh-opt"><input type="radio" name="mh-model" checked={m === chosen} onChange={() => setModel(m)} /><span className="rg-mono">{m}</span></label>))}</div>}
-      {models.length === 1 && <p className="rg-small">Model: <span className="rg-mono">{chosen}</span> · $0, no key</p>}
-      <div className="rg-row rg-wrap rg-mh-acts" role="group" aria-label="Select a task set">{SUITES.map(([s, label]) => {
+      <dl className="rg-mh-sum">
+        <div><dt>Machine</dt><dd>{where}</dd></div>
+        <div><dt>Model</dt><dd className="rg-mono">{chosen ? chosen.split('/').slice(1).join('/') : '—'}</dd></div>
+        <div><dt>Harness</dt><dd>{harness ? harness.label : '—'}</dd></div>
+        <div><dt>Cost</dt><dd>$0, no key</dd></div>
+      </dl>
+      <h4 className="rg-mh-sub">Tasks</h4>
+      <div className="rg-row rg-wrap rg-mh-suites" role="group" aria-label="Select a task set">{SUITES.map(([s, label]) => {
         const ids = all.filter((t) => s === 'full' || (t.suite || 'core') === s).map((t) => t.id)
         if (!ids.length) return null
         const cur = ids.length === picked.length && ids.every((id) => picked.includes(id))
@@ -76,8 +82,8 @@ export function RunPanel({ field, models, harness }) {
         <label className="rg-fld">Output name
           <input className="rg-inp rg-mono rg-mh-out" aria-label="Output name" value={out} disabled={running}
             onChange={(e) => { setEdited(true); setOut(cleanOut(e.target.value)) }} /></label>
-        <button type="button" className="rg-btn pri" disabled={!!why} onClick={start}>Start</button>
       </div>
+      <button type="button" className="rg-btn pri rg-mh-start" disabled={!!why} onClick={start}>Start</button>
       {why && !running && <p className="rg-small rg-dim" data-el="mh-run-why">{why}</p>}
       {err && <p className="rg-new-warn" role="alert">{err}</p>}
       {job && <>

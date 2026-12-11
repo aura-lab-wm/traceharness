@@ -16,7 +16,6 @@ read-only; nothing was sent anywhere. The app loads them from this folder (no ne
      claudecode.svg
      codex.svg
      cursor.svg
-     deepseek-color.svg
      deepseek.svg
      gemini-color.svg
      gemini.svg
@@ -34,7 +33,6 @@ read-only; nothing was sent anywhere. The app loads them from this folder (no ne
      openai.svg
      openhands-color.svg
      openhands.svg
-     qwen-color.svg
      qwen.svg
 
 2. SWE-agent, https://github.com/SWE-agent/SWE-agent at 3ea751c087f32b16e039a2233dd6eefecef325d5
@@ -49,6 +47,18 @@ read-only; nothing was sent anywhere. The app loads them from this folder (no ne
    Licence: MIT (the repository's LICENSE, below).
    swe-bench.svg       docs/assets/swellama.svg, unchanged: the llama of the SWE-bench logo without the word
                        (the logo with the word is docs/assets/swebench_logo_text_below.svg in the SWE-agent repository).
+
+4. Simple Icons 16.40.0, https://github.com/simple-icons/simple-icons (develop branch, copied on 2026-12-08)
+   Licence: CC0-1.0 ("license": "CC0-1.0" in the repository's package.json).
+   Files, with role="img" replaced by fill="currentColor" so each takes the text's ink:
+     gimp.svg
+     googlechrome.svg
+     libreoffice.svg
+     thunderbird.svg
+     ubuntu.svg
+     vlcmediaplayer.svg
+   They mark the app a group of tasks runs in (the Overview's task grid). Visual Studio Code has no icon in Simple
+   Icons, so its group has none.
 
 Not found in LobeHub Icons 1.102.0 or Simple Icons 16.36.0 (CC0-1.0), so they have no logo here: aider, Muse
 Code, ZCode, Inspect, Letta.

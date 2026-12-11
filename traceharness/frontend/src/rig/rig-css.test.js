@@ -338,15 +338,15 @@ describe('accent, washes, type and focus', () => {
     expect(rigCss).toContain('.rig :focus-visible{outline:var(--rig-focus-ring);outline-offset:var(--rig-focus-offset)}')
     expect(rigCss).toContain('.rg-search:focus-within{outline:var(--rig-focus-ring);outline-offset:2px}')
   })
-  it('words are Atkinson Hyperlegible Next, ids and code Atkinson Hyperlegible Mono, notes Literata: each vendored and inlined, a system face behind it', () => {
-    expect(root).toContain('--rig-font-sans:\'Atkinson Hyperlegible Next\',system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;')
+  it('words are Instrument Sans (Atkinson Hyperlegible Next behind it), ids and code Atkinson Hyperlegible Mono, notes Literata: each vendored and inlined, a system face behind it', () => {
+    expect(root).toContain('--rig-font-sans:\'Instrument Sans\',\'Atkinson Hyperlegible Next\',system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;')
     expect(root).toContain("--rig-font-mono:'Atkinson Hyperlegible Mono',ui-monospace,Menlo,monospace;")
     expect(root).toContain("--rig-font-note:'Literata',Georgia,'Times New Roman',serif;")
-    for (const [fam, file] of [['Atkinson Hyperlegible Next', 'atkinson-hyperlegible-next-latin'], ['Atkinson Hyperlegible Mono', 'atkinson-hyperlegible-mono-latin'], ['Literata', 'literata-latin']]) {
+    for (const [fam, file] of [['Instrument Sans', 'instrument-sans-latin'], ['Instrument Sans', 'instrument-sans-latin-ext'], ['Atkinson Hyperlegible Next', 'atkinson-hyperlegible-next-latin'], ['Atkinson Hyperlegible Mono', 'atkinson-hyperlegible-mono-latin'], ['Literata', 'literata-latin']]) {
       expect(css).toMatch(new RegExp(`@font-face\\{font-family:'${fam}';font-style:normal;font-weight:[^;]+;font-display:swap;src:url\\(\\./fonts/${file}\\.woff2\\)`))
       expect(existsSync(new URL(`../fonts/${file}.woff2`, import.meta.url)), file).toBe(true)
     }
-    for (const lic of ['OFL-AtkinsonHyperlegibleNext.txt', 'OFL-AtkinsonHyperlegibleMono.txt', 'OFL-Literata.txt']) expect(readFileSync(new URL(`../fonts/${lic}`, import.meta.url), 'utf8')).toMatch(/SIL Open Font License, Version 1\.1/)
+    for (const lic of ['OFL-InstrumentSans.txt', 'OFL-AtkinsonHyperlegibleNext.txt', 'OFL-AtkinsonHyperlegibleMono.txt', 'OFL-Literata.txt']) expect(readFileSync(new URL(`../fonts/${lic}`, import.meta.url), 'utf8')).toMatch(/SIL Open Font License, Version 1\.1/)
     expect(css).not.toMatch(/Geist/)
   })
 })
@@ -404,7 +404,7 @@ describe('type floor (all stylesheets)', () => {
 describe('text colours', () => {
   const rigCss = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? rigCss(join(dir, f.name)) : f.name.endsWith('.css') ? [join(dir, f.name)] : []))
   const rules = rigCss(RIG).flatMap((f) => [...strip(readFileSync(f, 'utf8')).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => [f.slice(RIG.length), sel.trim(), body]))
-  const ON_OWN_FILL = /^(sel-ink|panel|mark-ink|cx-k-[a-z])$/
+  const ON_OWN_FILL = /^(sel-ink|panel|mark-ink|on-accent|cx-k-[a-z])$/
   const ICON_ONLY = new Set(['.rg-crumb .sep'])   // an aria-hidden chevron icon, no text
   it('every colour set on text is a text token; faint and line3 never paint text', () => {
     const bad = []

@@ -1,9 +1,10 @@
-/* Rig · machine/Picks.jsx — the models that fit the chosen GPU for one field, from llmfit run on that machine:
+/* Rig · machine/Picks.jsx — the models that fit the chosen GPUs (their room added up) for one field, from llmfit run on that machine:
    models from their makers first, fine-tunes and remixes folded below. Serve starts the pick there (Ollama on a machine
    over ssh, llama.cpp on this computer); "Another model…" takes a name of your own. */
 import { useEffect, useState } from 'react'
 import { fmt } from '../data'
-import { HERE, machinePicks, room } from './machineApi'
+import { BrandMark } from '../brand/BrandMark'
+import { HERE, gpuWords, machinePicks, roomOf } from './machineApi'
 
 const errText = (e) => String((e && (e.detail || e.message)) || e || 'unknown error')
 
@@ -14,14 +15,17 @@ function why(p, host, engines) {
   return null
 }
 
-function Pick({ p, host, engines, onServe, busy, blocked }) {
+function Pick({ p, host, engines, onServe, busy, blocked, free, scale }) {
   const off = blocked || why(p, host, engines)
   const engineMissing = host === HERE ? !engines.llama_server : !engines.ollama
+  const [maker, ...rest] = p.name.split('/')
   return (
-    <li className="rg-mh-pick" data-el="mh-pick">
-      <span className="rg-mh-pname"><b>{p.name}</b>{p.installed && <span className="rg-tag">downloaded</span>}</span>
-      <span className="rg-small rg-dim">{p.params} · {p.quant} · needs {Number(p.need_gb).toFixed(1)} GB · ≈ {fmt.int(Math.round(p.tps || 0))} tok/s (estimate)</span>
-      <span className={p.now ? 'rg-small rg-new-ok' : 'rg-small rg-mh-warn'}>{p.now ? 'fits now' : 'fits if you stop your job'}</span>
+    <li className={p.now ? 'rg-mh-pick' : 'rg-mh-pick wait'} data-el="mh-pick" data-name={p.name}>
+      <span className="rg-mh-pname"><BrandMark kind="model" name={p.name} /><b>{rest.join('/') || maker}</b></span>
+      <span className="rg-small rg-dim rg-mh-maker">{rest.length ? maker : ''}{p.installed ? ' · downloaded' : ''}<span className="sr-only"> {p.name}</span></span>
+      <span className={p.now ? 'rg-mh-tag ok' : 'rg-mh-tag wait'}>{p.now ? 'fits now' : 'fits if you stop your job'}</span>
+      <span className="rg-mh-fit" aria-hidden="true"><i style={{ width: `${Math.min(100, (100 * p.need_gb) / scale)}%` }} /><u style={{ left: `${Math.min(100, (100 * free) / scale)}%` }} /></span>
+      <span className="rg-small rg-dim rg-mh-facts"><span>needs {Number(p.need_gb).toFixed(1)} GB</span><span>{p.params} · {p.quant}</span><span>≈ {fmt.int(Math.round(p.tps || 0))} tok/s (estimate)</span></span>
       <button type="button" className="rg-btn" disabled={busy || !!off || engineMissing} data-hint={off || undefined} onClick={() => onServe(p)}>Serve</button>
     </li>
   )
@@ -41,12 +45,13 @@ function Another({ host, onServe, busy }) {
   )
 }
 
-export function Picks({ host, status, gpu, field, onServe, busy, blocked = '' }) {
+export function Picks({ host, status, gpus, field, onServe, busy, blocked = '' }) {
   const name = host === HERE ? 'this computer' : host
-  const g = (status.gpus || []).find((x) => x.index === gpu)
-  const r = g ? room(g) : { free: 0, mine: 0 }
+  const cards = (status.gpus || []).filter((x) => gpus.includes(x.index))
+  const g = cards[0]
+  const r = roomOf(cards)
   const nothing = !g || r.free + r.mine < 1
-  const key = `${host}|${field}|${gpu}|${r.free}|${r.mine}`
+  const key = `${host}|${field}|${gpus.join(',')}|${r.free}|${r.mine}`
   const [got, setGot] = useState({ key: null, picks: null, error: null })
   useEffect(() => {
     if (nothing) return undefined
@@ -62,15 +67,17 @@ export function Picks({ host, status, gpu, field, onServe, busy, blocked = '' })
   const missing = host === HERE ? !engines.llama_server : !engines.ollama
   let body
   if (status.kind === 'cpu') body = <p className="rg-small">{name} has no GPU to serve a model on.</p>
-  else if (nothing) body = <p data-el="mh-nothing">Nothing fits on {name} right now: {g ? `${status.kind === 'apple' ? 'its memory' : `GPU ${g.index}`} has ${r.free} GB free` : 'no GPU has room'}. Use a model a job of yours already serves, or stop one of your jobs to make room.</p>
+  else if (nothing) body = <p data-el="mh-nothing">Nothing fits on {name} right now: {g ? `${status.kind === 'apple' ? 'its memory' : gpuWords(gpus)} ${cards.length > 1 ? 'have' : 'has'} ${r.free} GB free` : 'no GPU has room'}. Use a model a job of yours already serves, or stop one of your jobs to make room.</p>
   else if (got.key !== key || (!got.picks && !got.error)) body = <p className="rg-small rg-dim" role="status">Asking llmfit on {name} which models fit {r.free} GB{r.mine ? ` (or ${Math.round((r.free + r.mine) * 10) / 10} GB with your jobs stopped)` : ''}…</p>
   else if (got.error) body = <p className="rg-new-warn" role="alert">{got.error}</p>
   else {
     const makers = got.picks.filter((p) => p.original)
     const others = got.picks.filter((p) => !p.original)
-    const row = (p) => <Pick key={p.name} p={p} host={host} engines={engines} onServe={onServe} busy={busy} blocked={blocked} />
+    const scale = Math.max(1, cards.reduce((a, x) => a + x.total_mib, 0) / 1024)
+    const row = (p) => <Pick key={p.name} p={p} host={host} engines={engines} onServe={onServe} busy={busy} blocked={blocked} free={r.free} scale={scale} />
     body = <>
       {got.picks.length === 0 && <p className="rg-small">llmfit found no model for this field that fits and can be served here.</p>}
+      {got.picks.length > 0 && <p className="rg-small rg-dim rg-mh-scale">Each bar is the memory a model needs out of {cards.length > 1 ? `the ${cards.length} GPUs' ` : "the GPU's "}{Math.round(scale)} GB; the mark is the {r.free.toFixed(1)} GB free now.{cards.length > 1 ? ' A model larger than one card is split across them.' : ''}</p>}
       {makers.length > 0 && <ul className="rg-mh-picklist">{makers.map(row)}</ul>}
       {others.length > 0 && <details className="rg-mh-others"><summary>Fine-tunes and remixes by others ({fmt.int(others.length)})</summary><ul className="rg-mh-picklist">{others.map(row)}</ul></details>}
     </>

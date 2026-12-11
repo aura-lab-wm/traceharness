@@ -158,6 +158,17 @@ class ServeTest(Base):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 s.pull(bad)
 
+    def test_several_gpus_serve_as_one_ollama_that_sees_them_all(self):
+        s = self.served(gpu=[1, 0])
+        d = s.as_dict()
+        self.assertEqual(self.started()["CUDA_VISIBLE_DEVICES"], "0,1")
+        self.assertEqual([g["index"] for g in d["gpus"]], [0, 1])
+        self.assertEqual(d["gpu"]["index"], 0)
+        self.assertIs(serve.serve("gpu13", [0, 1], ssh=self.ssh), s)
+        with self.assertRaises(ValueError) as e:
+            serve.serve("gpu13", 1, ssh=self.ssh)
+        self.assertIn("already serving models on GPUs 0 and 1", str(e.exception))
+
     def test_serving_the_same_gpu_again_reuses_it(self):
         s = self.served(gpu=1)
         self.assertIs(serve.serve("gpu13", 1, ssh=self.ssh), s)
@@ -276,6 +287,16 @@ class RoutesTest(Base):
         self.assertEqual(size, {"name": "qwen2.5-coder:7b", "bytes": 4_700_000_000, "fits": True, "estimate": True})
         self.assertEqual(self.c.post("/api/remote/served/stop", json={"id": s["id"]}).json(), {"stopped": True})
         self.assertEqual(self.c.get("/api/remote/served").json()["served"], [])
+
+    def test_two_gpus_are_served_together_and_a_download_fits_their_room_together(self):
+        s = self.c.post("/api/remote/serve", json={"host": "gpu13", "gpu": [0, 1]}).json()
+        self.wait(lambda: self.c.get("/api/remote/served", params={"id": s["id"]}).json()["state"] == "ready")
+        self.assertEqual([g["index"] for g in self.c.get("/api/remote/served", params={"id": s["id"]}).json()["gpus"]], [0, 1])
+        # 90 GB with room for its context is more than either card has free (80 and 40 GB), not the two together
+        with mock.patch.object(serve, "registry_size", lambda name: 90_000_000_000):
+            size = self.c.get("/api/remote/served/size", params={"id": s["id"], "name": "qwen2.5-coder:7b"}).json()
+        self.assertTrue(size["fits"])
+        self.assertEqual(self.c.post("/api/remote/serve", json={"host": "gpu13", "gpu": []}).status_code, 422)
 
     def test_a_second_gpu_on_a_serving_machine_is_a_conflict(self):
         s = self.c.post("/api/remote/serve", json={"host": "gpu13", "gpu": 1}).json()

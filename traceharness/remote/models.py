@@ -252,16 +252,34 @@ def _port(value) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and 1024 <= value <= 65535
 
 
-def serve_args(host: str, gpu: int, folder: str, remote_port: int, local_port: int, ssh: str = "ssh") -> list[str]:
-    """One ssh process: WATCH runs Ollama on GPU `gpu` there, on 127.0.0.1:<remote_port>, with its models in `folder`,
-    and 127.0.0.1:<local_port> here reaches it."""
+MAX_GPUS = 16
+
+
+def gpu_list(gpu) -> list[int]:
+    """One GPU number or several, as a sorted list without repeats; anything else is a ValueError."""
+    many = gpu if isinstance(gpu, (list, tuple)) else [gpu]
+    if not 0 < len(many) <= MAX_GPUS or any(isinstance(g, bool) or not isinstance(g, int) or not 0 <= g < 64 for g in many):
+        raise ValueError(f"not a GPU number: {gpu!r}")
+    return sorted(set(many))
+
+
+def gpu_words(gpus: list[int]) -> str:
+    """"GPU 1", "GPUs 0 and 1", "GPUs 0, 1 and 2"."""
+    if len(gpus) == 1:
+        return f"GPU {gpus[0]}"
+    return "GPUs " + ", ".join(map(str, gpus[:-1])) + f" and {gpus[-1]}"
+
+
+def serve_args(host: str, gpu, folder: str, remote_port: int, local_port: int, ssh: str = "ssh") -> list[str]:
+    """One ssh process: WATCH runs Ollama on GPU `gpu` (one number or several) there, on 127.0.0.1:<remote_port>, with
+    its models in `folder`, and 127.0.0.1:<local_port> here reaches it. Several GPUs are one Ollama that sees them all:
+    it splits a model across them when one card is too small."""
     if not isinstance(host, str) or not NAME.fullmatch(host):
         raise ValueError(f"not a machine name: {host!r}")
-    if isinstance(gpu, bool) or not isinstance(gpu, int) or not 0 <= gpu < 64:
-        raise ValueError(f"not a GPU number: {gpu!r}")
+    gpus = gpu_list(gpu)
     if not (_port(remote_port) and _port(local_port)):
         raise ValueError("ports must be numbers from 1024 to 65535")
     if not isinstance(folder, str) or not folder.strip() or len(folder) > 1024 or re.search(r"[\x00-\x1f]", folder):
         raise ValueError("the models folder must be one line of text")
     forward = ("-o", "ExitOnForwardFailure=yes", "-L", f"127.0.0.1:{local_port}:127.0.0.1:{remote_port}")
-    return [*ssh_args(host, ssh, forward), _remote("python3", "-c", WATCH, str(gpu), str(remote_port), folder)]
+    return [*ssh_args(host, ssh, forward), _remote("python3", "-c", WATCH, ",".join(map(str, gpus)), str(remote_port), folder)]
