@@ -83,6 +83,7 @@ const PAGES = [
   ['start', '#/rig/start', rigFixture],                            // every part of Home is drawn, opened pages or not
   ['canvas', '#/rig/canvas', rigFixture],
   ['settings', '#/rig/settings', rigFixture],
+  ['live', '#/rig/live', rigFixture],
   ['span', `#/rig/span:${R[1]}:3`, recorded],
   ['fork', `#/rig/fork:${R[1]}`, recorded],
   ['paused', '#/rig/paused', rigFixture],
@@ -139,7 +140,7 @@ const ALL_PAGES = [
   ['newImportFile', 'sources'], ['newImport', 'sources:sample'], ['newManage', 'capture'], ['newManage', 'sources:capture'], ['newLoad', 'sources:disk'], ['newBenchmark', 'recommend'],
   ['learn', 'guide:learn'], ['readingGuide', 'guide'], ['article', 'guide:reading-a-trajectory'], ['glossary', 'guide:glossary'], ['package', 'package'], ['settings', 'settings'],
   ['newDoors', 'new'], ['newLoad', 'new:load'], ['newImport', 'new:import'], ['newImportFile', 'new:import:file'], ['newBenchmark', 'new:import:benchmark'], ['newRecord', 'new:record'], ['newManage', 'new:record:manage'], ['newName', 'new:name:mini:load'],
-  ['workspaces', 'workspaces'], ['ws', 'ws:w-000000000001'],
+  ['workspaces', 'workspaces'], ['ws', 'ws:w-000000000001'], ['live', 'live'],
 ]
 
 /* ------------------------------------------------------------------ helpers */

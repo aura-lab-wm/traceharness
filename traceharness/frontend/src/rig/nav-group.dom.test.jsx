@@ -29,7 +29,7 @@ describe('a workspace\'s own pages sit in the sidebar, under its tab', () => {
     renderRig('#/rig/ds:mini')
     // My work is the saved workspace's canvas, so a dataset with none has three sections
     expect(sectionsIn(document.querySelector('[data-el="workspace-sections"]'))).toEqual(['Overview', 'Data', 'Analysis'])
-    expect([...document.querySelectorAll('[data-el="topbar"] .rg-nav-it')].map((b) => b.getAttribute('data-el'))).toEqual(['nav-workspaces', 'nav-new', 'nav-harnesses', 'nav-learn', 'nav-settings'])
+    expect([...document.querySelectorAll('[data-el="topbar"] .rg-nav-it')].map((b) => b.getAttribute('data-el'))).toEqual(['nav-workspaces', 'nav-new', 'nav-harnesses', 'nav-live', 'nav-learn', 'nav-settings'])
   })
 })
 

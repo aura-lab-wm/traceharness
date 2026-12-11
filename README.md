@@ -190,6 +190,17 @@ traceharness capture import sessions.zip                            # on another
 
 An export is one zip of the captured sessions, redacted (known key and token shapes, `Bearer` tokens, URL passwords, private keys, secret-looking values), with a `manifest.json` that records a SHA-256 for every file. Import checks every hash and refuses archives with unsafe names, links, oversize members, an unknown version, or summaries, ledgers and index rows that do not agree; it writes nothing unless the whole archive verifies, runs nothing from it, and replaces a session you already have only with a copy that extends it (or with `--refresh`). Redaction is pattern-based and cannot know every secret format, so read an export before you share it. See [`docs/CAPTURE.md`](docs/CAPTURE.md).
 
+## Watch a coding session live
+
+**Live**, in the top bar, shows coding sessions as they are written. The live sentinel follows Claude Code, Codex, Qwen Code and Cursor session files (and notes when an agy database changes) and forwards each new turn, tool call, shell command and token count to the console. It does not write the private capture ledgers, and it is not the early-warning model under Harnesses › Sentinel.
+
+```bash
+traceharness --no-browser                                        # the console, on this computer
+traceharness livesentinel --watch --allow-defaults --yes         # in another terminal
+```
+
+To send sessions to a console on another machine, bind that console on its Tailscale address, set the same `TRACEHARNESS_LIVE_TOKEN` on both sides, and pass `--server http://HOST:8765`. See [`docs/LIVE.md`](docs/LIVE.md).
+
 ## Let an agent drive the console (MCP)
 
 `traceharness mcp` is an MCP server for Claude Code, Codex or any MCP client: the agent reads your datasets, runs the

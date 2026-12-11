@@ -1,0 +1,12 @@
+/* views/live.jsx — Live. Tokens only. The list and the stream sit in Split; this file is the rows. */
+.rg-live{display:flex;flex-direction:column;gap:var(--rig-s4);min-width:0}
+.rg-live>*{margin-top:0;margin-bottom:0}
+.rg-live-list{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0}
+.rg-live-row{display:flex;flex-direction:column;align-items:flex-start;gap:var(--rig-s1);width:100%;text-align:left}
+.rg-live-title{font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);color:var(--rig-text);overflow-wrap:anywhere}
+.rg-live-meta{font-size:var(--rig-fs-xs);color:var(--rig-mute);overflow-wrap:anywhere}
+.rg-live-log{display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0}
+.rg-live-ev{display:flex;flex-direction:column;gap:var(--rig-s1);min-width:0;padding-bottom:var(--rig-s3);border-bottom:1px solid var(--rig-line)}
+.rg-live-sum{margin:0;font-size:var(--rig-fs-sm);line-height:var(--rig-lead-md);color:var(--rig-text);overflow-wrap:anywhere}
+.rg-live-how{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0}
+.rg-live-cmd{font-size:var(--rig-fs-xs);overflow-wrap:anywhere}

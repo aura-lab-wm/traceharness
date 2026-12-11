@@ -181,6 +181,13 @@ EXCLUDED_FROM_EXPORT = {
     "/api/live":
         "a live poll of the runs in progress on this machine; a frozen export has none, and the "
         "run page never asks for it when IS_STATIC (RunPage.jsx reads run_detail alone there)",
+    "/api/live-sessions":
+        "the Live page's list of coding sessions a sentinel is forwarding; a frozen export has "
+        "none, and the page shows the data.live_events note instead of fetching",
+    "/api/live-sessions/{session_id}":
+        "one live coding session and its events; the Live page does not fetch it from an export",
+    "/api/live-sessions/{session_id}/stream":
+        "a Server-Sent-Events tail of a live coding session; nothing to bake into an export",
     "/api/runs/{dir}/{run_id}/stream":
         "a Server-Sent-Events tail of a ledger being written; nothing to bake -- the run page "
         "falls back to the per-run detail route, which _urls() already snapshots",

@@ -51,6 +51,7 @@ const GO_DETAIL = {
   Runs: ['every run, with filters', 'trajectories run list field every run span'],
   Questions: ['Overview · the nine questions its findings answer, each in full', 'ask why how analysis findings'],
   Sentinel: ['Harnesses · early warning on a partial run', 'risk detectors analysis'],
+  Live: ['coding sessions as they are written, on this computer or over the network', 'live view sentinel watch stream'],
   Harnesses: ['One run: design a harness and run it', 'harness workspace'],
   'One run': ['Harnesses · choose a harness, model and task, then run', 'set up a run composer guide me advanced settings customize'],
   Experiments: ['Harnesses · frozen matrix and paired-arm plans', 'matrix paired arms prompt variants'],

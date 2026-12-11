@@ -304,7 +304,7 @@ describe('Rig shell', () => {
   })
   it('the top bar is the same places on every page; inside a workspace the sidebar holds Overview, Data, Analysis and My work', async () => {
     const top = () => [...document.querySelectorAll('[data-el="topbar"] .rg-nav-it')].map((b) => b.getAttribute('aria-label'))
-    const want = ['My Workspaces', 'New workspace', 'Harnesses', 'Learn', 'Settings']
+    const want = ['My Workspaces', 'New workspace', 'Harnesses', 'Live', 'Learn', 'Settings']
     for (const hash of ['#/rig/home', '#/rig/an:mini:outcomes', '#/rig/task:mini:alpha-1:baseline:t2:1', '#/rig/harnesses:view:versions']) {
       resetRig()
       renderRig(hash)

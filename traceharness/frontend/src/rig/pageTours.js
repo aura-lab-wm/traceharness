@@ -46,7 +46,7 @@ export function pageTourKey(spec) {
   if (moved && parseSpec(moved.spec).kind === 'new') return pageTourKey(moved.spec)
   const { kind, args } = parseSpec(spec)
   if (kind === 'workspaces' || kind === 'ws') return kind
-  if (['start', 'home', 'canvas', 'ds', 'task', 'run', 'span', 'fork', 'paused', 'lanes', 'tasks', 'field', 'sentinel', 'package', 'settings'].includes(kind)) return kind
+  if (['start', 'home', 'canvas', 'ds', 'task', 'run', 'span', 'fork', 'paused', 'lanes', 'tasks', 'field', 'sentinel', 'package', 'settings', 'live'].includes(kind)) return kind
   if (kind === 'harnesses') return HARNESS_KEYS[harnessView(args)] || 'harnesses'
   if (kind === 'shallowWizard') return 'minimal'
   if (kind === 'shallowCards') return 'fixed'

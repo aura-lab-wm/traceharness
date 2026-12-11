@@ -1100,6 +1100,11 @@ from traceharness.backend.live_api import router as live_router
 app.include_router(live_router)
 _fork_hoist(app)   # keep /api/live and /api/runs/*/stream ahead of the SPA catch-all
 
+# --- live coding sessions: the sentinel posts, the Live view reads ---
+from traceharness.backend.live_sessions_api import router as live_sessions_router
+app.include_router(live_sessions_router)
+_fork_hoist(app)   # keep /api/live-sessions ahead of the SPA catch-all
+
 # --- human-in-the-loop pause: list waiting runs, post a decision ---
 from traceharness.backend.pause_api import router as pause_router
 app.include_router(pause_router)
