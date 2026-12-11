@@ -117,6 +117,10 @@ def redact_text(text: str) -> str:
     return _KV.sub(_kv_sub, text)
 
 
+def sensitive_key(key: str) -> bool:
+    return bool(_SENSITIVE_KEY.search(key))
+
+
 def redact(value):
     """A copy of ``value`` (nested dicts/lists/strings) with every secret replaced."""
     if isinstance(value, str):
@@ -138,7 +142,7 @@ def redact(value):
                     suffix += 1
             if key.lower() in FORBIDDEN_KEYS:
                 out[safe_key] = _MARK.format("forbidden-key")
-            elif isinstance(v, str) and _SENSITIVE_KEY.search(key):
+            elif isinstance(v, str) and sensitive_key(key):
                 out[safe_key] = _MARK.format("secret-key")
             else:
                 out[safe_key] = redact(v)

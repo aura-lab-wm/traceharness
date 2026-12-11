@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import os
 import queue
 import threading
@@ -31,6 +32,7 @@ from fastapi.responses import StreamingResponse
 
 from traceharness.core import live
 
+from .json_safety import clean
 from .paths import RUNS_ROOT
 from .repeats_api import _safe_name
 from .safe_paths import http_confine
@@ -92,6 +94,8 @@ def _run_path(dirname: str, run_id: str) -> str:
 
 @router.get("/live")
 def live_runs(recent: float = 86400.0):
+    if not math.isfinite(recent) or recent < 0:
+        raise HTTPException(400, "recent must be finite and non-negative")
     return live.scan(RUNS_ROOT, recent=recent, exclude=PRIVATE_DIRS)
 
 
@@ -100,7 +104,7 @@ def sse(rec: dict) -> str:
     the JSON as `data:`. Synthetic live_status records carry no id."""
     seq = rec.get("seq")
     head = f"id: {seq}\n" if isinstance(seq, int) else ""
-    return head + "data: " + json.dumps(rec, ensure_ascii=False, default=str) + "\n\n"
+    return head + "data: " + json.dumps(clean(rec), ensure_ascii=False, default=str) + "\n\n"
 
 
 def _wait_summary(path: str, timeout: float):
@@ -127,7 +131,7 @@ async def stream(dir: str, run_id: str, request: Request):   # `dir` shadows the
         # of holding the page in "running" for another whole idle timeout.
         idle = 0.0 if live.state_of(path) == "abandoned" else IDLE_TIMEOUT_S
         last = (request.headers.get("last-event-id") or "").strip()
-        from_seq = int(last) + 1 if last.isdigit() else 0
+        from_seq = int(last) + 1 if last.isdecimal() and len(last) <= 20 else 0
         stop = threading.Event()
         q: queue.Queue = queue.Queue()
 
@@ -166,7 +170,7 @@ async def stream(dir: str, run_id: str, request: Request):   # `dir` shadows the
                     ended = True
             if ended:
                 summary = await asyncio.to_thread(_wait_summary, os.path.join(os.path.dirname(path), "summary.json"), SUMMARY_WAIT_S)
-                yield "event: end\ndata: " + json.dumps(summary, ensure_ascii=False, default=str) + "\n\n"
+                yield "event: end\ndata: " + json.dumps(clean(summary), ensure_ascii=False, default=str) + "\n\n"
         finally:
             stop.set()
             _STREAM_GATE.release()   # the stream ended or the client disconnected -- either way, free the slot

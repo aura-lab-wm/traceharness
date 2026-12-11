@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import uuid
 
 from traceharness.core.safe_paths import confine
@@ -22,10 +23,17 @@ _LOG = logging.getLogger("traceharness.server")
 def safe_segment(name: str) -> str:
     """`name` unchanged when it is one plain path segment, else ValueError."""
     if (not isinstance(name, str) or not name or name in (".", "..") or name.startswith(".")
-            or "/" in name or "\\" in name or len(name) > 255
+            or "/" in name or "\\" in name or len(name.encode("utf-8")) > 255
+            or not name.strip() or any(c in name for c in '<>"|?*') or (len(name) > 1 and name[1] == ":")
             or any(ord(c) < 0x20 or c == "\x7f" for c in name)):
         raise ValueError("bad name")
     return name
+
+
+def attachment(filename: str) -> str:
+    """Keep untrusted names out of header syntax, including quotes and CR/LF."""
+    safe = re.sub(r"[^a-zA-Z0-9._+-]", "_", filename)
+    return f'attachment; filename="{safe}"'
 
 
 def resolve_under(root: str, *names: str) -> str:

@@ -302,9 +302,9 @@ def _apply(cfg: HarnessConfig, kind: str, block: dict) -> None:
         cfg.max_total_tokens = _int(block.get("max_total_tokens", 400_000), "max_total_tokens", 1_000, 2_000_000)
     elif kind == "sampling":
         temp = block.get("temperature", 0.0)
-        if isinstance(temp, bool) or not isinstance(temp, (int, float)) or not 0 <= float(temp) <= 2:
+        if temp is not None and (type(temp) not in (int, float) or not 0 <= temp <= 2):
             raise ValueError("temperature must be between 0 and 2")
-        cfg.temperature = float(temp)
+        cfg.temperature = None if temp is None else float(temp)
         cfg.max_tokens_per_call = _int(block.get("max_tokens_per_call", 2048), "max_tokens_per_call", 16, 32_000)
     elif kind == "listing":
         include = block.get("include")

@@ -640,7 +640,7 @@ class TestWebEndpoints(_Base):
         c = self.TestClient(self.app, base_url="http://lab.example")
         body = c.get("/api/pause/config").text
         self.assertFalse(self.API.PAUSE_TOKEN in body, "the pause token leaked into /api/pause/config")
-        self.assertTrue(self.API.PAUSE_TOKEN in (self.API.startup_notice() or ""))
+        self.assertNotIn(self.API.PAUSE_TOKEN, self.API.startup_notice() or "")
 
     def test_the_real_app_mounts_the_routes_and_stops_paused_runs_on_shutdown(self):
         from traceharness.backend import app as appmod

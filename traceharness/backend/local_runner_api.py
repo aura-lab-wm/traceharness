@@ -259,7 +259,9 @@ def _usage(run_dir) -> dict:
 
 def public_job(record: dict) -> dict:
     """The hosted job shape (harness-composer.jsx `asJob`) for one local run."""
-    inner = _app().JOBS.get(record["jobs_id"], {})
+    app = _app()
+    with app._JOBS_LOCK:
+        inner = app.job_public(app.JOBS.get(record["jobs_id"], {"status": "failed"}))
     raw = inner.get("status", "queued")
     status = _STATUS.get(raw, "failed")
     results = inner.get("results") or []
@@ -296,9 +298,10 @@ def public_job(record: dict) -> dict:
 
 
 def _record(job_id: str) -> dict:
-    if not isinstance(job_id, str) or not JOB_ID.fullmatch(job_id) or job_id not in _JOBS:
-        raise L.LibraryError("Job not found.", 404)
-    return _JOBS[job_id]
+    with _LOCK:
+        if not isinstance(job_id, str) or not JOB_ID.fullmatch(job_id) or job_id not in _JOBS:
+            raise L.LibraryError("Job not found.", 404)
+        return _JOBS[job_id]
 
 
 def submit(body: dict) -> dict:
@@ -311,6 +314,11 @@ def submit(body: dict) -> dict:
     app = _app()
     model = configuration.get("model_id") if isinstance(configuration, dict) else None
     with _LOCK:
+        # Drop aliases and idempotency keys together once the engine evicts a job.
+        for jid, old in list(_JOBS.items()):
+            if old["jobs_id"] not in app.JOBS:
+                _BY_KEY.pop(old["key"], None)
+                del _JOBS[jid]
         if key in _BY_KEY:
             record = _JOBS[_BY_KEY[key]]
             if record["manifest_sha256"] != body["manifest_sha256"]:
@@ -340,7 +348,8 @@ def submit(body: dict) -> dict:
 
 
 def list_jobs() -> dict:
-    rows = sorted(_JOBS.values(), key=lambda r: r["created_at"], reverse=True)
+    with _LOCK:
+        rows = sorted(_JOBS.values(), key=lambda r: r["created_at"], reverse=True)
     return {"jobs": [public_job(r) for r in rows]}
 
 
@@ -350,9 +359,11 @@ def get_job(job_id: str) -> dict:
 
 def cancel(job_id: str) -> dict:
     record = _record(job_id)
-    inner = _app().JOBS.get(record["jobs_id"])
-    if inner is not None:
-        inner["cancel"] = True
+    app = _app()
+    with app._JOBS_LOCK:
+        inner = app.JOBS.get(record["jobs_id"])
+        if inner is not None:
+            inner["cancel"] = True
     return {"job": public_job(record)}
 
 

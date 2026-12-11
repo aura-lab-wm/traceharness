@@ -10,18 +10,26 @@ import asyncio, contextlib, json, os, queue, re, sys, threading, time, uuid, zli
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from typing import Optional
+from urllib.parse import urlsplit
+
+import httpx
+from starlette.middleware.gzip import GZipMiddleware
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import http_exception_handler
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import StreamingResponse, FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import StreamingResponse, FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, StrictInt, StrictFloat
+
+from .json_safety import BoundedJSON, SafeJSONResponse as JSONResponse, clean, validate_numbers
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 from .paths import LAB_ROOT                                     # noqa: E402  (checkout or installed wheel)
 sys.path.insert(0, LAB_ROOT)
 
 from traceharness.core.harness import HarnessConfig, run_task              # noqa: E402
-from traceharness.core.providers import make_provider, PRICES, price_for    # noqa: E402
+from traceharness.core.providers import make_provider, PRICES, price_for, cancellable_requests    # noqa: E402
 from traceharness.core.grader import load_task, list_task_ids, task_suite, SUITES   # noqa: E402
 from traceharness.core.analysis import load_index                           # noqa: E402
 from traceharness.core.ledger import new_run_id                             # noqa: E402
@@ -36,7 +44,7 @@ from . import token_cache as TC                                    # noqa: E402
 from .private_guard import private_results_guard                   # noqa: E402
 from .guard import security_guard                                  # noqa: E402
 from traceharness.remote import models as _remote_models            # noqa: E402
-from .confine import resolve_under, resolve_relative, log_error                # noqa: E402  (confined name -> path; error ids)
+from .confine import resolve_under, resolve_relative, safe_segment, log_error                # noqa: E402  (confined name -> path; error ids)
 from .repeats_api import _safe_name                                # noqa: E402  (one name rule for every route)
 
 #: Set when the server shuts down. A run waiting for a human decision (HarnessConfig.pause) polls it,
@@ -71,7 +79,18 @@ SHUTDOWN_HOOKS: list = []
 
 
 from traceharness.__main__ import __version__ as _VERSION   # one version for the API docs and the package
-app = FastAPI(title="traceharness", version=_VERSION, lifespan=_lifespan)
+app = FastAPI(title="traceharness", version=_VERSION, lifespan=_lifespan, default_response_class=JSONResponse)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    # Validation inputs can include secrets and invalid floats.
+    return JSONResponse({"detail": [{k: e[k] for k in ("loc", "msg", "type")} for e in exc.errors()]},
+                        status_code=422)
+
+
+app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=5)
+app.add_middleware(BoundedJSON)
 app.middleware("http")(private_results_guard(lambda: M.RUNS_ROOT))
 # a console on another machine (docs/REMOTE.md) refuses what remote mode leaves off, after the Host and Origin checks
 from traceharness.remote import mode as _remote_mode                  # noqa: E402
@@ -83,6 +102,7 @@ app.middleware("http")(security_guard())
 HARNESS_DIR = os.path.join(LAB_ROOT, "harnesses")
 TASK_DIR = os.path.join(LAB_ROOT, "tasks")
 DIST = os.path.join(os.path.dirname(HERE), "frontend", "dist")
+_SETTINGS_LOCK = threading.Lock()
 SETTINGS = {"openrouter_key": os.environ.get("OPENROUTER_API_KEY", ""), "base_url": os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")}
 
 # --------------------------------------------------------------------------- event bus (SSE)
@@ -130,7 +150,7 @@ async def events(request: Request):
                     break
                 try:
                     ev = q.get_nowait()
-                    yield f"data: {json.dumps(ev, default=str)}\n\n"
+                    yield f"data: {json.dumps(clean(ev), default=str)}\n\n"
                 except queue.Empty:
                     await asyncio.sleep(0.15)
                     yield ": keepalive\n\n"
@@ -147,7 +167,7 @@ def overview():
     model = S.load_model()
     return {"results": M.results_dirs(), "harnesses": list_harnesses(), "tasks": list_tasks("full"),
             "sentinel": {"meta": model.meta, "patterns": S.PATTERNS, "default_config": S.DEFAULT_SENTINEL},
-            "key_present": bool(SETTINGS["openrouter_key"]), "jobs": [job_public(j) for j in JOBS.values()]}
+            "key_present": bool(SETTINGS["openrouter_key"]), "jobs": jobs()}
 
 
 def list_harnesses():
@@ -631,33 +651,40 @@ def observed_costs() -> dict:
 @app.get("/api/models")
 def models(refresh: bool = False):
     """Curated list, enriched with OpenRouter's live catalogue (prices, context) when a key is present."""
-    live = {}
-    if SETTINGS["openrouter_key"] and (refresh or time.time() - _MODEL_CACHE["ts"] > 3600 or not _MODEL_CACHE["data"]):
+    with _SETTINGS_LOCK:
+        settings = SETTINGS.copy()
+        cache = _MODEL_CACHE
+    key = settings["openrouter_key"]
+    if key and (refresh or time.time() - cache["ts"] > 3600 or not cache["data"]):
         try:
-            import urllib.request
-            req = urllib.request.Request(SETTINGS["base_url"].rstrip("/") + "/models",
-                                         headers={"Authorization": f"Bearer {SETTINGS['openrouter_key']}"})
-            with urllib.request.urlopen(req, timeout=20) as r:
-                data = json.loads(r.read().decode())
-            _MODEL_CACHE.update(ts=time.time(), data={m["id"]: m for m in data.get("data", [])})
+            response = httpx.get(settings["base_url"].rstrip("/") + "/models",
+                                 headers={"Authorization": f"Bearer {key}"}, timeout=20, follow_redirects=False)
+            data = response.raise_for_status().json()
+            cache.update(ts=time.time(), data={m["id"]: m for m in data.get("data", [])}, error=None)
         except Exception as e:
-            _MODEL_CACHE["error"] = f"model catalogue unavailable (error id {log_error('model catalogue fetch', e)})"
-    live = _MODEL_CACHE.get("data") or {}
+            cache["error"] = f"model catalogue unavailable (error id {log_error('model catalogue fetch', e)})"
+    live = cache.get("data") or {}
     out = []
     for c in CURATED:
         m = live.get(c["id"], {})
-        pr = m.get("pricing", {})
-        pi = float(pr.get("prompt", 0) or 0) * 1e6 if pr else None
-        po = float(pr.get("completion", 0) or 0) * 1e6 if pr else None
+        pr = m.get("pricing")
+        pi = po = None
+        if isinstance(pr, dict) and pr:
+            try:
+                pi, po = (float(pr.get(field) or 0) * 1e6 for field in ("prompt", "completion"))
+                validate_numbers([pi, po])
+            except (ValueError, TypeError, OverflowError):
+                pi = po = None
         if pi is None and c["id"] != "mock":
             pi, po = price_for(c["id"])
+        supported = m.get("supported_parameters")
         out.append({**c, "available": bool(m) or c["id"] == "mock" or not live, "price_in": pi, "price_out": po,
-                    "context": m.get("context_length"), "name": m.get("name", c["id"]), "supports_tools": "tools" in (m.get("supported_parameters") or ["tools"])})
+                    "context": m.get("context_length"), "name": m.get("name", c["id"]), "supports_tools": not isinstance(supported, list) or "tools" in supported})
     # models served on another machine through this console: $0, no key (docs/REMOTE.md)
     for mid in _remote_models.served_ids():
         out.append({"id": mid, "family": mid.split("/")[0], "tier": "served", "available": True, "price_in": 0.0,
                     "price_out": 0.0, "context": None, "name": mid, "supports_tools": True})
-    return {"models": out, "observed": observed_costs(), "catalogue_size": len(live), "error": _MODEL_CACHE.get("error")}
+    return {"models": out, "observed": observed_costs(), "catalogue_size": len(live), "error": cache.get("error")}
 
 
 class KeyIn(BaseModel):
@@ -665,30 +692,61 @@ class KeyIn(BaseModel):
     base_url: Optional[str] = None
 
 
+_PROVIDER_HOSTS = {"openrouter.ai", "api.openai.com", "api.anthropic.com", "api.together.xyz",
+                   "api.groq.com", "api.mistral.ai", "api.deepseek.com", "generativelanguage.googleapis.com",
+                   "api.x.ai", "api.fireworks.ai"}
+
+
+def _provider_url(url: str) -> str:
+    try:
+        parts = urlsplit(url)
+        host, port = parts.hostname, parts.port
+    except ValueError:
+        raise HTTPException(400, "invalid provider base_url") from None
+    local = host in {"localhost", "127.0.0.1", "::1"}
+    if (not url.isascii() or any(ord(c) <= 32 or ord(c) == 127 for c in url)
+            or any(c in url for c in "@?#\\") or parts.netloc.endswith(":")
+            or not ((local and parts.scheme in ("http", "https") and port != 0)
+                    or (host in _PROVIDER_HOSTS and parts.scheme == "https" and port in (None, 443)))):
+        raise HTTPException(400, "base_url must use a supported HTTPS provider or localhost")
+    return url.rstrip("/")
+
+
 @app.post("/api/settings/key")
-def set_key(k: KeyIn):
-    SETTINGS["openrouter_key"] = k.key.strip()
-    if k.base_url:
-        SETTINGS["base_url"] = k.base_url
-    _MODEL_CACHE["ts"] = 0
-    return {"key_present": bool(SETTINGS["openrouter_key"])}
+def set_key(k: KeyIn, request: Request):
+    from . import pause_api, live_sessions_api
+    if pause_api.token_required():
+        pause_api._check_token(request.headers.get(pause_api.TOKEN_HEADER))
+    else:
+        live_sessions_api.require_writer(request)
+    global _MODEL_CACHE
+    key = k.key.strip()
+    if not key.isascii() or any(ord(c) < 33 or ord(c) == 127 for c in key):
+        raise HTTPException(400, "invalid API key")
+    with _SETTINGS_LOCK:
+        # A URL update always requires an explicit key (empty clears it).
+        url = _provider_url(k.base_url) if k.base_url is not None else SETTINGS["base_url"]
+        SETTINGS.update(openrouter_key=key, base_url=url)
+        _MODEL_CACHE = {"ts": 0, "data": None}
+    return {"key_present": bool(key)}
 
 
 # --------------------------------------------------------------------------- jobs
 class JobIn(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
     out: str                                  # results dir name under data/runs
     models: list[str]                         # openrouter ids, or "mock"
     harnesses: list[str]                      # harness ids (files under harnesses/)
     tasks: list[str]
-    repeats: int = 3
-    parallel: int = 3
-    seed: int = 0
-    temperature: Optional[float] = None
+    repeats: StrictInt = 3
+    parallel: StrictInt = 3
+    seed: StrictInt = 0
+    temperature: Optional[StrictFloat] = None
     sentinel: Optional[dict] = None           # overrides HarnessConfig.sentinel for every harness in this job
     sentinel_ab: bool = False                 # also run each harness with the sentinel enabled as "<id>+sentinel"
     sentinel_only: bool = False               # run each harness ONLY as "<id>+sentinel" (pair with plain cells already in `out`)
-    price: Optional[list[float]] = None
-    max_cost_usd: Optional[float] = None      # stop submitting work once the job's ledger cost reaches this
+    price: Optional[list[StrictFloat]] = None
+    max_cost_usd: Optional[StrictFloat] = None      # stop submitting work once the job's ledger cost reaches this
     api_key: Optional[str] = None             # caller's own key for this job; never returned
     harness_inline: Optional[dict] = None     # built_<hash> -> HarnessConfig, for the block builder
     route: Optional[list[str]] = None         # OpenRouter hosts to pin, in order, fallbacks off (= `run --route`)
@@ -697,27 +755,41 @@ class JobIn(BaseModel):
 _ROUTE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._-]*")
 JOBS: dict[str, dict] = {}
 _INDEX_LOCK = threading.Lock()
-_EXEC = ThreadPoolExecutor(max_workers=8)
+_JOBS_LOCK = threading.RLock()
+MAX_JOB_RUNS = 1000
+MAX_ACTIVE_JOBS = 8
+JOB_HISTORY = 100
+_ACTIVE = ("queued", "running")
+
+
+def _trim_jobs():
+    finished = sorted((j for j in JOBS.values() if j["status"] not in _ACTIVE),
+                      key=lambda j: j.get("finished_at", 0))
+    for job in finished[:-JOB_HISTORY]:
+        JOBS.pop(job["id"], None)
 
 
 def _redact_job_secret(job: dict, text: str) -> str:
-    secret = job.get("_api_key") or ""
-    if secret:
-        text = text.replace(secret, "[redacted]")
+    for secret in (job.get("_api_key"), job.get("_server_key")):
+        if secret:
+            text = text.replace(secret, "[redacted]")
     return text
 
 
 def job_public(j: dict) -> dict:
     hidden = ("_future", "_api_key", "api_key", "harness_inline")
-    d = {k: v for k, v in j.items() if k not in hidden and not str(k).startswith("_")}
-    d["spent"] = round(sum((r.get("cost") or 0.0) for r in j.get("results", [])), 6)
-    return d
+    with _JOBS_LOCK:
+        d = {k: v for k, v in j.items() if k not in hidden and not str(k).startswith("_")}
+        for key in ("running", "results", "errors"):
+            d[key] = list(j.get(key, []))
+        d["spent"] = round(sum((r.get("cost") or 0.0) for r in d["results"]), 6)
+    return clean(d)
 
 
 def _harness_by_id(hid: str) -> HarnessConfig:
     for fn in os.listdir(HARNESS_DIR):
         if fn.endswith(".json"):
-            h = HarnessConfig.load(os.path.join(HARNESS_DIR, fn))
+            h = HarnessConfig.load(resolve_under(HARNESS_DIR, fn))
             if h.id == hid:
                 return h
     raise HTTPException(404, f"no harness {hid}")
@@ -742,7 +814,7 @@ def _expand_harnesses(job: dict) -> list[HarnessConfig]:
                 raise HTTPException(400, str(e)) from e
         else:
             h = _harness_by_id(hid)
-        if job.get("temperature") is not None:
+        if job.get("temperature") is not None or job.get("_temperature_set"):
             h.temperature = job["temperature"]
         if job.get("sentinel") is not None:
             h.sentinel = S.merged_config(job["sentinel"])
@@ -778,140 +850,204 @@ def _provider_for(job: dict, cell: dict, temperature, seed: int):
     if model in job.get("served", ()) or _remote_models.served_model(model):
         return _served_provider(job, cell, temperature=temperature)
     return make_provider("openai", model, temperature=temperature, price=job.get("price"),
-                         api_key=job.get("_api_key") or SETTINGS["openrouter_key"], base_url=SETTINGS["base_url"],
+                         api_key=job.get("_api_key"), base_url=job.get("_base_url"),
                          route=job.get("route") or None)
 
 
 def _run_one(job: dict, cell: dict, task: dict, harness: HarnessConfig, repeat: int, rmodel: S.RiskModel):
     if job.get("cancel"):
         return                                    # every cell is submitted up front; a cancel or a spend cap stops the rest here
-    out_dir = os.path.join(M.RUNS_ROOT, job["out"])
+    out_dir = resolve_under(M.RUNS_ROOT, job["out"])
     run_id = new_run_id()
     seed = _seed_for(job["seed"], task["id"], harness.id, cell["model"], repeat)
-    kw = {}
     BUS.publish("run_start", job=job["id"], run_id=run_id, task=task["id"], harness=harness.id, model=cell["model"], repeat=repeat)
-    job["running"].append(run_id)
+    with _JOBS_LOCK:
+        job["running"].append(run_id)
 
     def listener(rec):
         BUS.publish("span", job=job["id"], run_id=run_id, span=rec)
 
-    hook = S.hook_for(harness, task, rmodel, api_key=SETTINGS["openrouter_key"], base_url=SETTINGS["base_url"])
     cap = job.get("max_cost_usd")
 
     def over_cap(cost_so_far: float) -> bool:
         # The job's spend: finished runs plus what every running run has spent so far. Checked before each
         # model call, so the cap stops runs between calls, not only between runs (the last call made can
         # still pass it by its own cost). Reaching it also stops the cells not started yet.
-        live = job.setdefault("_live_cost", {})
-        live[run_id] = cost_so_far
-        spent = sum((r.get("cost") or 0.0) for r in job["results"]) + sum(live.values())
-        if spent < cap:
-            return False
-        if not job.get("cancel"):
-            job["cancel"] = True
-            job["stop_reason"] = f"spend cap ${cap:.2f} reached"
-        return True
+        with _JOBS_LOCK:
+            live = job.setdefault("_live_cost", {})
+            live[run_id] = cost_so_far
+            spent = sum((r.get("cost") or 0.0) for r in job["results"]) + sum(live.values())
+            if spent < cap:
+                return False
+            if not job.get("cancel"):
+                job["cancel"] = True
+                job["stop_reason"] = f"spend cap ${cap:.2f} reached"
+            return True
 
     try:
+        hook = S.hook_for(harness, task, rmodel, api_key=job.get("_server_key", ""), base_url=job.get("_base_url"))
         provider = _provider_for(job, cell, harness.temperature, seed)
         # A run paused for a human holds this worker (the pool has 8). That is acceptable only because the
         # wait is bounded by harness.pause["timeout_s"] and ends at once, as an abort, when the job is
         # cancelled or the server shuts down (should_stop below).
-        s = run_task(task, harness, provider, out_dir, repeat_index=repeat, seed=seed, span_listener=listener, step_hook=hook, run_id=run_id,
-                     should_stop=lambda: bool(job.get("cancel")) or _SHUTDOWN.is_set(),
-                     cost_cap_reached=over_cap if cap is not None else None)
+        def should_stop():
+            return bool(job.get("cancel")) or _SHUTDOWN.is_set()
+
+        with cancellable_requests(should_stop):
+            s = run_task(task, harness, provider, out_dir, repeat_index=repeat, seed=seed, span_listener=listener,
+                         step_hook=hook, run_id=run_id, should_stop=should_stop,
+                         cost_cap_reached=over_cap if cap is not None else None)
         with _INDEX_LOCK:
             with open(os.path.join(out_dir, "index.jsonl"), "a") as f:
                 f.write(json.dumps(asdict(s)) + "\n")
-        job["done"] += 1
-        job["running"].remove(run_id)
-        job["results"].append({"run_id": run_id, "task": task["id"], "harness": harness.id, "model": cell["model"], "repeat": repeat,
-                               "hidden_pass": s.hidden_pass, "steps": s.steps, "exit": s.exit_reason, "cost": s.cost_usd,
-                               "interventions": s.sentinel_interventions, "max_risk": s.sentinel_max_risk, "boundary": s.boundary_events})
-        job.get("_live_cost", {}).pop(run_id, None)      # counted in results now (appended first: never under-counted)
-        if cap is not None and not job.get("cancel") and job_public(job)["spent"] >= cap:
-            job["cancel"] = True
-            job["stop_reason"] = f"spend cap ${cap:.2f} reached"
+        with _JOBS_LOCK:
+            if s.exit_reason == "error" or s.error:
+                error = s.error or "run failed"
+                job["errors"].append(_redact_job_secret(job, f"{task['id']}/{harness.id}/{cell['model']}: {error}"))
+            job["done"] += 1
+            job["running"].remove(run_id)
+            job["results"].append({"run_id": run_id, "task": task["id"], "harness": harness.id, "model": cell["model"], "repeat": repeat,
+                                   "hidden_pass": s.hidden_pass, "steps": s.steps, "exit": s.exit_reason, "cost": s.cost_usd,
+                                   "interventions": s.sentinel_interventions, "max_risk": s.sentinel_max_risk, "boundary": s.boundary_events})
+            job.get("_live_cost", {}).pop(run_id, None)      # counted in results now (appended first: never under-counted)
+            if cap is not None and not job.get("cancel") and sum(r.get("cost") or 0 for r in job["results"]) >= cap:
+                job["cancel"] = True
+                job["stop_reason"] = f"spend cap ${cap:.2f} reached"
         BUS.publish("run_end", job=job["id"], run_id=run_id, summary=asdict(s))
     except Exception as e:
-        job["done"] += 1                                  # its spend stays in _live_cost: still counted against the cap
-        if run_id in job["running"]:
-            job["running"].remove(run_id)
-        err = _redact_job_secret(job, f"{task['id']}/{harness.id}/{cell['model']}: {e}")
-        job["errors"].append(err)
+        with _JOBS_LOCK:
+            job["done"] += 1                                  # its spend stays in _live_cost: still counted against the cap
+            if run_id in job["running"]:
+                job["running"].remove(run_id)
+            err = _redact_job_secret(job, f"{task['id']}/{harness.id}/{cell['model']}: {e}")
+            job["errors"].append(err)
         # The traceback stays in the server log; the stream carries only an id to find it by.
         BUS.publish("run_error", job=job["id"], run_id=run_id, error=err, error_id=log_error("run " + str(run_id)))
 
 
 def _run_job(job: dict):
-    job["status"] = "running"
-    BUS.publish("job", job=job_public(job))
-    rmodel = S.load_model()
     try:
-        harnesses = _expand_harnesses(job)
-        tasks_ = [load_task(os.path.join(TASK_DIR, t)) for t in job["tasks"]]
-        os.makedirs(os.path.join(M.RUNS_ROOT, job["out"]), exist_ok=True)
-        work = [(cell, t, h, r) for cell in [{"model": m} for m in job["models"]] for h in harnesses for t in tasks_ for r in range(job["repeats"])]
-        job["total"] = len(work)
-        with ThreadPoolExecutor(max_workers=max(1, min(8, job["parallel"]))) as ex:
-            futs = [ex.submit(_run_one, job, c, t, h, r, rmodel) for c, t, h, r in work]
-            for f in futs:
-                if job.get("cancel"):
-                    f.cancel()
-            for f in futs:
+        with _JOBS_LOCK:
+            job["status"] = "running"
+            harnesses = job.pop("_configs")
+        BUS.publish("job", job=job_public(job))
+        rmodel = S.load_model()
+        tasks_ = [load_task(resolve_under(TASK_DIR, t)) for t in job["tasks"]]
+        os.makedirs(resolve_under(M.RUNS_ROOT, job["out"]), exist_ok=True)
+        with ThreadPoolExecutor(max_workers=min(8, job["parallel"])) as ex:
+            futures = [ex.submit(_run_one, job, {"model": model}, task, h, repeat, rmodel)
+                       for model in job["models"] for h in harnesses for task in tasks_ for repeat in range(job["repeats"])]
+            for future in futures:
                 try:
-                    f.result()
-                except Exception:
-                    pass
-        job["status"] = "stopped" if job.get("stop_reason") else ("cancelled" if job.get("cancel") else "finished")
-    except Exception as e:
-        job["status"] = "error"
-        job["errors"].append(str(e))
-    job["finished_at"] = time.time()
-    BUS.publish("job", job=job_public(job))
+                    future.result()
+                except Exception as exc:
+                    with _JOBS_LOCK:
+                        job["errors"].append(_redact_job_secret(job, str(exc)))
+    except Exception as exc:
+        with _JOBS_LOCK:
+            job["errors"].append(_redact_job_secret(job, str(exc)))
+    finally:
+        with _JOBS_LOCK:
+            job["status"] = ("stopped" if job.get("stop_reason") else "cancelled" if job.get("cancel")
+                             else "failed" if job["errors"] else "finished")
+            job["finished_at"] = time.time()
+            for key in ("_api_key", "_server_key", "_configs", "harness_inline", "_live_cost"):
+                job.pop(key, None)
+            _trim_jobs()
+        BUS.publish("job", job=job_public(job))
+
+
+def _results_target(name):
+    try:
+        target = resolve_under(M.RUNS_ROOT, name)
+        if (":" in name or os.path.islink(os.path.join(M.RUNS_ROOT, name))
+                or os.path.islink(os.path.join(target, "index.jsonl")) or (os.path.exists(target) and not os.path.isdir(target))):
+            raise ValueError
+        return target
+    except ValueError:
+        raise HTTPException(400, "bad results dir name") from None
 
 
 @app.post("/api/jobs")
 def create_job(j: JobIn):
     raw = j.model_dump()
     secret = (raw.pop("api_key", None) or "").strip()
-    inline = raw.get("harness_inline") or {}
-    if inline:
-        from traceharness.core.blocks import inline_config
+    with _SETTINGS_LOCK:
+        settings = SETTINGS.copy()
+    for field in ("tasks", "harnesses", "models"):
+        if not raw[field] or any(not name.strip() for name in raw[field]):
+            raise HTTPException(400, f"{field} must contain at least one non-empty name")
+    if any(len(m) > 512 or not m.isprintable() for m in j.models):
+        raise HTTPException(400, "model names must be printable and at most 512 characters")
+    if secret and (not secret.isascii() or not secret.isprintable()):
+        raise HTTPException(400, "invalid API key")
+    if j.repeats < 1 or j.parallel < 1:
+        raise HTTPException(400, "repeats and parallel must be positive")
+    total = len(j.tasks) * len(j.harnesses) * len(j.models) * j.repeats * (2 if j.sentinel_ab and not j.sentinel_only else 1)
+    if total > MAX_JOB_RUNS:
+        raise HTTPException(400, f"at most {MAX_JOB_RUNS} runs per job, including sentinel pairs")
+    if j.temperature is not None and not 0 <= j.temperature <= 2:
+        raise HTTPException(400, "temperature must be between 0 and 2")
+    if j.price is not None and (len(j.price) != 2 or any(p < 0 or p > 1e12 for p in j.price)):
+        raise HTTPException(400, "price must contain two non-negative rates up to 1e12")
+    if j.max_cost_usd is not None and j.max_cost_usd < 0:
+        raise HTTPException(400, "max_cost_usd must be non-negative")
+    _results_target(j.out)
+    raw["_temperature_set"] = "temperature" in j.model_fields_set
+    try:
+        validate_numbers(raw)
         for hid in j.harnesses:
-            if hid not in inline:
-                continue
-            try:
-                inline_config(hid, inline[hid])
-            except ValueError as e:
-                raise HTTPException(400, str(e)) from e
+            safe_segment(hid)
+        available = set(list_task_ids(TASK_DIR, "full"))
+        for task in set(j.tasks):
+            if task not in available or not os.path.isfile(resolve_under(TASK_DIR, task, "task.json")):
+                raise HTTPException(400, f"unknown task {task}")
+        configs = _expand_harnesses(raw)
+        for config in configs:
+            temp = config.temperature
+            if temp is not None and (type(temp) not in (float, int) or not 0 <= temp <= 2):
+                raise ValueError("harness temperature must be between 0 and 2")
+            validate_numbers(config.sentinel)
+    except HTTPException as exc:
+        raise HTTPException(400, exc.detail) from None
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise HTTPException(400, str(exc)) from None
     gone = [m for m in j.models if _remote_models.stopped(m)]
     if gone:
         raise HTTPException(400, _NOT_SERVED.format(", ".join(gone)))
     raw["served"] = [m for m in j.models if _remote_models.served_model(m)]
     if any(not m.startswith("mock") and not _remote_models.served_model(m) for m in j.models) \
-            and not secret and not SETTINGS["openrouter_key"]:
+            and not secret and not settings["openrouter_key"]:
         raise HTTPException(400, "This run calls a live model. Paste your own LLM key. The lab does not keep one for you.")
-    if not j.out or "/" in j.out or j.out.startswith("."):
-        raise HTTPException(400, "bad results dir name")
     route = [r.strip() for r in (j.route or []) if r and r.strip()]
     if route:
         if len(route) > 8 or any(len(r) > 64 or not _ROUTE_NAME.fullmatch(r) for r in route):
             raise HTTPException(400, "route: up to 8 host names of letters, digits, spaces, '.', '_' or '-'")
-        if "openrouter.ai" not in SETTINGS["base_url"]:
+        if urlsplit(settings["base_url"]).hostname != "openrouter.ai":
             raise HTTPException(400, "route pins OpenRouter hosts; the lab's endpoint is not OpenRouter")
     raw["route"] = route or None
     jid = uuid.uuid4().hex[:8]
-    job = {"id": jid, "status": "queued", "created_at": time.time(), "done": 0, "total": 0, "running": [], "results": [], "errors": [],
-           "_api_key": secret or None, **raw}
-    JOBS[jid] = job
-    threading.Thread(target=_run_job, args=(job,), daemon=True).start()
+    job = {"id": jid, "status": "queued", "created_at": time.time(), "done": 0, "total": total,
+           "running": [], "results": [], "errors": [], "_configs": configs, "_base_url": settings["base_url"],
+           "_api_key": secret or settings["openrouter_key"], "_server_key": settings["openrouter_key"], **raw}
+    with _JOBS_LOCK:
+        if sum(item["status"] in _ACTIVE for item in JOBS.values()) >= MAX_ACTIVE_JOBS:
+            raise HTTPException(429, f"at most {MAX_ACTIVE_JOBS} active jobs, wait for a job to finish")
+        _trim_jobs()
+        JOBS[jid] = job
+        try:
+            threading.Thread(target=_run_job, args=(job,), daemon=True).start()
+        except RuntimeError:
+            JOBS.pop(jid)
+            raise HTTPException(503, "cannot start job worker") from None
     return job_public(job)
 
 
 @app.get("/api/jobs")
 def jobs():
-    return [job_public(j) for j in JOBS.values()]
+    with _JOBS_LOCK:
+        snapshot = list(JOBS.values())
+    return [job_public(j) for j in snapshot]
 
 
 @app.post("/api/jobs/{jid}/cancel")
@@ -924,10 +1060,12 @@ def cancel(jid: str):
     job that keeps running -- a worse outcome than having no button. The spend cap is not a
     substitute: it ends a job when the money runs out, not when the operator asks.
     """
-    if jid not in JOBS:
-        raise HTTPException(404)
-    JOBS[jid]["cancel"] = True
-    return job_public(JOBS[jid])
+    with _JOBS_LOCK:
+        if jid not in JOBS:
+            raise HTTPException(404)
+        if JOBS[jid]["status"] in _ACTIVE:
+            JOBS[jid]["cancel"] = True
+        return job_public(JOBS[jid])
 
 
 # --------------------------------------------------------------------------- sentinel
@@ -990,8 +1128,7 @@ def real_import(r: RealImportIn):
     if needs:
         raise HTTPException(400, needs[0])
     out = r.out or f"real_swe_agent_{r.n}" + (f"_{r.model.split('/')[-1]}" if r.model else "") + (f"_s{r.seed}" if r.seed else "")
-    if "/" in out or out.startswith("."):
-        raise HTTPException(400, "bad results dir name")
+    _results_target(out)
 
     def work():
         REAL_STATE.update(status="running", progress=None, phase="download", unit=None, error=None, result=None)
@@ -1039,7 +1176,9 @@ def judge_run(j: JudgeIn):
     if JUDGE_STATE["status"] == "running":
         raise HTTPException(409, "a judge run is already in progress")
     d = _dir(j.results)
-    if j.judge != "mock" and not SETTINGS["openrouter_key"]:
+    with _SETTINGS_LOCK:
+        settings = SETTINGS.copy()
+    if j.judge != "mock" and not settings["openrouter_key"]:
         raise HTTPException(400, "OpenRouter key not set")
 
     def work():
@@ -1050,7 +1189,7 @@ def judge_run(j: JudgeIn):
                 JUDGE_STATE["stage"] = stage
                 BUS.publish("judge", status="running", stage=stage)
             rep = JR.run(d, judge=j.judge, model=j.model if j.judge != "mock" else "mock", n=j.n, repeats=j.repeats, seed=j.seed,
-                         api_key=SETTINGS["openrouter_key"], base_url=SETTINGS["base_url"], progress=prog)
+                         api_key=settings["openrouter_key"], base_url=settings["base_url"], progress=prog)
             JUDGE_STATE.update(status="done", report=M._clean(rep))
             JUDGE_STATE["history"] = ([{"judge": rep["judge"], "model": rep["model"], "results": rep["results"], "n": rep["n"],
                                         "agreement": rep["single"]["agreement"], "kappa": rep["single"]["kappa"], "test_retest": rep["single"]["test_retest"],
@@ -1169,14 +1308,30 @@ app.router.routes.sort(key=lambda r: 1 if getattr(r, "path", "") == "/{path:path
 
 # --------------------------------------------------------------------------- frontend
 if os.path.isdir(DIST):
-    app.mount("/assets", StaticFiles(directory=os.path.join(DIST, "assets")), name="assets")
+    class Assets(StaticFiles):
+        async def get_response(self, path, scope):
+            response = await super().get_response(path, scope)
+            if re.search(r"-[\w-]{8,}\.[\w.]+$", path):
+                response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            return response
+
+    app.mount("/assets", Assets(directory=os.path.join(DIST, "assets")), name="assets")
 
     # The page shell and the build stamp are never cached: after a rebuild, the next load of an
     # open tab must get the new index.html (the hashed assets under /assets can be cached forever).
     _NO_CACHE = {"Cache-Control": "no-cache"}
 
+    @app.exception_handler(405)
+    async def method_not_allowed(request, exc):
+        # A partial match on the GET-only SPA is no match at all for an API write.
+        if request.scope.get("endpoint") is spa and request.url.path.startswith("/api/"):
+            return JSONResponse({"detail": "unknown API route"}, status_code=404)
+        return await http_exception_handler(request, exc)
+
     @app.get("/{path:path}")
     def spa(path: str):
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(404, "unknown API route")
         try:
             p = resolve_relative(DIST, path)
         except ValueError:
@@ -1194,12 +1349,20 @@ else:
 from traceharness.backend.assist import router as assist_router
 
 
+def _settings_token():
+    from . import pause_api, live_sessions_api
+    if pause_api.token_required():
+        return pause_api.TOKEN_HEADER
+    return "Authorization" if live_sessions_api._token() else None
+
+
 @app.get("/api/settings")
 def get_settings():
     """Everything the settings drawer needs in one read. The key itself is never returned."""
-    k = SETTINGS["openrouter_key"]
+    settings = SETTINGS.copy()
+    k = settings["openrouter_key"]
     return {"key_present": bool(k), "key_hint": (k[:7] + "…" + k[-4:]) if len(k) > 14 else "",
-            "base_url": SETTINGS["base_url"], "lab_root": LAB_ROOT,
+            "settings_token": _settings_token(), "base_url": settings["base_url"], "lab_root": LAB_ROOT,
             "results_root": M.RUNS_ROOT, "harness_dir": HARNESS_DIR, "task_dir": TASK_DIR,
             "results": [d["name"] for d in M.results_dirs()],
             "harnesses": [h["id"] for h in list_harnesses()],

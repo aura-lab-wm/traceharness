@@ -732,7 +732,7 @@ class TestRoutes(Tmp):
         self.assertEqual(d["sessions"], 1)
 
     def test_detect_endpoint_on_a_missing_path(self):
-        d = self.client.get("/api/import/detect", params={"path": "/no/such/thing"}).json()
+        d = self.client.get("/api/import/detect", params={"path": os.path.join(FIX, "no-such-thing")}).json()
         self.assertFalse(d["exists"])
         self.assertEqual(d["source"], "")
 
