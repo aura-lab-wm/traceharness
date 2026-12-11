@@ -21,7 +21,7 @@ cells that the rest of the lab can compare with the same paired bootstrap.
 Nothing here needs third-party packages.
 """
 from __future__ import annotations
-import json, math, os, random, re, time, urllib.request
+import json, math, os, random, re, time
 from collections import Counter
 from typing import Optional
 
@@ -1005,18 +1005,17 @@ def compact_trajectory(events: list[dict], pending, issue: str = "", max_events:
 
 
 def llm_verdict(model: str, prompt: str, api_key: Optional[str] = None, base_url: Optional[str] = None, timeout: int = 40) -> dict:
-    key = api_key or os.environ.get("OPENROUTER_API_KEY") or os.environ.get("OPENAI_API_KEY", "")
+    from traceharness.core.providers import _post_json, accepts_temperature
+    key = api_key if api_key is not None else os.environ.get("OPENROUTER_API_KEY") or os.environ.get("OPENAI_API_KEY", "")
     url = (base_url or os.environ.get("OPENROUTER_BASE_URL") or "https://openrouter.ai/api/v1").rstrip("/") + "/chat/completions"
     payload = {"model": model, "messages": [{"role": "system", "content": LLM_SYSTEM}, {"role": "user", "content": prompt}],
                "max_tokens": 900}          # reasoning models spend part of this on thinking; 300 truncated the JSON
-    if not model.split("/")[-1].startswith(("gpt-5", "o1", "o3", "o4")):
+    if accepts_temperature(model):
         payload["temperature"] = 0
-    req = urllib.request.Request(url, data=json.dumps(payload).encode(),
-                                 headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
-                                          "HTTP-Referer": "https://github.com/aura-lab-wm/traceharness", "X-Title": "traceharness"}, method="POST")
     t0 = time.time()
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        data = json.loads(r.read().decode())
+    data = _post_json(url, {"Authorization": f"Bearer {key}",
+                            "HTTP-Referer": "https://github.com/aura-lab-wm/traceharness", "X-Title": "traceharness"},
+                      payload, timeout=timeout, retries=1)
     choice = data["choices"][0]
     text = choice["message"].get("content") or ""
     usage = data.get("usage", {})

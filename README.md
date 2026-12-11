@@ -225,6 +225,12 @@ The local server binds to `127.0.0.1` by default and applies two request checks 
 - **Host allow-list.** Requests whose `Host` header is outside `127.0.0.1`, `localhost`, `::1`, an explicit `--host` address (excluding `0.0.0.0` and `::`), or comma-separated hosts in `TRACEHARNESS_ALLOWED_HOSTS` (for example `TRACEHARNESS_ALLOWED_HOSTS=my-host.example` behind a reverse proxy or container hostname) are rejected. This blocks DNS-rebinding requests originating from a browser tab.
 - **Same-origin writes.** `POST`, `PUT`, `PATCH`, and `DELETE` requests carrying a cross-origin `Origin` or `Sec-Fetch-Site` header are rejected, and write requests must declare `Content-Type: application/json`. This blocks cross-site request forgery (CSRF) from other open tabs.
 
+For a non-loopback console, set `TRACEHARNESS_PAUSE_TOKEN` before starting the server. Settings changes and pause decisions require this token in `X-Pause-Token`. The console asks for it when needed. Startup logs never show the token. On loopback, configuring a pause token also enables this check. If only `TRACEHARNESS_LIVE_TOKEN` is configured on loopback, settings changes require that bearer token.
+
+`POST /api/settings/key` accepts a supported HTTPS provider or a loopback endpoint. Include the new key when changing `base_url`, or send an empty key to clear it. `GET /api/import/detect` checks paths under the lab or a directory on the capture allow-list. A remote console checks only its own folder.
+
+JSON writes are limited to 2 MiB. A sweep can contain up to 1,000 runs including sentinel pairs. The console admits eight active sweeps and retains the latest 100 completed sweeps in memory. Eviction leaves recorded results on disk.
+
 **Single-machine boundary.** These checks protect against a hostile web page in your browser; they provide no isolation against other users or processes on the same machine. Any local user, process, or port-forward reaching `127.0.0.1` on the server port has the same access as the browser UI. Add authentication in front of the server before exposing it past `127.0.0.1` or a trusted LAN.
 
 ## Included datasets

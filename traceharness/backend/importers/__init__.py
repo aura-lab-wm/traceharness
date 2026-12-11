@@ -132,6 +132,8 @@ def _dir_scores(path: str) -> dict[str, dict]:
             # .db / .sqlite: agy and ZCode keep their sessions in SQLite stores
             if not f.endswith((".json", ".jsonl", ".eval", ".traj", ".db", ".sqlite")):
                 continue
+            if os.path.islink(os.path.join(dp, f)):
+                continue
             best, score = _file_winner(_file_scores(os.path.join(dp, f)))
             if best and score >= 0.5:
                 t = totals.setdefault(best, {"total": 0.0, "files": 0})
@@ -340,8 +342,8 @@ def _import_path(path: str, results_dir_name: str, source: Optional[str] = None,
     path = os.path.expanduser(path)
     if not os.path.exists(path):
         raise FileNotFoundError(path)
-    if not results_dir_name or "/" in results_dir_name or results_dir_name.startswith("."):
-        raise ValueError("bad results dir name")
+    from ..confine import resolve_under
+    out_root = resolve_under(runs_root or RUNS_ROOT, results_dir_name)
     src = source or detect(path)
     if not src:
         raise ValueError(f"could not detect a known trace format at {path}; "
@@ -349,7 +351,6 @@ def _import_path(path: str, results_dir_name: str, source: Optional[str] = None,
     if src not in _ADAPTER:
         raise ValueError(f"unknown source {src!r}")
 
-    out_root = os.path.join(runs_root or RUNS_ROOT, results_dir_name)
     os.makedirs(out_root, exist_ok=True)
     known = _existing_run_ids(out_root)
     gaps = source_gaps(src)

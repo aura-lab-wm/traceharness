@@ -273,7 +273,8 @@ class RoutesTest(Base):
         with mock.patch.object(serve, "probe", lambda host, ssh: asked.append(host) or {}):
             r = self.c.get("/api/remote/gpus", params={"host": "gpu13"})
         self.assertEqual(asked, [])
-        self.assertNotIn("application/json", r.headers.get("content-type", ""))
+        self.assertEqual(r.status_code, 404)
+        self.assertIn("application/json", r.headers.get("content-type", ""))
 
     def test_serve_list_download_size_and_stop(self):
         s = self.c.post("/api/remote/serve", json={"host": "gpu13", "gpu": 1}).json()

@@ -30,7 +30,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from . import import_path, list_sources, detect_detail, RUNS_ROOT
-from ..confine import log_error, safe_segment
+from ..confine import log_error, resolve_under
+from ..paths import LAB_ROOT
 
 router = APIRouter(prefix="/api/import")
 
@@ -109,7 +110,14 @@ def _inside_or_403(path: str) -> None:
 @router.get("/detect")
 def detect_route(path: str):
     """Sniff a file or directory: the winning adapter, per-adapter confidence, session count."""
+    from traceharness.capture import allowlist
+    from traceharness.remote import mode
+    if not path.strip() or "\x00" in path or len(path) > allowlist.MAX_PATH:
+        raise HTTPException(400, "invalid import path")
+    path = os.path.realpath(os.path.expanduser(path))
     _inside_or_403(path)
+    if not mode.REMOTE and not allowlist.inside(path, [os.path.realpath(LAB_ROOT), *allowlist.load_paths()]):
+        raise HTTPException(403, "detect requires a path in the lab or the capture allow-list")
     return detect_detail(path)
 
 
@@ -133,7 +141,7 @@ def start(body: ImportIn):
             raise HTTPException(400, f"no such path: {body.path}")
         rd = (body.results_dir or "").strip()
         try:
-            safe_segment(rd)
+            resolve_under(RUNS_ROOT, rd)
         except ValueError:
             raise HTTPException(400, "bad results dir name") from None
         src = body.source or None

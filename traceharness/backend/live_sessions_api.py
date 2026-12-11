@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import json
+import math
 import os
 import queue
 import threading
@@ -77,15 +78,17 @@ def idle_s() -> float:
         value = float(raw)
     except ValueError:
         return IDLE_S
-    return value if value > 0 else IDLE_S
+    return value if math.isfinite(value) and value > 0 else IDLE_S
 
 
 def get_store() -> Store:
-    key = (live_root(), idle_s())
+    key = os.path.realpath(live_root())
     with _STORE_LOCK:
         if _STORE["obj"] is None or _STORE["key"] != key:
-            _STORE["obj"] = Store(key[0], idle_s=key[1])
+            _STORE["obj"] = Store(key, idle_s=idle_s(), exclusive=True)
             _STORE["key"] = key
+        else:
+            _STORE["obj"].idle_s = idle_s()
         return _STORE["obj"]
 
 
@@ -109,15 +112,8 @@ def require_writer(request: Request) -> None:
         return
     header = request.headers.get("authorization") or ""
     offered = header[7:] if header.lower().startswith("bearer ") else ""
-    if not offered or not hmac.compare_digest(offered, expected):
+    if not offered or not hmac.compare_digest(offered.encode(), expected.encode()):
         raise HTTPException(401, "live session token required")
-
-
-def _session_or_404(store: Store, sid: str):
-    try:
-        return store
-    except SessionMissing:
-        raise HTTPException(404, "no such live session")
 
 
 def _call(fn):
@@ -127,6 +123,10 @@ def _call(fn):
         raise HTTPException(404, "no such live session")
     except SessionClosed:
         raise HTTPException(409, "live session is closed")
+    except BlockingIOError:
+        raise HTTPException(409, "another server owns the live session store") from None
+    except OSError:
+        raise HTTPException(503, "live session storage unavailable") from None
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -140,8 +140,7 @@ def open_session(body: dict, request: Request):
 @router.post("/live-sessions/{session_id}/events")
 def post_events(session_id: str, body: dict, request: Request):
     require_writer(request)
-    events = body.get("events") if isinstance(body, dict) else None
-    return _call(lambda: get_store().append(session_id, events if isinstance(events, list) else body))
+    return _call(lambda: get_store().append(session_id, body.get("events")))
 
 
 @router.post("/live-sessions/{session_id}/heartbeat")
@@ -153,11 +152,11 @@ def post_heartbeat(session_id: str, request: Request):
 @router.post("/live-sessions/{session_id}/close")
 def post_close(session_id: str, body: dict, request: Request):
     require_writer(request)
-    if not isinstance(body, dict):
-        raise HTTPException(400, "close body must be an object")
-    status = body.get("status") or "completed"
+    status = body.get("status", "completed")
     error = body.get("error")
-    return _call(lambda: get_store().close(session_id, status, error if isinstance(error, str) else None))
+    if error is not None and not isinstance(error, str):
+        raise HTTPException(400, "error must be a string")
+    return _call(lambda: get_store().close(session_id, status, error))
 
 
 @router.get("/live-sessions")
@@ -188,9 +187,9 @@ def _end_frame(store: Store, sid: str) -> str:
 
 @router.get("/live-sessions/{session_id}/stream")
 async def stream_session(session_id: str, request: Request):
-    store = get_store()
+    store = _call(get_store)
     last = (request.headers.get("last-event-id") or "").strip()
-    from_seq = int(last) + 1 if last.isdigit() else 0
+    from_seq = int(last) if last.isdecimal() and len(last) <= 20 else 0
     try:
         past, incoming, terminal, unsubscribe = store.subscribe(session_id, from_seq)
     except SessionMissing:

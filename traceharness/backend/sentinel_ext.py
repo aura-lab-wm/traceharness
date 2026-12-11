@@ -26,6 +26,7 @@ from pydantic import BaseModel
 
 from . import sentinel as S
 from .paths import RUNS_ROOT
+from .confine import attachment
 from .safe_paths import PathRefused, confine, http_confine
 
 CACHE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "cache", "leaderboard")
@@ -128,7 +129,7 @@ def _run_counts(dirs: list[str]) -> dict:
 def export_model(name: str):
     """The trained model as one portable JSON file: weights + standardisation + provenance + checksum."""
     b = _clean(_model_bundle(name))
-    return JSONResponse(b, headers={"Content-Disposition": f'attachment; filename="{name}.sentinel.json"'})
+    return JSONResponse(b, headers={"Content-Disposition": attachment(f"{name}.sentinel.json")})
 
 
 class ImportIn(BaseModel):

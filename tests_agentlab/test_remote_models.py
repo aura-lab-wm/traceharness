@@ -109,7 +109,7 @@ class JobsTest(unittest.TestCase):
 
     def test_runs_of_a_model_stopped_after_the_job_started_fail_with_a_sentence(self):
         job, endpoints = self._stopped_before_its_runs()
-        self.assertEqual(job["status"], "finished")
+        self.assertEqual(job["status"], "failed")
         self.assertEqual(len(job["errors"]), 2, job["errors"])
         for e in job["errors"]:
             self.assertIn("gpu13/qwen2.5-coder:7b is no longer served: open the machine's page", e)
