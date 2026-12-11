@@ -16,7 +16,7 @@ from traceharness.remote import ssh as S
 TIMEOUT_S = 900
 # the newest helper a console installed there, if any
 IMPORT = ('P=$(ls -dt "$HOME"/.traceharness-remote/*/venv/bin/python 2>/dev/null | head -1); [ -n "$P" ] || exit 7; '
-          '"$P" -m traceharness import {dest} --source agentrewardbench --results-dir {out} --lab {folder}')
+          '"$P" -m traceharness import --source agentrewardbench --results-dir={out} --lab={folder} -- {dest}')
 
 
 def keep(src: str, host: str, folder: str, out: str, ssh: str = "ssh") -> dict:
@@ -25,7 +25,9 @@ def keep(src: str, host: str, folder: str, out: str, ssh: str = "ssh") -> dict:
     said = {"host": host, "path": dest, "imported": False, "error": None}
     if not os.path.isdir(src):
         return {**said, "error": "Nothing is recorded yet."}
-    unpack = f"mkdir -p {shlex.quote(dest)} && tar -C {shlex.quote(dest)} -xf -"
+    # `--`: a folder that starts with a dash is a folder, not an option
+    unpack = f"mkdir -p -- {shlex.quote(dest)} && tar -C {shlex.quote(dest)} -xf -"
+    tar = None
     try:
         tar = subprocess.Popen(["tar", "-C", src, "-cf", "-", "."], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         r = subprocess.run([*S.ssh_args(host, ssh), unpack], stdin=tar.stdout, capture_output=True, text=True,
@@ -33,6 +35,9 @@ def keep(src: str, host: str, folder: str, out: str, ssh: str = "ssh") -> dict:
         tar.stdout.close()
         tar.wait(timeout=30)
     except (OSError, subprocess.TimeoutExpired) as e:
+        if tar is not None:                  # a copy that timed out leaves no tar waiting on a closed pipe
+            tar.kill()
+            tar.stdout.close()
         return {**said, "error": f"The copy to {host} did not finish: {e}"}
     if r.returncode != 0 or tar.returncode != 0:
         last = (r.stderr or "").strip().splitlines()[-1:] or ["no answer"]

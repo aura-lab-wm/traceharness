@@ -26,6 +26,11 @@ KEEP_EVERY_S = 120     # between copies to the machine while a run goes on; one 
 LIST_TIMEOUT_S = 180
 TAIL = 30           # log lines kept to say why a run ended
 STEP_KEYS = ("n", "action", "think", "url", "error", "input_tokens", "output_tokens")
+MAX_STEPS = 500     # steps kept per episode, and
+MAX_LINE = 65536    # characters of one protocol line: more is the child misbehaving
+MAX_RUNS = 20       # ended runs remembered
+STOP_WAIT_S = 10
+GOING = ("running", "saving")
 NOT_SET = ("Set TRACEHARNESS_BROWSER_PYTHON to a Python that has agentlab and browsergym, then restart the console "
            "(docs/BROWSER.md).")
 
@@ -61,12 +66,18 @@ def _env(extra: dict | None = None) -> dict:
 
 
 def _said(line: str):
+    """The object a protocol line carries, else None."""
     if not line.startswith(PREFIX):
         return None
     try:
-        return json.loads(line[len(PREFIX):])
+        said = json.loads(line[len(PREFIX):])
     except ValueError:
         return None
+    return said if isinstance(said, dict) else None
+
+
+def _int(v, otherwise: int = 0) -> int:
+    return v if isinstance(v, int) and not isinstance(v, bool) else otherwise
 
 
 def setup() -> dict:
@@ -109,18 +120,22 @@ class Run:
         self.proc: subprocess.Popen | None = None
         self._stopped = False
         self._tail: list[str] = []
-        self._last_import = 0.0
         self._mine = threading.Lock()
+        self._tasks = set(tasks)
+        self._ended = threading.Event()          # the child's output is read to its end
+        self._outcome = "failed"                 # how the run ended; the state once the last save is done
+        self.import_error: str | None = None
         # every episode that started, by "run/task": how it stands and the steps said so far
         self.episodes: dict[str, dict] = {}
         # (machine, lab folder there): where a copy is kept, and what the last copy said
-        self.keep_on, self.kept, self._last_keep = keep_on, None, time.time()
+        self.keep_on, self.kept = keep_on, None
 
     def as_dict(self) -> dict:
         with self._mine:
             return {"id": self.id, "model": self.model, "benchmark": self.benchmark, "tasks": len(self.tasks),
                     "runs": self.runs, "temperature": self.temperature, "out": self.out, "state": self.state,
-                    "error": self.error, "total": self.total, "done": self.done, "passed": self.passed,
+                    "error": self.error, "import_error": self.import_error, "total": self.total, "done": self.done,
+                    "passed": self.passed,
                     "errors": self.errors, "seconds": round(time.time() - self.started),
                     "episodes": self._rows(), "kept": dict(self.kept) if self.kept else None,
                     "keep_on": {"host": self.keep_on[0], "folder": self.keep_on[1]} if self.keep_on else None}
@@ -147,16 +162,21 @@ class Run:
     def screen(self, run: int, task: str, step: int) -> str | None:
         """The screenshot the agent saw at that step, if this run has that episode and the file is there."""
         with self._mine:
-            if f"{run}/{task}" not in self.episodes:
+            if task not in self._tasks or f"{run}/{task}" not in self.episodes:
                 return None
         path = os.path.join(self.root, "raw", f"run{int(run)}", task, f"screenshot_step_{int(step)}.png")
         return path if os.path.isfile(path) else None
 
     def start(self, args: list[str], env: dict) -> None:
         os.makedirs(self.root, exist_ok=True)
+        # the child's output is its protocol lines mixed with logs and page text: read as UTF-8, never refused
         self.proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                     text=True, env=env, cwd=self.root, start_new_session=True)
+                                     text=True, encoding="utf-8", errors="replace", env=env, cwd=self.root,
+                                     start_new_session=True)
         threading.Thread(target=self._read, daemon=True).start()
+        threading.Thread(target=self._save, daemon=True).start()
+        if self._stopped:              # stopped between being listed and being started
+            self.stop()
 
     def _import(self) -> None:
         src = os.path.join(self.root, "import")
@@ -165,85 +185,128 @@ class Run:
         from traceharness.backend.importers import import_path
         try:
             import_path(src, self.out, source="agentrewardbench", runs_root=self.runs_root)
+            said = None
         except Exception as e:                   # a failed import is said; the episodes stay on disk
-            with self._mine:
-                self.error = f"Episodes are saved in {src} but could not be imported: {e}"
-        self._last_import = time.time()
+            said = f"Episodes are saved in {src} but could not be imported: {e}"
+        with self._mine:
+            self.import_error = said
 
     def _keep(self) -> None:
         if not self.keep_on:
             return
         from . import keep
-        said = keep.keep(os.path.join(self.root, "import"), self.keep_on[0], self.keep_on[1], self.out,
-                         ssh=os.environ.get("TRACEHARNESS_SSH", "ssh"))
+        try:
+            said = keep.keep(os.path.join(self.root, "import"), self.keep_on[0], self.keep_on[1], self.out,
+                             ssh=os.environ.get("TRACEHARNESS_SSH", "ssh"))
+        except Exception as e:                   # the copy is an extra: its failure is said, the run goes on
+            said = {"host": self.keep_on[0], "path": None, "imported": False,
+                    "error": f"The copy to {self.keep_on[0]} failed: {e}"}
         with self._mine:
             self.kept = said
-        self._last_keep = time.time()
+
+    def _save(self) -> None:
+        """Import what finished, and copy it to the machine, apart from reading the child: a slow copy must not
+        stop the child's output from being read. One last time when the child has ended, then the run's end state."""
+        last_import = last_keep = time.time()
+        seen = 0
+        while not self._ended.wait(1.0):
+            with self._mine:
+                done = self.done
+            now = time.time()
+            if done > seen and now - last_import >= IMPORT_EVERY_S:
+                self._import()
+                seen, last_import = done, time.time()
+            if done and now - last_keep >= KEEP_EVERY_S:
+                self._keep()
+                last_keep = time.time()
+        try:
+            self._import()
+            self._keep()
+        finally:
+            with self._mine:
+                self.state = self._outcome
+
+    def _line(self, said: dict) -> None:
+        """One protocol line, already known to be an object. Values are the child's: nothing is taken on trust."""
+        plan, fatal = said.get("plan"), said.get("fatal")
+        if isinstance(plan, dict) and _int(plan.get("total")):
+            self.total = _int(plan["total"])
+        if fatal:
+            self.error = str(fatal)[:2000]
+        for kind in ("start", "step", "episode"):
+            it = said.get(kind)
+            if not isinstance(it, dict) or not self._ours(it.get("run"), it.get("task")):
+                continue
+            e = self._episode(it["run"], it["task"])
+            if kind == "step":
+                n = _int(it.get("n"), -1)
+                if 0 <= n < MAX_STEPS and not any(x["n"] == n for x in e["steps"]):
+                    e["steps"].append({**{k: it.get(k) for k in STEP_KEYS}, "n": n})
+            elif kind == "episode" and e["state"] == "running":
+                reward = it.get("reward") if isinstance(it.get("reward"), (int, float)) else None
+                passed = reward is not None and reward >= 1
+                self.done += 1
+                self.passed += passed
+                self.errors += bool(it.get("error"))
+                e.update(state="error" if it.get("error") else "pass" if passed else "fail", reward=reward,
+                         error=str(it["error"])[:2000] if it.get("error") else None, n_steps=_int(it.get("steps")))
+
+    def _ours(self, run, task) -> bool:
+        return isinstance(task, str) and task in self._tasks and isinstance(run, int) and not isinstance(run, bool) \
+            and 1 <= run <= self.runs
 
     def _read(self) -> None:
-        with open(os.path.join(self.root, "run.log"), "a", encoding="utf-8") as log:
-            for line in self.proc.stdout:
-                log.write(line)
-                log.flush()
-                said = _said(line.rstrip("\n"))
-                if said is None:
-                    self._tail = (self._tail + [line.rstrip()])[-TAIL:]
-                    continue
-                with self._mine:
-                    if "plan" in said:
-                        self.total = int(said["plan"].get("total") or self.total)
-                    if "fatal" in said:
-                        self.error = str(said["fatal"])
-                    if "start" in said:
-                        self._episode(said["start"].get("run"), said["start"].get("task"))
-                    st = said.get("step")
-                    if st:
-                        e = self._episode(st.get("run"), st.get("task"))
-                        if not any(x["n"] == st.get("n") for x in e["steps"]):
-                            e["steps"].append({k: st.get(k) for k in STEP_KEYS})
-                    ep = said.get("episode")
-                    if ep:
-                        self.done += 1
-                        self.passed += bool((ep.get("reward") or 0) >= 1)
-                        self.errors += bool(ep.get("error"))
-                        if ep.get("task") is not None:
-                            e = self._episode(ep.get("run"), ep.get("task"))
-                            e.update(state="error" if ep.get("error") else "pass" if (ep.get("reward") or 0) >= 1 else "fail",
-                                     reward=ep.get("reward"), error=ep.get("error"), n_steps=int(ep.get("steps") or 0))
-                if said.get("episode") and time.time() - self._last_import >= IMPORT_EVERY_S:
-                    self._import()
-                if said.get("episode") and time.time() - self._last_keep >= KEEP_EVERY_S:
-                    self._keep()
-        code = self.proc.wait()
-        self._import()
-        self._keep()
-        with self._mine:
-            for e in self.episodes.values():       # what was still going when the run ended did not finish
-                if e["state"] == "running":
-                    e["state"] = "stopped"
-            if self._stopped:
-                self.state = "stopped"
-            elif code != 0 or (self.error and not self.done):
-                self.state = "failed"
-                self.error = self.error or next((t for t in reversed(self._tail) if t.strip()), f"exit status {code}")
-            else:
-                self.state = "done"
+        code = None
+        try:
+            with open(os.path.join(self.root, "run.log"), "a", encoding="utf-8", errors="replace") as log:
+                for line in self.proc.stdout:
+                    try:
+                        log.write(line)
+                        log.flush()
+                        said = _said(line.rstrip("\n")) if len(line) <= MAX_LINE else None
+                        if said is None:
+                            self._tail = (self._tail + [line.rstrip()[:500]])[-TAIL:]
+                            continue
+                        with self._mine:
+                            self._line(said)
+                    except Exception as e:       # one line that cannot be used never ends the reading
+                        self._tail = (self._tail + [f"unreadable line: {type(e).__name__}"])[-TAIL:]
+            code = self.proc.wait()
+        except Exception as e:
+            self._tail = (self._tail + [f"reading the run stopped: {e}"])[-TAIL:]
+        finally:
+            with self._mine:
+                for e in self.episodes.values():       # what was still going when the run ended did not finish
+                    if e["state"] == "running":
+                        e["state"] = "stopped"
+                finished = code == 0 and self.done >= self.total
+                if finished or (code == 0 and not self._stopped and not (self.error and not self.done)):
+                    self._outcome = "done"
+                elif self._stopped:
+                    self._outcome = "stopped"
+                else:
+                    self._outcome = "failed"
+                    self.error = self.error or next((t for t in reversed(self._tail) if t.strip()), f"exit status {code}")
+                self.state = "saving"
+            self._ended.set()
 
     def stop(self) -> None:
         self._stopped = True
-        if self.proc and self.proc.poll() is None:
-            for sig, wait in ((signal.SIGTERM, 10), (signal.SIGKILL, None)):
+        proc = self.proc
+        if proc is None or proc.poll() is not None:
+            return
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(proc.pid, sig)
+            except (ProcessLookupError, PermissionError):
+                return
+            if sig == signal.SIGTERM:
                 try:
-                    os.killpg(self.proc.pid, sig)
-                except (ProcessLookupError, PermissionError):
-                    return
-                if wait is None:
-                    return
-                try:
-                    self.proc.wait(timeout=wait)
-                    return
+                    proc.wait(timeout=STOP_WAIT_S)
                 except subprocess.TimeoutExpired:
-                    continue
+                    pass
+        # the leader can be gone while a browser or a pool worker of its group ignores SIGTERM: the group is always
+        # killed once the wait is over
 
 
 def start(model: str, benchmark: str, tasks: list[str], runs: int, temperature: float, out: str,
@@ -254,6 +317,7 @@ def start(model: str, benchmark: str, tasks: list[str], runs: int, temperature: 
     bench = next((b for b in s["benchmarks"] if b["id"] == benchmark), None)
     if bench is None:
         raise Refused(400, f"{benchmark} is not a benchmark the agent's Python has.")
+    tasks = list(dict.fromkeys(tasks))           # a task named twice would run twice in one folder
     unknown = [t for t in tasks if t not in bench["tasks"]]
     if unknown:
         raise Refused(400, f"Not tasks of {benchmark}: {', '.join(unknown[:5])}.")
@@ -265,8 +329,11 @@ def start(model: str, benchmark: str, tasks: list[str], runs: int, temperature: 
     if os.path.isdir(os.path.join(runs_root, out)) and not os.path.isdir(root):
         raise Refused(409, f"{out} is a dataset that browser runs did not write: pick another name.")
     with _LOCK:
-        if any(r.out == out and r.state == "running" for r in _ALL.values()):
+        if any(r.out == out and r.state in GOING for r in _ALL.values()):
             raise Refused(409, f"Runs are already being written to {out}.")
+        ended = sorted((r for r in _ALL.values() if r.state not in GOING), key=lambda r: r.started)
+        for old in ended[:max(0, len(ended) - MAX_RUNS + 1)]:
+            _ALL.pop(old.id, None)
         name = model.split("/", 1)[1]
         label = f"{name}-t{float(temperature)}"
         run = Run(model, benchmark, tasks, runs, temperature, out, at_once, root, runs_root, keep_on)

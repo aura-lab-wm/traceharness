@@ -16,6 +16,7 @@ import argparse
 import copy
 import gzip
 import json
+import multiprocessing
 import os
 import pickle
 import re
@@ -30,8 +31,25 @@ OFFERED = {"miniwob": "MiniWoB++ (practice web pages)", "workarena_l1": "WorkAre
 CONTEXT, NEW_TOKENS = 32768, 2000
 
 
+#: one writer at a time: the pool's workers and this process share the pipe, and a line longer than the pipe's
+#: atomic size (512 bytes on macOS) would otherwise be cut by another's
+_ONE_AT_A_TIME = None
+
+
+def _share(lock) -> None:
+    global _ONE_AT_A_TIME
+    _ONE_AT_A_TIME = lock
+
+
 def say(**kw) -> None:
-    print(PREFIX + json.dumps(kw), flush=True)
+    line = PREFIX + json.dumps(kw, ensure_ascii=False) + "\n"
+    if _ONE_AT_A_TIME is None:
+        sys.stdout.write(line)
+        sys.stdout.flush()
+        return
+    with _ONE_AT_A_TIME:
+        sys.stdout.write(line)
+        sys.stdout.flush()
 
 
 def _miniwob() -> None:
@@ -93,13 +111,34 @@ def plan(a):
     for r in range(1, a.runs + 1):
         for name in a.tasks:
             folder = raw / f"run{r}" / name
-            if (folder / "summary_info.json").is_file():
+            if earlier(a, r, name) is not None:
                 continue
+            # an episode a stopped run left half done starts over: its old steps must not mix with the new ones
+            for old in (*folder.glob("step_*.pkl.gz"), *folder.glob("screenshot_step_*.png"), folder / "summary_info.json"):
+                old.unlink(missing_ok=True)
             env = copy.deepcopy(by_task[name])
             env.task_seed = a.seed
             todo.append((r, name, ExpArgs(agent_args=copy.deepcopy(agent), env_args=env, exp_name=name,
                                           enable_debug=False, save_screenshot=True), folder))
     return todo
+
+
+def _cleaned(a, run: int, task: str) -> Path:
+    agent = f"GenericAgent-{a.label}"
+    return Path(a.root) / "import" / "cleaned" / a.benchmark / agent / f"{agent}_on_{a.benchmark}_run{run}" / f"{task}.json"
+
+
+def earlier(a, run: int, task: str) -> dict | None:
+    """What an earlier start of this run recorded for the episode, read from the file it wrote for importing (plain
+    JSON: nothing left in the folder is unpickled), or None when the episode is not finished."""
+    try:
+        info = json.loads(_cleaned(a, run, task).read_text()).get("summary_info")
+    except (OSError, ValueError, AttributeError):
+        return None
+    if not isinstance(info, dict):
+        return None
+    return {"run": run, "task": task, "reward": info.get("cum_reward"), "steps": info.get("n_steps"),
+            "error": info.get("err_msg"), "earlier": True}
 
 
 def _page(url: str) -> str:
@@ -140,9 +179,11 @@ def write_episode(folder: Path, a, run: int) -> dict:
            "flags": {"obs": {"use_ax_tree": True, "use_html": a.benchmark.startswith("miniwob"), "use_screenshot": True,
                              "use_som": False}},
            "summary_info": info, "package_version": versions, "steps": steps}
-    out = dest / "cleaned" / a.benchmark / agent / exp / f"{task}.json"
+    out = _cleaned(a, run, task)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(doc))
+    tmp = out.with_suffix(".json.part")          # whole or not there: a half-written file would read as finished
+    tmp.write_text(json.dumps(doc))
+    os.replace(tmp, out)
     return {"run": run, "task": task, "reward": info.get("cum_reward"), "steps": info.get("n_steps"),
             "error": info.get("err_msg")}
 
@@ -155,11 +196,14 @@ def _say_steps(r: int, name: str):
 
     def save_and_say(self, exp_dir, *args, **kw):
         out = saved(self, exp_dir, *args, **kw)
-        obs, stats = self.obs or {}, self.stats or {}
-        think = getattr(self.agent_info, "think", None) if self.agent_info is not None else None
-        say(step={"run": r, "task": name, "n": self.step, "action": self.action, "think": (think or "")[:1500],
-                  "url": _page(str(obs.get("url") or "")), "error": str(obs.get("last_action_error") or "")[:400],
-                  "input_tokens": stats.get("input_tokens"), "output_tokens": stats.get("output_tokens")})
+        try:                                     # saying it is an extra: it never ends the episode
+            obs, stats = self.obs or {}, self.stats or {}
+            think = getattr(self.agent_info, "think", None) if self.agent_info is not None else None
+            say(step={"run": r, "task": name, "n": self.step, "action": self.action, "think": (think or "")[:800],
+                      "url": _page(str(obs.get("url") or ""))[:300], "error": str(obs.get("last_action_error") or "")[:400],
+                      "input_tokens": stats.get("input_tokens"), "output_tokens": stats.get("output_tokens")})
+        except Exception:
+            pass
         return out
 
     loop.StepInfo.save_step_info = save_and_say
@@ -220,14 +264,18 @@ def main(argv=None) -> int:
     for r in range(1, a.runs + 1):
         for name in a.tasks:
             if (r, name) not in left:
-                say(episode={**write_episode(Path(a.root) / "raw" / f"run{r}" / name, a, r), "earlier": True})
-    with ProcessPoolExecutor(max_workers=a.jobs) as pool:
-        futures = [pool.submit(one, j, a) for j in todo]
+                say(start={"run": r, "task": name})
+                say(episode=earlier(a, r, name))
+    lock = multiprocessing.get_context().Lock()
+    _share(lock)
+    with ProcessPoolExecutor(max_workers=a.jobs, initializer=_share, initargs=(lock,)) as pool:
+        futures = {pool.submit(one, j, a): j for j in todo}
         for fut in as_completed(futures):
+            r, name = futures[fut][0], futures[fut][1]
             try:
                 say(episode=fut.result())
-            except Exception as e:            # one episode that breaks is said; the others go on
-                say(episode={"run": None, "task": None, "reward": None, "steps": None, "error": f"{type(e).__name__}: {e}"})
+            except Exception as e:            # one episode that breaks is said by name; the others go on
+                say(episode={"run": r, "task": name, "reward": None, "steps": None, "error": f"{type(e).__name__}: {e}"[:400]})
     return 0
 
 

@@ -432,17 +432,54 @@ describe('browser-use runs on a machine', () => {
     expect(rows[0].textContent).toContain("click('6')")
     await act(async () => { fireEvent.click(within(rows[0]).getByRole('button', { name: /Watch/ })) })
     const dlg = await waitFor(() => { const d = el('mh-browser-episode'); expect(d).toBeTruthy(); return d })
-    await waitFor(() => expect(within(dlg).getAllByRole('option')).toHaveLength(2))
+    const stepButtons = () => within(dlg).getAllByRole('button', { name: /^Step \d+/ })
+    await waitFor(() => expect(stepButtons()).toHaveLength(2))
     // it follows the newest step: its screenshot and what the model thought
     const shot = () => dlg.querySelector('img')
     expect(shot().getAttribute('src')).toBe('/api/browser/runs/screen?id=b1&run=1&task=miniwob.task-01&step=1')
     expect(dlg.textContent).toContain('thought 1')
     env.step((r) => ({ ...r, episodes: [{ ...r.episodes[0], steps: 3, last: "click('7')" }, r.episodes[1]] }))
     await waitFor(() => expect(shot().getAttribute('src')).toContain('step=2'), { timeout: 6000 })
-    // picking an earlier step stops following
-    act(() => { fireEvent.click(within(dlg).getAllByRole('option')[0]) })
+    // picking an earlier step stops following: a newer step arrives and the picked one stays
+    act(() => { fireEvent.click(stepButtons()[0]) })
     expect(shot().getAttribute('src')).toContain('step=0')
     expect(dlg.textContent).toContain('thought 0')
+    expect(stepButtons()[0].getAttribute('aria-pressed')).toBe('true')
+    env.step((r) => ({ ...r, episodes: [{ ...r.episodes[0], steps: 4, last: "click('8')" }, r.episodes[1]] }))
+    await waitFor(() => expect(stepButtons()).toHaveLength(4), { timeout: 6000 })
+    expect(shot().getAttribute('src')).toContain('step=0')
+    act(() => { fireEvent.click(within(dlg).getByRole('button', { name: 'Follow the newest step' })) })
+    expect(shot().getAttribute('src')).toContain('step=3')
+    // a screenshot that is not on disk yet says so, and is tried again when the next step comes
+    act(() => { fireEvent.error(shot()) })
+    expect(dlg.querySelector('img')).toBeNull()
+    expect(dlg.textContent).toContain('The screenshot of this step is not saved yet')
+    env.step((r) => ({ ...r, episodes: [{ ...r.episodes[0], steps: 5 }, r.episodes[1]] }))
+    await waitFor(() => expect(shot() && shot().getAttribute('src')).toContain('step=4'), { timeout: 6000 })
+    // when the episode ends, its steps are read once more, so the last page is listed
+    const before = env.calls.filter(([m, u]) => m === 'GET' && u.startsWith('/browser/runs/episode?')).length
+    env.step((r) => ({ ...r, episodes: [{ ...r.episodes[0], state: 'pass', steps: 6 }, r.episodes[1]] }))
+    await waitFor(() => expect(stepButtons()).toHaveLength(6), { timeout: 6000 })
+    expect(env.calls.filter(([m, u]) => m === 'GET' && u.startsWith('/browser/runs/episode?')).length).toBeGreaterThan(before)
+  }, 40000)
+
+  it('Start cannot be pressed twice, nor while a run on this machine is going', async () => {
+    const env = browser()
+    await open(env)
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Browser use' })) })
+    const start = await waitFor(() => { const b = screen.getByRole('button', { name: 'Start' }); expect(b.disabled).toBe(false); return b })
+    await act(async () => { fireEvent.click(start); fireEvent.click(start) })
+    await waitFor(() => expect(el('mh-run-why').textContent).toContain('A run is going on this machine'), { timeout: 5000 })
+    expect(env.calls.filter(([m, u]) => m === 'POST' && u === '/browser/runs')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(true)
+  })
+
+  it('an agent that lists no benchmark says so; the page stays up', async () => {
+    const env = browser({ setup: { ready: true, why: null, benchmarks: [] } })
+    await open(env)
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Browser use' })) })
+    await waitFor(() => expect(el('mh-run').textContent).toContain('lists no benchmark'))
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull()
   })
 
   it('the episodes fill the main card, the run is still shown after a reload, and it says where it is saved', async () => {

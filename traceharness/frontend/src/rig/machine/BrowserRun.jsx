@@ -2,7 +2,7 @@
    works a BrowserGym benchmark's tasks in a headless browser on this computer, asking the model this machine serves.
    Each task runs several times from the same start; every finished episode, screenshots and all, lands in the
    dataset named here while the run goes on. */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../../api'
 import { useRig } from '../context'
 import { useApi, invalidate, datasetChanged, fmt } from '../data'
@@ -29,12 +29,18 @@ export const browserOut = (benchmark, model) =>
 /** The newest browser-use run on this machine's model, read again every two seconds (so it is still here after a
  *  reload), or null. */
 export function useBrowserRun(host) {
-  const got = useApi('/browser/runs', { poll: POLL_MS })
+  // asked again every two seconds only while a run is going or being saved; Start asks at once
+  const [live, setLive] = useState(false)
+  const got = useApi('/browser/runs', { poll: live ? POLL_MS : 0 })
   const runs = (got.data && got.data.runs) || []
-  return runs.find((r) => String(r.model || '').startsWith(`${host}/`)) || null
+  const run = runs.find((r) => String(r.model || '').startsWith(`${host}/`)) || null
+  const going = !!run && GOING.includes(run.state)
+  useEffect(() => { setLive(going) }, [going])
+  return run
 }
 
-const STATE = { running: 'Running', done: 'Finished', stopped: 'Stopped', failed: 'Stopped on an error' }
+const GOING = ['running', 'saving']
+const STATE = { running: 'Running', saving: 'Saving the last episodes', done: 'Finished', stopped: 'Stopped', failed: 'Stopped on an error' }
 
 /** The run on this machine as it goes: how far it is, where it is saved, and a row per episode to open. */
 export function BrowserLive({ host }) {
@@ -60,7 +66,7 @@ export function BrowserLive({ host }) {
         {going && <button type="button" className="rg-btn" onClick={() => api('/browser/runs/stop', { method: 'POST', body: { id: run.id } }).catch((e) => setErr(errText(e)))}>Stop the run</button>}
       </div>
       {err && <p className="rg-new-warn" role="alert">{err}</p>}
-      <BrowserEpisodes id={run.id} episodes={run.episodes} />
+      <BrowserEpisodes key={run.id} id={run.id} episodes={run.episodes} />
     </div>
   )
 }
@@ -77,6 +83,10 @@ export function BrowserRun({ model, host }) {
   const [edited, setEdited] = useState(false)
   const [err, setErr] = useState('')
   const [typed, setTyped] = useState(null)
+  const [starting, setStarting] = useState(false)
+  const posting = useRef(false)
+  const now = useBrowserRun(host)
+  const busy = starting || (!!now && GOING.includes(now.state))
   const conns = useApi(host && host !== 'here' ? '/remote/status' : null)
   const benches = (s && s.benchmarks) || []
   const bench = benches.find((b) => b.id === benchId) || benches[0] || null
@@ -86,7 +96,9 @@ export function BrowserRun({ model, host }) {
   if (setup.error) return <p className="rg-new-warn" role="alert">{errText(setup.error)}</p>
   if (!s) return <p className="rg-small rg-dim" role="status">Asking the browser agent what it can run…</p>
   if (!s.ready) return <p className="rg-small" data-el="mh-browser-setup">{s.why}</p>
+  if (!bench) return <p className="rg-small" data-el="mh-browser-setup">The browser agent lists no benchmark it can run here (docs/BROWSER.md).</p>
   const why = !model ? 'Serve a model above, or Use one a job of yours serves: it must read pictures.'
+    : busy ? 'A run is going on this machine: stop it, or wait for it to end.'
     : !picked.length ? 'Pick at least one task.' : !out ? 'Name where the runs go.' : ''
   const pick = (b) => { setBenchId(b.id); setTasks(null) }
   // a copy of the run is kept in the machine's lab folder: the one this console connects to there, unless typed
@@ -95,12 +107,14 @@ export function BrowserRun({ model, host }) {
   const folder = (typed ?? (lab ? lab.folder : '')).trim()
   const keepOn = away && folder ? { host, folder } : null
   async function start() {
-    setErr('')
+    if (posting.current) return        // two clicks in one tick: the state has not caught up yet
+    posting.current = true
+    setErr(''); setStarting(true)
     try {
       await api('/browser/runs', { method: 'POST', body: { model, benchmark: bench.id, tasks: picked, runs, temperature: temp, out, at_once: atOnce, ...(keepOn ? { keep_on: keepOn } : {}) } })
       if (keepOn) rememberMachine(host, keepOn.folder)
       invalidate('/browser/runs')
-    } catch (e) { setErr(errText(e)) }
+    } catch (e) { setErr(errText(e)) } finally { posting.current = false; setStarting(false) }
   }
   return (
     <>

@@ -131,7 +131,7 @@ export function MachinePage({ host }) {
   // the last ticked GPU stays: a model needs one
   const onGpu = (i) => setGpus((cur) => (cur.includes(i) ? (cur.length > 1 ? cur.filter((x) => x !== i) : cur) : [...cur, i].sort((a, b) => a - b)))
   const onUseAgain = (was) => onUse({ pid: was.pid, server: { port: was.port } })
-  const using = !!used && used.state === 'ready'
+  const using = !!used && used.state === 'ready' && (used.models || []).length > 0
   const blocked = using ? 'To serve another model from this list, stop using this one first: one served model per machine.' : ''
   // where the model the runs use is: the GPU that holds the job serving it, else the GPUs it was served on
   const usedGpu = using && status ? (status.gpus || []).find((g) => (g.jobs || []).some((j) => j.pid === used.pid)) : null

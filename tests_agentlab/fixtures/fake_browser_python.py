@@ -10,7 +10,7 @@ import time
 
 PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c4944415408d763f8cfc000"
                     "00030101001852dd8d0000000049454e44ae426082")
-TASKS = {"miniwob": ["miniwob.click-button", "miniwob.enter-text", "miniwob.slow"],
+TASKS = {"miniwob": ["miniwob.click-button", "miniwob.enter-text", "miniwob.slow", "miniwob.crash"],
          "workarena_l1": ["workarena.servicenow.all-menu"]}
 
 
@@ -31,7 +31,17 @@ def main(argv):
     os.makedirs(a.root, exist_ok=True)
     with open(os.path.join(a.root, "asked.json"), "w") as f:
         json.dump({"VLLM_API_URL": os.environ.get("VLLM_API_URL"), "model": a.model, "runs": a.runs,
-                   "temperature": a.temperature}, f)
+                   "temperature": a.temperature, "pid": os.getpid(), "tasks": a.tasks}, f)
+    # what a real child also prints, and what a broken one might: none of it may end the run or be believed
+    print("2026-01-01 12:00:00,000 - 1 - browsergym - INFO - a log line", flush=True)
+    sys.stdout.flush()
+    sys.stdout.buffer.write(b"bytes that are not UTF-8: \xff\xfe\n")
+    sys.stdout.buffer.flush()
+    for junk in ("@@TH 5", "@@TH [1]", "@@TH {not json", '@@TH {"plan": "x"}', '@@TH {"step": 3}',
+                 '@@TH {"start": {"run": 1, "task": "../../elsewhere"}}',
+                 '@@TH {"episode": {"run": 1, "task": "../../elsewhere", "reward": "a", "steps": "abc"}}',
+                 '@@TH {"episode": {"run": 99, "task": "miniwob.click-button", "reward": 1.0, "steps": 1}}'):
+        print(junk, flush=True)
     if a.benchmark == "workarena_l1":
         say(fatal="WorkArena's instances are not open to this account: Agree on its Hugging Face page, then log in.")
         return 2
@@ -49,6 +59,8 @@ def main(argv):
                       "error": "", "input_tokens": 1200, "output_tokens": 30})
             if t == "miniwob.slow":
                 time.sleep(60)
+            if t == "miniwob.crash":
+                raise RuntimeError("the browser could not start")
             exp = f"{agent}_on_{a.benchmark}_run{r}"
             shots = os.path.join(a.root, "import", "screenshots", a.benchmark, agent, exp, t)
             os.makedirs(shots, exist_ok=True)

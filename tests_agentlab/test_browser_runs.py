@@ -119,6 +119,65 @@ class RunTest(Base):
         self.assertEqual(self.wait(j["id"])["state"], "stopped")
 
 
+class SturdyTest(Base):
+    """The stand-in child always prints log lines, bytes that are not UTF-8 and malformed or forged @@TH lines first."""
+
+    def test_lines_that_are_not_ours_neither_end_the_run_nor_count(self):
+        j = self.wait(self.start(runs=1).json()["id"])
+        self.assertEqual((j["state"], j["done"], j["total"], j["passed"], j["errors"]), ("done", 2, 2, 1, 0))
+        self.assertEqual(sorted(e["task"] for e in j["episodes"]), ["miniwob.click-button", "miniwob.enter-text"])
+        # the forged episode named a task this run does not have: nothing of it is served
+        shot = self.c.get("/api/browser/runs/screen", params={"id": j["id"], "run": 1, "task": "../../elsewhere", "step": 0})
+        self.assertEqual(shot.status_code, 404)
+
+    def test_a_child_that_crashes_ends_the_run_as_failed_with_its_last_words(self):
+        j = self.wait(self.start(tasks=["miniwob.crash"], runs=1).json()["id"])
+        self.assertEqual(j["state"], "failed")
+        self.assertIn("the browser could not start", j["error"])
+        # and the name is free again
+        self.assertEqual(self.start(runs=1).status_code, 200)
+
+    def test_stop_leaves_no_child_running(self):
+        j = self.start(tasks=["miniwob.slow"], runs=1).json()
+        asked = os.path.join(jobs.BROWSER_ROOT, "web_runs", "asked.json")
+        end = time.time() + 20
+        while not os.path.isfile(asked) and time.time() < end:
+            time.sleep(0.05)
+        time.sleep(0.2)
+        pid = json.load(open(asked))["pid"]
+        self.c.post("/api/browser/runs/stop", json={"id": j["id"]})
+        self.assertEqual(self.wait(j["id"])["state"], "stopped")
+        end = time.time() + 10
+        gone = False
+        while time.time() < end and not gone:
+            try:
+                os.kill(pid, 0)
+                time.sleep(0.1)
+            except ProcessLookupError:
+                gone = True
+        self.assertTrue(gone)
+
+    def test_a_task_named_twice_runs_once(self):
+        j = self.wait(self.start(tasks=["miniwob.click-button", "miniwob.click-button"], runs=2).json()["id"])
+        self.assertEqual((j["tasks"], j["total"], j["done"]), (1, 2, 2))
+        self.assertEqual(json.load(open(os.path.join(jobs.BROWSER_ROOT, "web_runs", "asked.json")))["tasks"], "miniwob.click-button")
+
+    def test_a_copy_that_breaks_is_said_and_the_run_still_ends(self):
+        def boom(*a, **kw):
+            raise OSError("no route to host")
+        with mock.patch("traceharness.remote.api._hosts", lambda: {"aliases": ["gpu13"], "patterns": []}), \
+                mock.patch("traceharness.browser.keep.keep", boom):
+            j = self.wait(self.start(runs=1, keep_on={"host": "gpu13", "folder": "/lab"}).json()["id"])
+        self.assertEqual(j["state"], "done")
+        self.assertIn("no route to host", j["kept"]["error"])
+
+    def test_an_import_that_fails_is_said_apart_from_why_the_run_ended(self):
+        with mock.patch("traceharness.backend.importers.import_path", side_effect=ValueError("disk full")):
+            j = self.wait(self.start(runs=1).json()["id"])
+        self.assertEqual((j["state"], j["error"]), ("done", None))
+        self.assertIn("disk full", j["import_error"])
+
+
 class LiveTest(Base):
     def test_a_running_episode_shows_its_steps_and_the_screen_the_agent_saw(self):
         j = self.start(tasks=["miniwob.slow"], runs=1).json()
