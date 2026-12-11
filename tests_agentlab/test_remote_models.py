@@ -239,8 +239,15 @@ class ServeArgsTest(unittest.TestCase):
         self.assertEqual(shlex.split(args[-1]), ["python3", "-c", models.WATCH, "1", "41234", "/scratch/you/my models"])
         self.assertEqual(args[-2], "gpu13")
 
+    def test_several_gpus_are_one_comma_list_in_order(self):
+        args = models.serve_args("gpu13", [3, 2], "/scratch/you/m", 41234, 52000, ssh="ssh")
+        self.assertEqual(shlex.split(args[-1])[3], "2,3")
+        self.assertEqual(models.gpu_list(1), [1])
+        self.assertEqual(models.gpu_list([5, 2, 5]), [2, 5])
+
     def test_values_that_could_break_out_are_refused(self):
-        for bad in [dict(gpu="0;id"), dict(gpu=-1), dict(remote_port=22), dict(local_port=70000),
+        for bad in [dict(gpu="0;id"), dict(gpu=-1), dict(gpu=[]), dict(gpu=[1, "2"]), dict(gpu=[True]),
+                    dict(gpu=list(range(17))), dict(remote_port=22), dict(local_port=70000),
                     dict(folder="/scratch/a\nb"), dict(folder="")]:
             kw = {"host": "gpu13", "gpu": 0, "folder": "/scratch/you/m", "remote_port": 41234, "local_port": 52000, **bad}
             with self.subTest(bad=bad), self.assertRaises(ValueError):

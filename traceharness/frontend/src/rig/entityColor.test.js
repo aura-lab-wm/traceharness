@@ -102,6 +102,13 @@ describe('the model palette', () => {
       }
     }
   })
+  it('no model tone and no phase colour is purple, violet or indigo, in any theme', () => {
+    const purple = (h) => { const c = hsl(h); return c.s > 0.12 && c.h >= 226 && c.h <= 322 }
+    for (const t of ['l', 'd', 'hc', 'hcl']) {
+      for (const [i, h] of tones(t).entries()) expect(purple(h), `m${i + 1}-${t} ${h}`).toBe(false)
+      for (const n of ['explore', 'reproduce', 'edit', 'test', 'lookup', 'env', 'submit', 'other']) expect(purple(tok(`ph-${n}-${t}`)), `ph-${n}-${t}`).toBe(false)
+    }
+  })
   it('no tone reads as a verdict: each is 18 ΔE00 from fail and 12 from pass', () => {
     for (const t of ['l', 'd']) for (const [i, h] of tones(t).entries()) {
       expect(de00(h, tok(`red-${t}`)), `m${i + 1} vs fail (${t})`).toBeGreaterThanOrEqual(18)

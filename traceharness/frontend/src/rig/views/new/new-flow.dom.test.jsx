@@ -293,8 +293,9 @@ describe('record a new session', () => {
     // the first command names this console's Python and lab, so it works from any terminal
     expect(document.querySelector('[data-el="record-command"] code').textContent).toBe('/opt/py/bin/python -m traceharness.capture --lab /labs/one --allow-defaults --watch --interval 5')
     expect(document.querySelector('[data-el="record-short"]').textContent).toContain('python -m traceharness.capture --allow-defaults --watch --interval 5')
-    const codex = agents.querySelector('[data-source="codex"] input')
-    expect(codex.disabled).toBe(true)
+    // an agent that is not on this computer has nothing to tick: it is named under the list
+    expect(agents.querySelector('[data-source="codex"]')).toBeNull()
+    expect(agents.querySelector('[data-el="record-absent"]').textContent).toContain('Codex')
     fireEvent.click(agents.querySelector('[data-source="claude_code"] input'))
     await waitFor(() => expect(document.querySelector('[data-el="record-command"] code').textContent).toBe('/opt/py/bin/python -m traceharness.capture --lab /labs/one --watch --interval 5'))
     const post = srv.calls.find((c) => c.u === '/capture/allowlist' && c.method === 'POST')

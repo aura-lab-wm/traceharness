@@ -1,0 +1,48 @@
+/* Rig · OverviewCharts.css — the Overview's pictures (OverviewCharts.jsx): the task grid, pass rate by app,
+   tokens per run, the widest gaps. Pass is sky, fail is red, ungraded is a grey line colour; bars sit on panel3. */
+.rg-ds-main{display:flex;flex-direction:column;gap:var(--rig-gap-sec);min-width:0}
+.rg-ov-pair{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--rig-gap-sec);min-width:0}
+@container (min-width:720px){.rg-ov-pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+
+/* the grid: one column a task, one square a run */
+.rig .rg-ov-key{display:flex;flex-wrap:wrap;gap:var(--rig-s1) var(--rig-s4);margin:0 0 var(--rig-s3);color:var(--rig-mute);font-size:var(--rig-fs-xs);line-height:var(--rig-lead-xs)}
+.rg-ov-key i,.rg-ov-task i{display:block;width:9px;height:9px;border-radius:2px;background:var(--rig-line2)}
+.rg-ov-key i{display:inline-block;margin-right:var(--rig-s1);vertical-align:-1px}
+.rg-ov-key i.p,.rg-ov-task i.p,.rg-ov-col i.p,.rg-ov-bar i.p{background:var(--rig-sky)}
+.rg-ov-key i.f,.rg-ov-task i.f,.rg-ov-col i.f,.rg-ov-bar i.f{background:var(--rig-red)}
+.rg-ov-groups{display:flex;flex-wrap:wrap;gap:var(--rig-s4) var(--rig-s5)}
+.rg-ov-group{min-width:0}
+.rg-ov-gname{display:flex;justify-content:space-between;gap:var(--rig-s3);margin-bottom:var(--rig-s1);font-size:var(--rig-fs-xs);line-height:var(--rig-lead-xs)}
+.rg-ov-gname b{font-weight:var(--rig-fw-semi)}
+.rg-ov-gname span{color:var(--rig-mute)}
+.rg-ov-cells{display:flex;flex-wrap:wrap;gap:2px}
+.rig .rg-ov-task{display:flex;flex-direction:column;gap:2px;padding:1px;border-radius:3px;text-decoration:none}
+.rig .rg-ov-task:hover{background:var(--rig-panel3);box-shadow:0 0 0 1px var(--rig-text)}
+
+/* a thin bar on its track: a rate, or one run's tokens */
+.rg-ov-bar{display:block;height:8px;border-radius:4px;background:var(--rig-panel3);overflow:hidden}
+.rg-ov-bar i{display:block;height:100%;border-radius:4px;background:var(--rig-accent)}
+.rg-ov-bar i.u{background:var(--rig-line2)}
+
+.rg-ov-ratel{margin:0;padding:0;list-style:none;display:grid;gap:var(--rig-s2)}
+/* the name and its rate on one line, the bar under them at the card's full width */
+.rg-ov-ratel li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--rig-s1) var(--rig-s3);align-items:baseline;font-size:var(--rig-fs-sm);line-height:var(--rig-lead-sm)}
+.rg-ov-ratel .n{font-weight:var(--rig-fw-medium);overflow-wrap:anywhere}
+.rg-ov-ratel .v{grid-column:2;grid-row:1;text-align:right}
+.rg-ov-ratel .rg-ov-bar{grid-column:1/-1;grid-row:2}
+
+.rg-ov-cols{display:flex;align-items:flex-end;gap:var(--rig-s1);height:200px;margin-top:var(--rig-s2)}
+.rg-ov-col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:1px;height:100%;min-width:0}
+.rg-ov-col i{display:block;background:var(--rig-line2)}
+.rg-ov-col i:first-child{border-radius:3px 3px 0 0}
+.rg-ov-axis{display:flex;gap:var(--rig-s1);color:var(--rig-mute);font-size:var(--rig-fs-xs);line-height:var(--rig-lead-xs)}
+.rg-ov-axis span{flex:1;min-width:0}
+
+.rg-ov-gapl{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:minmax(0,1fr);column-gap:var(--rig-s6)}
+@container (min-width:720px){.rg-ov-gapl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.rg-ov-gap{display:grid;grid-template-columns:minmax(0,10rem) minmax(0,1fr) 4.5rem;gap:var(--rig-s3);align-items:center;padding:var(--rig-s2) 0;border-top:1px solid var(--rig-line-soft)}
+.rg-ov-gap .n{font-weight:var(--rig-fw-medium);overflow-wrap:anywhere}
+.rg-ov-gap .runs{display:grid;gap:3px;min-width:0}
+.rg-ov-gap .runs>span{display:grid;grid-template-columns:minmax(0,1fr) 3.5rem;gap:var(--rig-s2);align-items:center}
+.rg-ov-gap .k{color:var(--rig-mute);font-size:var(--rig-fs-xs);line-height:var(--rig-lead-xs)}
+.rg-ov-gap .x{text-align:right;font-size:var(--rig-fs-fig-sm);line-height:var(--rig-lead-lg)}

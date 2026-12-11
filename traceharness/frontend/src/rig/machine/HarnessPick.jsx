@@ -10,6 +10,16 @@ import { loadCopies, loops, saveCopy } from './harness'
 
 const errText = (e) => String((e && (e.detail || e.message)) || e || 'unknown error')
 
+/** What sets a harness apart, read from its blocks: how many tools, the step cap, how much history it keeps. */
+function facts(blocks) {
+  const of = (type) => (blocks || []).find((b) => b && b.type === type) || {}
+  const out = []
+  if (Array.isArray(of('tools').names)) out.push(['tools', String(of('tools').names.length)])
+  if (Number.isFinite(of('stop').max_steps)) out.push(['steps', String(of('stop').max_steps)])
+  if (Number.isFinite(of('context').window)) out.push(['history', of('context').window === 0 ? 'full' : `last ${of('context').window}`])
+  return out
+}
+
 function blocksOf(raw) {
   const blocks = Array.isArray(raw) ? raw : raw && raw.blocks
   if (!Array.isArray(blocks) || !blocks.length) throw new Error('That file is not a list of harness blocks.')
@@ -100,7 +110,8 @@ export function HarnessPick({ value, onChange }) {
       <div role="radiogroup" aria-label="Harness" className="rg-mh-list">{entries.map((x) => (
         <label key={x.key} className={value && value.key === x.key ? 'rg-mh-opt on' : 'rg-mh-opt'} data-el="mh-harness" data-key={x.key}>
           <input type="radio" name="mh-harness" checked={!!value && value.key === x.key} disabled={busy} onChange={() => choose(x)} aria-label={x.label} />
-          <span><b>{x.label}</b><span className="rg-small rg-dim">{x.summary}</span></span>
+          <span><b>{x.label}</b><span className="rg-small rg-dim">{x.summary}</span>
+            {facts(x.blocks).length > 0 && <span className="rg-mh-hfacts">{facts(x.blocks).map(([k, v]) => <span key={k}><span className="rg-dim">{k}</span> <b>{v}</b></span>)}</span>}</span>
         </label>))}</div>
       <div className="rg-row rg-wrap rg-mh-acts">
         <button type="button" className="rg-btn" disabled={!current} onClick={() => setEditing(current)}>Edit</button>

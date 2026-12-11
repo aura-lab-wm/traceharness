@@ -23,7 +23,7 @@ describe('BrandMark', () => {
     const { container } = render(<span><BrandMark kind="model" name="qwen/qwen9-1b" />qwen9-1b</span>)
     const i = container.querySelector('.rg-logo')
     expect(i.dataset.brand).toBe('qwen')
-    expect(i.dataset.ink).toBe('dark-mono')
+    expect(i.dataset.ink).toBe('mono')
     expect(exposed(i)).toEqual(DECORATIVE)
     expect(container.textContent).toBe('qwen9-1b')
   })

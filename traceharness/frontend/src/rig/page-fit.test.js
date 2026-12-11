@@ -69,11 +69,59 @@ describe('narrow windows', () => {
   })
 })
 
+describe('the task table from a mid pane up', () => {
+  it('keeps a row to one line: the failure chips sit beside the task name and the run-number line is dropped', () => {
+    const block = [...sheet('./views/analysis.css').matchAll(/@container \(min-width:901px\)\{([\s\S]*?)\n\}/g)].map((m) => m[1]).find((b) => b.includes('.rg-an-trow{')) || ''
+    expect(block).toMatch(/\.rg-an-trow\{min-height:2\.75rem;padding-block:var\(--rig-s2\)\}/)
+    expect(block).toMatch(/\.rg-an-trow \.t-name>\[data-el="task-title"\]\{flex-basis:auto\}/)
+    expect(block).toMatch(/\.rg-an-trow \.t-rib \.rg-an-rib\.ribn\{display:none\}/)
+  })
+})
+
+describe('a page says where it is once', () => {
+  it('the title drops its section name while the pane head above it shows the breadcrumb', () => {
+    expect(sheet('PagePath.css')).toContain('@media (min-width:768px){.rg-pane:has(.rg-panehead .rg-crumb) .rg-ph-title .rg-ph-in{display:none}}')
+  })
+  it('Harnesses hides its tab row while the open sidebar lists the same pages; folded or on a phone the row stays', () => {
+    expect(sheet('views/harness-composer.css')).toContain('.rig:has(.rg-wsnav[data-el="harness-pages"]:not(.folded)) .rg-composer>[data-el=harness-views]{display:none}')
+  })
+})
+
+describe('a document page on a very wide window', () => {
+  it('stops at 1,600 px and sits in the middle; a run, a trajectory and the canvas still take the whole window', () => {
+    const rig = sheet('rig.css')
+    expect(rig).toContain('--rig-page-max:1600px')
+    expect(rig).toContain(':where(.rg-dpad){max-width:var(--rig-page-max);margin-inline:auto}')
+    expect(rig).toContain('.rg-dpad.rg-traj-doc,.rg-dpad.rg-traj-main,.rg-dpad.rg-ws-doc,.rg-an-report{max-width:none}')
+  })
+})
+
+describe('the page header', () => {
+  const css = sheet('./primitives.css')
+  const blockOf = (w, has) => [...css.matchAll(new RegExp(`@container \\(min-width:${w}px\\)\\{([\\s\\S]*?)\\n\\}`, 'g'))].map((m) => m[1]).find((b) => b.includes(has)) || ''
+  it('from a mid pane up puts the title first, on a line of its own, then the badge, the Asking sentence and the counts', () => {
+    const block = blockOf(901, '.rg-ph-main{')
+    expect(block).toMatch(/\.rg-ph-main\{[^}]*flex-direction:row;flex-wrap:wrap/)
+    expect(block).toMatch(/\.rg-ph-main>\.rg-ph-tl,\.rg-ph-main>\.rg-ph-title\{order:0;flex:1 0 100%\}/)
+    expect(block).toMatch(/\.rg-ph-main>\.rg-wsb\{order:1[^}]*\}/)
+    expect(block).toMatch(/\.rg-ph-main>\.rg-ph-ctx\{order:2[^}]*\}/)
+    expect(block).toMatch(/\.rg-ph-main>\.rg-ph-meta\{order:3[^}]*\}/)
+  })
+  it('on a wide pane puts the badge and the Asking sentence on one line, the counts and where the data came from on the next', () => {
+    const block = blockOf(1200, '.rg-wsb-ds{display:contents}')
+    // the badge's parts join the header's own line: the badge first, its "imported from" note after the counts
+    expect(block).toMatch(/\.rg-ph-main>\.rg-wsb,\.rg-ph-main>\.rg-wsb>\.rg-wsb-ds\{display:contents\}/)
+    expect(block).toMatch(/\.rg-ph-main \.rg-wsb-ds>\.rg-wsb-from,\.rg-ph-main \.rg-wsb-ds>\.rg-kind-note\{order:4\}/)
+    // the dataset switch's menu hangs from the header, which now stands in for the badge's own box
+    expect(block).toMatch(/\.rg-ph-main\{position:relative\}/)
+  })
+})
+
 describe('the open sidebar', () => {
-  it('marks the section page a run, a task or a view sits under: ink words on the soft mark bar', () => {
+  it('marks the section page a run, a task or a view sits under: ink words on a soft pill of the mark colour', () => {
     const rule = body('sidebar.css', '.rig .rg-wsnav .rg-wsnav-it.on[aria-current="location"]')
     expect(rule).toContain('color:var(--rig-text)')
-    expect(rule).toContain('box-shadow:inset 3px 0 0 var(--rig-mark-line)')
+    expect(rule).toContain('background:color-mix(in srgb,var(--rig-mark-line) 11%,var(--rig-panel))')
   })
 })
 
@@ -88,8 +136,8 @@ describe('the sidebar width', () => {
 describe('Tasks', () => {
   it('gives the runs column room for the table\'s longest strip, wide or narrow', () => {
     const rows = [...sheet('views/analysis.css').matchAll(/\.rg-an-trow\{[^}]*?grid-template-columns:([^;]*);/g)].map((m) => m[1])
-    expect(rows).toHaveLength(3)
-    for (const cols of rows.slice(0, 2)) expect(cols).toContain('minmax(calc(var(--rig-an-ribn, 1) * (var(--rig-an-cell) + var(--rig-s1)) - var(--rig-s1)),1fr)')
+    expect(rows).toHaveLength(4)   // the table, a wide pane, a mid pane, a phone
+    for (const cols of rows.slice(0, 3)) expect(cols).toContain('minmax(calc(var(--rig-an-ribn, 1) * (var(--rig-an-cell) + var(--rig-s1)) - var(--rig-s1)),1fr)')
   })
 })
 

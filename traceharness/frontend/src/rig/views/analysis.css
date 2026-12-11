@@ -409,6 +409,16 @@ button.rg-an-shift:focus-visible{outline:var(--rig-focus-ring);outline-offset:va
 .rg-an-tn{gap:var(--rig-s1) var(--rig-s2);flex-wrap:wrap}
 .rg-an-tn .rg-tlink{min-width:0;overflow-wrap:break-word}
 .rg-an-trow .t-pm{display:none}
+/* from a mid pane up a row is one line: the chips sit beside the task's name, and the line of run numbers under the
+   marks goes (the column is headed "runs in order", and each mark names its run). A wide pane gives the name more room. */
+@container (min-width:901px){
+  .rg-an-trow{min-height:2.75rem;padding-block:var(--rig-s2)}
+  .rg-an-trow .t-name>[data-el="task-title"]{flex-basis:auto}
+  .rg-an-trow .t-rib .rg-an-rib.ribn{display:none}
+}
+@container (min-width:1201px){
+  .rg-an-trow{grid-template-columns:minmax(24rem,3fr) minmax(calc(var(--rig-an-ribn, 1) * (var(--rig-an-cell) + var(--rig-s1)) - var(--rig-s1)),1fr) 7.75rem 6rem 4.25rem 5.75rem 9rem}
+}
 .rg-an-pager{gap:var(--rig-s2);padding:var(--rig-s3) var(--rig-s4);border-top:1px solid var(--rig-line)}
 @container (max-width:1200px){
   .rg-an-trow{grid-template-columns:minmax(10rem,2fr) minmax(calc(var(--rig-an-ribn, 1) * (var(--rig-an-cell) + var(--rig-s1)) - var(--rig-s1)),1fr) 7.25rem 5rem 3.75rem;column-gap:var(--rig-s3)}
