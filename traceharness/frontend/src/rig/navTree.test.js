@@ -10,7 +10,7 @@ const ws = { id: 'w-0123456789ab', name: 'Mini study', dir: 'mini' }
 
 describe('the left list: shared places, then the workspace in focus', () => {
   it('lists My Workspaces and New workspace, the four sections of the workspace, then Harnesses, Learn and Settings', () => {
-    expect(NAV.map((s) => s.label)).toEqual(['My Workspaces', 'New workspace', 'Overview', 'Data', 'Analysis', 'My work', 'Harnesses', 'Learn', 'Settings'])
+    expect(NAV.map((s) => s.label)).toEqual(['My Workspaces', 'New workspace', 'Overview', 'Data', 'Analysis', 'My work', 'Harnesses', 'Live', 'Learn', 'Settings'])
     expect(NAV.filter((s) => s.dataset).map((s) => s.id)).toEqual(['overview', 'data', 'results', 'work'])
   })
   it('Overview comes first, a page of its own; Data and Results hold one job each; My work is the canvas alone', () => {
@@ -78,7 +78,7 @@ describe('every page has one home', () => {
       ['an', ['mini', 'features'], 'results'], ['an', ['mini', 'report'], 'results'],
       ['an', ['mini', 'setup'], 'harnesses'], ['paused', [], 'harnesses'],
       ['harnesses', [], 'harnesses'], ['shallowCards', [], 'harnesses'], ['shallowWizard', [], 'harnesses'], ['shallowApply', [], 'harnesses'], ['blocks', [], 'harnesses'], ['blocks', ['customize'], 'harnesses'],
-      ['guide', ['learn'], 'learn'], ['package', [], 'learn'], ['settings', [], 'settings'],
+      ['guide', ['learn'], 'learn'], ['package', [], 'learn'], ['settings', [], 'settings'], ['live', [], 'live'], ['live', ['ls0123456789abcdef'], 'live'],
     ]
     for (const [kind, args, want] of table) expect(sectionOf(kind, args), `${kind}:${args.join(':')}`).toBe(want)
     expect(sectionOf('start', [])).toBeNull()
@@ -98,7 +98,7 @@ describe('the model the list draws', () => {
   it('the groups of the workspace are open; another section only while it holds the page', () => {
     const m = navModel({ kind: 'an', args: ['mini', 'outcomes', 'beta-2', 'terse'], dir: 'mini', condition: cond })
     // no saved workspace: no My work
-    expect(ids(m)).toEqual(['workspaces', 'new', 'overview', 'data', 'results', 'harnesses', 'learn', 'settings'])
+    expect(ids(m)).toEqual(['workspaces', 'new', 'overview', 'data', 'results', 'harnesses', 'live', 'learn', 'settings'])
     expect(m.sections.filter((s) => s.open).map((s) => s.id)).toEqual(['data', 'results'])
     const r = m.sections.find((s) => s.id === 'results')
     expect(r.has).toBe(true)

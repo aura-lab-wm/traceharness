@@ -216,7 +216,7 @@ describe('command palette', () => {
     const names = groups.map((g) => g.getAttribute('aria-label'))
     expect(new Set(names).size).toBe(names.length)
     expect(names[0]).toBe('Go to')
-    expect(within(groups[0]).getAllByRole('option').slice(0, 5).map((o) => o.querySelector('.t').textContent)).toEqual(['My Workspaces', 'New workspace', 'Overview', 'Learn', 'Settings'])
+    expect(within(groups[0]).getAllByRole('option').slice(0, 5).map((o) => o.querySelector('.t').textContent)).toEqual(['My Workspaces', 'New workspace', 'Overview', 'Live', 'Learn'])
   })
   it('one name per page: "New workspace" replaces the views\' older names, which still find it', () => {
     renderRig('#/rig/home')
@@ -351,7 +351,7 @@ describe('the phone\'s Menu: the top bar folded in', () => {
     const sheet = screen.getByRole('dialog', { name: 'Open documents' })
     expect(sheet.querySelector('[data-el="dataset-switch"]')).toBeNull()
     const places = [...sheet.querySelectorAll('.it:not(.kid)[data-el]')].map((b) => b.textContent)
-    expect(places).toEqual(['My Workspaces', 'New workspace', 'Harnesses', 'Learn', 'Settings'])   // no workspace open: no sections
+    expect(places).toEqual(['My Workspaces', 'New workspace', 'Harnesses', 'Live', 'Learn', 'Settings'])   // no workspace open: no sections
     expect([...sheet.querySelectorAll('.it.kid')].map((b) => b.textContent)).toContain('Saved versions')
     expect([...sheet.querySelectorAll('.it.on[data-el]')].map((b) => b.textContent)).toEqual(['Harnesses', 'Runner jobs'])
   })

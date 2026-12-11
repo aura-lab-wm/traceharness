@@ -18,7 +18,7 @@ describe('the top bar step', () => {
     const body = card().querySelector('.rg-tour-b').textContent
     expect(body).not.toMatch(/\bseven\b/i)
     const rows = [...document.querySelectorAll('[data-el="topbar"] .rg-nav-it')].map((b) => b.getAttribute('aria-label'))
-    expect(rows).toEqual(['My Workspaces', 'New workspace', 'Harnesses', 'Learn', 'Settings'])
+    expect(rows).toEqual(['My Workspaces', 'New workspace', 'Harnesses', 'Live', 'Learn', 'Settings'])
     for (const row of rows) expect(body, row).toContain(row)
     for (const page of ['Data', 'Overview', 'Analysis', 'Outcomes', 'My work', 'Report', 'Trajectory features']) expect(body, page).toContain(page)
   })

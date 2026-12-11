@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/* The top bar on every page: My Workspaces · New workspace · Harnesses · Learn, Settings at the right, the place in view
+/* The top bar on every page: My Workspaces · New workspace · Harnesses · Live · Learn, Settings at the right, the place in view
    marked. Inside a workspace the sidebar holds Overview, Data, Analysis and My work with their pages; on a Harnesses page it
    holds the Harnesses pages. Without a workspace a dataset's page keeps the same sidebar, for the dataset in focus, and says
    in one quiet line that it is in no workspace. Under 768 px the places fold into Menu and the sections stay tabs. */
@@ -35,14 +35,14 @@ describe('the top bar replaces the left list', () => {
       renderRig(`#/rig/${spec}`)
       expect(bar(), spec).toBeTruthy()
       expect(document.querySelector('.rg-rail'), spec).toBeNull()
-      expect(places(), spec).toEqual(['My Workspaces', 'New workspace', 'Harnesses', 'Learn'])
+      expect(places(), spec).toEqual(['My Workspaces', 'New workspace', 'Harnesses', 'Live', 'Learn'])
       const end = bar().querySelector('.rg-top-end')
       expect(end.querySelector('[data-el="nav-settings"]'), spec).toBeTruthy()
       resetRig()
     }
   })
   it('marks the place in view', () => {
-    const cases = [['workspaces', 'My Workspaces:page'], ['new:hf', 'New workspace:location'], ['new:files', 'New workspace:location'], ['harnesses:view:experiments', 'Harnesses:location'],
+    const cases = [['workspaces', 'My Workspaces:page'], ['new:hf', 'New workspace:location'], ['new:files', 'New workspace:location'], ['harnesses:view:experiments', 'Harnesses:location'], ['live', 'Live:page'],
       ['blocks', 'Harnesses:location'], ['guide:learn', 'Learn:page'], ['settings', 'Settings:page']]
     for (const [spec, want] of cases) {
       renderRig(`#/rig/${spec}`)

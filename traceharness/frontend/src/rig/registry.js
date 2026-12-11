@@ -40,6 +40,7 @@ import * as m_casefile from './views/casefile.jsx'
 import * as m_console from './views/console.jsx'
 import * as m_dataset from './views/dataset.jsx'
 import * as m_home from './views/home.jsx'
+import * as m_live from './views/live.jsx'
 import * as m_machine from './views/machine.jsx'
 import * as m_harness_composer from './views/harness-composer.jsx'
 import * as m_new from './views/new.jsx'
@@ -62,6 +63,7 @@ export const modules = {
   './views/console.jsx': m_console,
   './views/dataset.jsx': m_dataset,
   './views/home.jsx': m_home,
+  './views/live.jsx': m_live,
   './views/machine.jsx': m_machine,
   './views/harness-composer.jsx': m_harness_composer,
   './views/new.jsx': m_new,

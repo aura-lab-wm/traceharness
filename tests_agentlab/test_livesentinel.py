@@ -1,0 +1,238 @@
+"""The live sentinel: record shapes, one watch pass, and the CLI's consent gate.
+
+``pass_once`` is driven through a Forwarder whose opener is the live-sessions
+API on a temp store, so the bytes on the wire are the bytes the server stores.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+import unittest.mock
+
+LAB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, LAB)
+
+from fastapi import FastAPI                     # noqa: E402
+from fastapi.testclient import TestClient       # noqa: E402
+
+import traceharness.backend.live_sessions_api as api   # noqa: E402
+from traceharness.livesentinel.forward import Forwarder   # noqa: E402
+from traceharness.livesentinel.normalize import events_from_record   # noqa: E402
+from traceharness.livesentinel.watch import WatchState, pass_once, read_new   # noqa: E402
+from traceharness.livesentinel.__main__ import main as sentinel_main   # noqa: E402
+
+
+FIXTURES = os.path.join(LAB, "tests_agentlab", "fixtures", "capture")
+
+
+class TestNormalize(unittest.TestCase):
+    def test_shipped_fixtures_yield_the_kinds_each_source_records(self):
+        expect = {
+            ("cc_session.jsonl", "claude_code"): {"turn", "shell", "tool_call", "tool_result", "usage"},
+            ("cx_rollout.jsonl", "codex"): {"status", "turn", "shell", "usage", "file_change"},
+            ("cursor_transcript.jsonl", "cursor"): {"turn", "shell", "file_change", "tool_call", "status"},
+            ("qwen_chat.jsonl", "qwen_code"): {"turn", "file_change", "usage"},
+        }
+        for (name, source), kinds in expect.items():
+            found = set()
+            with open(os.path.join(FIXTURES, name), encoding="utf-8") as f:
+                for n, line in enumerate(f, 1):
+                    if not line.strip():
+                        continue
+                    found.update(ev["kind"] for ev in events_from_record(source, json.loads(line), n))
+            self.assertTrue(kinds <= found, f"{name} missing {kinds - found}")
+
+    def test_a_known_secret_shape_is_left_for_the_server_but_text_is_clipped(self):
+        long = "x" * 500
+        ev = events_from_record("claude_code", {
+            "type": "user", "timestamp": "2026-09-10T10:00:00Z",
+            "message": {"role": "user", "content": long},
+        }, 1)[0]
+        self.assertLess(len(ev["summary"]), 500)
+        self.assertEqual(ev["agent_seq"], 1000)
+        self.assertEqual(events_from_record("claude_code", {"type": "permission-mode"}, 1), [])
+
+    def test_cursor_does_not_invent_a_timestamp_or_a_token_count(self):
+        evs = events_from_record("cursor", {
+            "role": "assistant",
+            "message": {"content": [{"type": "tool_use", "name": "Shell", "input": {"command": "ls"}}]},
+        }, 3)
+        self.assertEqual(evs[0]["kind"], "shell")
+        self.assertNotIn("ts", evs[0])
+        self.assertTrue(all(e["kind"] != "usage" for e in evs))
+
+
+class TestWatch(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="th-sentinel-")
+        self.sessions = tempfile.mkdtemp(prefix="th-sentinel-src-")
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.addCleanup(shutil.rmtree, self.sessions, True)
+        self._prev_root = os.environ.get("TRACEHARNESS_LIVE_ROOT")
+        self._prev_token = os.environ.get("TRACEHARNESS_LIVE_TOKEN")
+        os.environ["TRACEHARNESS_LIVE_ROOT"] = self.root
+        os.environ.pop("TRACEHARNESS_LIVE_TOKEN", None)
+        api.reset_store()
+        app = FastAPI()
+        app.include_router(api.router)
+        self.http = TestClient(app)
+
+        def opener(method, path, body):
+            r = self.http.request(method, path, json=body)
+            try:
+                parsed = r.json()
+            except ValueError:
+                parsed = {}
+            return r.status_code, parsed
+
+        self.forwarder = Forwarder("http://sentinel.test", opener=opener)
+        self.state = WatchState()
+        self.addCleanup(self._restore_env)
+
+    def _restore_env(self):
+        if self._prev_root is None:
+            os.environ.pop("TRACEHARNESS_LIVE_ROOT", None)
+        else:
+            os.environ["TRACEHARNESS_LIVE_ROOT"] = self._prev_root
+        if self._prev_token is None:
+            os.environ.pop("TRACEHARNESS_LIVE_TOKEN", None)
+        else:
+            os.environ["TRACEHARNESS_LIVE_TOKEN"] = self._prev_token
+        api.reset_store()
+
+    def _write(self, name, lines, folder=None):
+        folder = folder or self.sessions
+        path = os.path.join(folder, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            for line in lines:
+                f.write(line + "\n")
+        return path
+
+    def _claude(self, text="Fix the slug"):
+        return json.dumps({
+            "type": "user", "uuid": "u1", "parentUuid": None, "sessionId": "s1",
+            "cwd": "/work/demo", "version": "2.1.3", "timestamp": "2026-09-10T10:00:00Z",
+            "message": {"role": "user", "content": text},
+        })
+
+    def test_from_start_forwards_a_session_and_a_second_pass_does_not_repeat_it(self):
+        self._write("s.jsonl", [self._claude()])
+        first = pass_once(self.state, [self.sessions], self.forwarder, now=1000.0, from_start=True, quiet_s=120)
+        self.assertEqual(first["opened"], 1)
+        self.assertGreaterEqual(first["events"], 1)
+        self.assertEqual(first["errors"], [])
+        second = pass_once(self.state, [self.sessions], self.forwarder, now=1001.0, from_start=True, quiet_s=120)
+        self.assertEqual(second["events"], 0)
+        self.assertEqual(second["opened"], 0)
+        rows = self.http.get("/api/live-sessions").json()["sessions"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["source"], "claude_code")
+        self.assertEqual(rows[0]["title"], "Fix the slug")
+        self.assertEqual(rows[0]["cwd"], "/work/demo")
+
+    def test_tail_ignores_what_was_already_there_then_forwards_a_new_line(self):
+        path = self._write("s.jsonl", [self._claude("already here")])
+        first = pass_once(self.state, [self.sessions], self.forwarder, now=1000.0, from_start=False, quiet_s=120)
+        self.assertEqual(first["opened"], 0)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(self._claude("a new turn") + "\n")
+        second = pass_once(self.state, [self.sessions], self.forwarder, now=1002.0, from_start=False, quiet_s=120)
+        self.assertEqual(second["opened"], 1)
+        self.assertGreaterEqual(second["events"], 1)
+        titles = [r["title"] for r in self.http.get("/api/live-sessions").json()["sessions"]]
+        self.assertIn("a new turn", titles)
+        self.assertNotIn("already here", titles)
+
+    def test_a_partial_line_waits_for_its_newline(self):
+        path = self._write("s.jsonl", [])
+        with open(path, "ab") as f:
+            f.write(b'{"type":"user"')
+        lines, offset, truncated = read_new(path, 0)
+        self.assertEqual(lines, [])
+        self.assertEqual(offset, 0)
+        self.assertFalse(truncated)
+        with open(path, "ab") as f:
+            f.write(b'}\n')
+        lines, offset, _truncated = read_new(path, 0)
+        self.assertEqual(len(lines), 1)
+        self.assertGreater(offset, 0)
+
+    def test_quiet_file_closes_the_session(self):
+        self._write("s.jsonl", [self._claude()])
+        pass_once(self.state, [self.sessions], self.forwarder, now=1000.0, from_start=True, quiet_s=30)
+        closed = pass_once(self.state, [self.sessions], self.forwarder, now=1040.0, from_start=False, quiet_s=30)
+        self.assertEqual(closed["closed"], 1)
+        row = self.http.get("/api/live-sessions").json()["sessions"][0]
+        self.assertEqual(row["status"], "completed")
+
+    def test_subagent_files_are_not_a_second_session(self):
+        self._write("parent.jsonl", [self._claude("parent")])
+        self._write(os.path.join("subagents", "child.jsonl"), [self._claude("child")])
+        report = pass_once(self.state, [self.sessions], self.forwarder, now=1000.0, from_start=True, quiet_s=120)
+        self.assertEqual(report["opened"], 1)
+        titles = [r["title"] for r in self.http.get("/api/live-sessions").json()["sessions"]]
+        self.assertEqual(titles, ["parent"])
+
+
+class TestCli(unittest.TestCase):
+    def test_refuses_without_yes_when_there_is_no_terminal(self):
+        folder = tempfile.mkdtemp(prefix="th-sentinel-cli-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        with unittest.mock.patch("sys.stdin.isatty", return_value=False):
+            code = sentinel_main(["--once", "--path", folder])
+        self.assertEqual(code, 2)
+
+    def test_once_posts_to_a_local_server(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        hits = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                n = int(self.headers.get("content-length") or 0)
+                body = json.loads(self.rfile.read(n).decode() or "{}")
+                hits.append((self.path, body, self.headers.get("authorization")))
+                if self.path == "/api/live-sessions":
+                    payload = {"id": "ls0123456789abcdef", "status": "active"}
+                else:
+                    payload = {"accepted": len(body.get("events") or []), "event_count": 1}
+                raw = json.dumps(payload).encode()
+                self.send_response(200)
+                self.send_header("content-type", "application/json")
+                self.send_header("content-length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def log_message(self, *_a):
+                return
+
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        port = httpd.server_address[1]
+        import threading
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+        def stop():
+            httpd.shutdown()
+            httpd.server_close()
+
+        self.addCleanup(stop)
+        folder = tempfile.mkdtemp(prefix="th-sentinel-http-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        with open(os.path.join(folder, "s.jsonl"), "w", encoding="utf-8") as f:
+            f.write(json.dumps({
+                "type": "user", "uuid": "u1", "parentUuid": None, "sessionId": "s",
+                "cwd": "/work", "version": "2.1.3", "timestamp": "2026-09-10T10:00:00Z",
+                "message": {"role": "user", "content": "hello from cli"},
+            }) + "\n")
+        code = sentinel_main(["--once", "--yes", "--from-start", "--path", folder,
+                              "--server", f"http://127.0.0.1:{port}", "--token", "t0k"])
+        self.assertEqual(code, 0, hits)
+        paths = [h[0] for h in hits]
+        self.assertIn("/api/live-sessions", paths)
+        self.assertTrue(any(p.endswith("/events") for p in paths))
+        self.assertTrue(all(h[2] == "Bearer t0k" for h in hits))

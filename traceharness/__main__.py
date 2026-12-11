@@ -809,6 +809,9 @@ def main(argv: list[str] | None = None) -> int:
     if argv and argv[0] == "doctor":
         from traceharness.shared.doctor import main as doctor_main  # noqa: E402
         return doctor_main(argv[1:])
+    if argv and argv[0] == "livesentinel":
+        from traceharness.livesentinel.__main__ import main as livesentinel_main  # noqa: E402
+        return livesentinel_main(argv[1:])
     if argv and argv[0] == "capture":
         if len(argv) > 1 and argv[1] == "export":
             from traceharness.capture.exchange import export_main  # noqa: E402

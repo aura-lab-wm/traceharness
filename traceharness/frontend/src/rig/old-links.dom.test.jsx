@@ -26,7 +26,7 @@ const SAMPLES = {
   harnesses: ['harnesses', 'harnesses:view:experiments', 'harnesses:view:versions', 'harnesses:view:file', 'harnesses:view:runs'],
   shallowWizard: ['shallowWizard'], shallowCards: ['shallowCards'], blocks: ['blocks', 'blocks:customize'], shallowApply: ['shallowApply'],
   sources: ['sources', 'sources:sample', 'sources:disk', 'sources:import', 'sources:capture'], capture: ['capture'], recommend: ['recommend'],
-  sentinel: ['sentinel'], canvas: ['canvas'], settings: ['settings'], guide: ['guide', 'guide:learn', 'guide:glossary'], package: ['package'],
+  sentinel: ['sentinel'], live: ['live', 'live:ls0123456789abcdef'], canvas: ['canvas'], settings: ['settings'], guide: ['guide', 'guide:learn', 'guide:glossary'], package: ['package'],
   workspaces: ['workspaces'], new: ['new', 'new:load', 'new:files', 'new:hf', 'new:hf:benchmark', 'new:import', 'new:import:file', 'new:import:benchmark', 'new:record', 'new:record:manage', 'new:name:mini:load'], ws: ['ws:w-000000000001'], machine: ['machine:here', 'machine:rocco', 'machine'],
 }
 

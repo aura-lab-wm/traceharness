@@ -31,6 +31,6 @@ describe('the top bar names every place', () => {
   it('draws the places with their words (jsdom is 1024 px wide)', () => {
     renderRig('#/rig/ds:mini')
     const words = [...document.querySelectorAll('.rg-top-nav .rg-nav-it')].map((e) => e.textContent)
-    expect(words).toEqual(['My Workspaces', 'New workspace', 'Harnesses', 'Learn'])
+    expect(words).toEqual(['My Workspaces', 'New workspace', 'Harnesses', 'Live', 'Learn'])
   })
 })

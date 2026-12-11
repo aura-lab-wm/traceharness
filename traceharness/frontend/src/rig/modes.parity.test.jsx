@@ -27,7 +27,7 @@ const SPECS = {
   run: `run:${RUN}`, span: `span:${RUN}:0`, cmp: `cmp:${RUN}:${RUN2}`, fork: `fork:${RUN}`, field: 'field:mini', paused: 'paused',
   lanes: `lanes:mini:${M1}:${H}:t1`,
   start: 'start',
-  recommend: 'recommend', sources: 'sources', capture: 'capture', sentinel: 'sentinel', canvas: 'canvas', settings: 'settings', guide: 'guide', package: 'package',
+  recommend: 'recommend', sources: 'sources', capture: 'capture', sentinel: 'sentinel', canvas: 'canvas', settings: 'settings', guide: 'guide', package: 'package', live: 'live',
   blocks: 'blocks', harnesses: 'harnesses', shallowApply: 'shallowApply', shallowCards: 'shallowCards', shallowWizard: 'shallowWizard',
   workspaces: 'workspaces', new: 'new', ws: 'ws:w-000000000001', machine: 'machine:here',
 }
