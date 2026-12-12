@@ -60,9 +60,54 @@ exists = os.path.isdir(folder)
 probe = folder
 while not os.path.exists(probe) and os.path.dirname(probe) != probe:
     probe = os.path.dirname(probe)
-runs = os.path.join(folder, "data", "runs")
-datasets = sorted(d for d in os.listdir(runs) if os.path.isdir(os.path.join(runs, d)) and not d.startswith(".")) if os.path.isdir(runs) else []
+def held(d):
+    runs = os.path.join(d, "data", "runs")
+    try:
+        return sorted(x for x in os.listdir(runs) if os.path.isdir(os.path.join(runs, x)) and not x.startswith("."))
+    except OSError:
+        return []
+datasets = held(folder)
 home = os.path.realpath(os.path.expanduser("~"))
+# other folders of this user that hold datasets, so a first connection can be pointed at the data: the home, and the
+# user's own folders right under the usual shared roots. Read only, a few levels deep, and it stops after a few seconds.
+import time
+SKIP = {"node_modules", "site-packages", "__pycache__", "venv", "env", "envs", "miniconda3", "anaconda3", "conda", "lib", "bin", "include", "share"}
+def mine_under(parent, limit=4000):
+    out = []
+    try:
+        with os.scandir(parent) as it:
+            for i, e in enumerate(it):
+                if i >= limit:
+                    break
+                try:
+                    if e.is_dir(follow_symlinks=False) and e.stat(follow_symlinks=False).st_uid == os.getuid():
+                        out.append(e.path)
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    return sorted(out)
+parents = [p for p in os.environ.get("TRACEHARNESS_PROBE_ROOTS", "/scratch:/data:/work:/mnt:/srv").split(":") if p]
+queue = [(home, 0)] + [(d, 0) for p in parents for d in mine_under(p)]
+found, seen, t0 = [], 0, time.time()
+while queue and seen < 6000 and time.time() - t0 < 3 and len(found) < 20:
+    d, depth = queue.pop(0)
+    seen += 1
+    n = len(held(d)) if d != folder else 0
+    if n:
+        found.append({"folder": d, "datasets": n})
+        continue
+    if depth >= 3:
+        continue
+    try:
+        names = sorted(os.listdir(d))
+    except OSError:
+        continue
+    for x in names:
+        p = os.path.join(d, x)
+        if not x.startswith(".") and x not in SKIP and p != folder and os.path.isdir(p) and not os.path.islink(p):
+            queue.append((p, depth + 1))
+found = sorted(found, key=lambda r: (-r["datasets"], r["folder"]))[:5]
 root = os.path.join(home, ".traceharness-remote", tag)
 marker = os.path.join(root, "installed")
 unsafe = unsafe_on_the_way(marker) or unsafe_on_the_way(os.path.join(root, "venv", "bin", "python"))
@@ -70,7 +115,7 @@ installed = unsafe is None and os.path.isfile(marker)
 v = sys.version_info
 print(json.dumps({"python": "%d.%d.%d" % v[:3], "ok_python": v >= (3, 10), "folder": folder, "exists": exists,
                   "home": home, "writable": os.access(probe, os.W_OK), "datasets": datasets,
-                  "installed": installed, "unsafe": unsafe}))
+                  "found": found, "installed": installed, "unsafe": unsafe}))
 """
 
 
@@ -114,7 +159,8 @@ def _remote(*words: str) -> str:
 
 
 def probe_args(host: str, folder: str, tag: str, ssh: str = "ssh") -> list[str]:
-    """One JSON line: python, ok_python, folder (absolute), exists, writable, datasets, installed."""
+    """One JSON line: python, ok_python, folder (absolute), exists, writable, datasets, found (other folders of the
+    user's that hold datasets: [{folder, datasets}]), installed."""
     return [*ssh_args(host, ssh), _remote("python3", "-c", PROBE, folder, tag)]
 
 
