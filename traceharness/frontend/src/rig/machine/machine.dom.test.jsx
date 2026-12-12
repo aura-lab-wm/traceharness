@@ -629,16 +629,23 @@ describe('a model that stopped being served', () => {
 })
 
 describe('the machine badge', () => {
-  it('lists this computer and the machines used before, without asking the server anything', async () => {
+  it('lists the machines used before without asking any of them anything; their GPUs are the top bar\'s Machines', async () => {
     localStorage.setItem(MACHINES_KEY, JSON.stringify([{ host: 'rocco', folder: '/data/lab' }]))
     const env = machine()
     renderRig('#/rig/workspaces', env)
     const badge = await waitFor(() => { const b = el('machine-badge'); expect(b).toBeTruthy(); return b })
     act(() => { fireEvent.click(within(badge).getByRole('button')) })
-    expect(screen.getByRole('menuitem', { name: "This computer's GPUs and runs" })).toBeTruthy()
-    expect(screen.getByRole('menuitem', { name: "rocco's GPUs and runs" })).toBeTruthy()
-    expect(screen.queryByRole('menuitem', { name: /Serve a model/ })).toBeNull()
+    expect(screen.getByRole('menuitem', { name: 'rocco · /data/lab' })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: /GPUs and runs|Serve a model/ })).toBeNull()
     expect(env.calls.some(([, u]) => u.startsWith('/remote/machine'))).toBe(false)
+  })
+
+  it('Machines in the top bar opens the machine looked at last', async () => {
+    localStorage.setItem('rig.machine.pages', JSON.stringify(['rocco']))
+    renderRig('#/rig/workspaces', machine())
+    const place = await waitFor(() => { const b = document.querySelector('[data-el="topbar"] [data-el~="nav-machines"]'); expect(b).toBeTruthy(); return b })
+    act(() => { fireEvent.click(place) })
+    await waitFor(() => expect(location.hash).toContain('machine:rocco'))
   })
 })
 

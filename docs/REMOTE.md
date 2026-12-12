@@ -9,15 +9,19 @@ its pages in the same browser tab. Only the page you look at crosses the network
 1. Make sure `ssh <machine>` works in a terminal without a password prompt (a key in `~/.ssh`, loaded with `ssh-add`).
    The machine must be a `Host` in `~/.ssh/config`, or a name one of its patterns takes (`gpu*` takes `gpu6`).
 2. In the console, open the machine badge at the right of the top bar (**This computer**) and, under **Work on**,
-   choose the machine (a machine whose page you opened is listed by name) or **Another machine…**; or
-   **New workspace › Load existing data › On another machine (SSH)**.
-3. Pick the machine and the folder TraceHarness may use there (default `~/traceharness-lab`). **Check** shows the
-   machine's Python, the datasets in that folder and whether TraceHarness has to be copied. **Connect** copies it the
+   choose the machine: every `Host` of your SSH config is listed by name, the ones you used first, and
+   **Another machine…** takes a name a pattern covers. Or **New workspace › Load existing data › On another machine
+   (SSH)**.
+3. The box checks the machine by itself: its Python, the datasets in the folder (default `~/traceharness-lab`) and
+   whether TraceHarness has to be copied. Where that folder holds nothing, it lists the folders of yours there that
+   do hold datasets (your home, and your own folders under `/scratch`, `/data`, `/work`, `/mnt` and `/srv`), each
+   with **Use**. **Check** looks again after you change the folder. **Connect** copies it the
    first time, starts it and opens the tunnel; the tab then shows the console on that machine, and the badge names it.
    Its **My Workspaces** lists the datasets already in that folder, each with **Use**, until a workspace is made.
 4. **Disconnect** (the badge) brings the tab back to this computer and stops TraceHarness on the machine.
 5. Next time **Work on** lists the machine and folder you connected to (**rocco · /scratch/you/lab**): one click
-   connects again. The browser keeps the last five, by name and folder only.
+   connects again, unless that folder holds no datasets and another one does; then the box stays open and offers it.
+   The browser keeps the last five, by name and folder only.
 
 From a terminal: `traceharness remote rocco --folder /scratch/you/lab` prints the address to open; Ctrl-C disconnects.
 
@@ -48,8 +52,8 @@ One page per machine: this computer, or any machine of your SSH config. It shows
 that fit it, and runs that use it. Only the model runs on the machine; the agent, its tools and the recordings stay on
 this computer, at $0 and with no key. It does not need **Connect**: it opens its own SSH connection.
 
-1. Open it from the machine badge, under **GPUs and runs** (**This computer's GPUs and runs**, a machine used before,
-   or **Another machine's GPUs and runs…**), or from **New workspace › Run on a machine**.
+1. Open it from **Machines** in the top bar: it opens the machine you looked at last, else this computer's, and the
+   buttons at the top of the page switch machines. **New workspace › Run on a machine** opens it too.
 2. **GPUs**: each GPU with its memory used and how busy it is, and the jobs on it. A job of yours gets **Pause** (it
    starts again afterwards; see [Pausing a job to free its GPU](#pausing-a-job-to-free-its-gpu)), **Stop** (asked
    first; it stops only if the job is still the one listed) and, when it serves a model (llama.cpp's `llama-server`,

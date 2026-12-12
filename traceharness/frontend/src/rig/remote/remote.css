@@ -12,7 +12,7 @@
 /* each line of the check starts with what it found: a tick, a cross, or a ring where there is nothing yet */
 .rg-rem-said>li{position:relative;padding-left:1.6em;overflow-wrap:anywhere}
 .rg-rem-said>li::before{content:"";position:absolute;left:0;top:.2em;width:1em;height:1em;border-radius:var(--rig-r-full);box-sizing:border-box;border:1.5px solid var(--rig-line3)}
-.rg-rem-said>li.ok::before{border:0;background:var(--rig-accent);-webkit-mask:var(--rg-rem-tick) center/70% no-repeat,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:var(--rg-rem-tick) center/70% no-repeat,linear-gradient(#000 0 0);mask-composite:exclude}
+.rg-rem-said>li.ok::before{content:"✓";display:grid;place-items:center;border:0;background:var(--rig-accent);color:var(--rig-panel);font-size:var(--rig-fs-2xs);line-height:1;font-weight:var(--rig-fw-bold);width:1.3em;height:1.3em;top:.2em}
 .rg-rem-said>li.bad::before{border-color:var(--rig-red-t)}
 .rg-rem-found{margin-top:var(--rig-s3);padding-top:var(--rig-s3);border-top:1px solid var(--rig-line)}
 .rg-rem-foundh{margin:0 0 var(--rig-s2);font:var(--rig-fw-semi) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);color:var(--rig-text)}
@@ -20,14 +20,13 @@
 .rg-rem-found li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;min-width:0}
 .rg-rem-checking{display:flex;align-items:center;gap:var(--rig-s2);margin:var(--rig-s4) 0 0;color:var(--rig-dim);font-size:var(--rig-fs-sm)}
 /* the steps of a connection: a ring per step on one rail, filled when done, turning while it is under way */
-.rg-rem,.rg-rem-steps,.rg-rem-said{--rg-rem-tick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.5l2.4 2.4 4.6-5' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 .rg-rem-steps{margin:var(--rig-s4) 0 0;padding:var(--rig-s3) var(--rig-s4);list-style:none;display:flex;flex-direction:column;border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel2);font-size:var(--rig-fs-sm)}
 .rg-rem-step{position:relative;display:flex;gap:var(--rig-s3);align-items:center;min-height:2.1rem;color:var(--rig-mute)}
 .rg-rem-step+.rg-rem-step::before{content:"";position:absolute;left:calc(.55rem - .5px);top:-.55rem;height:1.1rem;width:1px;background:var(--rig-line3)}
 .rg-rem-step.done{color:var(--rig-dim)}
 .rg-rem-step.doing{color:var(--rig-text);font-weight:var(--rig-fw-semi)}
 .rg-rem-step.failed{color:var(--rig-red-t)}
-.rg-rem-mark{position:relative;z-index:1;flex:none;display:grid;place-items:center;width:1.1rem;height:1.1rem;box-sizing:border-box;border-radius:var(--rig-r-full);border:1.5px solid var(--rig-line3);background:var(--rig-panel2);font-size:.7rem;line-height:1;color:var(--rig-panel)}
+.rg-rem-mark{position:relative;z-index:1;flex:none;display:grid;place-items:center;width:1.1rem;height:1.1rem;box-sizing:border-box;border-radius:var(--rig-r-full);border:1.5px solid var(--rig-line3);background:var(--rig-panel2);font-size:var(--rig-fs-2xs);line-height:1;color:var(--rig-panel)}
 .rg-rem-step.done .rg-rem-mark{border-color:var(--rig-accent);background:var(--rig-accent)}
 .rg-rem-step.failed .rg-rem-mark{border-color:var(--rig-red-t);background:var(--rig-red-t)}
 .rg-rem-step.doing .rg-rem-mark,.rg-rem-spin{border-color:var(--rig-line);border-top-color:var(--rig-accent);animation:rg-rem-spin .8s linear infinite}

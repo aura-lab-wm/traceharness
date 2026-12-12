@@ -245,7 +245,7 @@ function Action({ a, menu, className, onDone }) {
       onClick={(e) => { if (a.spec) openTab(a.spec, { side: e.metaKey || e.ctrlKey }); else if (a.onClick) a.onClick(e); if (onDone) onDone(!!a.spec) }}>{a.label}</button>
   )
 }
-/** <Menu label="More" items={[{label, onClick?, spec?, link?, href?, disabled?, danger?, title?, current?} | {heading}]} align="end|start"/>
+/** <Menu label="More" items={[{label, onClick?, spec?, link?, href?, disabled?, danger?, title?, current?} | {heading}]} align="end|start" onOpen?/>
  *  A button that opens a list of actions, the focus on its first item (as Help does). Esc and a click outside
  *  close it and return focus to the button; so does an item that stays on this page (Theme); an item that opens
  *  a page leaves the focus to that page. ↑ ↓ move between items. Items are rendered only while it is open. Falsy items are
@@ -262,7 +262,7 @@ export function menuShift(rect, vw, margin = MENU_MARGIN) {
 }
 const MENU_MARGIN = 8
 
-export function Menu({ label = 'More', items, align = 'end', className, el, buttonLabel, buttonClassName = 'rg-btn', caret = true, current }) {
+export function Menu({ label = 'More', items, align = 'end', className, el, buttonLabel, buttonClassName = 'rg-btn', caret = true, current, onOpen }) {
   const [open, setOpen] = useState(false)
   const [shift, setShift] = useState(0)
   const root = useRef(null)
@@ -296,7 +296,7 @@ export function Menu({ label = 'More', items, align = 'end', className, el, butt
   }
   return (
     <span className={cx('rg-menu', align === 'start' && 'rg-menu-start', className)} ref={root} onKeyDown={onKeyDown} data-el={el}>
-      <button type="button" className={buttonClassName} aria-label={buttonLabel} data-hint={buttonLabel} aria-current={current} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>{label}{caret && <span className="rg-menu-caret" aria-hidden="true">▾</span>}</button>
+      <button type="button" className={buttonClassName} aria-label={buttonLabel} data-hint={buttonLabel} aria-current={current} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => { if (!open && onOpen) onOpen(); setOpen(!open) }}>{label}{caret && <span className="rg-menu-caret" aria-hidden="true">▾</span>}</button>
       {open && <div className="rg-menu-list" role="menu" id={id} ref={listRef} style={shift ? { transform: `translateX(${Math.round(shift)}px)` } : undefined} aria-label={buttonLabel || (typeof label === 'string' ? label : undefined)}>{list.map((a, i) => a.heading ? <div key={i} className="rg-menu-h" role="presentation">{a.heading}</div> : <Action key={i} a={a} menu onDone={(left) => { setOpen(false); if (!left) { const b = root.current && root.current.querySelector('button'); if (b) b.focus() } }} />)}</div>}
     </span>
   )

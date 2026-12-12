@@ -86,10 +86,13 @@ describe('on this computer', () => {
     expect(calls.find((c) => c[1].endsWith('/api/remote/check'))[2].host).toBe('gpu13')
   })
 
-  it('asks nothing of the server on a page here, until this tab has connected somewhere', async () => {
+  it('asks nothing of the server on a page here, until the menu is opened or this tab has connected somewhere', async () => {
     const { data, fetchImpl, calls } = local()
-    renderRig('#/rig/workspaces', { data, fetchImpl })
+    const { '/remote/hosts': _hosts, ...unprimed } = data
+    renderRig('#/rig/workspaces', { data: unprimed, fetchImpl })
     await waitFor(() => expect(el('machine-badge')).toBeTruthy())
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
+    // the names of the SSH config are read when the menu is opened, not before
     expect(calls.filter((c) => c[1].includes('/api/remote/'))).toEqual([])
   })
 
@@ -130,16 +133,16 @@ describe('the badge switches machines', () => {
     return screen.getByRole('menu')
   }
 
-  it('lists where the console works first, then each machine\'s GPUs and runs, under their own headings', async () => {
+  it('lists this computer, then every machine of the SSH config by name: one connected to before with its folder', async () => {
     const { data, fetchImpl } = local()
-    renderRig('#/rig/workspaces', { data, fetchImpl, storage: { [R.MACHINES_KEY]: JSON.stringify([{ host: 'rocco', folder: '/scratch/lab' }]), 'rig.machine.pages': JSON.stringify(['gpu1']) } })
+    renderRig('#/rig/workspaces', { data, fetchImpl, storage: { [R.MACHINES_KEY]: JSON.stringify([{ host: 'rocco', folder: '/scratch/lab' }]) } })
     const menu = await open()
-    const read = [...menu.children].map((n) => (n.getAttribute('role') === 'menuitem' ? n.textContent : `# ${n.textContent}`))
-    expect(read).toEqual([
-      '# Work on', 'This computer', 'rocco · /scratch/lab', 'gpu1', 'Another machine…',
-      '# GPUs and runs', "This computer's GPUs and runs", "gpu1's GPUs and runs", "rocco's GPUs and runs", "Another machine's GPUs and runs…",
-    ])
+    const read = () => [...menu.children].map((n) => (n.getAttribute('role') === 'menuitem' ? n.textContent : `# ${n.textContent}`))
+    await waitFor(() => expect(read()).toEqual(['# Work on', 'This computer', 'rocco · /scratch/lab', 'gpu1', 'Another machine…']))
     expect(within(menu).getByRole('menuitem', { name: 'This computer' }).getAttribute('aria-current')).toBe('true')
+    // a machine's GPUs and runs are the Machines place of the top bar, not a second list here
+    expect(within(menu).queryByRole('menuitem', { name: /GPUs and runs/ })).toBeNull()
+    expect(document.querySelector('[data-el="topbar"] [data-el~="nav-machines"]')).toBeTruthy()
   })
 
   it('a machine known only from its GPU page opens Connect filled in with it, and connects nothing yet', async () => {

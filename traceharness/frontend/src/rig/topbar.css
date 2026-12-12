@@ -37,17 +37,17 @@
 }
 /* the status dot's words and actions need the room of a wide bar; the dot opens them */
 @media (max-width:1279px){.rig .rg-top .rg-pill-t,.rig .rg-top .rg-pill-a{display:none}}
-/* tablet: the logo's pins alone, Tour and Settings as icons, closer places */
-@media (max-width:1023px){
-  .rig .rg-top{gap:var(--rig-s3);padding:0 var(--rig-s3)}
-  .rig .rg-top-brand .rg-mark-w{display:none}
+/* six places need the room: on a small laptop the places sit closer and Tour is its icon; under 1280 px the
+   logo is its pins alone and Settings the gear, with the word as its name */
+@media (max-width:1439px){
   .rig .rg-top-it{padding:0 var(--rig-s2)}
   .rig .rg-top .rg-tourbtn{width:var(--rig-h-ctl);padding:0;justify-content:center}
   .rig .rg-top .rg-tourbtn-l{display:none}
 }
-/* Settings keeps its word down to 1024 px; under it, the gear, with the word as its name */
 .rig .rg-top-set .rg-ico{display:none;width:16px;height:16px}
-@media (max-width:1023px){
+@media (max-width:1279px){
+  .rig .rg-top{gap:var(--rig-s3);padding:0 var(--rig-s3)}
+  .rig .rg-top-brand .rg-mark-w{display:none}
   .rig .rg-top-set{width:var(--rig-h-ctl);justify-content:center;padding:0;margin-left:0}
   .rig .rg-top-set .rg-ico{display:block}
   .rig .rg-top-set .rg-top-lbl{display:none}

@@ -29,7 +29,7 @@ export const NAV = [
   // `short`: the word under the icon when the list is folded to its 76 px rail
   { id: 'workspaces', label: 'My Workspaces', short: 'Workspaces', icon: 'home', el: 'nav-workspaces', kinds: ['workspaces'], children: [] },
   // the three doors (load, import, record) are inside the page; the old Add data pages and Datasets live behind them
-  { id: 'new', label: 'New workspace', short: 'New', icon: 'plus', el: 'nav-new', tour: 'add-data', kinds: ['new', 'home', 'canvas', 'sources', 'capture', 'recommend', 'machine'], add: true, children: [] },
+  { id: 'new', label: 'New workspace', short: 'New', icon: 'plus', el: 'nav-new', tour: 'add-data', kinds: ['new', 'home', 'canvas', 'sources', 'capture', 'recommend'], add: true, children: [] },
   { id: 'overview', label: 'Overview', icon: 'mark', el: 'nav-overview outline-overview', tour: 'nav-overview', kinds: ['ds', 'q'], dataset: true, children: [] },
   { id: 'data', label: 'Data', icon: 'database', el: 'nav-data', tour: 'nav-data', kinds: ['tasks', 'task', 'lanes', 'field', 'run', 'span', 'cmp', 'fork'], dataset: true,
     children: [
@@ -57,6 +57,8 @@ export const NAV = [
       { id: 'file', group: 'Make a harness', label: 'Configuration file', view: 'file', el: 'nav-config-file' },
       { id: 'versions', group: 'Make a harness', label: 'Saved versions', view: 'versions', el: 'nav-saved-versions' },
     ] },
+  // a machine's page (its GPUs, the models that fit, runs on it): this computer's first, the others from the page itself
+  { id: 'machines', label: 'Machines', short: 'Machines', icon: 'monitor', el: 'nav-machines', spec: makeSpec('machine', 'here'), kinds: ['machine'], children: [] },
   { id: 'live', label: 'Live', short: 'Live', icon: 'pulse', el: 'nav-live', kinds: ['live'], children: [] },
   { id: 'learn', label: 'Learn', icon: 'guide', el: 'nav-learn', kinds: ['guide', 'package'], children: [] },
   { id: 'settings', label: 'Settings', icon: 'gear', el: 'nav-settings', kinds: ['settings'], children: [] },
@@ -198,7 +200,7 @@ export const NEW_MENU = [
 export const NEW_HOME = 'new'
 
 /** What the top bar and the strip under it draw for the page in view (navModel's rows):
- *  `places` My Workspaces, New workspace, Harnesses, Live, Learn; `settings`;
+ *  `places` My Workspaces, New workspace, Harnesses, Machines, Live, Learn; `settings`;
  *  `sections` Overview, Data, Analysis and My work of the workspace in focus, else Overview, Data and Analysis of the
  *  dataset in focus (a page opened with no workspace, or a read-only snapshot, which keeps none), [] with neither;
  *  `strip` the Harnesses section while one of its pages is in view, else null. */
@@ -208,7 +210,7 @@ export function topModel({ kind, args = [], dir = null, condition = null, worksp
   const by = Object.fromEntries(sections.map((s) => [s.id, s]))
   const add = { ...by.new, spec: NEW_HOME }
   return {
-    places: [by.workspaces, add, by.harnesses, by.live, by.learn],
+    places: [by.workspaces, add, by.harnesses, by.machines, by.live, by.learn],
     settings: by.settings,
     // while the library loads they are drawn in place, not yet pressable
     sections: workspace || d || waiting ? WORKSPACE_SECTIONS.filter((id) => by[id]).map((id) => (d ? by[id] : { ...by[id], spec: null, wait: true })) : [],
