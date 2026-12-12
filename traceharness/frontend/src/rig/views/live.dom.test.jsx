@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /* Live (#/rig/live): active and recent sessions, one session's events, the sentinel command. */
 import { afterEach, describe, expect, it } from 'vitest'
-import { act, fireEvent } from '@testing-library/react'
+import { act, fireEvent, waitFor, within } from '@testing-library/react'
 import { renderRig, resetRig } from '../../../test/rig-testing'
 import { WATCH_CMD } from './live.jsx'
 
@@ -137,6 +137,14 @@ describe('Live', () => {
     const row = page().querySelector('[data-el="live-session"]')
     expect(row.querySelector('.rg-live-title').textContent).toBe('Session from claude_code')
     expect(row.textContent).not.toContain('system-reminder')
+  })
+
+  it('says it keeps nothing as a dataset, and Record a session goes to where sessions are kept', async () => {
+    renderRig('#/rig/live', { data: data() })
+    const note = page().querySelector('[data-el="live-vs-record"]')
+    expect(note.textContent).toContain('not kept as a dataset')
+    act(() => { fireEvent.click(within(note).getByRole('button', { name: 'Record a session' })) })
+    await waitFor(() => expect(location.hash).toContain('new:record'))
   })
 
   it('an empty server says no session has been forwarded', () => {

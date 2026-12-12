@@ -71,10 +71,11 @@ function sourceOf(row) {
   return row.agent && row.agent !== row.source ? `${row.source} · ${row.agent}` : row.source
 }
 
-function Start() {
+function Start({ onRecord }) {
   return (
     <section className="rg-live-start" data-el="live-start" aria-label="Follow your agents">
       <h2 className="rg-lbl">Follow your agents</h2>
+      <p className="rg-small rg-dim" data-el="live-vs-record">Live shows a session while it runs; it is not kept as a dataset. To keep sessions as a dataset you open and analyse, record them. <button type="button" className="rg-tlink" onClick={() => onRecord()}>Record a session</button></p>
       <div className="rg-live-way" data-el="live-how">
         <p className="rg-small">On the machine where you code, the sentinel follows new session lines and forwards them here. It reads only the folders you name, and only after you confirm.</p>
         <pre className="rg-pre rg-live-cmd" data-el="live-cmd">{WATCH_CMD}</pre>
@@ -257,7 +258,7 @@ export function Live({ args = [] }) {
       )}>
         {id ? <Session key={id} detail={detail} /> : <p className="rg-small rg-dim" data-el="live-pick">Select a session to read it while it is in progress.</p>}
       </Split>
-      <Start />
+      <Start onRecord={() => rig.openTab(makeSpec('new', 'record'))} />
     </div>
   )
 }

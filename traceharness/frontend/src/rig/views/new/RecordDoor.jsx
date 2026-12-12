@@ -12,6 +12,7 @@ import { useId, useState } from 'react'
 import { api, readPauseToken, savePauseToken, tokenHeaders } from '../../../api'
 import { can } from '../../../environment'
 import { useApi, fmt } from '../../data'
+import { useRig } from '../../context'
 import { Tabs, Loading, ErrorState, CopyCmd, About, Icon, Note } from '../../ui'
 import { Unavailable } from '../../unavailable'
 import { BrandMark } from '../../brand/BrandMark'
@@ -143,6 +144,7 @@ function Runs({ st, runs }) {
 }
 
 function RecordNow({ onUse }) {
+  const { openTab } = useRig()
   const st = useApi('/capture/status', { poll: POLL_MS })
   const runs = useApi('/capture/runs?limit=25', { poll: POLL_MS })
   const got = useApi('/capture/allowlist')
@@ -157,6 +159,8 @@ function RecordNow({ onUse }) {
   return (
     <div className="rg-new-record" data-el="record-now">
       <Note el="record-private"><div><b>The recording stays on this computer.</b> Captured runs are private: hidden from every list and export, and nothing is uploaded.</div></Note>
+      <p className="rg-small rg-dim rg-new-vs" data-el="record-vs-live">Recording keeps each session as a private dataset you open and analyse like any other.
+        To read a session step by step while it is still running, use Live. <button type="button" className="rg-tlink" onClick={() => openTab('live')}>Open Live</button></p>
       <div className="rg-new-rgrid">
         <Agents al={al.data} onChanged={setChanged} />
         <Command al={al.data} />

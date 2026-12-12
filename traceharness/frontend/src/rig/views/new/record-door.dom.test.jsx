@@ -2,7 +2,8 @@
 /* The Record door on a server reachable beyond loopback: its capture writes need the pause token, as the
    pause panel's decisions do (pause_api.token_required); and what the door says matches what the command does. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, waitFor } from '@testing-library/react'
+import { fireEvent, waitFor, within } from '@testing-library/react'
+import { parseHash } from '../../route'
 import { renderRig, resetRig, rigFixture } from '../../../../test/rig-testing'
 import { captureControl } from '../../../api'
 import { TOKEN_KEY } from '../../PausePanel'
@@ -93,6 +94,15 @@ describe('the Record door says each thing once', () => {
     renderRig('#/rig/new:record', { data: { ...data(), 'private:/capture/allowlist': doc() }, fetchImpl: server().fetch })
     return waitFor(() => { const n = document.querySelector('[data-el="record-now"]'); expect(n).toBeTruthy(); return n })
   }
+
+  it('says how it differs from Live, and Open Live goes there', async () => {
+    renderRig('#/rig/new:record', { data: data(), fetchImpl: server().fetch })
+    const note = await waitFor(() => { const n = document.querySelector('[data-el="record-vs-live"]'); expect(n).toBeTruthy(); return n })
+    expect(note.textContent).toContain('a private dataset you open and analyse')
+    expect(note.textContent).toContain('step by step')
+    fireEvent.click(within(note).getByRole('button', { name: 'Open Live' }))
+    await waitFor(() => expect(parseHash(location.hash).panes.flatMap((p) => p.tabs)).toContain('live'))
+  })
 
   it('numbers only the page\'s own steps, not the parts inside the door', async () => {
     const now = await open()
