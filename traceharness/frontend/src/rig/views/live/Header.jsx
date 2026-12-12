@@ -43,7 +43,7 @@ export function Identity({ row, small = false }) {
   )
 }
 
-export function Header({ data, connection, toggle }) {
+export function Header({ data, connection, toggle, failed }) {
   const { row, items, counts, cached } = data
   const paused = connection === 'Paused'
   const errors = (counts.error || 0) + Number(row.status === 'errored')
@@ -63,7 +63,8 @@ export function Header({ data, connection, toggle }) {
         </div>
       </div>
       <Identity row={row} />
-      {row.error && <div className="rg-live-failure"><Icon name="alert" size={16} />{row.error}</div>}
+      {failed && <p role="alert" className="rg-live-failure">Session update failed. Retrying…</p>}
+      {row.error && <div className="rg-live-failure" role="region" aria-label="Session error" tabIndex={0}><Icon name="alert" size={16} />{row.error}</div>}
       <dl className="rg-live-metrics" aria-label="Session telemetry">
         <div data-hint={row.started && 'Started ' + row.started}><dt>Elapsed</dt><Elapsed row={row} paused={paused} /></div>
         <div data-hint="Total input and output tokens"><dt>Total tokens</dt><dd>{fmt.int(tokensOf(row))}<Spark items={items} metric="tokens" /></dd></div>

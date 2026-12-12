@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef } from 'react'
 import { fmt } from '../../data'
 import { Icon, Kbd } from '../../ui'
 import { money, tone, types } from './events'
@@ -6,7 +6,10 @@ import { CopyButton } from './CopyButton'
 
 function formatted(value) {
   if (typeof value === 'string' && /^[\s]*[[{]/.test(value)) {
-    try { return JSON.stringify(JSON.parse(value), null, 2) } catch { /* clipped or plain text */ }
+    try {
+      // Deep indentation can expand a short argument to hundreds of kilobytes.
+      if ((value.match(/[[{]/g) || []).length <= 32) return JSON.stringify(JSON.parse(value), null, 2)
+    } catch { /* clipped or plain text */ }
   }
   return String(value)
 }
@@ -17,9 +20,10 @@ function Preview({ item }) {
   const code = ['shell', 'tool_call', 'tool_result', 'file_change'].includes(event.kind)
   const text = formatted(preview)
   const diff = event.detail?.diff || /^(@@|diff --git|--- |\+\+\+ )/m.test(text)
+  const lines = diff ? text.split('\n', 101) : null
   return (
     <span className="rg-live-body" data-code={code || !!diff} data-note={type === 'reasoning'}>
-      {diff ? text.split('\n').map((line, i) => <span key={i} data-sign={line[0]}>{line}{'\n'}</span>) : text}
+      {lines && lines.length <= 100 ? lines.map((line, i) => <span key={i} data-sign={line[0]}>{line}{'\n'}</span>) : text}
     </span>
   )
 }
@@ -44,7 +48,8 @@ export const EventCard = memo(function EventCard({ item, selected, collapsed, in
     <article className="rg-live-ev" data-el="live-event" data-kind={event.kind} data-seq={event.seq} data-type={type} style={tone(type)}>
       <span className="rg-live-node"><Icon name={types[type][1]} size={16} /></span>
       <div className="rg-live-card" data-selected={selected}>
-        <button type="button" className="rg-live-inspect" onClick={() => inspect(item)} aria-pressed={selected}>
+        <button type="button" className="rg-live-inspect" onClick={() => inspect(item)} aria-haspopup="dialog"
+          aria-label={'Inspect event ' + event.seq + ' · ' + [item.label, item.status, clock, item.redacted && 'Redacted'].filter(Boolean).join(' · ')}>
           <span className="rg-live-line">
             <Label item={item} />
             <span className="rg-live-time" data-hint={time}>#{event.seq} {clock}</span>
@@ -60,29 +65,32 @@ export const EventCard = memo(function EventCard({ item, selected, collapsed, in
   )
 })
 
-export function Inspector({ item, close }) {
+export const Inspector = memo(function Inspector({ item, close }) {
   const ref = useRef(null)
   useLayoutEffect(() => {
     const drawer = ref.current
-    const doc = drawer.closest('.rg-doc')
-    drawer.querySelector('button').focus({ preventScroll: true })
-    if (!doc || typeof ResizeObserver !== 'function') return
-    // Use the visible document bounds even when the mobile toolbar wraps.
-    const align = () => {
-      const bounds = doc.getBoundingClientRect()
-      drawer.style.setProperty('--rig-live-top', bounds.top + 'px')
-      drawer.style.setProperty('--rig-live-right', window.innerWidth - bounds.right + 'px')
-      drawer.style.setProperty('--rig-live-height', bounds.height + 'px')
-      drawer.style.setProperty('--rig-live-width', bounds.width + 'px')
-    }
-    const observer = new ResizeObserver(align)
-    observer.observe(doc)
-    align()
-    return () => observer.disconnect()
+    if (drawer.showModal) drawer.showModal()
+    else drawer.setAttribute('open', '')
+    return () => drawer.close?.()
   }, [])
+  useLayoutEffect(() => {
+    ref.current.querySelector('button').focus({ preventScroll: true })
+  }, [item.event.seq])
+  function trap(e) {
+    e.stopPropagation()
+    if (e.key !== 'Tab') return
+    const stops = ref.current.querySelectorAll('button, [tabindex="0"]')
+    const first = stops[0]
+    const last = stops[stops.length - 1]
+    if (document.activeElement === (e.shiftKey ? first : last)) {
+      e.preventDefault()
+      const next = e.shiftKey ? last : first
+      next.focus()
+    }
+  }
   const { event } = item
   const d = event.detail || {}
-  const json = JSON.stringify(event, null, 2)
+  const json = useMemo(() => JSON.stringify(event, null, 2), [event])
   const facts = [
     ['Source time', event.ts], ['Received', event.at], ['Tool', d.tool], ['Path', d.path],
     ['Result ID', d.tool_use_id],
@@ -91,18 +99,19 @@ export function Inspector({ item, close }) {
     ['Cost Δ', money(d.cost_usd)],
   ]
   return (
-    <aside ref={ref} className="rg-live-drawer" aria-label="Event inspector" data-el="live-inspector">
+    <dialog ref={ref} className="rg-modal rg-drawer rg-live-drawer" aria-modal="true" onKeyDown={trap}
+      onCancel={e => { e.preventDefault(); close() }} onClick={e => { if (e.target === e.currentTarget) close() }} aria-label="Event inspector" data-el="live-inspector">
       <div className="rg-live-line">
-        <h3>Event #{event.seq}</h3>
+        <h3 aria-live="polite">Event #{event.seq}</h3>
         <button className="rg-btn sm" type="button" aria-label="Close inspector" onClick={close}><Kbd>Esc</Kbd><Icon name="x" /></button>
       </div>
-      <div className="rg-live-details" key={event.seq}>
+      <div className="rg-live-details" role="region" aria-label="Event details" tabIndex={0} key={event.seq}>
         <Label item={item} />
         <Preview item={item} />
         <dl>{facts.filter(([, v]) => v != null && v !== '—').map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         <div className="rg-live-line"><strong>Event JSON</strong><CopyButton value={json} label="Copy JSON" /></div>
         <pre>{json}</pre>
       </div>
-    </aside>
+    </dialog>
   )
-}
+})

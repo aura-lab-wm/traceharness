@@ -1,7 +1,62 @@
-import { tokensOf } from '../../../api'
 import { fmt } from '../../data'
 
 export const statuses = { active: 'Active', errored: 'Errored', completed: 'Completed' }
+// Match Store's session cap and flat public payload. Keep the entire valid session searchable.
+export const MAX_EVENTS = 20_000
+export const validSeq = seq => Number.isSafeInteger(seq) && seq > 0 && seq <= MAX_EVENTS
+export const validId = id => typeof id === 'string' && /^ls[0-9a-f]{16}$/.test(id)
+const text = value => typeof value === 'string' ? value.slice(0, 1024) : ''
+const amount = value => Number.isFinite(value) && value >= 0 ? value : null
+const sensitive = /^key$|password|passwd|secret|token|api[_-]?key|authorization|credential|private[_-]?key/i
+const marker = /^\[redacted(?::[\w-]+)?\]$/i
+
+// Defense in depth for older stores and unexpected payloads. Apply before search, preview or copy.
+function cleanText(value) {
+  return text(value)
+    .replace(/\bBearer\s+[\w.~+/=-]+/gi, 'Bearer [redacted]')
+    .replace(/((?:password|passwd|secret|token|api[_-]?key|authorization|credential|private[_-]?key)["']?\s*[:=]\s*)(?!\[redacted)(?:"[^"]*"?|'[^']*'?|[^\s,;]+)/gi, '$1[redacted]')
+}
+
+export function metadata(raw) {
+  const row = {}
+  for (const key of ['id', 'source', 'agent', 'title', 'cwd', 'model', 'host', 'started', 'updated', 'ended', 'error']) {
+    if (raw?.[key] !== undefined) row[key] = raw[key] == null ? null : cleanText(raw[key])
+  }
+  for (const key of ['started_at', 'updated_at', 'ended_at', 'event_count', 'input_tokens', 'output_tokens', 'cost_usd', 'tool_calls']) {
+    if (raw?.[key] !== undefined) row[key] = amount(raw[key])
+  }
+  if (raw?.status !== undefined) row.status = typeof raw.status === 'string' && Object.hasOwn(statuses, raw.status) ? raw.status : 'unknown'
+  return row
+}
+
+function detailOf(raw) {
+  const detail = Object.create(null)
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return detail
+  let count = 0
+  for (const key in raw) {
+    if (!Object.hasOwn(raw, key) || ++count > 12) break
+    const value = raw[key]
+    if (key.length > 80) continue
+    if (key.endsWith('_tokens') || key === 'cost_usd') detail[key] = amount(value)
+    else if (sensitive.test(key) && !marker.test(text(value))) detail[key] = '[redacted]'
+    else if (typeof value === 'string') detail[key] = cleanText(value)
+    else if (value == null || Number.isFinite(value) || typeof value === 'boolean') detail[key] = value
+  }
+  return detail
+}
+
+function publicEvent(raw) {
+  const event = {}
+  for (const key of Object.keys(raw)) {
+    if (key === 'seq') event.seq = raw.seq
+    else if (key === 'kind') event.kind = text(raw.kind)
+    else if (key === 'detail') event.detail = detailOf(raw.detail)
+    else if (['summary', 'ts', 'at'].includes(key)) event[key] = raw[key] == null ? null : cleanText(raw[key])
+  }
+  event.kind ||= 'note'
+  return event
+}
+
 export const types = {
   turn: ['Turns', 'chat', 'm1'],
   tool_call: ['Tools', 'wrench', 'm3'],
@@ -52,69 +107,86 @@ function describe(event, source) {
   const warning = /^(warn|warning)$/i.test(status) || (note && /^warn(ing)?:/i.test(summary))
   const type = error ? 'error' : warning ? 'warning' : Object.hasOwn(types, key) ? key : 'other'
   const role = kind === 'turn' && typeof d.role === 'string' && d.role
-  const name = role ? role[0].toUpperCase() + role.slice(1) : labels[key] || 'Event'
+  const name = role ? role[0].toUpperCase() + role.slice(1) : Object.hasOwn(labels, key) ? labels[key] : 'Event'
   const label = d.tool ? name + ' · ' + d.tool : name
   const raw = JSON.stringify(event)
   const usage = kind === 'usage' && usagePreview(d)
   return {
     event, label, type, status: error ? 'Error' : warning ? 'Warning' : status,
     search: (label + ' ' + raw).toLowerCase(),
-    redacted: /\[redacted(?::[^\]]+)?\]/i.test(raw),
+    redacted: /\[redacted(?::[\w-]+)?\]/i.test(raw),
     preview: usage || d.command || d.args || d.diff || d.output || d.error || summary || d.path,
   }
 }
 
-// Index only the new records. Session metadata already counts everything in the initial GET.
+// Retain out-of-order events but resume from the contiguous prefix. Only a late
+// insertion requires rebuilding cumulative samples after that point.
 export function append(state, batch, meta) {
-  const row = { ...state?.row, ...meta }
-  const counts = { ...state?.counts }
-  const items = []
-  let cached = state?.cached ?? null
+  const previous = state?.items || []
   let last = state?.last || 0
-  for (const event of batch) {
-    if (!Number.isInteger(event?.seq) || event.seq <= last) continue
-    last = event.seq
+  const fresh = new Map()
+  for (const raw of Array.isArray(batch) ? batch : []) {
+    if (!validSeq(raw?.seq) || raw.seq <= last || fresh.has(raw.seq)) continue
+    fresh.set(raw.seq, raw)
+  }
+  const high = previous.at(-1)?.event.seq || 0
+  if (high > last) {
+    for (let i = last; i < previous.length; i++) fresh.delete(previous[i].event.seq)
+  }
+  if (!fresh.size && !meta) return state
+  const row = { ...state?.row, ...metadata(meta) }
+  const counts = { ...state?.counts }
+  let cached = state?.cached ?? null
+  const items = fresh.size ? previous.slice() : previous
+  let from = previous.length
+  for (const raw of fresh.values()) {
+    const event = publicEvent(raw)
     const item = describe(event, row.source)
     const d = event.detail || {}
     if (event.kind === 'usage') {
       if (Number.isFinite(d.cache_read_tokens)) cached = (cached ?? 0) + d.cache_read_tokens
-      if (!meta) {
-        for (const field of ['input_tokens', 'output_tokens', 'cost_usd']) {
-          if (Number.isFinite(d[field])) row[field] = (row[field] ?? 0) + d[field]
-        }
-        if (row.cost_usd != null) row.cost_usd = +row.cost_usd.toFixed(6)
+      for (const field of ['input_tokens', 'output_tokens', 'cost_usd']) {
+        if (meta?.[field] === undefined && Number.isFinite(d[field])) row[field] = (row[field] ?? 0) + d[field]
       }
+      if (row.cost_usd != null) row.cost_usd = +row.cost_usd.toFixed(6)
     }
-    if (!meta && (event.kind === 'shell' || event.kind === 'tool_call')) row.tool_calls = (row.tool_calls ?? 0) + 1
+    if (meta?.tool_calls === undefined && (event.kind === 'shell' || event.kind === 'tool_call')) row.tool_calls = (row.tool_calls ?? 0) + 1
     counts[item.type] = (counts[item.type] || 0) + 1
+    if (event.seq <= high) from = last
     items.push(item)
   }
-  if (!items.length && !meta) return state
-  const all = !state ? items : items.length ? state.items.concat(items) : state.items
-  return { row, items: all, last, counts, cached }
-}
-
-export function snapshot({ events = [], ...meta }) {
-  return append(null, events, meta)
-}
-
-// A bounded step plot over event order. A missing measurement leaves the plot blank.
-export function series(items, metric) {
-  const step = Math.max(1, Math.ceil(items.length / 80))
-  const points = [0]
-  let total = null
-  for (let i = 0; i < items.length; i++) {
-    const { kind, detail } = items[i].event
-    if (kind === 'usage') {
-      const value = metric === 'tokens' ? tokensOf(detail) : detail?.cost_usd
-      if (Number.isFinite(value)) total = (total ?? 0) + value
+  if (fresh.size) {
+    const suffix = items.slice(from).sort((a, b) => a.event.seq - b.event.seq)
+    let tokens = items[from - 1]?.tokens ?? null
+    let cost = items[from - 1]?.cost ?? null
+    for (const item of suffix) {
+      const { kind, detail: d } = item.event
+      if (kind === 'usage' && d) {
+        if (d.input_tokens != null || d.output_tokens != null) tokens = (tokens ?? 0) + (d.input_tokens ?? 0) + (d.output_tokens ?? 0)
+        if (d.cost_usd != null) cost = (cost ?? 0) + d.cost_usd
+      }
+      items[from++] = { ...item, tokens, cost }
     }
-    if ((i + 1) % step === 0 || i === items.length - 1) points.push(total ?? 0)
+    while (items[last]?.event.seq === last + 1) last++
+    row.event_count = Math.max(row.event_count ?? 0, items.length)
   }
-  if (total == null) return null
-  return points.map((value, i) => {
-    const x = Math.min(i * step, items.length) / items.length * 100
-    const y = 26 - (total ? value / total * 24 : 0)
-    return i ? 'H' + x + 'V' + y : 'M0 ' + y
-  }).join('')
+  return { row, items, last, counts, cached }
+}
+
+export function snapshot(initial) {
+  return append(null, initial?.events, initial || {})
+}
+
+// Sample cumulative measurements directly so each update costs at most 80 points.
+export function series(items, metric) {
+  const total = items.at(-1)?.[metric]
+  if (!Number.isFinite(total)) return null
+  const step = Math.max(1, Math.ceil(items.length / 80))
+  let path = 'M0 26'
+  for (let i = 0; i < items.length;) {
+    i = Math.min(i + step, items.length)
+    const value = items[i - 1][metric] ?? 0
+    path += 'H' + (i / items.length * 100) + 'V' + (26 - (total ? value / total * 24 : 0))
+  }
+  return path
 }

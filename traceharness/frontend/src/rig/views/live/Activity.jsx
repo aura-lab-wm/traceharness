@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { usePane } from '../../context'
 import { fmt } from '../../data'
 import { Icon, Kbd, SearchBox } from '../../ui'
@@ -38,10 +38,12 @@ export const Activity = memo(function Activity({ data }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('')
   const [fold, setFold] = useState({ all: false, exceptions: new Set() })
-  const [selected, inspect] = useState(null)
+  const [selectedSeq, inspect] = useState(null)
+  const selected = selectedSeq == null ? null : items.find(item => item.event.seq === selectedSeq)
   const [anchor, setAnchor] = useState(null)
   const scroller = useRef(null)
   const target = useRef(null)
+  const restore = useRef(null)
   const visibleStart = useRef(0)
   const results = useMemo(() => {
     const text = query.trim().toLowerCase()
@@ -64,9 +66,15 @@ export const Activity = memo(function Activity({ data }) {
   useLayoutEffect(() => {
     visibleStart.current = start
     const el = scroller.current
+    if (restore.current) {
+      const node = el.closest('.rg-live-activity').querySelector(restore.current) || el
+      node.focus({ preventScroll: true })
+      restore.current = null
+    }
     if (target.current != null) {
       const card = el.querySelector('[data-seq="' + target.current + '"]')
       card?.scrollIntoView?.({ block: 'nearest' })
+      if (!selected) card?.querySelector('button')?.focus({ preventScroll: true })
       target.current = null
     } else if (following) el.scrollTop = el.scrollHeight
   }, [following, results, start, selected, fold])
@@ -74,11 +82,12 @@ export const Activity = memo(function Activity({ data }) {
   function scroll() {
     const el = scroller.current
     const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 24
-    setAnchor(bottom && start === tail && !selected ? null : start)
+    setAnchor(bottom && start === tail && !selected && !el.contains(document.activeElement?.closest('button')) ? null : start)
   }
   function jump() {
     inspect(null)
     setAnchor(null)
+    scroller.current.focus({ preventScroll: true })
     scroller.current.scrollTop = scroller.current.scrollHeight
   }
   const goTo = useCallback(index => {
@@ -91,14 +100,12 @@ export const Activity = memo(function Activity({ data }) {
   }, [start, tail, results])
   const open = useCallback(item => {
     setAnchor(visibleStart.current)
-    inspect(item)
+    inspect(item.event.seq)
   }, [])
   const close = useCallback(() => {
+    restore.current = '[data-seq="' + selectedSeq + '"] .rg-live-inspect'
     inspect(null)
-    const el = scroller.current
-    if (start === tail && el.scrollHeight - el.scrollTop - el.clientHeight < 24) setAnchor(null)
-    scroller.current.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true })
-  }, [start, tail])
+  }, [selectedSeq])
   const toggle = useCallback(seq => {
     setFold(prev => {
       const exceptions = new Set(prev.exceptions)
@@ -108,33 +115,38 @@ export const Activity = memo(function Activity({ data }) {
     })
   }, [])
 
+  const keydown = useEffectEvent(e => {
+    if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
+    if ([e.target, document.activeElement].some(el => el?.closest?.('input,textarea,select,[contenteditable],[role="textbox"]'))) return
+    const overlays = document.querySelectorAll('dialog[open], [aria-modal="true"], [data-el="tour"]')
+    for (const overlay of overlays) {
+      if (!selected || !overlay.matches('[data-el="live-inspector"]')) return
+    }
+    if (e.key === '/') {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if (selected) {
+        restore.current = 'input[type=search]'
+        inspect(null)
+      } else scroller.current.closest('.rg-live-activity').querySelector('input[type=search]').focus()
+    }
+    if (e.key === 'Escape' && selected) {
+      e.stopImmediatePropagation()
+      e.preventDefault()
+      close()
+    }
+    if (e.key !== 'j' && e.key !== 'k') return
+    const index = selected ? results.indexOf(selected) + (e.key === 'j' ? 1 : -1) : e.key === 'j' ? 0 : results.length - 1
+    if (!results[index]) return
+    e.preventDefault()
+    goTo(index)
+    inspect(results[index].event.seq)
+  })
   useEffect(() => {
     if (!focused) return
-    function keydown(e) {
-      if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
-      if ([e.target, document.activeElement].some(el => el?.closest?.('input,textarea,select,[contenteditable],[role="textbox"]'))) return
-      if (document.querySelector('dialog[open], [aria-modal="true"], [data-el="tour"]')) return
-      if (e.key === '/') {
-        e.preventDefault()
-        e.stopImmediatePropagation()
-        if (selected) close()
-        scroller.current.closest('.rg-live-activity').querySelector('input[type=search]').focus()
-      }
-      if (e.key === 'Escape' && selected) {
-        e.stopImmediatePropagation()
-        e.preventDefault()
-        close()
-      }
-      if (e.key !== 'j' && e.key !== 'k') return
-      const index = selected ? results.indexOf(selected) + (e.key === 'j' ? 1 : -1) : e.key === 'j' ? 0 : results.length - 1
-      if (!results[index]) return
-      e.preventDefault()
-      goTo(index)
-      inspect(results[index])
-    }
     window.addEventListener('keydown', keydown, true)
     return () => window.removeEventListener('keydown', keydown, true)
-  }, [focused, selected, results, goTo, close])
+  }, [focused])
 
   function reset() {
     inspect(null)
@@ -154,14 +166,15 @@ export const Activity = memo(function Activity({ data }) {
         <Filters counts={counts} total={items.length} filter={filter} choose={key => { reset(); setFilter(key) }} />
       </div>
       <div className="rg-live-feed">
-        <div className="rg-live-scroll" ref={scroller} onScroll={scroll} tabIndex={0} role="region" aria-label="Activity timeline">
+        <div className="rg-live-scroll" ref={scroller} onScroll={scroll} tabIndex={0}
+          onFocus={e => { if (e.target.closest('button')) setAnchor(start) }} role="region" aria-label="Activity timeline">
           {start > 0 && <button type="button" className="rg-btn sm" onClick={() => goTo(Math.max(0, start - WINDOW))}>Earlier events</button>}
           {page.map(item => <EventCard key={item.event.seq} item={item} inspect={open} toggle={toggle}
             selected={item === selected} collapsed={fold.all !== fold.exceptions.has(item.event.seq)} />)}
           {start < tail && <button type="button" className="rg-btn sm" onClick={() => goTo(start + WINDOW)}>Later events</button>}
           {!items.length ? <p className="rg-live-message" data-el="live-waiting">{row.status === 'active' ? 'Waiting for the first event…' : 'No events recorded.'}</p>
             : !results.length && <div className="rg-live-message">No matching events <button type="button" className="rg-btn sm"
-              onClick={() => { reset(); setQuery(''); setFilter('') }}>Clear filters</button></div>}
+              onClick={() => { restore.current = 'input[type=search]'; reset(); setQuery(''); setFilter('') }}>Clear filters</button></div>}
         </div>
         {!following && !selected && <button className="rg-btn pri rg-live-jump" type="button" onClick={jump}><Icon name="chevd" />Jump to latest</button>}
       </div>

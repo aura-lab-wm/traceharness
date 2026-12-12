@@ -3,6 +3,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, within, waitFor } from '@testing-library/react'
 import { renderRig, resetRig } from '../../../test/rig-testing'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { peek } from '../data'
 import { WATCH_CMD } from './live.jsx'
 
 afterEach(() => { resetRig(); vi.useRealTimers() })
@@ -70,6 +73,8 @@ describe('Live', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(WATCH_CMD))
     expect(button('Copied')).toBeTruthy()
     expect(page().textContent).toContain('--path')
+    expect(page().textContent).toContain('--server https://HOST')
+    expect(page().textContent).not.toContain('--server http://')
   })
 })
 
@@ -238,7 +243,9 @@ describe('activity timeline', () => {
     expect(cards().at(-1).dataset.seq).toBe('501')
     fireEvent.click(button('Earlier events'))
     expect(Number(cards().at(-1).dataset.seq)).toBeLessThan(501)
+    expect(document.activeElement).toBe(cards()[0].querySelector('button'))
     fireEvent.click(button('Jump to latest'))
+    expect(document.activeElement).toBe(timeline())
     expect(cards().at(-1).dataset.seq).toBe('501')
     fireEvent.change(eventSearch(), { target: { value: 'Row 0' } })
     expect(cards()[0].dataset.seq).toBe('1')
@@ -299,5 +306,217 @@ describe('sentinel SSE', () => {
     fireEvent.click(button('Jump to latest'))
     expect(el.scrollTop).toBe(1200)
     expect(page().textContent).not.toContain('Jump to latest')
+  })
+})
+
+describe('live boundary cases', () => {
+  const path = '/live-sessions/' + ID
+  const response = body => ({ ok: true, json: async () => body, headers: { get: () => 'application/json' } })
+
+  it('aborts a switched detail read, ignores its late response and reloads on return', async () => {
+    const fixture = data()
+    const slow = Promise.withResolvers()
+    const requests = []
+    const fetchImpl = vi.fn(async (url, opts) => {
+      if (url === '/api' + path) {
+        requests.push(opts.signal)
+        if (requests.length === 1) return slow.promise
+        return response(fixture[path])
+      }
+      if (url.endsWith(OTHER)) return response({ ...fixture['/live-sessions'].sessions[1], event_count: 0, events: [] })
+      return response({})
+    })
+    renderRig('#/rig/live', { data: { '/live-sessions': fixture['/live-sessions'] }, fetchImpl })
+    await act(async () => fireEvent.click(button(/Rename a flag/)))
+    expect(requests[0].aborted).toBe(true)
+    await act(async () => slow.resolve(response(fixture[path])))
+    expect(cards()).toHaveLength(0)
+    await act(async () => fireEvent.click(button(/Fix the slugify bug/)))
+    expect(requests).toHaveLength(2)
+    expect(cards()).toHaveLength(2)
+    expect(peek(path)).toBeUndefined()
+  })
+
+  it('keeps an explicit selection outside the list and restores rail focus on mobile', async () => {
+    vi.useFakeTimers()
+    const fixture = populated()
+    const browse = page().querySelector('.rg-live-browse')
+    fireEvent.click(browse)
+    fireEvent.click(button(/Fix the slugify bug/))
+    expect(document.activeElement).toBe(browse)
+    expect(browse.getAttribute('aria-expanded')).toBe('false')
+    // A specifically requested ID remains readable even outside the current list.
+    fetch.mockImplementation(async () => response({ sessions: [fixture['/live-sessions'].sessions[1]] }))
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+    expect(cards()).toHaveLength(10)
+  })
+
+  it('follows a new first session only after the implicit selection leaves the list', async () => {
+    vi.useFakeTimers()
+    const fixture = populated()
+    const [first, second] = fixture['/live-sessions'].sessions
+    fetch.mockImplementationOnce(async () => response({ sessions: [second, first] }))
+      .mockImplementationOnce(async () => response({ sessions: [second] }))
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+    expect(cards()).toHaveLength(10)
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+    expect(button(/Rename a flag/).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('rejects invalid list containers and offers a retry', () => {
+    renderRig('#/rig/live', { data: { '/live-sessions': { sessions: {} } } })
+    expect(page().textContent).toContain('Invalid live session list')
+    expect(button('Retry')).toBeTruthy()
+    expect(page().querySelector('[data-el="live-empty"]')).toBeNull()
+  })
+
+  it('handles null rows, duplicate IDs and unknown statuses, and rejects a mismatched detail', () => {
+    const fixture = data()
+    const row = { id: ID, status: 'constructor', title: {}, cwd: 12, agent: [], source: null }
+    fixture['/live-sessions'].sessions = [null, {}, { id: '..' }, row, row]
+    fixture[path].id = OTHER
+    renderRig('#/rig/live', { data: fixture })
+    expect(page().querySelectorAll('.rg-live-row')).toHaveLength(1)
+    expect(button(/Unknown/).textContent).toContain(ID)
+    expect(page().textContent).toContain('Invalid live session response')
+    expect(EventSource.mock.calls.some(([url]) => url.includes('/live-sessions/'))).toBe(false)
+  })
+
+  it('renders markup as text and keeps secrets out of cards, search, hints and copied JSON', async () => {
+    const fixture = data()
+    const attack = '<img src=x onerror=alert(1)>'
+    fixture[path].events[0] = { seq: 1, kind: 'constructor', ts: {}, summary: attack,
+      detail: { password: 'hidden-value', path: {}, args: '{"api_key":"hidden-value"}', output: 'Bearer hidden-value' } }
+    fixture[path].events[1].detail = null
+    fixture[path].model = 'password=hidden-value'
+    renderRig('#/rig/live', { data: fixture })
+    const write = clipboard()
+    fireEvent.click(cards()[0].querySelector('button'))
+    expect(inspector().textContent).toContain(attack)
+    expect(inspector().querySelector('img')).toBeNull()
+    expect(page().outerHTML).not.toContain('hidden-value')
+    await act(async () => fireEvent.click(button('Copy JSON')))
+    expect(write.mock.calls[0][0]).toContain('[redacted]')
+    expect(write.mock.calls[0][0]).not.toContain('hidden-value')
+    key('/')
+    expect(document.activeElement).toBe(eventSearch())
+    fireEvent.change(eventSearch(), { target: { value: 'hidden-value' } })
+    expect(cards()).toHaveLength(0)
+  })
+
+  it('makes a long session error keyboard scrollable', () => {
+    const fixture = data()
+    fixture[path].status = 'errored'
+    fixture[path].error = 'error '.repeat(60)
+    renderRig('#/rig/live', { data: fixture })
+    const error = within(page()).getByRole('region', { name: 'Session error' })
+    expect(error.tabIndex).toBe(0)
+    expect(error.textContent).toContain('error')
+  })
+
+  it('bounds deeply nested JSON previews and newline-heavy diffs', () => {
+    const fixture = data()
+    fixture[path].events[0].detail = { args: '['.repeat(400) + ']'.repeat(400) }
+    fixture[path].events[1].detail = { diff: '+x\n'.repeat(50000) }
+    renderRig('#/rig/live', { data: fixture })
+    expect(cards()[0].textContent.length).toBeLessThan(1200)
+    expect(cards()[1].textContent.length).toBeLessThan(1200)
+    expect(cards()[1].querySelectorAll('[data-sign]').length).toBeLessThanOrEqual(100)
+  })
+
+  it('contains focus, announces the selected event and restores focus after stepping and Escape', () => {
+    populated()
+    const opener = button(/Inspect event 1 · User/)
+    fireEvent.click(opener)
+    const dialog = within(page()).getByRole('dialog', { name: 'Event inspector' })
+    expect(dialog.getAttribute('aria-modal')).toBe('true')
+    expect(dialog.open).toBe(true)
+    expect(within(dialog).getByRole('region', { name: 'Event details' }).tabIndex).toBe(0)
+    expect(document.activeElement).toBe(button('Close inspector'))
+    fireEvent.keyDown(document.activeElement, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(button('Copy JSON'))
+    key('Tab', document.activeElement)
+    expect(document.activeElement).toBe(button('Close inspector'))
+    key('j', document.activeElement)
+    expect(dialog.querySelector('[aria-live="polite"]').textContent).toBe('Event #2')
+    expect(document.activeElement).toBe(button('Close inspector'))
+    key('Escape', document.activeElement)
+    expect(document.activeElement).toBe(cards()[1].querySelector('button'))
+  })
+
+  it('selects the displayed text on clipboard failure and restores the action after feedback', async () => {
+    vi.useFakeTimers()
+    renderRig('#/rig/live', { data: { '/live-sessions': { sessions: [] } } })
+    const write = clipboard().mockRejectedValueOnce(new Error('denied'))
+    await act(async () => fireEvent.click(button('Copy command')))
+    expect(window.getSelection().toString()).toBe(WATCH_CMD)
+    expect(button('Copy selected text manually')).toBeTruthy()
+    act(() => vi.advanceTimersByTime(3000))
+    await act(async () => fireEvent.click(button('Copy command')))
+    expect(write).toHaveBeenCalledTimes(2)
+    expect(button('Copied')).toBeTruthy()
+  })
+
+  it('uses the responsive Rig drawer and keeps mobile controls, active filters and reduced motion styles', () => {
+    const css = name => readFileSync(join(__dirname, name), 'utf8')
+    const live = css('live.css')
+    expect(live).toMatch(/@container live \(max-width:440px\)\{\s*\.rg-live-metrics\{grid-template-columns:repeat\(2,/)
+    expect(live).toMatch(/@container rgdoc \(max-width:950px\)[\s\S]*?\.rg-live-browse\{display:inline-flex/)
+    expect(live).toMatch(/\.rg-live-metrics dd\{[^}]*flex-wrap:wrap/)
+    expect(live).toMatch(/\.rg-live-chips \.rg-filt\[aria-pressed=true\]\{[^}]*text-decoration:underline/)
+    expect(live).toMatch(/\.rg-live-scroll:has\(\+\.rg-live-jump\)\{[^}]*scroll-padding-bottom:/)
+    expect(css('../rig.css')).toMatch(/prefers-reduced-motion:reduce\)\{\.rig \*[^}]*animation:none!important/)
+    expect(css('../primitives.css')).toMatch(/\.rg-modal\.rg-drawer\{[^}]*width:min\(var\(--rig-modal-w\),100vw\)/)
+    populated()
+    key('j')
+    expect(inspector().classList.contains('rg-drawer')).toBe(true)
+  })
+})
+
+describe('live lifecycle', () => {
+  it('keeps shortcuts out of other overlays, disconnects observers and drops a pending frame on switch', () => {
+    vi.useFakeTimers()
+    const disconnect = vi.fn()
+    vi.stubGlobal('ResizeObserver', class {
+      observe() {}
+      disconnect() { disconnect() }
+      unobserve() {}
+    })
+    populated()
+    const es = EventSource.mock.instances[EventSource.mock.calls.findIndex(([url]) => url.endsWith(ID + '/stream'))]
+    const overlay = document.createElement('dialog')
+    overlay.setAttribute('open', '')
+    page().appendChild(overlay)
+    key('j')
+    expect(inspector()).toBeNull()
+    overlay.remove()
+    const late = es.onmessage
+    act(() => emit(es, { seq: 11, kind: 'note', summary: 'old activity' }))
+    fireEvent.click(button(/Rename a flag/))
+    expect(es.close).toHaveBeenCalledTimes(1)
+    expect(es.onmessage).toBeNull()
+    expect(disconnect).toHaveBeenCalled()
+    act(() => {
+      late({ data: JSON.stringify({ seq: 12, kind: 'note', summary: 'stale' }) })
+      vi.advanceTimersByTime(200)
+    })
+    expect(cards()).toHaveLength(0)
+  })
+
+  it('keeps the focused event mounted while a full timeline receives new frames', () => {
+    vi.useFakeTimers()
+    const fixture = data()
+    fixture['/live-sessions/' + ID].events = Array.from({ length: 150 }, (_, i) => ({ kind: 'note', seq: i + 1 }))
+    renderRig('#/rig/live', { data: fixture })
+    const first = cards()[0].querySelector('button')
+    act(() => first.focus())
+    const es = EventSource.mock.instances[EventSource.mock.calls.findIndex(([url]) => url.endsWith(ID + '/stream'))]
+    act(() => {
+      emit(es, { seq: 151, kind: 'note' })
+      vi.advanceTimersByTime(100)
+    })
+    expect(first.isConnected).toBe(true)
+    expect(document.activeElement).toBe(first)
+    expect(button('Jump to latest')).toBeTruthy()
   })
 })
