@@ -8,14 +8,16 @@ its pages in the same browser tab. Only the page you look at crosses the network
 
 1. Make sure `ssh <machine>` works in a terminal without a password prompt (a key in `~/.ssh`, loaded with `ssh-add`).
    The machine must be a `Host` in `~/.ssh/config`, or a name one of its patterns takes (`gpu*` takes `gpu6`).
-2. In the console, open the machine badge at the right of the top bar (**This computer**) and choose
-   **Connect to a machine…**, or **New workspace › Load existing data › On another machine (SSH)**.
+2. In the console, open the machine badge at the right of the top bar (**This computer**) and, under **Work on**,
+   choose the machine (a machine whose page you opened is listed by name) or **Another machine…**; or
+   **New workspace › Load existing data › On another machine (SSH)**.
 3. Pick the machine and the folder TraceHarness may use there (default `~/traceharness-lab`). **Check** shows the
    machine's Python, the datasets in that folder and whether TraceHarness has to be copied. **Connect** copies it the
    first time, starts it and opens the tunnel; the tab then shows the console on that machine, and the badge names it.
+   Its **My Workspaces** lists the datasets already in that folder, each with **Use**, until a workspace is made.
 4. **Disconnect** (the badge) brings the tab back to this computer and stops TraceHarness on the machine.
-5. Next time the badge lists the machine and folder you connected to (**Connect to rocco · /scratch/you/lab**): one
-   click connects again. The browser keeps the last five, by name and folder only.
+5. Next time **Work on** lists the machine and folder you connected to (**rocco · /scratch/you/lab**): one click
+   connects again. The browser keeps the last five, by name and folder only.
 
 From a terminal: `traceharness remote rocco --folder /scratch/you/lab` prints the address to open; Ctrl-C disconnects.
 
@@ -46,8 +48,8 @@ One page per machine: this computer, or any machine of your SSH config. It shows
 that fit it, and runs that use it. Only the model runs on the machine; the agent, its tools and the recordings stay on
 this computer, at $0 and with no key. It does not need **Connect**: it opens its own SSH connection.
 
-1. Open it from the machine badge (**This computer's page**, a machine used before, or **Another machine's page…**) or
-   from **New workspace › Run on a machine**.
+1. Open it from the machine badge, under **GPUs and runs** (**This computer's GPUs and runs**, a machine used before,
+   or **Another machine's GPUs and runs…**), or from **New workspace › Run on a machine**.
 2. **GPUs**: each GPU with its memory used and how busy it is, and the jobs on it. A job of yours gets **Pause** (it
    starts again afterwards; see [Pausing a job to free its GPU](#pausing-a-job-to-free-its-gpu)), **Stop** (asked
    first; it stops only if the job is still the one listed) and, when it serves a model (llama.cpp's `llama-server`,

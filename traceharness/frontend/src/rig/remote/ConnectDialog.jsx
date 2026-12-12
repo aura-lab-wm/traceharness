@@ -1,7 +1,7 @@
 /* Rig · remote/ConnectDialog.jsx — Connect to a machine (docs/REMOTE.md): pick a machine of your SSH config and the
    folder TraceHarness may use there, Check what it has, then Connect: each step ticks, and the tab moves to the
    console on that machine, which is then kept (remoteApi.rememberMachine). Opened on one of those (`preset`), it
-   connects at once. */
+   connects at once; opened on a machine never connected to (`host`), it is only filled in. */
 import { useEffect, useRef, useState } from 'react'
 import { fmt } from '../data'
 import { Modal } from '../ui'
@@ -24,8 +24,8 @@ function CheckLines({ c, host }) {
   )
 }
 
-export function ConnectDialog({ open, onClose, onStart, preset = null }) {
-  const m = useMachine(open, preset && preset.host)
+export function ConnectDialog({ open, onClose, onStart, preset = null, host: at = null }) {
+  const m = useMachine(open, (preset && preset.host) || at)
   const [folder, setFolder] = useState(preset ? preset.folder : R.DEFAULT_FOLDER)
   const [said, setSaid] = useState(null)
   const [busy, setBusy] = useState(false)

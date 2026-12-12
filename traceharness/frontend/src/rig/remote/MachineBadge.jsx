@@ -1,7 +1,9 @@
 /* Rig · remote/MachineBadge.jsx — which machine this console runs on, at the right of the top bar (docs/REMOTE.md),
-   like VS Code's corner badge. Here: "This computer", with each machine's page (its GPUs, the models that fit, runs on
-   it), Connect to a machine…, each machine connected to before (one click connects again), and any connection still
-   open. On another machine: its name, the folder and Disconnect, which returns the tab to this computer's console. */
+   like VS Code's corner badge. Here, two groups. Work on: this computer, a connection still open, each machine
+   connected to before (one click connects again), a machine known from its GPU page (Connect opens filled in with it)
+   and Another machine…; choosing a machine moves the tab to the console there, with its workspaces and datasets.
+   GPUs and runs: each machine's page (its GPUs, the models that fit, runs on it). On another machine: its name, the
+   folder and Disconnect, which returns the tab to this computer's console. */
 import { useEffect, useState } from 'react'
 import { useApi, invalidate } from '../data'
 import { Icon, Menu } from '../ui'
@@ -44,6 +46,7 @@ export function MachineBadge() {
   const remote = away && here.data ? here.data.remote : null
   const [open, setOpen] = useState(false)
   const [preset, setPreset] = useState(null)   // a machine connected to before, to connect to again
+  const [at, setAt] = useState(null)           // a machine never connected to, filled in
   const [used, setUsed] = useState(R.usedHere)
   const known = away ? [] : R.knownMachines()
   const back = useDisconnectOnReturn(MODE !== 'export' && !away)
@@ -65,27 +68,34 @@ export function MachineBadge() {
   }
   const conns = (live.data && live.data.connections) || []
   const again = known.filter((k) => !conns.some((c) => c.host === k.host && c.folder === k.folder))
-  const connect = (k) => { setPreset(k); setOpen(true) }
+  const connect = (k) => { setPreset(k); setAt(null); setOpen(true) }
+  const connectAt = (host) => { setPreset(null); setAt(host); setOpen(true) }
   const started = () => { R.markUsed(); setUsed(true) }
-  const pages = [...new Set([...pagesOpened(), ...known.map((k) => k.host)])]
+  const opened = pagesOpened()
+  const fresh = opened.filter((h) => !known.some((k) => k.host === h) && !conns.some((c) => c.host === h))
+  const pages = [...new Set([...opened, ...known.map((k) => k.host)])]
   const page = (host) => openTab(makeSpec('machine', host))
   return (
     <span className="rg-rem-badge" data-el="machine-badge">
       <Menu el="machine-menu" buttonClassName="rg-rem-btn" buttonLabel="Which machine this console works on"
         label={<><Icon name="monitor" size={14} /><span className="rg-rem-lbl">This computer</span></>}
         items={[
-          { label: "This computer's page", el: 'machine-page-here', onClick: () => page('here') },
-          ...pages.map((h) => ({ label: `${h}'s page`, el: 'machine-page', onClick: () => page(h) })),
-          { label: "Another machine's page…", el: 'machine-page-new', onClick: () => openTab('machine') },
-          { label: 'Connect to a machine…', el: 'machine-connect', onClick: () => connect(null) },
-          ...again.map((k) => ({ label: `Connect to ${k.host} · ${k.folder}`, el: 'machine-again', onClick: () => connect(k) })),
+          { heading: 'Work on' },
+          { label: 'This computer', el: 'machine-here', current: true, onClick: () => openTab('workspaces') },
           ...conns.flatMap((c) => [
-            c.url && { label: `Open ${c.host} · ${c.folder}`, onClick: () => R.goTo(R.remoteUrl(c.url, c.id)) },
+            c.url && { label: `${c.host} · ${c.folder} · connected`, onClick: () => R.goTo(R.remoteUrl(c.url, c.id)) },
             { label: `Disconnect ${c.host}`, onClick: () => R.disconnectMachine(c.id).finally(() => invalidate('/remote/status')) },
           ]),
+          ...again.map((k) => ({ label: `${k.host} · ${k.folder}`, el: 'machine-again', title: `Open TraceHarness on ${k.host}, in ${k.folder}`, onClick: () => connect(k) })),
+          ...fresh.map((h) => ({ label: h, el: 'machine-at', title: `Open TraceHarness on ${h}: pick its folder, then Connect`, onClick: () => connectAt(h) })),
+          { label: 'Another machine…', el: 'machine-connect', onClick: () => connect(null) },
+          { heading: 'GPUs and runs' },
+          { label: "This computer's GPUs and runs", el: 'machine-page-here', onClick: () => page('here') },
+          ...pages.map((h) => ({ label: `${h}'s GPUs and runs`, el: 'machine-page', onClick: () => page(h) })),
+          { label: "Another machine's GPUs and runs…", el: 'machine-page-new', onClick: () => openTab('machine') },
         ]} />
-      <ConnectDialog key={preset ? `${preset.host}\u0000${preset.folder}` : 'new'} open={open} preset={preset}
-        onClose={() => { setOpen(false); setPreset(null) }} onStart={started} />
+      <ConnectDialog key={preset ? `${preset.host}\u0000${preset.folder}` : at ? `at\u0000${at}` : 'new'} open={open} preset={preset} host={at}
+        onClose={() => { setOpen(false); setPreset(null); setAt(null) }} onStart={started} />
     </span>
   )
 }

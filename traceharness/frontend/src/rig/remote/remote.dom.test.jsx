@@ -34,7 +34,7 @@ describe('on this computer', () => {
     const badge = await waitFor(() => { const b = el('machine-badge'); expect(b).toBeTruthy(); return b })
     expect(badge.textContent).toContain('This computer')
     act(() => { fireEvent.click(within(badge).getByRole('button')) })
-    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Connect to a machine…' })) })
+    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Another machine…' })) })
     expect(el('connect-dialog')).toBeTruthy()
   })
 
@@ -44,7 +44,7 @@ describe('on this computer', () => {
     renderRig('#/rig/workspaces', { data, fetchImpl })
     const badge = await waitFor(() => { const b = el('machine-badge'); expect(b).toBeTruthy(); return b })
     act(() => { fireEvent.click(within(badge).getByRole('button')) })
-    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Connect to a machine…' })) })
+    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Another machine…' })) })
     const dlg = el('connect-dialog')
     const host = within(dlg).getByRole('combobox', { name: 'Machine' })
     expect([...host.options].map((o) => o.value)).toEqual(['rocco', 'gpu1', ''])
@@ -66,7 +66,7 @@ describe('on this computer', () => {
     renderRig('#/rig/workspaces', { data, fetchImpl })
     const badge = await waitFor(() => { const b = el('machine-badge'); expect(b).toBeTruthy(); return b })
     act(() => { fireEvent.click(within(badge).getByRole('button')) })
-    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Connect to a machine…' })) })
+    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Another machine…' })) })
     const dlg = el('connect-dialog')
     await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Connect' })) })
     await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Cancel' })) })
@@ -78,7 +78,7 @@ describe('on this computer', () => {
     renderRig('#/rig/workspaces', { data, fetchImpl })
     const badge = await waitFor(() => { const b = el('machine-badge'); expect(b).toBeTruthy(); return b })
     act(() => { fireEvent.click(within(badge).getByRole('button')) })
-    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Connect to a machine…' })) })
+    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Another machine…' })) })
     const dlg = el('connect-dialog')
     act(() => { fireEvent.change(within(dlg).getByRole('combobox', { name: 'Machine' }), { target: { value: '' } }) })
     act(() => { fireEvent.change(within(dlg).getByRole('textbox', { name: 'Machine name' }), { target: { value: 'gpu13' } }) })
@@ -100,7 +100,7 @@ describe('on this computer', () => {
     renderRig('#/rig/workspaces', { data, fetchImpl })
     const badge = await waitFor(() => { const b = el('machine-badge'); expect(b).toBeTruthy(); return b })
     act(() => { fireEvent.click(within(badge).getByRole('button')) })
-    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Open rocco · /scratch/x' })) })
+    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'rocco · /scratch/x · connected' })) })
     expect(go).toHaveBeenCalledWith('http://127.0.0.1:8810/?connection=abc#/rig/workspaces')
     act(() => { fireEvent.click(within(el('machine-badge')).getByRole('button')) })
     await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Disconnect rocco' })) })
@@ -123,13 +123,44 @@ describe('on this computer', () => {
   })
 })
 
+describe('the badge switches machines', () => {
+  const open = async () => {
+    const badge = await waitFor(() => { const b = el('machine-badge'); expect(b).toBeTruthy(); return b })
+    act(() => { fireEvent.click(within(badge).getByRole('button')) })
+    return screen.getByRole('menu')
+  }
+
+  it('lists where the console works first, then each machine\'s GPUs and runs, under their own headings', async () => {
+    const { data, fetchImpl } = local()
+    renderRig('#/rig/workspaces', { data, fetchImpl, storage: { [R.MACHINES_KEY]: JSON.stringify([{ host: 'rocco', folder: '/scratch/lab' }]), 'rig.machine.pages': JSON.stringify(['gpu1']) } })
+    const menu = await open()
+    const read = [...menu.children].map((n) => (n.getAttribute('role') === 'menuitem' ? n.textContent : `# ${n.textContent}`))
+    expect(read).toEqual([
+      '# Work on', 'This computer', 'rocco · /scratch/lab', 'gpu1', 'Another machine…',
+      '# GPUs and runs', "This computer's GPUs and runs", "gpu1's GPUs and runs", "rocco's GPUs and runs", "Another machine's GPUs and runs…",
+    ])
+    expect(within(menu).getByRole('menuitem', { name: 'This computer' }).getAttribute('aria-current')).toBe('true')
+  })
+
+  it('a machine known only from its GPU page opens Connect filled in with it, and connects nothing yet', async () => {
+    const { data, fetchImpl, calls } = local()
+    renderRig('#/rig/workspaces', { data, fetchImpl, storage: { 'rig.machine.pages': JSON.stringify(['gpu1']) } })
+    await open()
+    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'gpu1' })) })
+    const dlg = el('connect-dialog')
+    expect(within(dlg).getByRole('combobox', { name: 'Machine' }).value).toBe('gpu1')
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
+    expect(calls.some((c) => c[1].endsWith('/api/remote/connect'))).toBe(false)
+  })
+})
+
 describe('machines connected to before', () => {
   const menu = async () => {
     const badge = await waitFor(() => { const b = el('machine-badge'); expect(b).toBeTruthy(); return b })
     act(() => { fireEvent.click(within(badge).getByRole('button')) })
   }
   const connectVia = async (folder) => {
-    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Connect to a machine…' })) })
+    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Another machine…' })) })
     const dlg = el('connect-dialog')
     fireEvent.change(within(dlg).getByRole('textbox', { name: 'Folder on that machine' }), { target: { value: folder } })
     await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Connect' })) })
@@ -149,7 +180,7 @@ describe('machines connected to before', () => {
     const again = local()
     renderRig('#/rig/workspaces', { data: again.data, fetchImpl: again.fetchImpl, storage: { [R.MACHINES_KEY]: kept } })
     await menu()
-    await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Connect to rocco · /scratch/lab' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'rocco · /scratch/lab' })) })
     await waitFor(() => expect(again.calls.find((c) => c[1].endsWith('/api/remote/connect'))).toBeTruthy())
     expect(again.calls.find((c) => c[1].endsWith('/api/remote/connect'))[2]).toEqual({ host: 'rocco', folder: '/scratch/lab' })
     const dlg = el('connect-dialog')
@@ -168,14 +199,14 @@ describe('machines connected to before', () => {
     expect(localStorage.getItem(R.MACHINES_KEY)).toBeNull()
   })
 
-  it('one with a connection still open is offered as Open, not twice', async () => {
+  it('one with a connection still open is offered once, to open it', async () => {
     sessionStorage.setItem('rig.remote.used', '1')
     const { data, fetchImpl } = local({ connections: [{ id: 'abc', host: 'rocco', folder: '/scratch/x', state: 'ready', url: 'http://127.0.0.1:8810/' }] })
     renderRig('#/rig/workspaces', { data, fetchImpl, storage: { [R.MACHINES_KEY]: JSON.stringify([{ host: 'rocco', folder: '/scratch/x' }, { host: 'gpu1', folder: '/data/lab' }]) } })
     await menu()
-    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Open rocco · /scratch/x' })).toBeTruthy())
-    expect(screen.queryByRole('menuitem', { name: 'Connect to rocco · /scratch/x' })).toBeNull()
-    expect(screen.getByRole('menuitem', { name: 'Connect to gpu1 · /data/lab' })).toBeTruthy()
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'rocco · /scratch/x · connected' })).toBeTruthy())
+    expect(screen.queryByRole('menuitem', { name: 'rocco · /scratch/x' })).toBeNull()
+    expect(screen.getByRole('menuitem', { name: 'gpu1 · /data/lab' })).toBeTruthy()
   })
 
   it('keeps five, newest first, each once; anything else stored there is ignored', () => {

@@ -1,6 +1,7 @@
 /* Rig · canvas/MyWorkspaces.jsx — My Workspaces: every saved workspace as a card with a small map of its board,
    its dataset badge and where the data came from, the dataset's counts and models, its pins and notes and when
-   it was last opened; Open, Rename and Delete (to the trash, restorable). A compact list for many workspaces.
+   it was last opened; Open, Rename and Delete (to the trash, restorable). A compact list for many workspaces. With none
+   yet, the datasets already in the folder are listed, each with Use (New workspace › Load existing data, naming it).
    Counts, pins and dates come from the workspace store (/api/workspaces); pass rates and model names from the
    overview. */
 import { useEffect, useRef, useState } from 'react'
@@ -18,11 +19,16 @@ import { SourceLine } from './cards'
 import { getActive, openWorkspace, deleteWorkspace, restoreWorkspace, renameWorkspace, flushWorkspace, useWorkspaces } from '../workspaces'
 import { closeOpen, keepOpen, markOpen, useOpenWorkspaces } from '../openWorkspaces'
 import { NEW_HOME } from '../navTree'
+import { makeSpec } from '../route'
+import { flowSpec } from '../views/new/flow'
+import { howOf } from '../datasetInfo'
+import { useMachineName } from '../remote/here'
 import './canvas.css'
 
 const SNAPSHOT = 'Saved workspaces are kept by the console on your computer; a read-only snapshot has none.'
 const MODELS_SHOWN = 3
 const LIST_FROM = 9      // this many workspaces or more open as a list
+const FIRST_SHOWN = 8    // datasets listed on the first visit; the rest are in Load existing data
 const SORTS = [['opened', 'Last opened first'], ['name', 'Name, A to Z'], ['pins', 'Most pinned first']]
 const openedAt = (w) => String(w.opened_at || w.created_at || '')
 const SORT_BY = {
@@ -193,14 +199,37 @@ function Trash({ onBack }) {
   )
 }
 
-function FirstRun({ onNew }) {
+/** The datasets already in the folder, each with Use: naming it opens it as a workspace. */
+function FirstData({ rows, machine }) {
+  const { openTab } = useRig()
+  if (!rows.length) return null
+  const use = (dir) => openTab(flowSpec({ step: 'name', dir, door: 'load' }), { replace: true })
+  return (
+    <div className="rg-wsl-firstds">
+      <p>{machine || 'This folder'} has {plural(rows.length, 'dataset')}: use one, name it, and it opens as a workspace.</p>
+      <ul className="rg-wsl-dslist">
+        {rows.slice(0, FIRST_SHOWN).map((r) => (
+          <li key={r.name} className="rg-wsl-ds" data-el="workspaces-empty-ds">
+            <DatasetBadge dir={r.name} kind={howOf(r)} />
+            <span className="rg-small rg-dim">{plural(r.runs || 0, 'run')}</span>
+            <button type="button" className="rg-btn sm" aria-label={`Use ${r.name}`} onClick={() => use(r.name)}>Use</button>
+          </li>))}
+      </ul>
+      {rows.length > FIRST_SHOWN && <button type="button" className="rg-tlink" onClick={() => openTab(makeSpec('new', 'load'), { replace: true })}>
+        All {rows.length} in Load existing data</button>}
+    </div>
+  )
+}
+
+function FirstRun({ onNew, rows, machine }) {
   const { openTab } = useRig()
   return (
     <section className="rg-wsl-empty" data-el="workspaces-empty" aria-labelledby="rg-wsl-empty-h">
       <span className="rg-pinmark" aria-hidden="true" />
       <h2 id="rg-wsl-empty-h" className="rg-wsl-h2">No workspaces yet</h2>
       <p>A workspace holds one dataset and everything you pin and write about it.</p>
-      <p>It is kept on this computer, so you can leave it and come back to find it as you left it.</p>
+      <p>It is kept {machine ? `on ${machine}` : 'on this computer'}, so you can leave it and come back to find it as you left it.</p>
+      <FirstData rows={rows} machine={machine} />
       <div className="rg-row">
         <button type="button" className="rg-btn pri" onClick={onNew}><Icon name="plus" size={14} />New workspace</button>
         <button type="button" className="rg-btn" data-el="workspaces-about" onClick={() => openTab('start')}>About TraceHarness</button>
@@ -213,6 +242,7 @@ export function MyWorkspaces() {
   const { openTab } = useRig()
   const list = useWorkspaces()
   const ds = useDatasets()
+  const machine = useMachineName()
   const open = useOpenWorkspaces()
   const [sort, setSort] = useState(() => readPref('rig.ws.sort', 'opened'))
   const [view, setView] = useState(() => readPref('rig.ws.view', ''))
@@ -230,10 +260,10 @@ export function MyWorkspaces() {
   return (
     <div className="rg-wsl rg-board-dots" data-el="workspaces-list"><div className="rg-dpad">
       <PageHeader title="My Workspaces"
-        lede="Each workspace holds one dataset and everything you pinned and wrote about it. Workspaces are saved in the lab folder on this computer and never uploaded."
+        lede={`Each workspace holds one dataset and everything you pinned and wrote about it. Workspaces are saved in the lab folder on ${machine || 'this computer'} and never uploaded.`}
         primary={rows && rows.length ? { label: 'New workspace', onClick: onNew, el: 'workspaces-new' } : null} />
       {!rows ? <Loading label="Reading the saved workspaces…" /> : trash ? <Trash onBack={() => setTrash(false)} />
-        : !rows.length ? <><FirstRun onNew={onNew} /><TrashLink onClick={() => setTrash(true)} /></>
+        : !rows.length ? <><FirstRun onNew={onNew} rows={ds.data || []} machine={machine} /><TrashLink onClick={() => setTrash(true)} /></>
           : (
             <>
               <div className="rg-wsl-bar" data-tour="workspaces-tools">

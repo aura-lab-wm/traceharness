@@ -10,6 +10,7 @@ import { workspaceServer } from '../../../test/workspace-server'
 import { parseHash } from '../route'
 import { resetWorkspaces } from '../workspaces'
 import { getOpen, resetOpen } from '../openWorkspaces'
+import * as env from '../../environment'
 
 const FACTS = {
   [MINI]: { display_name: 'Mini', runs: 16, tasks: 2, models: 2, harnesses: 2, source: { kind: 'recorded', via: 'runner' } },
@@ -196,5 +197,39 @@ describe('My Workspaces', () => {
     const about = await waitFor(() => within(document.querySelector('[data-el="workspaces-empty"]')).getByRole('button', { name: 'About TraceHarness' }))
     fireEvent.click(about)
     await waitFor(() => expect(parseHash(location.hash).panes.flatMap((p) => p.tabs)).toContain('start'))
+  })
+
+  it('with no workspace yet, the datasets already in the folder are listed, and Use goes to naming one', async () => {
+    const server = workspaceServer(FACTS)
+    await show(server)
+    const empty = await waitFor(() => { const e = document.querySelector('[data-el="workspaces-empty"]'); expect(e.querySelectorAll('[data-el="workspaces-empty-ds"]').length).toBe(2); return e })
+    expect(empty.textContent).toContain('This folder has 2 datasets')
+    const row = [...empty.querySelectorAll('[data-el="workspaces-empty-ds"]')].find((r) => r.textContent.includes(MINI))
+    expect(row.textContent).toContain('16 runs')
+    fireEvent.click(within(row).getByRole('button', { name: `Use ${MINI}` }))
+    await waitFor(() => expect(parseHash(location.hash).panes[0].tabs).toContain(`new:name:${MINI}:load`))
+  })
+
+  it('with no dataset either, nothing is listed', async () => {
+    const server = workspaceServer(FACTS)
+    const d = data()
+    await show(server, { data: { ...d, '/overview': { ...d['/overview'], results: [] } } })
+    const empty = await waitFor(() => { const e = document.querySelector('[data-el="workspaces-empty"]'); expect(e).toBeTruthy(); return e })
+    expect(empty.querySelectorAll('[data-el="workspaces-empty-ds"]').length).toBe(0)
+    expect(empty.textContent).not.toContain('This folder has')
+  })
+})
+
+// last: a console on another machine stays one (remote_off cannot be undone)
+describe('My Workspaces on another machine', () => {
+  it('names the machine where the workspaces and datasets are kept', async () => {
+    env.applyRuntime({ capabilities: { 'capture.local': { reason: 'remote_off' } } })
+    const server = workspaceServer(FACTS)
+    const d = { ...data(), '/remote/here': { remote: { label: 'rocco', folder: '/scratch/x', back: 'http://127.0.0.1:8765' } } }
+    await show(server, { data: d })
+    const empty = await waitFor(() => { const e = document.querySelector('[data-el="workspaces-empty"]'); expect(e.textContent).toContain('rocco has 2 datasets'); return e })
+    expect(empty.textContent).toContain('kept on rocco')
+    expect(empty.textContent).not.toContain('this computer')
+    expect(document.querySelector('[data-el="workspaces-list"]').textContent).toContain('saved in the lab folder on rocco')
   })
 })

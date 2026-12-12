@@ -27,3 +27,5 @@
 /* a narrower top bar keeps this computer's badge to its icon (the name stays for screen readers); another machine's name
    always shows, as it is the point of the badge */
 @media (max-width:1279px){.rig .rg-rem-badge:not(.on) .rg-rem-lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+/* the badge's longest item (Another machine's GPUs and runs…) on one line */
+.rg-rem-badge .rg-menu-list{min-width:17rem}

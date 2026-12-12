@@ -67,6 +67,14 @@
 .rig .rg-wsl-empty>.rg-pinmark{position:absolute;top:-6px;left:var(--rig-s6)}
 .rig .rg-wsl-empty p{margin:var(--rig-s2) 0 0;color:var(--rig-dim);line-height:var(--rig-lead-lg)}
 .rig .rg-wsl-empty .rg-row{display:flex;flex-wrap:wrap;gap:var(--rig-s3);margin-top:var(--rig-s5)}
+/* the first visit with data already in the folder: one line per dataset, Use at its end */
+.rig .rg-wsl-firstds{margin-top:var(--rig-s5);padding-top:var(--rig-s4);border-top:1px solid var(--rig-line)}
+.rig .rg-wsl-empty .rg-wsl-firstds>p{margin:0;color:var(--rig-text)}
+.rig .rg-wsl-dslist{list-style:none;margin:var(--rig-s3) 0 0;padding:0;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--rig-s1) var(--rig-s3)}
+.rig .rg-wsl-ds{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;min-width:0}
+.rig .rg-wsl-ds>.rg-dsb .rg-dsb-how{flex-grow:0}
+.rig .rg-wsl-ds>.rg-small{justify-self:end}
+.rig .rg-wsl-firstds>.rg-tlink{margin-top:var(--rig-s2)}
 /* the compact list keeps the columns that fit: name, dataset, runs, pass and the actions on a phone */
 @container rgdoc (max-width:1000px){.rig .rg-wsl-table .c-opt{display:none}}
 @container rgdoc (max-width:800px){.rig .rg-wsl-table .c-opt2{display:none}}
