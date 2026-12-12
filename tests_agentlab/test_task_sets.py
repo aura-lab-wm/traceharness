@@ -130,6 +130,8 @@ class FunctionBenchmarkTest(Base):
         self.assertEqual(t["src_files"], ["solution.py"])
         self.assertIn("double", t["title"])
         self.assertIn("def double", t["issue"])
+        with open(os.path.join(path, "reference", "solution.py")) as f:
+            self.assertEqual(f.read(), ROWS[0]["prompt"] + ROWS[0]["canonical_solution"])
         # as given, the function does nothing: the examples and the hidden check both fail
         g = grade(path, os.path.join(path, "repo"))
         self.assertFalse(g["visible"])
@@ -186,16 +188,26 @@ class ApiTest(Base):
         got = self.c.get("/api/task-sets").json()
         self.assertEqual([s["id"] for s in got["sets"]], ["lab"])
         self.assertEqual(got["hub"], [{"dataset": "openai/openai_humaneval", "label": "HumanEval", "set": "humaneval", "have": False}])
-        r = self.c.post("/api/task-sets/import", json={"name": "mine", "zip_b64": base64.b64encode(zipped(a_task("adder"))).decode(), "filename": "t.zip"})
+        r = self.c.post("/api/task-sets/import", json={"name": "mine", "zip_b64": base64.b64encode(zipped(a_task("adder"))).decode(), "filename": "t.zip", "trusted": True})
         self.assertEqual((r.status_code, r.json()), (200, {"id": "mine", "tasks": 1}))
         self.assertEqual(self.changed, [1])
         self.assertEqual([s["id"] for s in self.c.get("/api/task-sets").json()["sets"]], ["lab", "mine"])
 
+    def test_nothing_is_kept_unless_the_caller_says_the_code_is_trusted(self):
+        good = base64.b64encode(zipped(a_task("adder"))).decode()
+        for body, path in (({"name": "mine", "zip_b64": good}, "/api/task-sets/import"), ({"name": "mine", "zip_b64": good, "trusted": False}, "/api/task-sets/import"),
+                           ({"dataset": "openai/openai_humaneval"}, "/api/task-sets/hub")):
+            r = self.c.post(path, json=body)
+            self.assertEqual(r.status_code, 400, body)
+            self.assertIn("runs on this computer", r.json()["detail"])
+        self.assertEqual([s["id"] for s in self.store.sets()], ["lab"])
+        self.assertEqual(self.changed, [])
+
     def test_a_refusal_is_a_400_with_its_reason(self):
-        r = self.c.post("/api/task-sets/import", json={"name": "mine", "zip_b64": base64.b64encode(b"nope").decode()})
+        r = self.c.post("/api/task-sets/import", json={"name": "mine", "zip_b64": base64.b64encode(b"nope").decode(), "trusted": True})
         self.assertEqual(r.status_code, 400)
         self.assertIn("not a zip", r.json()["detail"])
-        r = self.c.post("/api/task-sets/hub", json={"dataset": "someone/anything"})
+        r = self.c.post("/api/task-sets/hub", json={"dataset": "someone/anything", "trusted": True})
         self.assertEqual(r.status_code, 400)
         self.assertEqual(self.changed, [])
 

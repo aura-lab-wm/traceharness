@@ -77,8 +77,16 @@ this computer, at $0 and with no key. It does not need **Connect**: it opens its
 5. **Harness**: the common coding harnesses of the blocks catalog (Codex, agy, Qwen Code, Cursor and Cline make the same
    loop, so they are one entry). **Edit** keeps a changed copy in this browser; **Import** takes a JSON file or a
    Hugging Face or GitHub link.
-6. **Start** posts the same job as Run a model, one run at a time, to `data/runs/<model>-<date>`. Each task gets a row:
-   queued, running with its tool calls as the ledger is written, then passed or failed with a link to the run.
+6. **Tasks from**: the lab's own tasks, or a set you brought in. **Add tasks…** takes a function benchmark of
+   Hugging Face (HumanEval: each row becomes a task, its check the hidden test) or a zip of task folders in the layout
+   of `tasks/AUTHORING.md`. A task's tests are code that runs on this computer when a run is graded, so nothing is
+   brought in until you tick that you trust it; every folder is checked first (layout, the lab's own test command, no
+   links, nothing outside the zip). Sets are kept in `data/task_sets/`. Hub datasets of recorded runs are not tasks:
+   those open as a workspace.
+7. **Start** posts the same job as Run a model, one run at a time, to `data/runs/<model>-<date>`. Each task gets a row:
+   queued, running with its tool calls as the ledger is written, then passed or failed with a link to the run. The
+   runs are a dataset like any other: **Name the workspace** opens them, and they are listed under
+   **New workspace › Load existing data**.
    Browser use and Computer use list the models that fit; their runs come in later versions.
 
 One machine serves one model at a time (Serve or Use it). Stop serving or stop using it first to change. A served model

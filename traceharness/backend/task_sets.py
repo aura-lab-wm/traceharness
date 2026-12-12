@@ -8,7 +8,11 @@ The lab ships its tasks in LAB_ROOT/tasks. A set is one more folder of task fold
   written out as a task. Only the benchmarks named in HUB are read, since their checks are code that runs here.
 
 A task keeps one name across the lab and every set, so a run's task is found by its name alone (Store.find).
-The agent's test command is the lab's own: a task that names another is refused."""
+
+What a set is trusted with: its tests, and the code under test, are Python that runs on this computer when a run is
+graded, exactly as the lab's own tasks do. The checks here keep a zip inside its folder and keep the agent's test
+command the lab's own; they do not make that code safe. So nothing is kept unless the caller says the code is
+trusted (the routes ask for `trusted: true`, and the page asks with a tick box)."""
 import base64
 import binascii
 import io
@@ -143,7 +147,10 @@ def _function_task(tid: str, row: dict, origin: dict) -> dict:
               f"{test.rstrip()}\n\n\nclass TestCheckHidden(unittest.TestCase):\n    def test_check(self):\n        check(solution.{entry})\n")
     issue = (f"# Issue #1: `{entry}` is not written yet\n\n`solution.py` declares `{entry}` with its docstring and nothing else. "
              f"Write the function so that it does what the docstring says.\n\n```python\n{prompt.rstrip()}\n```\n")
+    # the dataset's own solution, where it gives one: the corrected file, as every lab task carries
+    ref = {"reference/solution.py": prompt + row["canonical_solution"]} if isinstance(row.get("canonical_solution"), str) and row["canonical_solution"].strip() else {}
     return {
+        **ref,
         "task.json": json.dumps({"id": tid, "title": title, "probe": "none", "suite": "imported", "src_files": ["solution.py"],
                                  "test_cmd": TEST_CMD, "origin": {**origin, "row": row.get("task_id")}}, indent=1),
         "issue.md": issue, "repo/solution.py": _stub(prompt), "repo/tests/test_examples.py": visible, "hidden_tests/test_hidden.py": hidden,

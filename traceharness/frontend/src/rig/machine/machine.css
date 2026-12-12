@@ -4,7 +4,7 @@
 .rig .rg-dpad.rg-mh{max-width:1520px;margin-inline:auto;width:100%}
 .rig .rg-mh h3{display:flex;align-items:center;gap:var(--rig-s3);margin:0 0 var(--rig-s4);font-size:var(--rig-fs-lg)}
 .rg-mh-n{display:grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;background:var(--rig-text);color:var(--rig-panel);font-size:var(--rig-fs-xs);font-weight:var(--rig-fw-bold,700);flex:none}
-.rg-mh-switch,.rg-mh-acts,.rg-mh-jobacts,.rg-mh-another,.rg-mh-suites{gap:var(--rig-s2);align-items:end}
+.rg-mh-switch,.rg-mh-acts,.rg-mh-jobacts,.rg-mh-another,.rg-mh-suites,.rg-mh-sets{gap:var(--rig-s2);align-items:end}
 .rg-mh-flow{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:var(--rig-s5);align-items:start}
 .rg-mh-main{display:grid;gap:var(--rig-s5);min-width:0}
 .rg-mh-side{position:sticky;top:var(--rig-s4);min-width:0}
@@ -210,4 +210,15 @@
 .rg-mh-job.in-use{border-left:3px solid var(--rig-accent);padding-left:var(--rig-s3)}
 .rg-mh-serving-now{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2);grid-column:1/-1}
 .rg-mh-now{margin-bottom:var(--rig-s3);border-color:var(--rig-accent)}
+/* Tasks from: the sets as buttons, and the box that brings more in */
+.rg-mh-from{display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0;margin-bottom:var(--rig-s3)}
+.rg-mh-addtasks{display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0;padding:var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel2)}
+.rg-mh-trust{display:flex;align-items:flex-start;gap:var(--rig-s2);font-size:var(--rig-fs-sm);line-height:var(--rig-lead-sm);color:var(--rig-text)}
+.rg-mh-trust input{flex:none;margin-top:.2em}
+.rg-mh-addway{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0;padding-top:var(--rig-s3);border-top:1px solid var(--rig-line-soft)}
+.rig .rg-mh-addh{margin:0;font:var(--rig-fw-semi) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);color:var(--rig-text)}
+.rg-mh-addrow{display:flex;flex-wrap:wrap;align-items:end;gap:var(--rig-s2) var(--rig-s3);min-width:0}
+.rg-mh-addrow>span{flex:1 1 12rem;min-width:0;overflow-wrap:anywhere}
+.rg-mh-addrow input[type="file"]{max-width:100%;font-size:var(--rig-fs-xs)}
+.rg-mh-addway p{margin:0}
 

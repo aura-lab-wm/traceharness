@@ -1,5 +1,5 @@
-/* Rig · machine/RunPanel.jsx — Start on a machine's page: the model it serves, the harness picked above, the lab's
-   coding tasks and repeats (browser use: BrowserRun.jsx), one run at a time (a served model answers one request at a time). The job is the same one
+/* Rig · machine/RunPanel.jsx — Start on a machine's page: the model it serves, the harness picked above, the coding
+   tasks (the lab's, or a set brought in: TaskSource.jsx) and repeats (browser use: BrowserRun.jsx), one run at a time (a served model answers one request at a time). The job is the same one
    Run a model posts; runs are written to data/runs/<name> here and follow below as they are written. */
 import { useEffect, useState } from 'react'
 import { api } from '../../api'
@@ -10,6 +10,7 @@ import { NumberField } from '../NumberField'
 import { cleanOut } from '../views/new/flow'
 import { LiveRows } from './LiveRows'
 import { BrowserRun } from './BrowserRun'
+import { TasksFrom, LAB } from './TaskSource'
 
 const REPEATS = [1, 20]
 const SUITES = [['core', 'core'], ['extended', 'extended'], ['full', 'all']]
@@ -29,7 +30,10 @@ export function RunPanel({ field, models, harness, where, host }) {
   const { openTab } = useRig()
   const ov = useOverview()
   const jobs = useJobs(2000)
-  const all = (ov.data && ov.data.tasks) || []
+  const every = (ov.data && ov.data.tasks) || []
+  const [from, setFrom] = useState(LAB)
+  // the tasks of the set chosen; one that is not listed yet (just brought in) shows as soon as the list has it
+  const all = every.filter((t) => (t.set || LAB) === from)
   const [model, setModel] = useState(null)
   const [tasks, setTasks] = useState(null)
   const [rep, setRep] = useState(1)
@@ -38,7 +42,8 @@ export function RunPanel({ field, models, harness, where, host }) {
   const [posted, setPosted] = useState(null)
   const [err, setErr] = useState('')
   const chosen = model && models.includes(model) ? model : models[0] || null
-  const picked = tasks || all.filter((t) => (t.suite || 'core') === 'core').map((t) => t.id)
+  // the lab starts on its core tasks; a set brought in starts on all of its own
+  const picked = tasks || all.filter((t) => from !== LAB || (t.suite || 'core') === 'core').map((t) => t.id)
   useEffect(() => { if (!edited) setOut(chosen ? outFor(chosen) : '') }, [chosen, edited])
 
   const job = posted ? (jobs.data.jobs.find((j) => j.id === posted.id) || posted) : null
@@ -66,8 +71,10 @@ export function RunPanel({ field, models, harness, where, host }) {
         <div><dt>Cost</dt><dd>$0, no key</dd></div>
       </dl>
       {field === 'browser' ? <BrowserRun model={chosen} host={host} /> : <>
+      <h4 className="rg-mh-sub">Tasks from</h4>
+      <TasksFrom tasks={every} value={from} disabled={running} onChange={(id) => { setFrom(id); setTasks(null) }} />
       <h4 className="rg-mh-sub">Tasks</h4>
-      <div className="rg-row rg-wrap rg-mh-suites" role="group" aria-label="Select a task set">{SUITES.map(([s, label]) => {
+      <div className="rg-row rg-wrap rg-mh-suites" role="group" aria-label="Select a task set">{(from === LAB ? SUITES : SUITES.slice(2)).map(([s, label]) => {
         const ids = all.filter((t) => s === 'full' || (t.suite || 'core') === s).map((t) => t.id)
         if (!ids.length) return null
         const cur = ids.length === picked.length && ids.every((id) => picked.includes(id))

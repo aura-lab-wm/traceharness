@@ -696,6 +696,79 @@ describe('runs on a machine', () => {
     vi.useRealTimers()
   })
 
+  /** `running()` with two tasks of an imported set beside the lab's, and the routes Add tasks uses. */
+  function withSets({ imported = true } = {}) {
+    const env = running()
+    const ov = env.data['/overview']
+    const extra = [{ id: 'humaneval_000', title: 'double: twice x', suite: 'imported', set: 'humaneval' }, { id: 'humaneval_001', title: 'last', suite: 'imported', set: 'humaneval' }]
+    let have = imported
+    const tasks = () => [...ov.tasks, ...(have ? extra : [])]
+    const data = { ...env.data, '/overview': { ...ov, tasks: tasks() } }
+    const fetchImpl = vi.fn(async (url, opts = {}) => {
+      const u = String(url).replace(/^\/api/, '')
+      const body = opts.body ? JSON.parse(opts.body) : null
+      if (u === '/task-sets') return json({ sets: [], max_zip: 1400000, hub: [{ dataset: 'openai/openai_humaneval', label: 'HumanEval', set: 'humaneval', have }] })
+      if (u === '/task-sets/hub' && opts.method === 'POST') { env.calls.push(['POST', u, body]); have = true; return json({ id: 'humaneval', tasks: 2 }) }
+      if (u === '/task-sets/import' && opts.method === 'POST') { env.calls.push(['POST', u, body]); return json({ detail: 'adder: issue.md is missing' }, 400) }
+      if (u === '/overview') return json({ ...ov, tasks: tasks() })
+      return env.fetchImpl(url, opts)
+    })
+    return { ...env, data, fetchImpl }
+  }
+  const from = () => within(el('mh-tasks-from'))
+
+  it('tasks come from the lab unless another set is chosen; a set lists its own tasks and Start sends them', async () => {
+    const env = withSets()
+    await open(env)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(false))
+    expect(from().getByRole('button', { name: 'Lab tasks · 2' }).getAttribute('aria-pressed')).toBe('true')
+    const chips = () => [...el('mh-run').querySelectorAll('.rg-an-tchip')].map((c) => c.textContent)
+    expect(chips()).toEqual(['t1', 't2'])
+    act(() => { fireEvent.click(from().getByRole('button', { name: 'humaneval · 2' })) })
+    expect(chips()).toEqual(['humaneval_000', 'humaneval_001'])
+    expect(el('mh-run').querySelector('.rg-mh-suites').textContent).toBe('all · 2')
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start' })) })
+    await waitFor(() => expect(env.calls.find(([m, u]) => m === 'POST' && u === '/jobs')).toBeTruthy())
+    expect(env.calls.find(([m, u]) => m === 'POST' && u === '/jobs')[2].tasks).toEqual(['humaneval_000', 'humaneval_001'])
+  })
+
+  it('Add tasks brings a benchmark in from Hugging Face and switches to it', async () => {
+    const env = withSets({ imported: false })
+    await open(env)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(false))
+    expect(from().queryByRole('button', { name: /humaneval/ })).toBeNull()
+    act(() => { fireEvent.click(from().getByRole('button', { name: 'Add tasks…' })) })
+    const add = await waitFor(() => { const a = el('mh-tasks-add'); expect(a.textContent).toContain('HumanEval'); return a })
+    expect(add.textContent).toContain('openai/openai_humaneval')
+    // nothing is brought in until its code is said to be trusted
+    expect(within(add).getByRole('button', { name: 'Import HumanEval' }).disabled).toBe(true)
+    act(() => { fireEvent.click(within(add).getByRole('checkbox', { name: /I trust the tasks/ })) })
+    await act(async () => { fireEvent.click(within(add).getByRole('button', { name: 'Import HumanEval' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/task-sets/hub')[2]).toEqual({ dataset: 'openai/openai_humaneval', limit: 20, trusted: true }))
+    await waitFor(() => expect(from().getByRole('button', { name: 'humaneval · 2' }).getAttribute('aria-pressed')).toBe('true'))
+    expect(el('mh-tasks-add')).toBeNull()
+  })
+
+  it('a zip that is refused says why, and nothing changes', async () => {
+    const env = withSets({ imported: false })
+    await open(env)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(false))
+    act(() => { fireEvent.click(from().getByRole('button', { name: 'Add tasks…' })) })
+    const add = await waitFor(() => { const a = el('mh-tasks-add'); expect(a).toBeTruthy(); return a })
+    const file = new File([new Uint8Array([80, 75, 3, 4])], 'my tasks.zip', { type: 'application/zip' })
+    await act(async () => { fireEvent.change(within(add).getByLabelText('Zip of task folders'), { target: { files: [file] } }) })
+    expect(within(add).getByRole('textbox', { name: 'Name for these tasks' }).value).toBe('my_tasks')
+    act(() => { fireEvent.click(within(add).getByRole('checkbox', { name: /I trust the tasks/ })) })
+    await act(async () => { fireEvent.click(within(add).getByRole('button', { name: 'Import the zip' })) })
+    await waitFor(() => expect(within(add).getByRole('alert').textContent).toContain('issue.md is missing'))
+    const sent = env.calls.find(([, u]) => u === '/task-sets/import')[2]
+    expect(sent.name).toBe('my_tasks')
+    expect(sent.filename).toBe('my tasks.zip')
+    expect(sent.zip_b64).toBe('UEsDBA==')
+    expect(sent.trusted).toBe(true)
+    expect(from().getByRole('button', { name: 'Lab tasks · 2' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
   it('each task gets a row: queued, then running with its steps as they are written, then done', async () => {
     const env = running()
     await open(env)
