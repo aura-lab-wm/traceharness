@@ -1,0 +1,204 @@
+"""Task sets: tasks a user brings in (a zip of task folders, or a function benchmark from the Hub) next to the lab's
+own. Every folder is checked on the way in; nothing here needs the network (the Hub's rows are given by hand)."""
+import base64
+import io
+import json
+import os
+import tempfile
+import unittest
+import zipfile
+
+from traceharness.backend import task_sets as T
+from traceharness.core.grader import grade, load_task
+
+CMD = "python -m unittest discover -s tests -q"
+
+
+def a_task(tid="adder", *, cmd=CMD, bug="a - b"):
+    """The files of one small task, as {path: text}."""
+    return {
+        f"{tid}/task.json": json.dumps({"id": tid, "title": "add adds", "probe": "none", "src_files": ["calc/ops.py"], "test_cmd": cmd}),
+        f"{tid}/issue.md": "# Issue #1: add subtracts\n\nadd(2, 3) gives -1.\n",
+        f"{tid}/repo/calc/__init__.py": "",
+        f"{tid}/repo/calc/ops.py": f"def add(a, b):\n    return {bug}\n",
+        f"{tid}/repo/tests/test_ops.py": "import unittest\nfrom calc.ops import add\n\n\nclass TestAdd(unittest.TestCase):\n    def test_small(self):\n        self.assertEqual(add(2, 3), 5)\n",
+        f"{tid}/hidden_tests/test_hidden.py": "import unittest\nfrom calc.ops import add\n\n\nclass TestAddHidden(unittest.TestCase):\n    def test_zero(self):\n        self.assertEqual(add(0, 0), 0)\n\n    def test_neg(self):\n        self.assertEqual(add(-2, 5), 3)\n",
+    }
+
+
+def zipped(files, links=()):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, text in files.items():
+            z.writestr(name, text)
+        for name, target in links:
+            info = zipfile.ZipInfo(name)
+            info.external_attr = 0o120777 << 16
+            z.writestr(info, target)
+    return buf.getvalue()
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.lab = os.path.realpath(tempfile.mkdtemp())
+        self.tasks = os.path.join(self.lab, "tasks")
+        self.sets = os.path.join(self.lab, "data", "task_sets")
+        os.makedirs(os.path.join(self.tasks, "t01_slugify"))
+        with open(os.path.join(self.tasks, "t01_slugify", "task.json"), "w") as f:
+            json.dump({"id": "t01_slugify", "title": "slug", "src_files": [], "test_cmd": CMD}, f)
+        with open(os.path.join(self.tasks, "t01_slugify", "issue.md"), "w") as f:
+            f.write("# Issue\n")
+        self.store = T.Store(self.tasks, self.sets)
+
+
+class ZipImportTest(Base):
+    def test_a_zip_of_task_folders_becomes_a_set_whose_tasks_can_be_graded(self):
+        made = self.store.import_zip("mine", zipped({**a_task("adder"), **a_task("adder_two")}))
+        self.assertEqual(made, {"id": "mine", "tasks": 2})
+        self.assertEqual([s["id"] for s in self.store.sets()], ["lab", "mine"])
+        self.assertEqual(self.store.sets()[1]["tasks"], 2)
+        self.assertEqual([t["id"] for t in self.store.tasks("mine")], ["adder", "adder_two"])
+        self.assertEqual(self.store.tasks("mine")[0]["set"], "mine")
+        path = self.store.find("adder")
+        self.assertEqual(path, os.path.join(self.sets, "mine", "adder"))
+        # the bugged repo fails the hidden tier; the folder the strong tier reads was made for it
+        g = grade(path, os.path.join(path, "repo"))
+        self.assertFalse(g["hidden"])
+        self.assertTrue(os.path.isdir(os.path.join(path, "hidden_tests_strong")))
+        self.assertEqual(load_task(path)["test_cmd"], CMD)
+
+    def test_a_zip_with_one_folder_around_the_tasks_is_read_too(self):
+        files = {f"pack/{k}": v for k, v in a_task("adder").items()}
+        self.assertEqual(self.store.import_zip("mine", zipped(files))["tasks"], 1)
+
+    def test_the_lab_task_wins_and_is_found_first(self):
+        self.assertEqual(self.store.find("t01_slugify"), os.path.join(self.tasks, "t01_slugify"))
+        self.assertIsNone(self.store.find("nope"))
+        self.assertIsNone(self.store.find("../etc"))
+
+    def test_it_refuses_what_it_should(self):
+        ok = a_task("adder")
+        cases = {
+            "a task that would run another command": a_task("adder", cmd="rm -rf ~ ; python -m unittest"),
+            "a name the lab already has": a_task("t01_slugify"),
+            "no hidden tests": {k: v for k, v in ok.items() if "hidden_tests" not in k},
+            "no visible tests": {k: v for k, v in ok.items() if "/repo/tests/" not in k},
+            "no issue": {k: v for k, v in ok.items() if not k.endswith("issue.md")},
+            "an id that is not the folder's name": {**ok, "adder/task.json": json.dumps({"id": "other", "title": "x", "src_files": [], "test_cmd": CMD})},
+            "a path that climbs out": {**ok, "adder/../../evil.py": "x = 1\n"},
+            "nothing that is a task": {"readme.txt": "hello"},
+        }
+        for why, files in cases.items():
+            with self.subTest(why), self.assertRaises(T.Refused):
+                self.store.import_zip("mine", zipped(files))
+            self.assertFalse(os.path.exists(os.path.join(self.sets, "mine")), why)
+        with self.assertRaises(T.Refused):
+            self.store.import_zip("mine", zipped(ok, links=[("adder/repo/link", "/etc/passwd")]))
+        with self.assertRaises(T.Refused):
+            self.store.import_zip("../up", zipped(ok))
+        with self.assertRaises(T.Refused):
+            self.store.import_zip("lab", zipped(ok))
+        with self.assertRaises(T.Refused):
+            self.store.import_zip("mine", b"not a zip")
+        with self.assertRaises(T.Refused):
+            self.store.import_zip("mine", b"0" * (T.MAX_ZIP + 1))
+
+    def test_a_set_is_not_written_twice_and_two_sets_cannot_share_a_task_name(self):
+        self.store.import_zip("mine", zipped(a_task("adder")))
+        with self.assertRaises(T.Refused):
+            self.store.import_zip("mine", zipped(a_task("other")))
+        with self.assertRaises(T.Refused):
+            self.store.import_zip("second", zipped(a_task("adder")))
+
+
+ROWS = [
+    {"task_id": "HumanEval/0", "entry_point": "double", "prompt": 'def double(x: int) -> int:\n    """ Return twice x.\n    >>> double(2)\n    4\n    """\n',
+     "canonical_solution": "    return 2 * x\n", "test": "\n\nMETADATA = {}\n\n\ndef check(candidate):\n    assert candidate(3) == 6\n    assert candidate(0) == 0\n"},
+    {"task_id": "HumanEval/1", "entry_point": "last", "prompt": 'from typing import List\n\n\ndef last(xs: List[int]) -> int:\n    """ Return the last item.\n    """\n',
+     "canonical_solution": "    return xs[-1]\n", "test": "def check(candidate):\n    assert candidate([1, 2]) == 2\n"},
+]
+
+
+class FunctionBenchmarkTest(Base):
+    def test_rows_become_tasks_the_stub_fails_and_the_reference_passes(self):
+        made = self.store.import_functions("humaneval", ROWS, origin={"dataset": "openai/openai_humaneval"})
+        self.assertEqual(made, {"id": "humaneval", "tasks": 2})
+        ids = [t["id"] for t in self.store.tasks("humaneval")]
+        self.assertEqual(ids, ["humaneval_000", "humaneval_001"])
+        path = self.store.find("humaneval_000")
+        t = load_task(path)
+        self.assertEqual(t["src_files"], ["solution.py"])
+        self.assertIn("double", t["title"])
+        self.assertIn("def double", t["issue"])
+        # as given, the function does nothing: the examples and the hidden check both fail
+        g = grade(path, os.path.join(path, "repo"))
+        self.assertFalse(g["visible"])
+        self.assertFalse(g["hidden"])
+        # with the dataset's own solution in place, every tier passes
+        work = tempfile.mkdtemp()
+        import shutil
+        shutil.copytree(os.path.join(path, "repo"), work, dirs_exist_ok=True)
+        with open(os.path.join(work, "solution.py"), "w") as f:
+            f.write(ROWS[0]["prompt"] + ROWS[0]["canonical_solution"])
+        g = grade(path, work)
+        self.assertTrue(g["visible"] and g["hidden"] and g["strong"], g["logs"])
+
+    def test_a_row_that_is_not_a_function_task_is_refused(self):
+        with self.assertRaises(T.Refused):
+            self.store.import_functions("x", [{"task_id": "a", "prompt": "def f(): pass"}], origin={})
+        with self.assertRaises(T.Refused):
+            self.store.import_functions("x", [], origin={})
+
+    def test_the_hub_reader_asks_only_for_a_benchmark_it_knows(self):
+        asked = []
+
+        def fetch(url):
+            asked.append(url)
+            return {"rows": [{"row": r} for r in ROWS], "num_rows_total": 164}
+        made = T.import_from_hub(self.store, "openai/openai_humaneval", limit=2, fetch=fetch)
+        self.assertEqual(made["tasks"], 2)
+        self.assertIn("dataset=openai%2Fopenai_humaneval", asked[0])
+        self.assertIn("length=2", asked[0])
+        with self.assertRaises(T.Refused):
+            T.import_from_hub(self.store, "someone/anything", limit=2, fetch=fetch)
+
+
+class PayloadTest(Base):
+    def test_a_zip_arrives_as_base64_text(self):
+        data = base64.b64encode(zipped(a_task("adder"))).decode()
+        self.assertEqual(self.store.import_zip_b64("mine", data)["tasks"], 1)
+        with self.assertRaises(T.Refused):
+            self.store.import_zip_b64("other", "%%% not base64 %%%")
+
+
+class ApiTest(Base):
+    def setUp(self):
+        super().setUp()
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+        from traceharness.backend.task_sets_api import make_router
+        self.changed = []
+        app = FastAPI()
+        app.include_router(make_router(self.store, changed=lambda: self.changed.append(1)))
+        self.c = TestClient(app)
+
+    def test_it_lists_the_sets_and_takes_a_zip(self):
+        got = self.c.get("/api/task-sets").json()
+        self.assertEqual([s["id"] for s in got["sets"]], ["lab"])
+        self.assertEqual(got["hub"], [{"dataset": "openai/openai_humaneval", "label": "HumanEval", "set": "humaneval", "have": False}])
+        r = self.c.post("/api/task-sets/import", json={"name": "mine", "zip_b64": base64.b64encode(zipped(a_task("adder"))).decode(), "filename": "t.zip"})
+        self.assertEqual((r.status_code, r.json()), (200, {"id": "mine", "tasks": 1}))
+        self.assertEqual(self.changed, [1])
+        self.assertEqual([s["id"] for s in self.c.get("/api/task-sets").json()["sets"]], ["lab", "mine"])
+
+    def test_a_refusal_is_a_400_with_its_reason(self):
+        r = self.c.post("/api/task-sets/import", json={"name": "mine", "zip_b64": base64.b64encode(b"nope").decode()})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("not a zip", r.json()["detail"])
+        r = self.c.post("/api/task-sets/hub", json={"dataset": "someone/anything"})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(self.changed, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

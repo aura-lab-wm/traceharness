@@ -187,6 +187,8 @@ EXCLUDED_FROM_EXPORT = {
     "/api/live":
         "a live poll of the runs in progress on this machine; a frozen export has none, and the "
         "run page never asks for it when IS_STATIC (RunPage.jsx reads run_detail alone there)",
+    "/api/task-sets":
+        "the task sets a user imported to run: a snapshot runs nothing, so it lists no tasks to pick from",
     "/api/live-sessions":
         "the Live page's list of coding sessions a sentinel is forwarding; a frozen export has "
         "none, and the page shows the data.live_events note instead of fetching",
