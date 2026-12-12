@@ -96,9 +96,66 @@ export function makerOf(name) {
 export function byMaker(rows) {
   const groups = new Map()
   for (const r of Array.isArray(rows) ? rows : []) {
-    const m = makerOf(r.sizes && r.sizes[0] ? r.sizes[0].pick.name : `${r.maker}/${r.label}`)
+    const m = makerOf(r.sample || (r.sizes && r.sizes[0] ? r.sizes[0].pick.name : `${r.maker}/${r.label}`))
     if (!groups.has(m.key)) groups.set(m.key, { ...m, rows: [] })
     groups.get(m.key).rows.push(r)
   }
   return [...groups.values()]
+}
+
+// words that go with a version, not with the line: Qwen3-Coder-Next is Qwen Coder at version 3 Next
+const QUALIFIERS = ['next', 'flash', 'thinking']
+const VERSION = /^(v?\d+(?:\.\d+)*[a-z]?)$/i            // 3, 3.1, v0.3, 3n
+const FUSED = /^([a-z]+)(\d+(?:\.\d+)*[a-z]?)$/i         // Qwen2.5: the version joined to the first word
+
+/** { line, version }: a family's line (Qwen Coder) and its version (3 Next). The version is the first number in the
+ *  name (not a four-digit date), a number joined to the first word, plus Next, Flash or Thinking; a leading "Meta" is
+ *  dropped (Meta-Llama-3 is Llama 3). A name with no number has an empty version. */
+export function lineOf(label) {
+  let words = String(label || '').split(/[-_]/).filter(Boolean)
+  if (words.length > 1 && words[0].toLowerCase() === 'meta') words = words.slice(1)
+  let version = ''
+  const rest = []
+  for (const w of words) {
+    if (!version && VERSION.test(w) && !/^\d{4,}$/.test(w)) { version = w; continue }
+    const fused = !version && !rest.length ? FUSED.exec(w) : null
+    if (fused) { rest.push(fused[1]); version = fused[2]; continue }
+    rest.push(w)
+  }
+  const quals = rest.filter((w) => QUALIFIERS.includes(w.toLowerCase()))
+  const line = rest.filter((w) => !QUALIFIERS.includes(w.toLowerCase())).join(' ')
+  return { line: line || String(label || ''), version: [version, ...quals].filter(Boolean).join(' ') }
+}
+
+function versionOrder(a, b) {
+  const num = (v) => { const m = /^v?(\d+(?:\.\d+)?)/i.exec(v); return m ? Number(m[1]) : -1 }
+  return num(a) - num(b) || a.length - b.length || a.localeCompare(b)
+}
+
+/** [{ key, label, maker, versions: [{ label, family }] oldest first, chosen: a version's label, sample }]: the families
+ *  of one line (Qwen2.5-Coder, Qwen3-Coder, Qwen3-Coder-Next) as one row. A line of one family keeps that family's
+ *  own name and has no version to choose. In the order llmfit ranked each line's first family. */
+export function groupLines(families) {
+  const lines = new Map()
+  for (const [rank, f] of (Array.isArray(families) ? families : []).entries()) {
+    const { line, version } = lineOf(f.label)
+    // a family with no number in its name has no version to show on a button: it keeps its own row
+    const key = version ? `${String(f.maker || '').toLowerCase()}/${line.toLowerCase()}` : f.key
+    if (!lines.has(key)) lines.set(key, { key, line, maker: f.maker, byVersion: new Map() })
+    const l = lines.get(key)
+    if (!l.byVersion.has(version)) l.byVersion.set(version, { label: version, family: f, rank })
+  }
+  return [...lines.values()].map(({ key, line, maker, byVersion }) => {
+    const all = [...byVersion.values()]
+    const versions = all.slice().sort((a, b) => versionOrder(a.label, b.label))
+    const one = versions.length === 1
+    // llmfit's best-ranked version with a size that fits now, else its best-ranked version
+    const ranked = all.slice().sort((a, b) => a.rank - b.rank)
+    const best = ranked.find((v) => v.family.sizes.some((s) => s.pick.now)) || ranked[0]
+    return {
+      key: one ? versions[0].family.key : key, label: one ? versions[0].family.label : line, maker,
+      versions: one ? [{ label: '', family: versions[0].family }] : versions.map(({ label, family }) => ({ label, family })),
+      chosen: one ? '' : best.label, sample: ranked[0].family.sizes[0] ? ranked[0].family.sizes[0].pick.name : `${maker}/${line}`,
+    }
+  })
 }

@@ -227,13 +227,45 @@ describe('the models of a machine', () => {
     } finally { PICKS.coding = was }
   })
 
+  it('one row per line of models: its versions and its sizes are buttons; Serve takes the version and size chosen', async () => {
+    const env = machine()
+    const was = PICKS.coding
+    PICKS.coding = [
+      PICK({ name: 'Qwen/Qwen2.5-Coder-14B-Instruct', params: '14.8B', need_gb: 22, gguf: 'q/25c14-GGUF' }),
+      PICK({ name: 'Qwen/Qwen3-Coder-30B-A3B-Instruct', params: '30.5B', need_gb: 36, gguf: 'q/3c30-GGUF' }),
+      PICK({ name: 'Qwen/Qwen2.5-Coder-7B-Instruct', params: '7.6B', need_gb: 10, gguf: 'q/25c7-GGUF' }),
+      PICK({ name: 'Qwen/Qwen3-Coder-480B-A35B-Instruct', params: '480.2B', need_gb: 90, now: false, gguf: 'q/3c480-GGUF' }),
+      PICK({ name: 'Qwen/Qwen3-Coder-Next', params: '79.7B', need_gb: 67, now: false, gguf: 'q/3cn-GGUF' }),
+    ]
+    try {
+      await open(env)
+      const row = await waitFor(() => { const r = picks().querySelector('[data-el="mh-pick"]'); expect(r).toBeTruthy(); return r })
+      expect(shownRows()).toHaveLength(1)
+      expect(row.querySelector('.rg-mh-fname b').textContent).toBe('Qwen Coder')
+      const versions = () => within(row).getAllByRole('button', { name: /^Version / })
+      const sizes = () => within(row).getAllByRole('button', { name: /^Size / })
+      expect(versions().map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['2.5', 'true'], ['3', 'false'], ['3 Next', 'false']])
+      expect(sizes().map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['7B', 'false'], ['14B', 'true']])
+      act(() => { fireEvent.click(within(row).getByRole('button', { name: 'Version 3' })) })
+      expect(sizes().map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['30B', 'true'], ['480B', 'false']])
+      expect(row.textContent).toContain('needs 36.0 GB')
+      act(() => { fireEvent.click(within(row).getByRole('button', { name: 'Version 3 Next' })) })
+      expect(within(row).queryAllByRole('button', { name: /^Size / })).toHaveLength(0)       // one size: shown, not a choice
+      expect(row.textContent).toContain('needs 67.0 GB')
+      act(() => { fireEvent.click(within(row).getByRole('button', { name: 'Version 3' })) })
+      await act(async () => { fireEvent.click(within(row).getByRole('button', { name: 'Serve' })) })
+      await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/served/pull')[2].name).toBe('hf.co/q/3c30-GGUF:Q8_0'))
+    } finally { PICKS.coding = was }
+  })
+
   it('models are grouped by their maker, the best three of each shown, the rest behind Show more', async () => {
     const env = machine()
     const was = PICKS.coding
     PICKS.coding = [
       PICK({ name: 'Qwen/Qwen2.5-Coder-14B-Instruct' }), PICK({ name: 'codellama/CodeLlama-34b-Instruct-hf' }),
       PICK({ name: 'Qwen/Qwen3-Coder-30B-A3B-Instruct' }), PICK({ name: 'google/gemma-3-12b-it' }), PICK({ name: 'Qwen/Qwen3-8B' }),
-      PICK({ name: 'Qwen/Qwen3.5-9B' }), PICK({ name: 'Qwen/Qwen2.5-VL-7B-Instruct' }), PICK({ name: 'deepseek-ai/DeepSeek-R1-0528-Qwen3-8B' }),
+      PICK({ name: 'Qwen/Qwen3.5-9B' }), PICK({ name: 'Qwen/Qwen2.5-VL-7B-Instruct' }), PICK({ name: 'Qwen/Qwen2.5-Math-7B-Instruct' }),
+      PICK({ name: 'deepseek-ai/DeepSeek-R1-0528-Qwen3-8B' }),
     ]
     try {
       await open(env)
@@ -241,14 +273,13 @@ describe('the models of a machine', () => {
       expect(groups.map((g) => g.querySelector('.rg-mh-makerh b').textContent)).toEqual(['Qwen', 'Meta Llama', 'Google', 'DeepSeek'])
       expect(groups.map((g) => g.querySelector('.rg-logo')?.getAttribute('data-brand'))).toEqual(['qwen', 'meta', 'google', 'deepseek'])
       const qwen = groups[0]
-      expect(qwen.querySelector('.rg-mh-makerh').textContent).toContain('5 models')
-      expect(within(qwen).getAllByRole('listitem').map((li) => li.dataset.name)).toEqual(
-        ['Qwen/Qwen2.5-Coder-14B-Instruct', 'Qwen/Qwen3-Coder-30B-A3B-Instruct', 'Qwen/Qwen3-8B'])
+      expect(qwen.querySelector('.rg-mh-makerh').textContent).toContain('6 models')
+      expect(within(qwen).getAllByRole('listitem').map((li) => li.querySelector('.rg-mh-fname b').textContent)).toEqual(['Qwen Coder', 'Qwen', 'Qwen2.5-VL'])
       // a row says its publisher only where the group's name does not already say it
-      expect(qwen.querySelector('[data-el="mh-pick"] .rg-mh-fname').textContent).not.toMatch(/^Qwen2\.5-CoderQwen/)
+      expect(qwen.querySelector('[data-el="mh-pick"] .rg-mh-fname').textContent).not.toMatch(/^Qwen CoderQwen/)
       expect(groups[1].querySelector('[data-el="mh-pick"] .rg-mh-fname').textContent).toContain('codellama')
-      act(() => { fireEvent.click(within(qwen).getByRole('button', { name: 'Show 2 more from Qwen' })) })
-      expect(within(qwen).getAllByRole('listitem')).toHaveLength(5)
+      act(() => { fireEvent.click(within(qwen).getByRole('button', { name: 'Show 1 more from Qwen' })) })
+      expect(within(qwen).getAllByRole('listitem')).toHaveLength(4)
       act(() => { fireEvent.click(within(qwen).getByRole('button', { name: 'Show fewer from Qwen' })) })
       expect(within(qwen).getAllByRole('listitem')).toHaveLength(3)
     } finally { PICKS.coding = was }

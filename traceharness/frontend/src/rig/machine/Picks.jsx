@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fmt } from '../data'
 import { BrandLogo, BrandMark } from '../brand/BrandMark'
 import { HERE, forgetModel, gpuWords, hubFiles, hubSearch, keepModel, keptModels, machinePicks, roomOf } from './machineApi'
-import { byMaker, groupPicks } from './families'
+import { byMaker, groupLines, groupPicks } from './families'
 
 const FIND_FROM = 9         // a list this long gets a find box
 const PER_MAKER = 3         // a maker's best models shown before Show more, in llmfit's order
@@ -28,22 +28,31 @@ function FitBar({ need, free, scale }) {
     <span className="rg-mh-fit" aria-hidden="true"><i style={{ width: `${Math.min(100, (100 * need) / scale)}%` }} /><u style={{ left: `${Math.min(100, (100 * free) / scale)}%` }} /></span>)
 }
 
-/** One model family from llmfit: its sizes are buttons; what the row says is about the size chosen. */
-function FamilyRow({ f, host, engines, onServe, busy, blocked, free, scale, group }) {
-  const [chosen, setChosen] = useState(f.chosen)
-  const s = f.sizes.find((x) => x.pick.name === chosen) || f.sizes[0]
+/** One line of models from llmfit (Qwen Coder): its versions and its sizes are buttons; what the row says is about the
+ *  version and size chosen. A line of one family has no versions to choose. */
+function LineRow({ l, host, engines, onServe, busy, blocked, free, scale, group }) {
+  const [ver, setVer] = useState(l.chosen)
+  const [picked, setPicked] = useState({})           // the size chosen in each version
+  const v = l.versions.find((x) => x.label === ver) || l.versions[0]
+  const f = v.family
+  const s = f.sizes.find((x) => x.pick.name === (picked[f.key] || f.chosen)) || f.sizes[0]
   const p = s.pick
   const off = blocked || why(p, host, engines)
   const engineMissing = host === HERE ? !engines.llama_server : !engines.ollama
   return (
-    <li className={p.now ? 'rg-mh-frow' : 'rg-mh-frow wait'} data-el="mh-pick" data-name={p.name} data-family={f.key}>
-      <span className={group ? 'rg-mh-fname nomark' : 'rg-mh-fname'}>{!group && <span className="rg-mh-flogo"><BrandMark kind="model" name={p.name} /></span>}<b>{f.label}</b>
+    <li className={p.now ? 'rg-mh-frow' : 'rg-mh-frow wait'} data-el="mh-pick" data-name={p.name} data-family={l.key}>
+      <span className={group ? 'rg-mh-fname nomark' : 'rg-mh-fname'}>{!group && <span className="rg-mh-flogo"><BrandMark kind="model" name={p.name} /></span>}<b>{l.label}</b>
         <span className="rg-small rg-dim">{[byline(f.maker, group), p.installed ? 'downloaded' : ''].filter(Boolean).join(' · ')}</span><span className="sr-only"> {p.name}</span></span>
-      <span className="rg-mh-sizes" role="group" aria-label={`Sizes of ${f.label}`}>{f.sizes.length > 1
-        ? f.sizes.map((x) => (
-          <button key={x.label} type="button" className={x === s ? 'rg-mh-size on' : 'rg-mh-size'} aria-pressed={x === s}
-            aria-label={`Size ${x.label}`} onClick={() => setChosen(x.pick.name)}>{x.label}</button>))
-        : <span className="rg-mh-size one">{s.label}</span>}</span>
+      <span className="rg-mh-sizes">
+        {l.versions.length > 1 && <span className="rg-mh-chips" role="group" aria-label={`Versions of ${l.label}`}>{l.versions.map((x) => (
+          <button key={x.label} type="button" className={x === v ? 'rg-mh-size rg-mh-ver on' : 'rg-mh-size rg-mh-ver'} aria-pressed={x === v}
+            aria-label={`Version ${x.label}`} onClick={() => setVer(x.label)}>{x.label}</button>))}</span>}
+        <span className="rg-mh-chips" role="group" aria-label={`Sizes of ${l.label}`}>{f.sizes.length > 1
+          ? f.sizes.map((x) => (
+            <button key={x.label} type="button" className={x === s ? 'rg-mh-size on' : 'rg-mh-size'} aria-pressed={x === s}
+              aria-label={`Size ${x.label}`} onClick={() => setPicked((o) => ({ ...o, [f.key]: x.pick.name }))}>{x.label}</button>))
+          : <span className="rg-mh-size one">{s.label}</span>}</span>
+      </span>
       <span className="rg-mh-fneed"><FitBar need={p.need_gb} free={free} scale={scale} />
         <span className="rg-small">needs {Number(p.need_gb).toFixed(1)} GB</span></span>
       <span className="rg-small rg-dim rg-mh-fspeed">≈ {fmt.int(Math.round(p.tps || 0))} tok/s · {p.quant}</span>
@@ -65,7 +74,7 @@ function MakerGroup({ g, open, onToggle, all, row }) {
   const shown = all || open ? g.rows : g.rows.slice(0, PER_MAKER)
   return (
     <section className="rg-mh-maker" data-el="mh-maker" aria-label={`Models by ${g.label}`}>
-      <h4 className="rg-mh-makerh"><BrandLogo id={g.brand} /><b>{g.label}</b><span className="rg-small rg-dim">{fmt.plural(g.rows.length, 'model')}</span></h4>
+      <h4 className="rg-mh-makerh"><BrandLogo id={g.brand} /><b>{g.label}</b><span className="rg-small rg-dim">{fmt.plural(g.rows.reduce((n, l) => n + (l.versions ? l.versions.length : 1), 0), 'model')}</span></h4>
       <ul className="rg-mh-frows">{shown.map((f) => row(f, g.label))}</ul>
       {!all && g.rows.length > PER_MAKER && (
         <button type="button" className="rg-btn ghost rg-mh-more" aria-expanded={!!open} onClick={onToggle}>
@@ -219,11 +228,12 @@ export function Picks({ host, status, gpus, field, onServe, busy, blocked = '', 
   else if (got.error) body = <p className="rg-new-warn" role="alert">{got.error}</p>
   else {
     const want = find.trim().toLowerCase()
-    const hit = (f) => !want || f.label.toLowerCase().includes(want) || f.sizes.some((x) => x.pick.name.toLowerCase().includes(want))
-    const makers = groupPicks(got.picks.filter((p) => p.original)).filter(hit)
-    const others = groupPicks(got.picks.filter((p) => !p.original)).filter(hit)
+    const hit = (l) => !want || l.label.toLowerCase().includes(want) || l.versions.some(({ family: f }) =>
+      f.label.toLowerCase().includes(want) || f.sizes.some((x) => x.pick.name.toLowerCase().includes(want)))
+    const makers = groupLines(groupPicks(got.picks.filter((p) => p.original))).filter(hit)
+    const others = groupLines(groupPicks(got.picks.filter((p) => !p.original))).filter(hit)
     const shown = [...makers, ...others]
-    const row = (f, group) => <FamilyRow key={`${f.key}:${f.chosen}`} f={f} group={group} host={host} engines={engines} onServe={onServe} busy={busy} blocked={blocked} free={r.free} scale={scale} />
+    const row = (l, group) => <LineRow key={`${l.key}:${l.chosen}`} l={l} group={group} host={host} engines={engines} onServe={onServe} busy={busy} blocked={blocked} free={r.free} scale={scale} />
     const groups = (rows, prefix) => byMaker(rows).map((g) => (
       <MakerGroup key={prefix + g.key} g={g} all={!!want} open={opened[prefix + g.key]} onToggle={() => toggle(prefix + g.key)} row={row} />))
     body = <>

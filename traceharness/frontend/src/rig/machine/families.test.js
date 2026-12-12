@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byMaker, familyOf, groupPicks, makerOf, sizeOf } from './families'
+import { byMaker, familyOf, groupLines, groupPicks, lineOf, makerOf, sizeOf } from './families'
 
 const pick = (name, o = {}) => ({ name, params: '7.6B', quant: 'Q8_0', need_gb: 10, tps: 50, now: true, original: true, ...o })
 
@@ -114,5 +114,46 @@ describe('byMaker', () => {
       ['Meta Llama', ['CodeLlama', 'Llama-3.1']],
       ['Google', ['gemma-3']],
     ])
+  })
+})
+
+describe('lineOf', () => {
+  it('splits a family into its line and its version: a number, with Next, Flash or Thinking going with it', () => {
+    const cases = [
+      ['Qwen2.5-Coder', 'Qwen Coder', '2.5'], ['Qwen3-Coder', 'Qwen Coder', '3'], ['Qwen3-Coder-Next', 'Qwen Coder', '3 Next'],
+      ['Qwen3.5', 'Qwen', '3.5'], ['Qwen3.8-Flash-Next', 'Qwen', '3.8 Flash Next'], ['Qwen3-VL-Thinking', 'Qwen VL', '3 Thinking'],
+      ['Qwen2.5-VL', 'Qwen VL', '2.5'], ['Llama-3.2-Vision', 'Llama Vision', '3.2'], ['Llama-3.1', 'Llama', '3.1'],
+      ['Meta-Llama-3', 'Llama', '3'], ['gemma-3n', 'gemma', '3n'], ['gemma-4', 'gemma', '4'], ['Mistral-v0.3', 'Mistral', 'v0.3'],
+      ['Mistral-Small-3.1', 'Mistral Small', '3.1'], ['Mistral-Small', 'Mistral Small', ''], ['CodeLlama', 'CodeLlama', ''],
+    ]
+    for (const [label, line, version] of cases) expect(lineOf(label), label).toEqual({ line, version })
+  })
+})
+
+describe('groupLines', () => {
+  const fam = (name, o = {}) => groupPicks([pick(name, o)])[0]
+
+  it('puts the versions of one line in one row, oldest first; a name it cannot split keeps its own row', () => {
+    const lines = groupLines([
+      fam('Qwen/Qwen2.5-Coder-14B-Instruct'), fam('Qwen/Qwen3-Coder-30B-A3B-Instruct', { now: false }), fam('Qwen/Qwen3-Coder-Next'),
+      fam('deepseek-ai/DeepSeek-R1-0528-Qwen3-8B'), fam('Qwen/Qwen3-8B'),
+    ])
+    expect(lines.map((l) => [l.label, l.versions.map((v) => v.label)])).toEqual([
+      ['Qwen Coder', ['2.5', '3', '3 Next']],
+      ['DeepSeek-R1-0528-Qwen3', ['']],
+      ['Qwen3', ['']],
+    ])
+  })
+
+  it('a family with no number in its name keeps its own row: it has no version to show on a button', () => {
+    const lines = groupLines([fam('mistralai/Mistral-Small-24B-Instruct-2501'), fam('mistralai/Mistral-Small-3.1-24B-Instruct-2503')])
+    expect(lines.map((l) => [l.label, l.versions.length])).toEqual([['Mistral-Small', 1], ['Mistral-Small-3.1', 1]])
+  })
+
+  it('chooses the version llmfit ranked highest that has a size fitting now', () => {
+    const lines = groupLines([fam('Qwen/Qwen3-Coder-30B-A3B-Instruct', { now: false }), fam('Qwen/Qwen2.5-Coder-14B-Instruct'), fam('Qwen/Qwen3-Coder-Next')])
+    expect(lines[0].chosen).toBe('2.5')
+    const none = groupLines([fam('Qwen/Qwen3-Coder-30B-A3B-Instruct', { now: false }), fam('Qwen/Qwen2.5-Coder-14B-Instruct', { now: false })])
+    expect(none[0].chosen).toBe('3')
   })
 })
