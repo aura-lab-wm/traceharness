@@ -227,18 +227,41 @@ describe('the models of a machine', () => {
     } finally { PICKS.coding = was }
   })
 
-  it('the five llmfit ranks best come first; the rest wait behind Show all; a find searches all of them', async () => {
+  it('models are grouped by their maker, the best three of each shown, the rest behind Show more', async () => {
+    const env = machine()
+    const was = PICKS.coding
+    PICKS.coding = [
+      PICK({ name: 'Qwen/Qwen2.5-Coder-14B-Instruct' }), PICK({ name: 'codellama/CodeLlama-34b-Instruct-hf' }),
+      PICK({ name: 'Qwen/Qwen3-Coder-30B-A3B-Instruct' }), PICK({ name: 'google/gemma-3-12b-it' }), PICK({ name: 'Qwen/Qwen3-8B' }),
+      PICK({ name: 'Qwen/Qwen3.5-9B' }), PICK({ name: 'Qwen/Qwen2.5-VL-7B-Instruct' }), PICK({ name: 'deepseek-ai/DeepSeek-R1-0528-Qwen3-8B' }),
+    ]
+    try {
+      await open(env)
+      const groups = await waitFor(() => { const g = [...picks().querySelectorAll('[data-el="mh-maker"]')]; expect(g.length).toBeGreaterThan(0); return g })
+      expect(groups.map((g) => g.querySelector('.rg-mh-makerh b').textContent)).toEqual(['Qwen', 'Meta Llama', 'Google', 'DeepSeek'])
+      expect(groups.map((g) => g.querySelector('.rg-logo')?.getAttribute('data-brand'))).toEqual(['qwen', 'meta', 'google', 'deepseek'])
+      const qwen = groups[0]
+      expect(qwen.querySelector('.rg-mh-makerh').textContent).toContain('5 models')
+      expect(within(qwen).getAllByRole('listitem').map((li) => li.dataset.name)).toEqual(
+        ['Qwen/Qwen2.5-Coder-14B-Instruct', 'Qwen/Qwen3-Coder-30B-A3B-Instruct', 'Qwen/Qwen3-8B'])
+      // a row says its publisher only where the group's name does not already say it
+      expect(qwen.querySelector('[data-el="mh-pick"] .rg-mh-fname').textContent).not.toMatch(/^Qwen2\.5-CoderQwen/)
+      expect(groups[1].querySelector('[data-el="mh-pick"] .rg-mh-fname').textContent).toContain('codellama')
+      act(() => { fireEvent.click(within(qwen).getByRole('button', { name: 'Show 2 more from Qwen' })) })
+      expect(within(qwen).getAllByRole('listitem')).toHaveLength(5)
+      act(() => { fireEvent.click(within(qwen).getByRole('button', { name: 'Show fewer from Qwen' })) })
+      expect(within(qwen).getAllByRole('listitem')).toHaveLength(3)
+    } finally { PICKS.coding = was }
+  })
+
+  it('a find searches every model, shown or folded', async () => {
     const env = machine()
     const was = PICKS.coding
     PICKS.coding = [...MANY, PICK({ name: 'someone/special-remix', original: false })]
     try {
       await open(env)
       const find = await waitFor(() => within(picks()).getByRole('searchbox', { name: 'Find a model in this list' }))
-      expect(names()).toEqual(MANY.slice(0, 5).map((p) => p.name))
-      act(() => { fireEvent.click(within(picks()).getByRole('button', { name: 'Show all 12 models' })) })
-      expect(names()).toHaveLength(12)
-      act(() => { fireEvent.click(within(picks()).getByRole('button', { name: 'Show the best 5' })) })
-      expect(names()).toHaveLength(5)
+      expect(names()).toEqual(MANY.slice(0, 3).map((p) => p.name))
       act(() => { fireEvent.change(find, { target: { value: 'MODEL12' } }) })
       expect(names()).toEqual(['Qwen/acme-model12-7B-Instruct'])
       act(() => { fireEvent.change(find, { target: { value: 'special' } }) })

@@ -3,7 +3,10 @@
    A family is a maker's model with its size and its build words taken off the name: Qwen/Qwen2.5-Coder-7B-Instruct
    and Qwen/Qwen2.5-Coder-14B are Qwen2.5-Coder. What changes how a model behaves stays in the name (Thinking,
    Coder, Next, Vision). One size can come twice (a base and an Instruct build): an agent needs the Instruct one.
+   byMaker puts each maker's families together: the maker is read from the account that publishes the model first
+   (codellama is Meta's; DeepSeek-R1-Qwen3 is DeepSeek's), then from its name (a remix goes with what it remixes).
    Pure: no React, no DOM. */
+import { BRANDS, brandOf } from '../brand/brands'
 
 // a size is a token of its own: 7B, 14b, 1M, E4B, and the active part of a mixture (30B-A3B) goes with it
 const SIZE = /(^|[-_.])(e?\d+(?:\.\d+)?[bm])(?:-a\d+(?:\.\d+)?b)?(?=$|[-_.])/i
@@ -63,4 +66,39 @@ export function groupPicks(picks) {
     const chosen = (fits.length ? fits[0] : sizes[0]).pick.name
     return { ...f, sizes: sizes.map(({ rank: _rank, ...x }) => x), chosen }
   })
+}
+
+// accounts on Hugging Face whose models are a brand's, whatever their names say
+const ORG_BRAND = {
+  qwen: 'qwen', 'meta-llama': 'meta', codellama: 'meta', facebook: 'meta', 'deepseek-ai': 'deepseek', mistralai: 'mistral',
+  google: 'google', huggingfacetb: 'huggingface', moonshotai: 'kimi', minimaxai: 'minimax', openai: 'openai', 'xai-org': 'grok',
+}
+// makers with no logo here, by the name they go by
+const ORG_NAME = {
+  nvidia: 'NVIDIA', microsoft: 'Microsoft', 'ibm-granite': 'IBM Granite', allenai: 'Ai2',
+  'zai-org': 'Z.ai', bigcode: 'BigCode', tiiuae: 'TII', '01-ai': '01.AI', baidu: 'Baidu', tencent: 'Tencent',
+  internlm: 'InternLM', openbmb: 'OpenBMB', 'stepfun-ai': 'StepFun', xiaomimimo: 'Xiaomi MiMo', ai21labs: 'AI21',
+  cohereforai: 'Cohere',
+}
+
+/** { key, label, brand }: who makes a model, for grouping and the group's logo. */
+export function makerOf(name) {
+  const text = String(name || '')
+  const org = text.includes('/') ? text.split('/')[0] : ''
+  const low = org.toLowerCase()
+  // a known account decides (NVIDIA's Llama-3.1-Nemotron is NVIDIA's); only an unknown one goes by the name
+  const brand = ORG_BRAND[low] || (ORG_NAME[low] ? null : brandOf('model', text))
+  if (brand && BRANDS[brand]) return { key: `b:${brand}`, label: BRANDS[brand].label, brand }
+  return { key: `o:${low}`, label: ORG_NAME[low] || org || text, brand: null }
+}
+
+/** [{ key, label, brand, rows }]: each maker's rows together, makers in the order of their first (best) row. */
+export function byMaker(rows) {
+  const groups = new Map()
+  for (const r of Array.isArray(rows) ? rows : []) {
+    const m = makerOf(r.sizes && r.sizes[0] ? r.sizes[0].pick.name : `${r.maker}/${r.label}`)
+    if (!groups.has(m.key)) groups.set(m.key, { ...m, rows: [] })
+    groups.get(m.key).rows.push(r)
+  }
+  return [...groups.values()]
 }

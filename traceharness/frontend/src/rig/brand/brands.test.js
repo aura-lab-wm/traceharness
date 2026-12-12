@@ -11,6 +11,7 @@ const css = readFileSync(new URL('./brand.css', import.meta.url), 'utf8')
 
 describe('brandOf: models', () => {
   const cases = [
+    ['google/gemma-3-27b-it', 'google'], ['gemma-4-31b', 'google'], ['unsloth/gemma-3n-E4B-it-GGUF', 'google'],
     ['google/gemini-9.1-flash-test', 'gemini'], ['gemini-9-pro', 'gemini'],
     ['openai/gpt-9-mini', 'openai'], ['gpt-9o', 'openai'], ['chatgpt-9o-latest', 'openai'], ['openai/o9-mini', 'openai'],
     ['qwen/qwen9.9-7b', 'qwen'], ['Qwen/Qwen9-Coder-1B-Instruct', 'qwen'], ['dashscope/qwen9-plus', 'qwen'],
@@ -26,7 +27,7 @@ describe('brandOf: models', () => {
     for (const n of ['mock', 'mock-b', 'mock-weak', 'acme/mock-gpt-9', 'unknown', 'Unknown', '', '  ', null, undefined]) expect(brandOf('model', n)).toBeNull()
   })
   it('a name no rule claims gets no logo, and a word only counts where it starts a word', () => {
-    for (const n of ['acme/alpha-1', 'beta-2', 'ollama/zeta-9', 'swellama-9b', 'opus-mt-en-de', 'mockingbird-9', 'notgpt-9', 'agemini-9']) expect(brandOf('model', n)).toBeNull()
+    for (const n of ['acme/alpha-1', 'beta-2', 'ollama/zeta-9', 'swellama-9b', 'opus-mt-en-de', 'mockingbird-9', 'notgpt-9', 'agemini-9', 'enigemma-2']) expect(brandOf('model', n)).toBeNull()
   })
   it('a harness name is not read as a model and a model name not as a harness', () => {
     expect(brandOf('model', 'claude-code@9.x')).toBe('claude')

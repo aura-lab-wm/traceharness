@@ -19,6 +19,8 @@ read-only; nothing was sent anywhere. The app loads them from this folder (no ne
      deepseek.svg
      gemini-color.svg
      gemini.svg
+     google-color.svg    (added 2026-12-12 from the same package version; beside Google's Gemma models)
+     google.svg          (added 2026-12-12 from the same package version)
      githubcopilot.svg
      grok.svg
      huggingface-color.svg

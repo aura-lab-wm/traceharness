@@ -5,12 +5,13 @@
    name of your own. */
 import { useEffect, useRef, useState } from 'react'
 import { fmt } from '../data'
-import { BrandMark } from '../brand/BrandMark'
+import { BrandLogo, BrandMark } from '../brand/BrandMark'
 import { HERE, forgetModel, gpuWords, hubFiles, hubSearch, keepModel, keptModels, machinePicks, roomOf } from './machineApi'
-import { groupPicks } from './families'
+import { byMaker, groupPicks } from './families'
 
 const FIND_FROM = 9         // a list this long gets a find box
-const BEST = 5              // models shown before Show all, in llmfit's order
+const PER_MAKER = 3         // a maker's best models shown before Show more, in llmfit's order
+const squash = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '')
 const SEARCH_WAIT_MS = 350  // typing pauses this long before Hugging Face is asked
 
 const errText = (e) => String((e && (e.detail || e.message)) || e || 'unknown error')
@@ -28,7 +29,7 @@ function FitBar({ need, free, scale }) {
 }
 
 /** One model family from llmfit: its sizes are buttons; what the row says is about the size chosen. */
-function FamilyRow({ f, host, engines, onServe, busy, blocked, free, scale }) {
+function FamilyRow({ f, host, engines, onServe, busy, blocked, free, scale, group }) {
   const [chosen, setChosen] = useState(f.chosen)
   const s = f.sizes.find((x) => x.pick.name === chosen) || f.sizes[0]
   const p = s.pick
@@ -36,8 +37,8 @@ function FamilyRow({ f, host, engines, onServe, busy, blocked, free, scale }) {
   const engineMissing = host === HERE ? !engines.llama_server : !engines.ollama
   return (
     <li className={p.now ? 'rg-mh-frow' : 'rg-mh-frow wait'} data-el="mh-pick" data-name={p.name} data-family={f.key}>
-      <span className="rg-mh-fname"><span className="rg-mh-flogo"><BrandMark kind="model" name={p.name} /></span><b>{f.label}</b>
-        <span className="rg-small rg-dim">{f.maker}{p.installed ? ' · downloaded' : ''}</span><span className="sr-only"> {p.name}</span></span>
+      <span className={group ? 'rg-mh-fname nomark' : 'rg-mh-fname'}>{!group && <span className="rg-mh-flogo"><BrandMark kind="model" name={p.name} /></span>}<b>{f.label}</b>
+        <span className="rg-small rg-dim">{[byline(f.maker, group), p.installed ? 'downloaded' : ''].filter(Boolean).join(' · ')}</span><span className="sr-only"> {p.name}</span></span>
       <span className="rg-mh-sizes" role="group" aria-label={`Sizes of ${f.label}`}>{f.sizes.length > 1
         ? f.sizes.map((x) => (
           <button key={x.label} type="button" className={x === s ? 'rg-mh-size on' : 'rg-mh-size'} aria-pressed={x === s}
@@ -49,6 +50,27 @@ function FamilyRow({ f, host, engines, onServe, busy, blocked, free, scale }) {
       <span className={p.now ? 'rg-mh-tag ok' : 'rg-mh-tag wait'}>{p.now ? 'fits now' : 'fits if you stop your job'}</span>
       <button type="button" className="rg-btn rg-mh-serve" disabled={busy || !!off || engineMissing} data-hint={off || undefined} onClick={() => onServe(p)}>Serve</button>
     </li>
+  )
+}
+
+/** The account a model comes from, where its maker's group does not already say it (codellama under Meta Llama). */
+function byline(org, group) {
+  if (!group) return org
+  const head = squash(String(org || '').split('-')[0])
+  return head && squash(group).includes(head) ? '' : org
+}
+
+/** One maker's models: its logo and name, its best few, the rest behind Show more. */
+function MakerGroup({ g, open, onToggle, all, row }) {
+  const shown = all || open ? g.rows : g.rows.slice(0, PER_MAKER)
+  return (
+    <section className="rg-mh-maker" data-el="mh-maker" aria-label={`Models by ${g.label}`}>
+      <h4 className="rg-mh-makerh"><BrandLogo id={g.brand} /><b>{g.label}</b><span className="rg-small rg-dim">{fmt.plural(g.rows.length, 'model')}</span></h4>
+      <ul className="rg-mh-frows">{shown.map((f) => row(f, g.label))}</ul>
+      {!all && g.rows.length > PER_MAKER && (
+        <button type="button" className="rg-btn ghost rg-mh-more" aria-expanded={!!open} onClick={onToggle}>
+          {open ? `Show fewer from ${g.label}` : `Show ${fmt.int(g.rows.length - PER_MAKER)} more from ${g.label}`}</button>)}
+    </section>
   )
 }
 
@@ -184,7 +206,8 @@ export function Picks({ host, status, gpus, field, onServe, busy, blocked = '', 
     forgetModel(host, p).then(() => setMineTick((t) => t + 1), (e) => setKeptErr(`${p.name} could not be forgotten: ${errText(e)}`))
   }
   const [find, setFind] = useState('')
-  const [all, setAll] = useState(false)
+  const [opened, setOpened] = useState({})          // the makers whose every model is shown
+  const toggle = (key) => setOpened((o) => ({ ...o, [key]: !o[key] }))
 
   const engines = status.engines || {}
   const missing = host === HERE ? !engines.llama_server : !engines.ollama
@@ -197,12 +220,12 @@ export function Picks({ host, status, gpus, field, onServe, busy, blocked = '', 
   else {
     const want = find.trim().toLowerCase()
     const hit = (f) => !want || f.label.toLowerCase().includes(want) || f.sizes.some((x) => x.pick.name.toLowerCase().includes(want))
-    const makerRows = groupPicks(got.picks.filter((p) => p.original))
-    const makers = makerRows.filter(hit)
+    const makers = groupPicks(got.picks.filter((p) => p.original)).filter(hit)
     const others = groupPicks(got.picks.filter((p) => !p.original)).filter(hit)
     const shown = [...makers, ...others]
-    const listed = want || all ? makers : makers.slice(0, BEST)
-    const row = (f) => <FamilyRow key={`${f.key}:${f.chosen}`} f={f} host={host} engines={engines} onServe={onServe} busy={busy} blocked={blocked} free={r.free} scale={scale} />
+    const row = (f, group) => <FamilyRow key={`${f.key}:${f.chosen}`} f={f} group={group} host={host} engines={engines} onServe={onServe} busy={busy} blocked={blocked} free={r.free} scale={scale} />
+    const groups = (rows, prefix) => byMaker(rows).map((g) => (
+      <MakerGroup key={prefix + g.key} g={g} all={!!want} open={opened[prefix + g.key]} onToggle={() => toggle(prefix + g.key)} row={row} />))
     body = <>
       {got.picks.length === 0 && <p className="rg-small">llmfit found no model for this field that fits and can be served here.</p>}
       {got.picks.length >= FIND_FROM && (
@@ -211,11 +234,9 @@ export function Picks({ host, status, gpus, field, onServe, busy, blocked = '', 
         </label>)}
       {want && shown.length === 0 && <p className="rg-small" role="status">No model in this list has “{find.trim()}” in its name. Search Hugging Face below for any other.</p>}
       {got.picks.length > 0 && <p className="rg-small rg-dim rg-mh-scale">Each bar is the memory a model needs out of {cards.length > 1 ? `the ${cards.length} GPUs' ` : "the GPU's "}{Math.round(scale)} GB; the mark is the {r.free.toFixed(1)} GB free now. Speeds are llmfit's estimates.{cards.length > 1 ? ' A model larger than one card is split across them.' : ''}</p>}
-      {listed.length > 0 && <ul className="rg-mh-frows" aria-label="Models from their makers">{listed.map(row)}</ul>}
-      {!want && makerRows.length > BEST && (
-        <button type="button" className="rg-btn ghost rg-mh-more" aria-expanded={all} onClick={() => setAll((x) => !x)}>
-          {all ? `Show the best ${BEST}` : `Show all ${fmt.int(makerRows.length)} models`}</button>)}
-      {others.length > 0 && <details className="rg-mh-others" open={want ? true : undefined}><summary>Fine-tunes and remixes by others ({fmt.int(others.length)})</summary><ul className="rg-mh-frows">{others.map(row)}</ul></details>}
+      {makers.length > 0 && <div className="rg-mh-makers" aria-label="Models from their makers">{groups(makers, 'm:')}</div>}
+      {others.length > 0 && <details className="rg-mh-others" open={want ? true : undefined}><summary>Fine-tunes and remixes by others ({fmt.int(others.length)})</summary>
+        <div className="rg-mh-makers">{groups(others, 'r:')}</div></details>}
     </>
   }
   return (

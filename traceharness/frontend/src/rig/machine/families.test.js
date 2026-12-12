@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { familyOf, groupPicks, sizeOf } from './families'
+import { byMaker, familyOf, groupPicks, makerOf, sizeOf } from './families'
 
 const pick = (name, o = {}) => ({ name, params: '7.6B', quant: 'Q8_0', need_gb: 10, tps: 50, now: true, original: true, ...o })
 
@@ -83,5 +83,36 @@ describe('groupPicks', () => {
     expect(groupPicks(null)).toEqual([])
     const rows = groupPicks([pick('acme/mystery', { params: null })])
     expect(rows.map((r) => [r.label, r.sizes.map((s) => s.label)])).toEqual([['mystery', ['?']]])
+  })
+})
+
+describe('makerOf', () => {
+  it('is who publishes the model, read from its account first, then from its name', () => {
+    const of = (n) => { const m = makerOf(n); return [m.label, m.brand] }
+    expect(of('Qwen/Qwen2.5-Coder-14B-Instruct')).toEqual(['Qwen', 'qwen'])
+    expect(of('codellama/CodeLlama-34b-Instruct-hf')).toEqual(['Meta Llama', 'meta'])
+    expect(of('meta-llama/Llama-3.2-11B-Vision-Instruct')).toEqual(['Meta Llama', 'meta'])
+    expect(of('google/medgemma-4b-it')).toEqual(['Google', 'google'])
+    // a DeepSeek model distilled into Qwen3 is DeepSeek's, whatever its name says
+    expect(of('deepseek-ai/DeepSeek-R1-0528-Qwen3-8B')).toEqual(['DeepSeek', 'deepseek'])
+    expect(of('nvidia/Llama-3.1-Nemotron-70B-Instruct-HF')).toEqual(['NVIDIA', null])
+    expect(of('someone/Qwen3.8-27B-heretic')).toEqual(['Qwen', 'qwen'])        // a remix goes with what it remixes
+    expect(of('someone/mystery-7b')).toEqual(['someone', null])
+    expect(of('HuggingFaceTB/SmolLM3-3B')).toEqual(['Hugging Face', 'huggingface'])
+  })
+})
+
+describe('byMaker', () => {
+  it('puts each maker\'s models together, makers in the order of their best model', () => {
+    const rows = groupPicks([
+      pick('Qwen/Qwen2.5-Coder-14B-Instruct'), pick('codellama/CodeLlama-34b-Instruct-hf'), pick('Qwen/Qwen3-Coder-30B-A3B-Instruct'),
+      pick('google/gemma-3-12b-it'), pick('Qwen/Qwen3-8B'), pick('meta-llama/Llama-3.1-8B-Instruct'),
+    ])
+    const groups = byMaker(rows)
+    expect(groups.map((g) => [g.label, g.rows.map((r) => r.label)])).toEqual([
+      ['Qwen', ['Qwen2.5-Coder', 'Qwen3-Coder', 'Qwen3']],
+      ['Meta Llama', ['CodeLlama', 'Llama-3.1']],
+      ['Google', ['gemma-3']],
+    ])
   })
 })

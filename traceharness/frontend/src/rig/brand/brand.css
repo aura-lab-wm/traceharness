@@ -20,6 +20,7 @@
 .rig .rg-logo[data-brand="openai"]{--rg-logo-m:url(./openai.svg)}
 .rig .rg-logo[data-brand="codex"]{--rg-logo-m:url(./codex.svg)}
 .rig .rg-logo[data-brand="gemini"]{--rg-logo-c:url(./gemini-color.svg);--rg-logo-m:url(./gemini.svg)}
+.rig .rg-logo[data-brand="google"]{--rg-logo-c:url(./google-color.svg);--rg-logo-m:url(./google.svg)}
 .rig .rg-logo[data-brand="qwen"]{--rg-logo-m:url(./qwen.svg)}
 .rig .rg-logo[data-brand="minimax"]{--rg-logo-c:url(./minimax-color.svg);--rg-logo-m:url(./minimax.svg)}
 .rig .rg-logo[data-brand="deepseek"]{--rg-logo-m:url(./deepseek.svg)}

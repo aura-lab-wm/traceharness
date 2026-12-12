@@ -22,6 +22,7 @@ export const BRANDS = {
   openai: { label: 'OpenAI', ink: 'mono' },
   codex: { label: 'OpenAI Codex', ink: 'mono' },
   gemini: { label: 'Google Gemini', ink: 'color' },
+  google: { label: 'Google', ink: 'color' },        // Google's open models (Gemma): Gemma's own mark is hairlines at this size
   qwen: { label: 'Qwen', ink: 'mono' },
   minimax: { label: 'MiniMax', ink: 'color' },
   deepseek: { label: 'DeepSeek', ink: 'mono' },
@@ -58,6 +59,7 @@ const RULES = {
     ['claude', [W('claude'), /^anthropic\//, W('opus|sonnet|haiku', '-?\\d')]],
     ['openai', [W('(?:chat)?gpt'), /^openai\//]],
     ['gemini', [W('gemini')]],
+    ['google', [W('gemma', ANY)]],
     ['qwen', [W('qwen', ANY)]],
     ['minimax', [W('minimax', ANY)]],
     ['deepseek', [W('deepseek', ANY)]],

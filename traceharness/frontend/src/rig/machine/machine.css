@@ -95,7 +95,15 @@
 .rg-mh-frow .rg-mh-nopic{grid-column:1/-1}
 .rg-mh-frow.wait .rg-mh-fname>b{color:var(--rig-dim)}
 .rg-mh-frow.wait .rg-mh-fit i{background:var(--rig-line2)}
-.rg-mh-more{align-self:flex-start;margin-top:var(--rig-s2)}
+/* the models by maker: a heading with its logo, its rows, Show more */
+.rg-mh-makers{display:flex;flex-direction:column;gap:var(--rig-s4);min-width:0}
+.rg-mh-maker{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0}
+.rg-mh-makerh{display:flex;align-items:center;gap:var(--rig-s2);margin:0;font:var(--rig-fw-regular) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);color:var(--rig-text)}
+.rg-mh-makerh b{font-weight:var(--rig-fw-semi)}
+.rg-mh-fname.nomark{grid-template-columns:minmax(0,1fr)}
+.rg-mh-fname.nomark>.rg-small{grid-column:1}
+.rg-mh-fname>.rg-small:empty{display:none}
+.rg-mh-more{align-self:flex-start;margin-top:0}
 .rg-mh-others .rg-mh-frows{margin-top:var(--rig-s2)}
 @container (max-width:44rem){
   .rg-mh-frow,.rg-mh-frow.kept{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"name tag serve" "sizes sizes sizes" "need speed speed";row-gap:var(--rig-s1)}
