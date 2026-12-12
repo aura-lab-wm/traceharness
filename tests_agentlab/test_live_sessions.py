@@ -179,6 +179,21 @@ class _Api(unittest.TestCase):
         self.assertEqual(fr[-1]["event"], "end")
         self.assertEqual(json.loads(fr[-1]["data"])["status"], "completed")
 
+    def test_resume_with_last_event_id_replays_only_the_tail_and_end(self):
+        sid = self._open()["id"]
+        path = f"/api/live-sessions/{sid}"
+        self.client.post(path + "/events", json={"events": [
+            {"kind": "turn", "summary": "first"},
+            {"kind": "note", "summary": "next"},
+        ]})
+        self.client.post(path + "/close", json={"status": "completed"})
+        resumed = frames(self.client.get(path + "/stream", headers={"Last-Event-ID": "1"}).text)
+        self.assertEqual([frame["id"] for frame in resumed], ["2", None])
+        self.assertEqual(json.loads(resumed[0]["data"])["summary"], "next")
+        self.assertEqual(resumed[1]["event"], "end")
+        caught_up = frames(self.client.get(path + "/stream", headers={"Last-Event-ID": "2"}).text)
+        self.assertEqual([frame["event"] for frame in caught_up], ["end"])
+
     def test_a_closed_session_stream_ends_at_once(self):
         sid = self._open()["id"]
         self.client.post(f"/api/live-sessions/{sid}/events", json={"events": [
