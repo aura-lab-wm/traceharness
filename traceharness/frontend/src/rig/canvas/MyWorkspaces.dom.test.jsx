@@ -25,6 +25,11 @@ function data() {
 }
 const cards = () => [...document.querySelectorAll('[data-el="workspace-card"]')]
 const cardOf = (id) => document.querySelector(`[data-el="workspace-card"][data-id="${id}"]`)
+/** Pick an item of a card's or row's More menu. */
+const more = (box, item) => {
+  fireEvent.click(within(box).getByRole('button', { name: /^More for / }))
+  fireEvent.click(within(box).getByRole('menuitem', { name: item }))
+}
 async function show(server, opts = {}) {
   const r = renderRig('#/rig/workspaces', { data: data(), fetchImpl: server.fetch, ...opts })
   await waitFor(() => expect(document.querySelector('[data-el="workspaces-list"]')).toBeTruthy())
@@ -54,6 +59,7 @@ describe('My Workspaces', () => {
     expect(facts).toContain('16 runs')
     expect(facts).toContain('2 tasks')
     expect(facts).toContain('73.3% pass')                         // 11 of 15 graded, from the overview
+    expect(card.querySelector('[data-el="workspace-pass"] i').style.width).toBe('73.3%')
     expect([...card.querySelectorAll('[data-el="workspace-models"] .rg-ent')].map((x) => x.getAttribute('data-name'))).toEqual(['acme/alpha-1', 'acme/beta-2'])
     expect(card.textContent).toContain('2 pins, 1 note')
     expect(card.querySelector('[data-el="workspace-opened"]').textContent).toMatch(/^Opened today, \d\d:\d\d$/)
@@ -70,10 +76,11 @@ describe('My Workspaces', () => {
     expect(card.querySelector('.rg-dsb').getAttribute('data-kind')).toBe('imported')
     expect(card.querySelector('[data-el="workspace-source"]').textContent).toBe('From Hugging Face: acme/agent-runs, CC BY 4.0')
     expect(card.querySelector('[data-el="workspace-facts"]').textContent).not.toContain('pass')
-    expect(card.textContent).toContain('Nothing pinned yet, no notes')
+    expect(card.querySelector('[data-el="workspace-pass"]')).toBeNull()
     expect(card.querySelector('[data-el="workspace-opened"]').textContent).toBe('Not opened yet')
-    // the board was never drawn: the map shows the dataset card alone
-    expect(card.querySelectorAll('[data-el="workspace-map"] rect[data-kind]').length).toBe(1)
+    // nothing pinned or written: no words about it, and no picture of a board that holds the dataset alone
+    expect(card.textContent).not.toContain('Nothing pinned')
+    expect(card.querySelector('[data-el="workspace-map"]')).toBeNull()
   })
 
   it('cards are sorted by last opened; open ones say so; the count line says how many are open', async () => {
@@ -108,7 +115,7 @@ describe('My Workspaces', () => {
     const a = server.add(MINI, 'Study A')
     await show(server)
     const card = await waitFor(() => { const c = cardOf(a.id); expect(c).toBeTruthy(); return c })
-    fireEvent.click(within(card).getByRole('button', { name: 'Rename' }))
+    more(card, 'Rename')
     await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
     expect(parseHash(location.hash).w).not.toBe(a.id)
     fireEvent.keyDown(within(card).getByRole('textbox', { name: 'New name for Study A' }), { key: 'Escape' })
@@ -132,14 +139,15 @@ describe('My Workspaces', () => {
     const a = server.add(MINI, 'Study A')
     await show(server)
     const card = await waitFor(() => { const c = cardOf(a.id); expect(c).toBeTruthy(); return c })
-    fireEvent.click(within(card).getByRole('button', { name: 'Rename' }))
+    expect(within(card).getByRole('button', { name: 'Open' }).className).toContain('pri')
+    more(card, 'Rename')
     const input = within(card).getByRole('textbox', { name: 'New name for Study A' })
     fireEvent.change(input, { target: { value: 'Nope' } })
     fireEvent.keyDown(input, { key: 'Escape' })
     expect(within(card).getByRole('heading', { name: 'Study A' })).toBeTruthy()
     await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
     expect(server.requests.filter((r) => r.method === 'PATCH')).toEqual([])
-    fireEvent.click(within(card).getByRole('button', { name: 'Rename' }))
+    more(card, 'Rename')
     fireEvent.change(within(card).getByRole('textbox', { name: 'New name for Study A' }), { target: { value: '  Harness study ' } })
     fireEvent.keyDown(within(card).getByRole('textbox', { name: 'New name for Study A' }), { key: 'Enter' })
     await waitFor(() => expect(server.docs.get(a.id).name).toBe('Harness study'))
@@ -153,7 +161,7 @@ describe('My Workspaces', () => {
     resetOpen()
     await show(server)
     const card = await waitFor(() => { const c = cardOf(a.id); expect(c).toBeTruthy(); return c })
-    fireEvent.click(within(card).getByRole('button', { name: 'Delete' }))
+    more(card, 'Delete')
     await waitFor(() => expect(cardOf(a.id)).toBe(null))
     expect(server.trash.has(a.id)).toBe(true)
     expect(getOpen()).toEqual([])
@@ -182,7 +190,16 @@ describe('My Workspaces', () => {
     expect(row.textContent).toContain(MINI)
     expect(row.textContent).toContain('16')
     expect(row.textContent).toContain('73.3%')
+    expect(row.querySelector('[data-el="workspace-pass"] i').style.width).toBe('73.3%')
+    expect([...row.querySelectorAll('[data-el="workspace-models"] .rg-ent')].map((x) => x.getAttribute('data-name'))).toEqual(['acme/alpha-1', 'acme/beta-2'])
+    // what was pinned and written is one cell of words, a dash where there is nothing
+    expect(row.querySelector('[data-el="workspace-kept"]').textContent).toBe('1 pin')
+    const other = [...rows].find((r) => r !== row)
+    expect(other.querySelector('[data-el="workspace-kept"]').textContent).toBe('—')
+    expect([...document.querySelectorAll('[data-el="workspaces-table"] thead th')].map((h) => h.textContent)).toEqual(['Workspace', 'Dataset', 'Models', 'Runs', 'Pass', 'Pinned', 'Last opened', 'Actions'])
     expect(within(row).getByRole('button', { name: 'Open Study A' })).toBeTruthy()
+    more(row, 'Rename')
+    expect(within(row).getByRole('textbox', { name: 'New name for Study A' })).toBeTruthy()
     expect(cards().length).toBe(0)
   })
 

@@ -1,6 +1,7 @@
-/* Rig · canvas/MyWorkspaces.jsx — My Workspaces: every saved workspace as a card with a small map of its board,
-   its dataset badge and where the data came from, the dataset's counts and models, its pins and notes and when
-   it was last opened; Open, Rename and Delete (to the trash, restorable). A compact list for many workspaces. With none
+/* Rig · canvas/MyWorkspaces.jsx — My Workspaces: every saved workspace as a card with its dataset badge and where the
+   data came from, the dataset's counts, its pass rate as a bar, its models, what it keeps (pins, notes) and when it
+   was last opened; a map of its board once something is on it. Open, and Rename and Delete (to the trash,
+   restorable) under More. A compact list for many workspaces, with the same facts in columns. With none
    yet, the datasets already in the folder are listed, each with Use (New workspace › Load existing data, naming it).
    Counts, pins and dates come from the workspace store (/api/workspaces); pass rates and model names from the
    overview. */
@@ -13,8 +14,7 @@ import { ErrorState, Loading, Empty, Seg, Icon } from '../ui'
 import { DatasetBadge } from '../DatasetBadge'
 import { EntityName } from '../EntityDot'
 import { BoardMap } from './BoardMap'
-import { LANES, LANE_TOP } from './board'
-import { openedWords, passOf, pinNoteWords, plural, sourceKind } from './words'
+import { keptWords, openedWords, passOf, plural, sourceKind } from './words'
 import { SourceLine } from './cards'
 import { getActive, openWorkspace, deleteWorkspace, restoreWorkspace, renameWorkspace, flushWorkspace, useWorkspaces } from '../workspaces'
 import { closeOpen, keepOpen, markOpen, useOpenWorkspaces } from '../openWorkspaces'
@@ -27,6 +27,7 @@ import './canvas.css'
 
 const SNAPSHOT = 'Saved workspaces are kept by the console on your computer; a read-only snapshot has none.'
 const MODELS_SHOWN = 3
+const MODELS_IN_ROW = 2  // a list row stays a line or two
 const LIST_FROM = 9      // this many workspaces or more open as a list
 const FIRST_SHOWN = 8    // datasets listed on the first visit; the rest are in Load existing data
 const SORTS = [['opened', 'Last opened first'], ['name', 'Name, A to Z'], ['pins', 'Most pinned first']]
@@ -54,8 +55,8 @@ async function renameAny(w, name) {
   markOpen({ id: w.id, name: n, dir: w.dir })
 }
 
-/** The rows of a workspace's board map, or the dataset card alone where the board was never drawn. */
-const mapRows = (w) => (w.map && w.map.cards && w.map.cards.length ? w.map.cards : [['dataset', LANES[0].x, LANE_TOP, LANES[0].w, 300]])
+/** A board worth a picture: something is on it besides the dataset card every board starts with. */
+const hasBoard = (w) => !!(w.map && w.map.cards && w.map.cards.length > 1)
 
 function NameEditor({ w, onDone }) {
   const { toast } = useRig()
@@ -93,6 +94,27 @@ function useActions(w) {
   return { open, remove }
 }
 
+/** A pass rate as its number beside a thin bar, so a page of them compares at a glance. */
+function Pass({ value }) {
+  return (
+    <span className="rg-wsl-pass" data-el="workspace-pass">
+      <span className="rg-wsl-passbar" aria-hidden="true"><i style={{ width: fmt.pct(value) }} /></span>
+      <b>{fmt.pct(value)}</b>
+    </span>
+  )
+}
+
+/** Open, and the rest under More: the same pair on a card and on a row. */
+function Actions({ w, open, remove, onRename, card = false }) {
+  return (<>
+    <button type="button" className={card ? 'rg-btn pri sm' : 'rg-btn sm'} data-el="workspace-open" aria-label={card ? undefined : `Open ${w.name}`} onClick={open}>Open</button>
+    <Menu label="More" buttonLabel={`More for ${w.name}`} buttonClassName="rg-btn ghost sm" items={[
+      { label: 'Rename', onClick: onRename },
+      { label: 'Delete', el: 'workspace-delete', onClick: remove, danger: true },
+    ]} />
+  </>)
+}
+
 function Facts({ w, row }) {
   const d = w.dataset
   if (w.private) return <p className="rg-wsl-facts" data-el="workspace-facts">A private dataset: its counts show once it is open.</p>
@@ -102,18 +124,18 @@ function Facts({ w, row }) {
   return (
     <p className="rg-wsl-facts" data-el="workspace-facts">
       {items.map(([n, word]) => <span key={word}><b>{fmt.int(n)}</b> {word}</span>)}
-      {pass != null && <span><b>{fmt.pct(pass)}</b> pass</span>}
+      {pass != null && <span className="rg-wsl-passfact"><Pass value={pass} /> pass</span>}
     </p>
   )
 }
 
-function Models({ row }) {
+function Models({ row, max = MODELS_SHOWN }) {
   const ms = (row && row.models) || []
   if (!ms.length) return null
-  const more = ms.length - MODELS_SHOWN
+  const more = ms.length - max
   return (
     <ul className="rg-wsl-models" aria-label="Models" data-el="workspace-models">
-      {ms.slice(0, MODELS_SHOWN).map((m) => <li key={m}><EntityName kind="model" id={m} name={short(m)} /></li>)}
+      {ms.slice(0, max).map((m) => <li key={m}><EntityName kind="model" id={m} name={short(m)} /></li>)}
       {more > 0 && <li className="rg-wsl-more">+{more} more</li>}
     </ul>
   )
@@ -122,10 +144,10 @@ function Models({ row }) {
 function WorkspaceCard({ w, row, isOpen }) {
   const [renaming, setRenaming] = useState(false)
   const { open, remove } = useActions(w)
-  const links = (w.map && w.map.links) || []
+  const kept = keptWords(w.counts.pins, w.counts.notes)
   return (
     <li className="rg-wsl-card rg-wsl-click" data-el="workspace-card" data-id={w.id} onClick={renaming ? undefined : opensOnClick(open)}>
-      <div className="rg-wsl-map rg-board-dots" aria-hidden="true"><BoardMap rows={mapRows(w)} links={links} el="workspace-map" box={{ w: 260, h: 170 }} tight /></div>
+      {hasBoard(w) && <div className="rg-wsl-map rg-board-dots" aria-hidden="true"><BoardMap rows={w.map.cards} links={w.map.links || []} el="workspace-map" box={{ w: 320, h: 110 }} tight /></div>}
       <div className="rg-wsl-body">
         <div className="rg-wsl-top">
           {renaming ? <NameEditor w={w} onDone={() => setRenaming(false)} /> : <h3 className="rg-wsl-name">{w.name}</h3>}
@@ -136,13 +158,9 @@ function WorkspaceCard({ w, row, isOpen }) {
         <Facts w={w} row={row} />
         <Models row={row} />
         <div className="rg-wsl-foot">
-          <span className="rg-wsl-counts">{pinNoteWords(w.counts.pins, w.counts.notes)}</span>
+          {kept && <span className="rg-wsl-counts">{kept}</span>}
           <span className="rg-wsl-when" data-el="workspace-opened">{openedWords(w.opened_at)}</span>
-          <span className="rg-wsl-acts">
-            <button type="button" className="rg-btn ghost sm" onClick={() => setRenaming(true)} disabled={renaming}>Rename</button>
-            <button type="button" className="rg-btn ghost sm" data-el="workspace-delete" onClick={remove}>Delete</button>
-            <button type="button" className="rg-btn sm" data-el="workspace-open" onClick={open}>Open</button>
-          </span>
+          <span className="rg-wsl-acts"><Actions w={w} open={open} remove={remove} onRename={() => setRenaming(true)} card /></span>
         </div>
       </div>
     </li>
@@ -159,18 +177,12 @@ function WorkspaceRow({ w, row, isOpen }) {
       <th scope="row">{renaming ? <NameEditor w={w} onDone={() => setRenaming(false)} /> : <span className="rg-wsl-rname">{w.name}</span>}
         {isOpen && <span className="rg-wsl-tag" data-el="workspace-open-tag">Open in a tab</span>}</th>
       <td><DatasetBadge dir={w.dir} kind={sourceKind(w.source)} /></td>
+      <td className="c-wide"><Models row={row} max={MODELS_IN_ROW} /></td>
       <td className="num" data-label="Runs">{d ? fmt.int(d.runs) : '—'}</td>
-      <td className="num" data-label="Pass">{pass != null ? fmt.pct(pass) : '—'}</td>
-      <td className="num c-opt" data-label="Pins">{fmt.int(w.counts.pins)}</td>
-      <td className="num c-opt" data-label="Notes">{fmt.int(w.counts.notes)}</td>
+      <td className="num rg-wsl-rpass" data-label="Pass">{pass != null ? <Pass value={pass} /> : '—'}</td>
+      <td className="c-opt rg-wsl-kept" data-el="workspace-kept">{keptWords(w.counts.pins, w.counts.notes) || '—'}</td>
       <td className="rg-wsl-when c-opt2">{openedWords(w.opened_at).replace(/^Opened /, '')}</td>
-      <td className="rg-wsl-racts">
-        <button type="button" className="rg-btn sm" aria-label={`Open ${w.name}`} onClick={open}>Open</button>
-        <Menu label="More" buttonLabel={`More for ${w.name}`} buttonClassName="rg-btn ghost sm" items={[
-          { label: 'Rename', onClick: () => setRenaming(true) },
-          { label: 'Delete', onClick: remove, danger: true },
-        ]} />
-      </td>
+      <td className="rg-wsl-racts"><Actions w={w} open={open} remove={remove} onRename={() => setRenaming(true)} /></td>
     </tr>
   )
 }
@@ -192,7 +204,7 @@ function Trash({ onBack }) {
             <li key={w.id} className="rg-wsl-trow" data-el="trash-row" data-id={w.id}>
               <span className="rg-wsl-rname">{w.name}</span>
               <DatasetBadge dir={w.dir} kind={sourceKind(w.source)} />
-              <span className="rg-wsl-counts">{pinNoteWords(w.counts.pins, w.counts.notes)}</span>
+              <span className="rg-wsl-counts">{keptWords(w.counts.pins, w.counts.notes) || 'Nothing pinned, no notes'}</span>
               <button type="button" className="rg-btn sm" onClick={() => restore(w)}>Restore</button>
             </li>))}</ul>}
     </section>
@@ -281,8 +293,8 @@ export function MyWorkspaces() {
                 <div className="rg-wsl-tablewrap">
                   <table className="rg-tbl rg-wsl-table" data-el="workspaces-table">
                     <caption className="sr-only">Saved workspaces</caption>
-                    <thead><tr><th scope="col">Workspace</th><th scope="col">Dataset</th><th scope="col" className="num">Runs</th>
-                      <th scope="col" className="num">Pass</th><th scope="col" className="num c-opt">Pins</th><th scope="col" className="num c-opt">Notes</th><th scope="col" className="c-opt2">Last opened</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+                    <thead><tr><th scope="col">Workspace</th><th scope="col">Dataset</th><th scope="col" className="c-wide">Models</th><th scope="col" className="num">Runs</th>
+                      <th scope="col" className="num">Pass</th><th scope="col" className="c-opt">Pinned</th><th scope="col" className="c-opt2">Last opened</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
                     <tbody>{rows.map((w) => <WorkspaceRow key={w.id} w={w} row={rowOf(w.dir)} isOpen={openIds.has(w.id)} />)}</tbody>
                   </table>
                 </div>

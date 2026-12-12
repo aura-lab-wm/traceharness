@@ -25,12 +25,13 @@
 .rig .rg-wsl-tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2)}
 .rig .rg-wsl-tools .rg-selc{width:auto;min-height:var(--rig-h-ctl)}
 .rig .rg-wsl-h2{margin:0;font-size:var(--rig-fs-lg);line-height:var(--rig-lead-lg);font-weight:var(--rig-fw-bold)}
-.rig .rg-wsl-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,33rem),1fr));gap:var(--rig-s5)}
-.rig .rg-wsl-card{display:grid;grid-template-columns:minmax(9rem,38%) minmax(0,1fr);min-width:0;background:var(--rig-panel);border:1px solid var(--rig-line);border-radius:var(--rig-r-lg);box-shadow:var(--rig-card-shadow);overflow:hidden}
+.rig .rg-wsl-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr));gap:var(--rig-s4)}
+.rig .rg-wsl-card{display:flex;flex-direction:column;min-width:0;background:var(--rig-panel);border:1px solid var(--rig-line);border-radius:var(--rig-r-lg);box-shadow:var(--rig-card-shadow);overflow:hidden}
 .rig .rg-wsl-card:hover{border-color:var(--rig-line3)}
-.rig .rg-wsl-map{display:grid;place-items:center;min-height:9rem;padding:var(--rig-s4);border-right:1px solid var(--rig-line-soft)}
-.rig .rg-wsl-map .rg-bmap{max-height:11rem}
-.rig .rg-wsl-body{display:flex;flex-direction:column;align-items:flex-start;gap:var(--rig-s2);min-width:0;padding:var(--rig-s5)}
+/* the board's map: a strip over the card, only once the board holds more than its dataset */
+.rig .rg-wsl-map{display:grid;place-items:center;padding:var(--rig-s3) var(--rig-s4);border-bottom:1px solid var(--rig-line-soft)}
+.rig .rg-wsl-map .rg-bmap{max-height:6.5rem}
+.rig .rg-wsl-body{flex:1 1 auto;display:flex;flex-direction:column;align-items:flex-start;gap:var(--rig-s2);min-width:0;padding:var(--rig-s4) var(--rig-s5)}
 .rig .rg-wsl-top{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--rig-s3);width:100%;min-width:0}
 .rig .rg-wsl-name{margin:0;font-size:var(--rig-fs-lg);line-height:var(--rig-lead-lg);font-weight:var(--rig-fw-bold);overflow-wrap:anywhere;min-width:0}
 .rig .rg-wsl-rename{flex:1 1 auto;min-width:0;font-weight:var(--rig-fw-semi)}
@@ -39,6 +40,12 @@
 .rig .rg-wsl-src .rg-mono{color:var(--rig-text)}
 .rig .rg-wsl-facts{display:flex;flex-wrap:wrap;gap:var(--rig-s1) var(--rig-s4);margin:var(--rig-s1) 0 0;color:var(--rig-dim);font-size:var(--rig-fs-sm);line-height:var(--rig-lead-md);font-variant-numeric:tabular-nums}
 .rig .rg-wsl-facts b{color:var(--rig-text);font-weight:var(--rig-fw-bold);font-family:var(--rig-num)}
+/* a pass rate: a thin bar and its number */
+.rig .rg-wsl-pass{display:inline-flex;align-items:center;gap:var(--rig-s2);white-space:nowrap}
+.rig .rg-wsl-passbar{flex:none;width:3.5rem;height:6px;border-radius:var(--rig-r-full);background:var(--rig-line);overflow:hidden}
+.rig .rg-wsl-passbar>i{display:block;height:100%;border-radius:inherit;background:var(--rig-accent)}
+.rig .rg-wsl-pass>b{font-family:var(--rig-num);font-variant-numeric:tabular-nums}
+.rig .rg-wsl-passfact{display:inline-flex;align-items:center;gap:var(--rig-s1)}
 .rig .rg-wsl-models{display:flex;flex-wrap:wrap;gap:var(--rig-s1) var(--rig-s4);margin:0;padding:0;list-style:none;font-size:var(--rig-fs-xs);line-height:var(--rig-lead-sm)}
 .rig .rg-wsl-more{color:var(--rig-dim)}
 .rig .rg-wsl-foot{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2) var(--rig-s4);width:100%;margin-top:auto;padding-top:var(--rig-s3);border-top:1px dashed var(--rig-line)}
@@ -47,18 +54,31 @@
 .rig .rg-wsl-tablewrap{overflow-x:auto;background:var(--rig-panel);border:1px solid var(--rig-line);border-radius:var(--rig-r-lg);box-shadow:var(--rig-card-shadow)}
 .rig .rg-wsl-table{width:100%}
 /* a row's name cell is a th: it takes the rows' own line and stickiness, not the header row's darker rule */
-.rig .rg-wsl-table th[scope="row"]{position:static;font-weight:var(--rig-fw-semi);text-align:left;white-space:normal;border-bottom:1px solid var(--rig-line);vertical-align:middle}
+.rig .rg-wsl-table th[scope="row"]{position:static;background:none;font-weight:var(--rig-fw-semi);text-align:left;white-space:normal;border-bottom:1px solid var(--rig-line-soft);vertical-align:middle}
+.rig .rg-wsl-table tbody tr:hover{background:var(--rig-row-hover)}
 .rig .rg-wsl-table tbody tr:last-child>*{border-bottom:0}
 /* open in a tab: a quiet word after the name, so every row keeps one height */
 .rig .rg-wsl-table th[scope="row"] .rg-wsl-tag{display:inline-flex;gap:6px;min-height:0;margin-left:var(--rig-s2);padding:0;border:0;background:none;color:var(--rig-dim);font-weight:var(--rig-fw-regular);vertical-align:baseline}
 .rig .rg-wsl-table th[scope="row"] .rg-wsl-tag::before{content:"";align-self:center;width:8px;height:8px;border-radius:var(--rig-r-full);background:var(--rig-mark);box-shadow:inset 0 0 0 1.5px var(--rig-text)}
 .rig .rg-wsl-table .rg-dsb-id{overflow-wrap:normal;white-space:nowrap}
-/* the badge keeps its id and kind on one line in a list row */
-.rig .rg-wsl-table .rg-dsb{flex-wrap:nowrap}
+/* the badge keeps its id and kind on one line in a list row, in lighter ink: the names are the row's first words */
+.rig .rg-wsl-table .rg-dsb{flex-wrap:nowrap;border-color:var(--rig-line3)}
+.rig .rg-wsl-table .rg-dsb-how{background:var(--rig-panel3);color:var(--rig-dim)}
+.rig .rg-wsl-table .rg-wsl-pass{justify-content:flex-end}
+.rig .rg-wsl-table .rg-wsl-pass>b{min-width:3.2em;font-weight:var(--rig-fw-regular);text-align:right}
+/* a row is one line where it can be: the badge and the date never wrap, the models are cut with an ellipsis */
+.rig .rg-wsl-table .rg-dsb,.rig .rg-wsl-table .rg-dsb *,.rig .rg-wsl-table .rg-wsl-models *{white-space:nowrap}
+.rig .rg-wsl-table :is(.rg-dsb,.rg-wsl-models) wbr{display:none}
+.rig .rg-wsl-table th[scope="row"]{min-width:14rem}
+.rig .rg-wsl-table .rg-wsl-when{white-space:nowrap}
+.rig .rg-wsl-table .rg-wsl-models{flex-wrap:nowrap;gap:0 var(--rig-s3);max-width:19rem;overflow:hidden}
+.rig .rg-wsl-table .rg-wsl-models>li{min-width:min(100%,4rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rig .rg-wsl-table .rg-wsl-models>li.rg-wsl-more{flex:none}
+.rig .rg-wsl-kept{color:var(--rig-dim);font-size:var(--rig-fs-xs);white-space:nowrap}
 .rig .rg-wsl-table .num{text-align:right;font-family:var(--rig-num);font-variant-numeric:tabular-nums}
 .rig .rg-wsl-racts{white-space:nowrap;text-align:right}
 .rig .rg-wsl-racts>*+*{margin-left:var(--rig-s1)}
-.rig .rg-wsl-rname{font-weight:var(--rig-fw-semi);overflow-wrap:anywhere}
+.rig .rg-wsl-rname{color:var(--rig-text);font-weight:var(--rig-fw-semi);overflow-wrap:anywhere}
 .rig .rg-wsl-trows{display:flex;flex-direction:column;gap:var(--rig-s2);margin:var(--rig-s4) 0 0;padding:0;list-style:none}
 .rig .rg-wsl-trow{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2) var(--rig-s4);padding:var(--rig-s3) var(--rig-s4);background:var(--rig-panel);border:1px solid var(--rig-line);border-radius:var(--rig-r-lg)}
 .rig .rg-wsl-trow .rg-btn{margin-left:auto}
@@ -75,8 +95,14 @@
 .rig .rg-wsl-ds>.rg-dsb .rg-dsb-how{flex-grow:0}
 .rig .rg-wsl-ds>.rg-small{justify-self:end}
 .rig .rg-wsl-firstds>.rg-tlink{margin-top:var(--rig-s2)}
-/* the compact list keeps the columns that fit: name, dataset, runs, pass and the actions on a phone */
-@container rgdoc (max-width:1000px){.rig .rg-wsl-table .c-opt{display:none}}
+/* the compact list keeps the columns that fit: the models go first, then what is pinned and the pass bar (its
+   number stays); name, dataset, runs, pass and the actions on a phone */
+@container rgdoc (max-width:1500px){.rig .rg-wsl-table .c-wide{display:none}}
+@container rgdoc (max-width:1100px){
+  .rig .rg-wsl-table .c-opt,.rig .rg-wsl-table .rg-wsl-passbar{display:none}
+  .rig .rg-wsl-table th[scope="row"]{min-width:9rem}
+  .rig .rg-wsl-table .rg-dsb-id{min-width:0;max-width:11rem;overflow:hidden;text-overflow:ellipsis}
+}
 @container rgdoc (max-width:800px){.rig .rg-wsl-table .c-opt2{display:none}}
 @container rgdoc (max-width:720px){
   /* narrow: each workspace a block of lines, the numbers named in place of the header row */
