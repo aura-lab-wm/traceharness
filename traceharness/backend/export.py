@@ -38,6 +38,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse, Response, StreamingResponse
 
 from .paths import HARNESS_DIR, LAB_ROOT, MODELS_DIR, RUNS_ROOT, TASK_DIR
+from .confine import attachment
 from .safe_paths import PathRefused, confine, http_confine
 
 router = APIRouter(prefix="/api/export", tags=["export"])
@@ -256,7 +257,7 @@ def export_trajectory(name: str, run_id: str):
     recs = trajectory_records(spans, _issue_for(task_id), summary, _run_dir(name, run_id))
     body = "\n".join(json.dumps(r, ensure_ascii=False) for r in recs) + "\n"
     return PlainTextResponse(body, media_type="application/x-ndjson", headers={
-        "Content-Disposition": f'attachment; filename="{run_id}.trajectory.jsonl"',
+        "Content-Disposition": attachment(f"{run_id}.trajectory.jsonl"),
         "X-Trajectory-Schema": TRAJECTORY_SCHEMA,
     })
 
@@ -361,7 +362,7 @@ def export_inspect(name: str, run_id: str):
     from inspect_ai.log._file import eval_log_json
     body = eval_log_json(log)
     return Response(content=body, media_type="application/json", headers={
-        "Content-Disposition": f'attachment; filename="{run_id}.inspect.json"'})
+        "Content-Disposition": attachment(f"{run_id}.inspect.json")})
 
 
 # --------------------------------------------------------------------------- (c) CSV
@@ -450,7 +451,7 @@ def export_index_csv(name: str, harness: Optional[str] = None, task: Optional[st
     from traceharness.core.analysis import filter_rows
     rows = filter_rows(_rows(name), harness_id=harness, task_id=task, model=model)
     return PlainTextResponse(index_csv(rows), media_type="text/csv", headers={
-        "Content-Disposition": f'attachment; filename="{name}.index.csv"'})
+        "Content-Disposition": attachment(f"{name}.index.csv")})
 
 
 @router.get("/{name}/cells.csv", response_class=PlainTextResponse)
@@ -463,7 +464,7 @@ def export_cells_csv(name: str, model: Optional[str] = None):
     if model:
         rows = filter_rows(rows, model=model)
     return PlainTextResponse(cells_csv(M.cells(rows)), media_type="text/csv", headers={
-        "Content-Disposition": f'attachment; filename="{name}.cells.csv"'})
+        "Content-Disposition": attachment(f"{name}.cells.csv")})
 
 
 # --------------------------------------------------------------------------- (d) deposit bundle
@@ -597,9 +598,11 @@ def _version() -> str:
 @router.get("/{name}/bundle.zip")
 def export_bundle(name: str, ledgers: bool = True, patches: bool = True, limit: Optional[int] = None):
     """Everything needed to re-analyse this directory elsewhere, as one zip (Zenodo-ready)."""
+    if limit is not None and limit < 1:
+        raise HTTPException(400, "limit must be at least 1")
     data = _bundle_bytes(name, ledgers, patches, limit)
     return StreamingResponse(io.BytesIO(data), media_type="application/zip", headers={
-        "Content-Disposition": f'attachment; filename="traceharness-{name}.zip"',
+        "Content-Disposition": attachment(f"traceharness-{name}.zip"),
         "Content-Length": str(len(data))})
 
 

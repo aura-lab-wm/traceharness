@@ -549,7 +549,7 @@ def _variants(base_cfg: dict, factors: list[str]) -> list[dict]:
         add("include_file_listing", f"include_file_listing={str(v).lower()}", include_file_listing=v)
     if "temperature" in factors:
         for v in (0.0, 0.7):
-            if abs(float(base_cfg.get("temperature", 0.0)) - v) > 1e-9:
+            if base_cfg.get("temperature") is None or abs(float(base_cfg["temperature"]) - v) > 1e-9:
                 add("temperature", f"temperature={v}", temperature=v)
     return out
 

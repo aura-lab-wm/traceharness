@@ -29,7 +29,7 @@
    owns the theme today. Sec / About / CopyCmd are local; they would serve every view from ui.jsx.
    ==================================================================================== */
 import { Fragment, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { api, IS_STATIC, captureControl } from '../../api'
+import { api, IS_STATIC, captureControl, readPauseToken } from '../../api'
 import { can } from '../../environment'
 import { LOCAL_APP, LABELS } from '../../shared/index.js'
 import { Unavailable } from '../unavailable'
@@ -1481,8 +1481,12 @@ function LabKeyPanel({ st }) {
   const [draft, setDraft] = useState('')
   const [note, setNote] = useState(null)
   const s = st.data || {}
+  const [token, setToken] = useState('')
   const send = async (key, said) => {
-    try { await api('/settings/key', { method: 'POST', body: { key } }); setDraft(''); setNote({ ok: true, t: said }); invalidate('/settings'); invalidate('/overview') } catch (e) { setNote({ ok: false, t: errText(e) }) }
+    const headers = {}
+    if (s.settings_token === 'Authorization') headers.Authorization = 'Bearer ' + token
+    if (s.settings_token === 'X-Pause-Token') headers['X-Pause-Token'] = token || readPauseToken()
+    try { await api('/settings/key', { method: 'POST', headers, body: { key } }); setToken(''); setDraft(''); setNote({ ok: true, t: said }); invalidate('/settings'); invalidate('/overview') } catch (e) { setNote({ ok: false, t: errText(e) }) }
   }
   return (
     <SlotSec title="The lab's key" meta={st.data ? (s.key_present ? <Tag tone="sky">set</Tag> : <Tag tone="dash">not set</Tag>) : ''} el="lab-key"
@@ -1495,7 +1499,9 @@ function LabKeyPanel({ st }) {
           <dt>used for</dt><dd className="rg-sans">live model runs and the LLM judge</dd>
         </dl>}
       field={!can('settings.server_key') ? <LocalOnly capability="settings.server_key" what="Setting the server key" />
-        : <div className="rg-col rg-ws-keyf"><input className="rg-inp" type="password" autoComplete="off" aria-label="traceharness key" value={draft} placeholder={KEY_PH} onChange={(e) => setDraft(e.target.value)} /></div>}
+        : <div className="rg-col rg-ws-keyf">
+          {s.settings_token && <label>{s.settings_token === 'Authorization' ? 'Live token' : 'Pause token'}<input className="rg-inp" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} /></label>}
+          <input className="rg-inp" type="password" autoComplete="off" aria-label="traceharness key" value={draft} placeholder={KEY_PH} onChange={(e) => setDraft(e.target.value)} /></div>}
       actions={!can('settings.server_key') ? null :
         <div className="rg-row rg-wrap rg-ws-acts">
           <ConfirmAction label="Save server key" confirmLabel="Send to the server" disabled={!draft.trim()} why="Paste a key first" detail="POST /api/settings/key" onConfirm={() => send(draft.trim(), 'Saved on the server.')} el="lab-key-save" />

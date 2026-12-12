@@ -12,10 +12,9 @@ untrusted Host and a cross-origin or non-JSON write before any route runs. On to
 server is reachable beyond loopback -- `--host` bound to a real interface or to 0.0.0.0, a Codespaces
 forward, or TRACEHARNESS_ALLOWED_HOSTS -- a decision is a remote-control surface for a running agent
 (approving a `bash` call is arbitrary code execution on the lab machine), so both routes then also need
-this process's token in the `X-Pause-Token` header. The token is random per process and printed at
-startup (see __main__.py); it is never written to disk or returned by any route. Bound to loopback only,
-no token is asked: a loopback caller is the operator's own machine, and the guard has already refused a
-page on another origin.
+this process's token in the `X-Pause-Token` header. Set TRACEHARNESS_PAUSE_TOKEN before startup.
+The fallback is random per process and never logged. On loopback alone the token is optional
+unless explicitly configured.
 """
 from __future__ import annotations
 
@@ -38,7 +37,7 @@ from .results_scope import PRIVATE_DIRS, is_private
 router = APIRouter(prefix="/api")
 
 #: Per process; compared in constant time.
-PAUSE_TOKEN = secrets.token_urlsafe(24)
+PAUSE_TOKEN = os.environ.get("TRACEHARNESS_PAUSE_TOKEN") or secrets.token_urlsafe(24)
 TOKEN_HEADER = "X-Pause-Token"
 
 
@@ -48,15 +47,16 @@ def token_required() -> bool:
     interface at all -- including 0.0.0.0, where a remote caller can simply send `Host: localhost`, which the
     Host allow-list cannot tell from the operator. Read fresh: the env and the bound host can change."""
     bound = guard._normalize_host(guard._BOUND_HOST["value"])
-    return bool(guard._allowed_hosts() - guard._LOOPBACK_HOSTS) or bound not in guard._LOOPBACK_HOSTS
+    return (bool(os.environ.get("TRACEHARNESS_PAUSE_TOKEN")) or bool(guard._allowed_hosts() - guard._LOOPBACK_HOSTS)
+            or bound not in guard._LOOPBACK_HOSTS)
 
 
 def startup_notice() -> Optional[str]:
     """The line __main__ prints when a token is needed, or None."""
     if not token_required():
         return None
-    return (f"  human-pause decisions need a token because this server answers on a non-loopback host.\n"
-            f"  header {TOKEN_HEADER}: {PAUSE_TOKEN}   (paste it into the console's pause panel; it changes at every start)")
+    return (f"  Set TRACEHARNESS_PAUSE_TOKEN before startup and supply it in {TOKEN_HEADER} "
+            "for pause decisions and settings changes.")
 
 
 def _check_token(supplied: Optional[str]) -> None:

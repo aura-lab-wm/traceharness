@@ -614,6 +614,20 @@ describe('settings', () => {
     fireEvent.click(within(k).getByRole('button', { name: 'Cancel' }))
     expect(calls).toEqual([])
   })
+  it.each([['Authorization', 'Live token', 'Bearer proof'], ['X-Pause-Token', 'Pause token', 'proof']])(
+    'sends the configured %s token only as a header', async (header, label, expected) => {
+      const data = { ...rigFixture(), ...IMPORT, '/settings': { ...IMPORT['/settings'], settings_token: header } }
+      const { container } = renderRig('#/rig/settings', { data })
+      const calls = stubFetch(() => ({ key_present: true }))
+      const panel = within(el(container, 'lab-key'))
+      fireEvent.change(panel.getByLabelText(label), { target: { value: 'proof' } })
+      fireEvent.change(panel.getByLabelText('traceharness key'), { target: { value: 'fixture' } })
+      fireEvent.click(panel.getByRole('button', { name: 'Save server key' }))
+      await act(async () => fireEvent.click(panel.getByRole('button', { name: 'Send to the server' })))
+      expect(calls[0]).toMatchObject({ method: 'POST', url: '/api/settings/key', headers: { [header]: expected } })
+      expect(calls[0].body).toEqual({ key: 'fixture' })
+      expect(calls.slice(1).some(c => c.headers[header])).toBe(false)
+    })
   it('disabled key actions say why: nothing to save, nothing to forget, nothing to clear', () => {
     const { container } = renderRig('#/rig/settings', { data: { ...rigFixture(), ...IMPORT, '/settings': { ...IMPORT['/settings'], key_present: false, key_hint: '' } } })
     const b = el(container, 'buddy-settings')

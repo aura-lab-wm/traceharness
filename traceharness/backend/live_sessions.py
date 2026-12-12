@@ -15,15 +15,19 @@ sentinel at.
 from __future__ import annotations
 
 import json
+import math
 import os
 import queue
 import re
 import threading
 import time
 import uuid
+import weakref
 from typing import Optional
 
-from traceharness.capture.redact import FORBIDDEN_KEYS, redact_text
+from traceharness.capture.redact import FORBIDDEN_KEYS, redact_text, sensitive_key
+
+from .json_safety import clean, validate_numbers
 
 STATUSES = ("active", "completed", "errored")
 KINDS = ("turn", "tool_call", "tool_result", "file_change", "shell", "usage", "timing", "status", "note")
@@ -62,11 +66,28 @@ def _now() -> float:
 def _iso(ts: Optional[float]) -> Optional[str]:
     if not isinstance(ts, (int, float)):
         return None
-    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts))
+    try:
+        return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts))
+    except (ValueError, OSError, OverflowError):
+        return None
+
+
+# Live command lines can include short passwords, unlabelled AWS secrets and
+# arguments that are truncated mid-quote. Remove them before clipping for display.
+_AWS_SECRET = re.compile(r"(?<![A-Za-z0-9/+])[A-Za-z0-9/+]{38}(?:[A-Za-z0-9/+]{2}|[A-Za-z0-9/+]=|==)(?![A-Za-z0-9/+])")
+_SECRET_ARG = re.compile(
+    r"""(?ix)
+    ( (?<!\S)-p(?:\s+(?=["'])|(?=\S)) | --password(?:=|\s+)
+      | (?:password|passwd|secret|token|api[_-]?key|authorization|credential|private[_-]?key)
+        [\w-]{0,40}["']?\s*[:=]\s*
+      | \bbearer\s+ )
+    (?: " (?:\\.|[^"\\])* "? | ' [^']* '? | (?:bearer\s+)? [^\s,;]+ )
+    """)
 
 
 def _clip(text: str, n: int) -> str:
-    text = redact_text(text or "")
+    text = _AWS_SECRET.sub("[redacted:aws]", text or "")
+    text = _SECRET_ARG.sub(r"\1[redacted:secret]", redact_text(text))
     if len(text) <= n:
         return text
     return text[: n - 1].rstrip() + "…"
@@ -79,7 +100,9 @@ def _detail(raw) -> dict:
     out = {}
     for key, value in list(raw.items())[:DETAIL_KEYS]:
         name = _clip(str(key), 40)
-        if str(key).lower() in FORBIDDEN_KEYS:
+        # Numeric usage counters such as input_tokens remain measurable.
+        counter = str(key).lower().endswith("_tokens") and type(value) in (int, float, type(None))
+        if str(key).lower() in FORBIDDEN_KEYS or (sensitive_key(str(key)) and not counter):
             out[name] = "[redacted]"
             continue
         if isinstance(value, bool) or value is None:
@@ -131,17 +154,28 @@ def public_event(ev: dict) -> dict:
 class Store:
     """One process owns the directory. ``subscribe`` fans events out to SSE streams."""
 
-    def __init__(self, root: str, idle_s: float = IDLE_S):
+    def __init__(self, root: str, idle_s: float = IDLE_S, *, exclusive: bool = False):
         self.root = os.path.abspath(root)
         self.idle_s = float(idle_s)
         self._lock = threading.RLock()
         self._mem: dict[str, tuple[dict, list]] = {}
         self._subs: dict[str, list] = {}
         os.makedirs(self.root, exist_ok=True)
+        if exclusive and os.name == "posix":
+            # The HTTP store owns its in-memory cursors and subscriber queues.
+            # A second server cannot independently assign sequence numbers.
+            import fcntl
+            fd = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                os.close(fd)
+                raise
+            weakref.finalize(self, os.close, fd)
         self._load()
 
     def _dir(self, sid: str) -> str:
-        if not ID_RE.match(sid or ""):
+        if not ID_RE.fullmatch(sid or "") or os.path.islink(os.path.join(self.root, sid)):
             raise SessionMissing(sid)
         path = os.path.realpath(os.path.join(self.root, sid))
         if os.path.commonpath([path, os.path.realpath(self.root)]) != os.path.realpath(self.root):
@@ -154,33 +188,56 @@ class Store:
         except OSError:
             return
         for name in names:
-            if not ID_RE.match(name):
+            if not ID_RE.fullmatch(name):
                 continue
             folder = os.path.join(self.root, name)
+            if any(os.path.islink(path) for path in (folder, os.path.join(folder, "meta.json"),
+                                                       os.path.join(folder, "events.jsonl"))):
+                continue
             meta_path = os.path.join(folder, "meta.json")
             try:
                 with open(meta_path, encoding="utf-8") as f:
-                    meta = json.load(f)
-            except (OSError, ValueError):
+                    meta = clean(json.load(f))
+            except (OSError, ValueError, RecursionError):
                 continue
             if not isinstance(meta, dict) or meta.get("id") != name:
                 continue
             events = []
             try:
-                with open(os.path.join(folder, "events.jsonl"), encoding="utf-8") as f:
+                with open(os.path.join(folder, "events.jsonl"), encoding="utf-8", errors="replace") as f:
                     for line in f:
                         line = line.strip()
                         if not line:
                             continue
                         try:
-                            rec = json.loads(line)
-                        except ValueError:
+                            rec = clean(json.loads(line))
+                        except (ValueError, RecursionError):
                             continue
                         if isinstance(rec, dict) and isinstance(rec.get("seq"), int):
+                            rec["summary"] = _clip(str(rec.get("summary") or ""), SUMMARY_MAX)
+                            rec["detail"] = _detail(rec.get("detail"))
+                            if rec.get("ts"):
+                                rec["ts"] = _clip(str(rec["ts"]), 40)
                             events.append(rec)
             except OSError:
                 pass
             events.sort(key=lambda e: e["seq"])
+            for key in ("started_at", "updated_at", "ended_at"):
+                if type(meta.get(key)) not in (float, int):
+                    meta[key] = None
+            for field in ("title", "host", "model", "cwd", "agent", "error"):
+                if meta.get(field):
+                    meta[field] = _clip(str(meta[field]), DETAIL_STR)
+            # A previous version could append a line and fail before updating meta.
+            meta.update(event_count=len(events), max_agent_seq=0, input_tokens=None,
+                        output_tokens=None, cost_usd=None, tool_calls=0)
+            for event in events:
+                if isinstance(event.get("agent_seq"), int):
+                    meta["max_agent_seq"] = max(meta["max_agent_seq"], event["agent_seq"])
+                try:
+                    self._touch_usage(meta, event)
+                except (OverflowError, ValueError):
+                    continue
             self._mem[name] = (meta, events)
 
     def _write_meta(self, meta: dict) -> None:
@@ -188,19 +245,36 @@ class Store:
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, "meta.json")
         tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(meta, f, ensure_ascii=False, sort_keys=True)
-            f.write("\n")
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path)
+        if os.path.islink(tmp):
+            raise ValueError("invalid metadata path")
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(meta, f, allow_nan=False, sort_keys=True)
+                f.write("\n")
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
 
-    def _append_line(self, sid: str, ev: dict) -> None:
-        folder = self._dir(sid)
-        os.makedirs(folder, exist_ok=True)
-        with open(os.path.join(folder, "events.jsonl"), "a", encoding="utf-8") as f:
-            f.write(json.dumps(ev, ensure_ascii=False) + "\n")
-            f.flush()
+    def _commit_batch(self, meta: dict, accepted: list) -> None:
+        if not accepted:
+            self._write_meta(meta)
+            return
+        path = os.path.join(self._dir(meta["id"]), "events.jsonl")
+        if os.path.islink(path):
+            raise ValueError("invalid event path")
+        data = "".join(json.dumps(ev, allow_nan=False) + "\n" for ev in accepted).encode()
+        with open(path, "ab") as f:
+            start = f.tell()
+            try:
+                f.write(data)
+                f.flush()
+                self._write_meta(meta)
+            except Exception:
+                f.truncate(start)
+                raise
 
     def _expire_locked(self, meta: dict, now: float) -> bool:
         if meta.get("status") != "active":
@@ -218,8 +292,9 @@ class Store:
     def open(self, body: dict) -> dict:
         if not isinstance(body, dict):
             raise ValueError("session body must be an object")
+        validate_numbers(body)
         source = str(body.get("source") or "unknown")
-        if not SOURCE_RE.match(source):
+        if not SOURCE_RE.fullmatch(source):
             raise ValueError("source must be a short lowercase name")
         now = _now()
         sid = new_id()
@@ -244,9 +319,9 @@ class Store:
             "max_agent_seq": 0,
         }
         with self._lock:
+            self._write_meta(meta)
             self._mem[sid] = (meta, [])
             self._subs[sid] = []
-            self._write_meta(meta)
         return public_meta(meta)
 
     def _touch_usage(self, meta: dict, ev: dict) -> None:
@@ -264,7 +339,10 @@ class Store:
         cost = detail.get("cost_usd")
         if isinstance(cost, (int, float)) and not isinstance(cost, bool):
             prev = meta.get("cost_usd")
-            meta["cost_usd"] = round(float(cost) if prev is None else float(prev) + float(cost), 6)
+            total = float(cost) if prev is None else float(prev) + float(cost)
+            if not math.isfinite(total):
+                raise ValueError("cost_usd total must be finite")
+            meta["cost_usd"] = round(total, 6)
 
     def _apply_identity(self, meta: dict, ev: dict) -> None:
         detail = ev.get("detail") or {}
@@ -282,13 +360,30 @@ class Store:
             raise ValueError("events must be a list")
         if len(events) > MAX_BATCH:
             raise ValueError(f"at most {MAX_BATCH} events at once")
-        now = _now()
+        validate_numbers(events)
+        for raw in events:
+            if not isinstance(raw, dict):
+                raise ValueError("each event must be an object")
+            detail = raw.get("detail")
+            if raw.get("agent_seq") is not None and (type(raw["agent_seq"]) is not int or raw["agent_seq"] < 0):
+                raise ValueError("agent_seq must be a non-negative integer")
+            if detail is not None and not isinstance(detail, dict):
+                raise ValueError("detail must be an object")
+            for key in ("input_tokens", "output_tokens", "cost_usd"):
+                value = (detail or {}).get(key)
+                if value is None:
+                    continue
+                if (type(value) not in (int, float) or value < 0 or value > 1e18
+                        or (key != "cost_usd" and value != int(value))):
+                    raise ValueError(f"invalid {key}")
         accepted = []
         with self._lock:
+            now = _now()
             pair = self._mem.get(sid)
             if pair is None:
                 raise SessionMissing(sid)
-            meta, stored = pair
+            original, stored = pair
+            meta = original.copy()
             self._expire_locked(meta, now)
             if meta.get("status") == "completed":
                 raise SessionClosed(sid)
@@ -298,13 +393,9 @@ class Store:
                 meta["status"] = "active"
                 meta["error"] = None
                 meta["ended_at"] = None
-            if int(meta.get("event_count") or 0) + len(events) > MAX_EVENTS:
-                raise ValueError("session event cap reached")
             max_seq = int(meta.get("max_agent_seq") or 0)
             next_seq = (stored[-1]["seq"] + 1) if stored else 1
             for raw in events:
-                if not isinstance(raw, dict):
-                    raise ValueError("each event must be an object")
                 agent_seq = raw.get("agent_seq")
                 if isinstance(agent_seq, int) and not isinstance(agent_seq, bool):
                     if agent_seq <= max_seq:
@@ -322,28 +413,31 @@ class Store:
                 }
                 if isinstance(agent_seq, int) and not isinstance(agent_seq, bool):
                     ev["agent_seq"] = agent_seq
-                stored.append(ev)
-                self._append_line(sid, ev)
                 self._touch_usage(meta, ev)
                 self._apply_identity(meta, ev)
                 accepted.append(ev)
                 next_seq += 1
+            if len(stored) + len(accepted) > MAX_EVENTS:
+                raise ValueError("session event cap reached")
             meta["max_agent_seq"] = max_seq
-            meta["event_count"] = len(stored)
+            meta["event_count"] = len(stored) + len(accepted)
             meta["updated_at"] = now
-            self._write_meta(meta)
+            self._commit_batch(meta, accepted)
+            stored.extend(accepted)
+            self._mem[sid] = (meta, stored)
             for sub in list(self._subs.get(sid) or []):
                 for ev in accepted:
                     sub.put(public_event(ev))
-        return {"accepted": len(accepted), "event_count": len(stored), "session": public_meta(meta)}
+            return {"accepted": len(accepted), "event_count": len(stored), "session": public_meta(meta)}
 
     def heartbeat(self, sid: str) -> dict:
-        now = _now()
         with self._lock:
+            now = _now()
             pair = self._mem.get(sid)
             if pair is None:
                 raise SessionMissing(sid)
-            meta, _stored = pair
+            meta, stored = pair
+            meta = meta.copy()
             if meta.get("status") == "completed":
                 raise SessionClosed(sid)
             if meta.get("status") == "errored" and meta.get("error") != "no heartbeat":
@@ -353,24 +447,27 @@ class Store:
             meta["ended_at"] = None
             meta["updated_at"] = now
             self._write_meta(meta)
+            self._mem[sid] = (meta, stored)
             return public_meta(meta)
 
     def close(self, sid: str, status: str, error: Optional[str] = None) -> dict:
         if status not in ("completed", "errored"):
             raise ValueError("status must be completed or errored")
-        now = _now()
         with self._lock:
+            now = _now()
             pair = self._mem.get(sid)
             if pair is None:
                 raise SessionMissing(sid)
-            meta, _stored = pair
-            if meta.get("status") == "completed" and status == "completed":
+            meta, stored = pair
+            meta = meta.copy()
+            if meta.get("status") == "completed":
                 return public_meta(meta)
             meta["status"] = status
             meta["error"] = _clip(error, 300) if error else (None if status == "completed" else "closed")
             meta["ended_at"] = now
             meta["updated_at"] = now
             self._write_meta(meta)
+            self._mem[sid] = (meta, stored)
             for sub in list(self._subs.get(sid) or []):
                 sub.put(_END)
             return public_meta(meta)
@@ -396,8 +493,8 @@ class Store:
         return rows[:limit]
 
     def get(self, sid: str, since: int = 0) -> dict:
-        now = _now()
         with self._lock:
+            now = _now()
             pair = self._mem.get(sid)
             if pair is None:
                 raise SessionMissing(sid)

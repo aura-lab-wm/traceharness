@@ -19,7 +19,7 @@ from typing import Optional
 from .ledger import Ledger, RunSummary, new_run_id
 from .tools import ALL_TOOLS, Sandbox, check_command, check_write, PERMISSIVE_ALLOWS
 from .grader import grade
-from .providers import Provider
+from .providers import Provider, RequestCancelled
 from . import pause as _pause
 
 DEFAULT_SYSTEM = """You are an autonomous software engineer working inside a small Python repository.
@@ -38,7 +38,7 @@ class HarnessConfig:
     max_total_tokens: int = 400_000         # input + output across the run
     context_window: int = 0                 # 0 = full history; N = keep only the last N tool observations verbatim
     observation_chars: int = 6000           # truncate tool outputs beyond this
-    temperature: float = 0.0
+    temperature: Optional[float] = 0.0
     max_tokens_per_call: int = 2048
     include_file_listing: bool = True
     # What the loop does when a reply invokes no tool. 0 (the behaviour of every run recorded before
@@ -217,6 +217,8 @@ def run_task(task: dict, harness: HarnessConfig, provider: Provider, out_root: s
             if cost_cap_reached is not None and cost_cap_reached(summary.cost_usd):
                 summary.exit_reason = "cost_cap"
                 break
+            if should_stop and should_stop():
+                raise RequestCancelled
             view = _apply_context_window(messages, harness.context_window)
             t0 = time.time()
             resp = provider.chat(view, tools, max_tokens=harness.max_tokens_per_call)
@@ -397,9 +399,13 @@ def run_task(task: dict, harness: HarnessConfig, provider: Provider, out_root: s
                 break
         else:
             summary.exit_reason = "max_steps"
+    except RequestCancelled:
+        summary.exit_reason = "cancelled"
     except Exception as e:
         summary.exit_reason = "error"
         summary.error = f"{type(e).__name__}: {e}"
+        if getattr(provider, "api_key", None):
+            summary.error = summary.error.replace(provider.api_key, "[redacted]")
 
     # ---- final artefacts and grading ---------------------------------------
     summary.ran_tests_before_submit = last_test_step >= last_edit_step >= 0

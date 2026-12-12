@@ -8,7 +8,7 @@
      Approve · Deny (note) · Edit args (one call) · Inject message · Abort
 
    The decision is POST /api/runs/<dir>/<run_id>/decision. When the server answers on a non-loopback
-   host it also wants its per-process token (printed at startup) in X-Pause-Token; the panel asks for
+   host it also wants its per-process token (TRACEHARNESS_PAUSE_TOKEN) in X-Pause-Token; the panel asks for
    it once and keeps it in sessionStorage only.
 
    A pending command is shown as TEXT, never interpreted, and with terminal control and bidi
@@ -191,7 +191,7 @@ export function PausedRuns({ quiet = false }) {
   if (needToken) {
     return (
       <Note tone="amb" el="pause-token"><div>
-        <b>This server answers on a non-loopback host, so decisions need its pause token.</b> It was printed when the server started.
+        <b>This server answers on a non-loopback host, so decisions need its pause token.</b> Use the server’s TRACEHARNESS_PAUSE_TOKEN.
         <TokenForm draft={draft} setDraft={setDraft} onToken={p.setToken} /></div></Note>
     )
   }
@@ -200,7 +200,7 @@ export function PausedRuns({ quiet = false }) {
   if (refused && p.token) {
     return (
       <Note tone="red" el="pause-token-refused"><div role="alert">
-        <b>The server refused the pause token.</b> It answered: <span className="rg-mono">{String(p.error.message || p.error)}</span>. Runs that wait for you cannot be listed until the token matches the one it printed when it started.
+        <b>The server refused the pause token.</b> It answered: <span className="rg-mono">{String(p.error.message || p.error)}</span>. Runs that wait for you cannot be listed until the token matches the server’s TRACEHARNESS_PAUSE_TOKEN.
         <div className="rg-row rg-wrap rg-pause-tok"><button type="button" className="rg-btn pri" onClick={() => { setDraft(''); p.setToken('') }}>Change token</button></div>
       </div></Note>
     )
