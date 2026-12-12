@@ -56,7 +56,7 @@ export function TopBar({ model, onGo, onHome, onMenu, end, homeHere }) {
   const rig = useRig()
   const { places, settings } = model
   const [mine, add, harnesses, machines, live, learn] = places
-  // Machines opens the machine looked at last (bg13, say), else this computer's page
+  // Machines opens the machine looked at last, else this computer's page
   const last = pagesOpened()[0]
   const machinesAt = last && !machines.on ? { ...machines, spec: makeSpec('machine', last) } : machines
   return (
