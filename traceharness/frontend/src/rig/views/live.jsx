@@ -16,7 +16,7 @@ import { useApi, fmt } from '../data'
 import { useRig } from '../context'
 import { makeSpec } from '../route'
 import { ErrorState, Empty, Loading, PageHeader, Split, Tag } from '../ui'
-import { liveSteps, sessionFacts } from './liveSteps'
+import { liveSteps, sessionFacts, sessionTitle } from './liveSteps'
 import './console.css'
 import './live.css'
 
@@ -84,13 +84,16 @@ function Start() {
   )
 }
 
+/** What a session is called: the first thing asked, else where it came from. */
+const titleOf = (row) => sessionTitle(row.title) || `Session from ${row.agent || row.source || row.id}`
+
 function SessionRow({ row, on, onOpen }) {
   const [label] = statusOf(row.status)
   return (
     <button type="button" className={`rg-live-row${on ? ' on' : ''}`} aria-pressed={on} data-el="live-session" data-session={row.id} onClick={onOpen}>
-      <span className="rg-live-title">{row.title || row.source || row.id}</span>
-      <span className="rg-live-meta"><span className={`rg-live-dot ${row.status || ''}`} aria-hidden="true" />{label} · {sourceOf(row)}{clock(row.updated) ? ` · ${clock(row.updated)}` : ''}</span>
-      <span className="rg-live-meta">{row.model ? `${row.model} · ` : ''}{tokensOf(row)}</span>
+      <span className="rg-live-title">{titleOf(row)}</span>
+      <span className="rg-live-meta"><span className={`rg-live-dot ${row.status || ''}`} aria-hidden="true" />{label}{clock(row.updated) ? ` · ${clock(row.updated)}` : ''}</span>
+      <span className="rg-live-meta">{sourceOf(row)}{row.model ? ` · ${row.model}` : ''} · {tokensOf(row)}</span>
     </button>
   )
 }
@@ -197,7 +200,7 @@ function Session({ detail }) {
   return (
     <div className="rg-live-session" data-el="live-stream">
       <header className="rg-live-head">
-        <h2 className="rg-live-h">{row.title || row.source}</h2>
+        <h2 className="rg-live-h">{titleOf(row)}</h2>
         <Tag tone={tone} nc>{label}</Tag>
       </header>
       <dl className="rg-live-facts" data-el="live-session-meta">
@@ -234,13 +237,15 @@ export function Live({ args = [] }) {
   useLiveStream(IS_STATIC ? '' : id, detail.reload)
   if (IS_STATIC) return <Unavailable capability="data.live_events" what="Live sessions" />
   const sessions = (list.data && list.data.sessions) || []
+  const active = sessions.filter((s) => s.status === 'active').length
   const open = (sid) => rig.openTab(makeSpec('live', sid), { replace: true })
   return (
     <div className="rg-dpad rg-live" data-el="live">
       <PageHeader el="live-head" title="Live" subtitle="Coding sessions as they are written"
         lede="Each session is an agent at work. Open one to read it step by step: what it was asked, what the model said, the commands it ran and what they returned." />
-      <Split sideWidth="19rem" sideLabel="Sessions" side={(
+      <Split sideWidth="21rem" sideLabel="Sessions" side={(
         <div className="rg-live-list" data-el="live-sessions">
+          {sessions.length > 0 && <h2 className="rg-live-sh rg-live-lh" data-el="live-count">Sessions <span className="rg-live-dm">{fmt.int(sessions.length)}{active ? ` · ${fmt.int(active)} active` : ''}</span></h2>}
           {list.loading && !list.data ? <Loading label="Reading live sessions…" />
             : list.error ? <ErrorState error={list.error} onRetry={list.reload} what="Live sessions" />
               : sessions.length === 0

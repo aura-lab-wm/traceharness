@@ -20,13 +20,16 @@
 .rg-live-session{display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0}
 .rg-live-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2);min-width:0}
 .rg-live-h{margin:0;min-width:0;font:var(--rig-fw-semi) var(--rig-fs-md)/var(--rig-lead-md) var(--rig-sans);color:var(--rig-text);overflow-wrap:anywhere}
-.rg-live-facts{display:flex;flex-wrap:wrap;gap:var(--rig-s1) var(--rig-s5);margin:0;min-width:0}
-.rg-live-fact{display:flex;align-items:baseline;gap:var(--rig-s2);min-width:0}
-.rg-live-fact dt{font-size:var(--rig-fs-xs);color:var(--rig-mute)}
-.rg-live-fact dd{margin:0;font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-num);font-variant-numeric:tabular-nums;color:var(--rig-text);overflow-wrap:anywhere}
+/* the session's numbers: one strip of tiles, a label over each value, hairlines between */
+.rg-live-facts{display:flex;flex-wrap:wrap;margin:0;min-width:0;border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel);overflow:hidden}
+.rg-live-fact{flex:1 1 auto;display:flex;flex-direction:column;gap:var(--rig-s0);min-width:0;padding:var(--rig-s2) var(--rig-s3);box-shadow:1px 0 0 var(--rig-line-soft),0 1px 0 var(--rig-line-soft)}
+.rg-live-fact dt{font-size:var(--rig-fs-xs);line-height:var(--rig-lead-xs);color:var(--rig-mute)}
+.rg-live-fact dd{margin:0;max-width:100%;font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-num);font-variant-numeric:tabular-nums;color:var(--rig-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rg-live-fact dd:has(.rg-mono){white-space:normal;overflow-wrap:anywhere}
 .rg-live-sys{min-width:0;font-size:var(--rig-fs-xs);color:var(--rig-dim)}
 .rg-live-sys summary{cursor:pointer}
-.rg-live-sh{margin:0;padding-top:var(--rig-s3);border-top:1px solid var(--rig-line);font:var(--rig-fw-semi) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);color:var(--rig-text)}
+.rig .rg-live-sh.rg-live-lh{padding:0 var(--rig-s3) var(--rig-s2);border-top:0;border-bottom:1px solid var(--rig-line)}
+.rig .rg-live-sh{margin:0;padding-top:var(--rig-s3);border-top:1px solid var(--rig-line);font:var(--rig-fw-semi) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);color:var(--rig-text)}
 .rg-live-dm{font-weight:var(--rig-fw-regular);color:var(--rig-mute)}
 
 .rg-live-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--rig-s0);min-width:0}

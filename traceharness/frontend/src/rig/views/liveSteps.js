@@ -68,3 +68,11 @@ export function sessionFacts(steps) {
   }
   return { steps: steps.length, ms: sum('ms'), cacheRead: sum('cacheRead'), cacheWrite: sum('cacheWrite') }
 }
+
+/** A session's title without the instructions an agent puts ahead of the first prompt (whole blocks, or a block cut
+ *  short by the title's length); empty where nothing else was kept. */
+export function sessionTitle(title) {
+  const t = String(title || '').replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').replace(/<system-reminder>[\s\S]*$/, '')
+  return t.trim()
+}
+

@@ -121,6 +121,24 @@ describe('Live', () => {
     expect(rows[1].textContent).not.toContain('cursor · cursor')
   })
 
+  it('heads the list with how many sessions there are; a row keeps its state and time on one line, its agent and model on the next', () => {
+    renderRig('#/rig/live', { data: data() })
+    expect(page().querySelector('[data-el="live-count"]').textContent).toBe('Sessions 2 · 1 active')
+    const lines = [...page().querySelector('[data-el="live-session"]').querySelectorAll('.rg-live-meta')].map((x) => x.textContent)
+    expect(lines[0]).toMatch(/^Active · /)
+    expect(lines[0]).not.toContain('claude_code')
+    expect(lines[1]).toBe('claude_code · claude-opus-5 · 3 in · 120 out')
+  })
+
+  it('a session whose first words were instructions is named by where it came from', () => {
+    const d = data()
+    d['/live-sessions'].sessions[0] = { ...d['/live-sessions'].sessions[0], title: '<system-reminder> Codebase and user instructions are shown below…' }
+    renderRig('#/rig/live', { data: d })
+    const row = page().querySelector('[data-el="live-session"]')
+    expect(row.querySelector('.rg-live-title').textContent).toBe('Session from claude_code')
+    expect(row.textContent).not.toContain('system-reminder')
+  })
+
   it('an empty server says no session has been forwarded', () => {
     renderRig('#/rig/live', { data: { '/live-sessions': { sessions: [] } } })
     expect(page().querySelector('[data-el="live-empty"]').textContent).toContain('No live session yet')

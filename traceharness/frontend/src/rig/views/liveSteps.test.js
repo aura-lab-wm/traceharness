@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { liveSteps, sessionFacts } from './liveSteps'
+import { liveSteps, sessionFacts, sessionTitle } from './liveSteps'
 
 let seq = 0
 const ev = (kind, summary, detail = {}) => ({ seq: ++seq, kind, summary, detail, ts: '2026-09-10T10:00:00Z' })
@@ -100,3 +100,16 @@ describe('sessionFacts', () => {
     expect(sessionFacts(liveSteps([ev('turn', 'Hi', { role: 'assistant' })]).steps)).toEqual({ steps: 1, ms: null, cacheRead: null, cacheWrite: null })
   })
 })
+
+describe('sessionTitle', () => {
+  it('drops the instructions an agent puts ahead of the first prompt', () => {
+    expect(sessionTitle('<system-reminder>\nFollow the rules.\n</system-reminder>\n  Fix the slugify bug')).toBe('Fix the slugify bug')
+    expect(sessionTitle('Fix the slugify bug')).toBe('Fix the slugify bug')
+  })
+  it('is empty where only instructions were kept, cut or whole', () => {
+    expect(sessionTitle('<system-reminder> Codebase and user instructions are shown below. Be sure to…')).toBe('')
+    expect(sessionTitle('<system-reminder>a</system-reminder>')).toBe('')
+    expect(sessionTitle(null)).toBe('')
+  })
+})
+
