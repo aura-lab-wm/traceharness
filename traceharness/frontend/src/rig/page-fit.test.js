@@ -147,21 +147,16 @@ describe('a link to a pair with no runs', () => {
   })
 })
 
-describe('Live', () => {
-  // a session row is also a button: its own rule must outrank .rg-btn, or the words stay on one centred line and spill
-  it('a session row wraps its words inside the row', () => {
-    const css = sheet('./views/live.css')
-    expect(css).toMatch(/\.rig \.rg-live-row\{[^}]*white-space:normal/)
-    expect(css).toMatch(/\.rig \.rg-live-row\{[^}]*justify-content:flex-start/)
-    expect(css).toMatch(/\.rig \.rg-live-row\{[^}]*height:auto/)
+describe('a live session row', () => {
+  it('wraps a long title inside the list, left aligned, and is marked like a selected step when open', () => {
+    // a real title is the first thing asked, often a full sentence; a base button is one centred line
+    const row = body('views/live.css', '.rig .rg-live-row')
+    for (const rule of ['all:unset', 'white-space:normal', 'text-align:left', 'min-width:0', 'width:100%']) expect(row).toContain(rule)
+    expect(body('views/live.css', '.rg-live-title')).toContain('-webkit-line-clamp:2')
+    expect(body('views/live.css', '.rig .rg-live-row.on')).toBe('background:var(--rig-row-sel)')
   })
-
-  // the open session's row keeps dark words: a primary button's blue would hide its dark title and grey lines
-  it('the open session\'s row is tinted, its words still dark', () => {
-    const rule = sheet('./views/live.css').match(/\.rig \.rg-live-row\.pri[^{]*\{([^}]*)\}/)
-    expect(rule).toBeTruthy()
-    expect(rule[1]).toMatch(/color:var\(--rig-text\)/)
-    expect(rule[1]).not.toMatch(/background:var\(--rig-accent\)/)
+  it('keeps a step row to its column: the action clamps, the numbers never wrap', () => {
+    expect(body('views/live.css', '.rg-live-stwhat')).toContain('min-width:0')
+    expect(body('views/live.css', '.rg-live-stm')).toContain('white-space:nowrap')
   })
 })
-

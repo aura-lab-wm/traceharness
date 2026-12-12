@@ -19,7 +19,7 @@ function data() {
     event_count: 2, input_tokens: 3, output_tokens: 120, cost_usd: null, tool_calls: 1,
   }
   const done = {
-    ...row, id: OTHER, source: 'cursor', title: 'Rename a flag', status: 'completed', model: '',
+    ...row, id: OTHER, source: 'cursor', agent: 'cursor', title: 'Rename a flag', status: 'completed', model: '',
     input_tokens: null, output_tokens: null, tool_calls: 2, updated: '2026-09-10T09:00:00Z', updated_at: 1699990000,
   }
   return {
@@ -51,15 +51,74 @@ describe('Live', () => {
     expect(document.querySelector('[data-el="nav-live"]').getAttribute('aria-current')).toBe('page')
   })
 
-  it('opens a session and shows its events', () => {
+  it('opens a session and shows it as steps, with its numbers on top', () => {
     renderRig('#/rig/live', { data: data() })
     act(() => { fireEvent.click(page().querySelector('[data-session="' + ID + '"]')) })
     expect(location.hash).toContain('live:' + ID)
     const stream = page().querySelector('[data-el="live-stream"]')
-    const events = [...stream.querySelectorAll('[data-el="live-event"]')]
-    expect(events.map((e) => e.getAttribute('data-kind'))).toEqual(['turn', 'shell'])
-    expect(events[1].textContent).toContain('pytest -q')
-    expect(stream.querySelector('[data-el="live-session-meta"]').textContent).toContain('/work/demo')
+    const facts = stream.querySelector('[data-el="live-session-meta"]').textContent
+    for (const said of ['/work/demo', 'Steps', '3 in · 120 out', 'claude-opus-5', 'laptop']) expect(facts).toContain(said)
+    const steps = [...stream.querySelectorAll('[data-el="live-step"]')]
+    expect(steps).toHaveLength(1)
+    expect(steps[0].querySelector('.rg-live-strow').textContent).toContain('pytest -q')
+    // an active session follows its newest step: it is open, with what was asked and the call in a code box
+    const detail = steps[0].querySelector('[data-el="live-step-detail"]')
+    expect(detail.textContent).toContain('Fix the slugify bug')
+    expect(detail.querySelector('[data-el="live-call"] pre').textContent).toBe('pytest -q')
+    expect(detail.textContent).toContain('Waiting for the result')
+  })
+
+  it('a session that times its model calls is one step per call; a step opens and folds on a click', () => {
+    const d = data()
+    const ev = (seq, kind, summary, detail = {}) => ({ seq, kind, summary, detail, ts: '2026-09-10T10:00:00Z', at: '2026-09-10T10:00:00Z' })
+    d[`/live-sessions/${ID}`] = {
+      ...d[`/live-sessions/${ID}`], source: 'codex', agent: 'codex-1', status: 'completed',
+      events: [
+        ev(1, 'note', 'System prompt (1,200 characters, 12 tools): You are a coding agent.', { chars: 1200, tools: 12 }),
+        ev(2, 'turn', 'Count the lines', { role: 'user' }),
+        ev(3, 'shell', 'Bash wc -l words.txt', { tool: 'Bash', command: 'wc -l words.txt' }),
+        ev(4, 'usage', '2 in · 138 out', { input_tokens: 2, output_tokens: 138, cache_read_tokens: 900 }),
+        ev(5, 'timing', 'Model call 1: m, 2.2 s', { ms: 2200, first_byte_ms: 1000 }),
+        ev(6, 'tool_result', '3 words.txt', {}),
+        ev(7, 'turn', 'It has 3 lines.', { role: 'assistant' }),
+        ev(8, 'usage', '2 in · 27 out', { input_tokens: 2, output_tokens: 27 }),
+        ev(9, 'timing', 'Model call 2: m, 0.7 s', { ms: 700 }),
+      ],
+    }
+    renderRig('#/rig/live:' + ID, { data: d })
+    const stream = page().querySelector('[data-el="live-stream"]')
+    const facts = stream.querySelector('[data-el="live-session-meta"]').textContent
+    for (const said of ['codex · codex-1', 'Model time', '2.9 s', 'Read from cache', '900']) expect(facts).toContain(said)
+    expect(stream.querySelector('[data-el="live-system"] summary').textContent).toBe('System prompt · 1,200 characters · 12 tools')
+    const rows = () => [...stream.querySelectorAll('[data-el="live-step"]')]
+    expect(rows().map((r) => r.querySelector('.rg-live-strow').textContent.replace(/\s+/g, ' '))).toEqual([
+      'S1Bash wc -l words.txt138 tok out · 2.2 s', 'A2Reply It has 3 lines.27 tok out · 0.7 s'])
+    // a finished session opens at its first step: the call, and the output that came with the next call
+    const first = rows()[0]
+    expect(first.querySelector('.rg-live-strow').getAttribute('aria-expanded')).toBe('true')
+    expect([...first.querySelectorAll('[data-el="live-call"] pre')].map((p) => p.textContent)).toEqual(['wc -l words.txt', '3 words.txt'])
+    expect(first.querySelector('[data-el="live-step-numbers"]').textContent).toContain('first byte 1.0 s')
+    act(() => { fireEvent.click(rows()[1].querySelector('.rg-live-strow')) })
+    expect(rows()[0].querySelector('[data-el="live-step-detail"]')).toBeNull()
+    expect(rows()[1].querySelector('[data-el="live-step-detail"]').textContent).toContain('It has 3 lines.')
+    act(() => { fireEvent.click(rows()[1].querySelector('.rg-live-strow')) })
+    expect(stream.querySelector('[data-el="live-step-detail"]')).toBeNull()
+  })
+
+  it('offers one way to start: the sentinel reading session files', () => {
+    renderRig('#/rig/live', { data: data() })
+    const start = page().querySelector('[data-el="live-start"]')
+    expect(start.querySelectorAll('[data-el="live-how"]').length).toBe(1)
+    expect(start.querySelector('[data-el="live-cmd"]').textContent).toBe(WATCH_CMD)
+  })
+
+  it('a session whose agent has a name of its own shows it', () => {
+    const d = data()
+    d['/live-sessions'].sessions[0] = { ...d['/live-sessions'].sessions[0], source: 'codex', agent: 'codex-2' }
+    renderRig('#/rig/live', { data: d })
+    const rows = [...page().querySelectorAll('[data-el="live-session"]')]
+    expect(rows[0].textContent).toContain('codex · codex-2')
+    expect(rows[1].textContent).not.toContain('cursor · cursor')
   })
 
   it('an empty server says no session has been forwarded', () => {

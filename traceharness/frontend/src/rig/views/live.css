@@ -1,15 +1,57 @@
-/* views/live.jsx — Live. Tokens only. The list and the stream sit in Split; this file is the rows. */
+/* views/live.jsx — Live. Tokens only. A session reads like a recorded run (views/console.css): key numbers,
+   numbered steps, and a step's call and output in code boxes. The tile and the code box are that page's. */
 .rg-live{display:flex;flex-direction:column;gap:var(--rig-s4);min-width:0}
 .rg-live>*{margin-top:0;margin-bottom:0}
-.rg-live-list{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0}
-/* a row is also an .rg-btn: two classes so its own layout wins (wrapped words, left-aligned, as tall as it needs) */
-.rig .rg-live-row{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:var(--rig-s1);width:100%;height:auto;padding:var(--rig-s2) var(--rig-s3);white-space:normal;text-align:left}
-/* the open session: a tint and an accent edge, not the primary blue, so its title and lines stay readable */
-.rig .rg-live-row.pri,.rig .rg-live-row.pri:hover{background:color-mix(in srgb,var(--rig-accent) 8%,var(--rig-panel));border-color:var(--rig-accent);box-shadow:inset 3px 0 0 var(--rig-accent);color:var(--rig-text)}
-.rg-live-title{font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);color:var(--rig-text);overflow-wrap:anywhere}
-.rg-live-meta{font-size:var(--rig-fs-xs);color:var(--rig-mute);overflow-wrap:anywhere}
-.rg-live-log{display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0}
-.rg-live-ev{display:flex;flex-direction:column;gap:var(--rig-s1);min-width:0;padding-bottom:var(--rig-s3);border-bottom:1px solid var(--rig-line)}
-.rg-live-sum{margin:0;font-size:var(--rig-fs-sm);line-height:var(--rig-lead-md);color:var(--rig-text);overflow-wrap:anywhere}
-.rg-live-how{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0}
+
+/* the sessions: light rows, the open one marked by a bar, as a selected step is */
+.rg-live-list{display:flex;flex-direction:column;min-width:0}
+.rig .rg-live-row{all:unset;box-sizing:border-box;position:relative;display:flex;flex-direction:column;gap:var(--rig-s0);width:100%;min-width:0;padding:var(--rig-s2) var(--rig-s3);border-bottom:1px solid var(--rig-line-soft);cursor:pointer;text-align:left;white-space:normal}
+.rig .rg-live-row:hover{background:var(--rig-row-hover)}
+.rig .rg-live-row:focus-visible{outline:2px solid var(--rig-sel);outline-offset:-2px}
+.rig .rg-live-row.on{background:var(--rig-row-sel)}
+.rig .rg-live-row.on::before{content:"";position:absolute;left:0;top:var(--rig-s2);bottom:var(--rig-s2);width:var(--rig-row-bar);border-radius:var(--rig-r-xs);background:var(--rig-sel-mark)}
+.rg-live-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);color:var(--rig-text);overflow-wrap:anywhere}
+.rg-live-meta{font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans);color:var(--rig-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rg-live-dot{display:inline-block;width:var(--rig-s2);height:var(--rig-s2);margin-right:var(--rig-s1);border-radius:var(--rig-r-full);background:var(--rig-line3);vertical-align:baseline}
+.rg-live-dot.active{background:var(--rig-sky-t)}
+.rg-live-dot.errored{background:var(--rig-red-t)}
+
+/* the open session: a title, its numbers on one line, then the steps */
+.rg-live-session{display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0}
+.rg-live-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2);min-width:0}
+.rg-live-h{margin:0;min-width:0;font:var(--rig-fw-semi) var(--rig-fs-md)/var(--rig-lead-md) var(--rig-sans);color:var(--rig-text);overflow-wrap:anywhere}
+.rg-live-facts{display:flex;flex-wrap:wrap;gap:var(--rig-s1) var(--rig-s5);margin:0;min-width:0}
+.rg-live-fact{display:flex;align-items:baseline;gap:var(--rig-s2);min-width:0}
+.rg-live-fact dt{font-size:var(--rig-fs-xs);color:var(--rig-mute)}
+.rg-live-fact dd{margin:0;font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-num);font-variant-numeric:tabular-nums;color:var(--rig-text);overflow-wrap:anywhere}
+.rg-live-sys{min-width:0;font-size:var(--rig-fs-xs);color:var(--rig-dim)}
+.rg-live-sys summary{cursor:pointer}
+.rg-live-sh{margin:0;padding-top:var(--rig-s3);border-top:1px solid var(--rig-line);font:var(--rig-fw-semi) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);color:var(--rig-text)}
+.rg-live-dm{font-weight:var(--rig-fw-regular);color:var(--rig-mute)}
+
+.rg-live-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--rig-s0);min-width:0}
+.rg-live-st{position:relative;min-width:0}
+.rig .rg-live-strow{all:unset;box-sizing:border-box;display:flex;align-items:flex-start;gap:var(--rig-s3);width:100%;padding:var(--rig-s1) var(--rig-s2);border-radius:var(--rig-r-md);cursor:pointer}
+.rig .rg-live-strow:hover{background:var(--rig-row-hover)}
+.rig .rg-live-strow:focus-visible{outline:2px solid var(--rig-sel);outline-offset:-2px}
+.rg-live-st.on>.rg-live-strow{background:var(--rig-row-sel)}
+.rg-live-st .rg-cx-kc.bad{background:var(--rig-red-bg);color:var(--rig-red-t)}
+.rg-live-stn{flex:none;min-width:var(--rig-s4);font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-md) var(--rig-num);font-variant-numeric:tabular-nums;color:var(--rig-mute);text-align:right}
+.rg-live-stwhat{flex:1 1 auto;min-width:0;font-size:var(--rig-fs-sm);line-height:var(--rig-lead-md);color:var(--rig-dim);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.rg-live-stwhat b{font-weight:var(--rig-fw-semi);color:var(--rig-text)}
+.rg-live-stwhat .rg-mono{font-size:var(--rig-fs-xs)}
+.rg-live-stm{flex:none;font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-md) var(--rig-num);font-variant-numeric:tabular-nums;color:var(--rig-mute);white-space:nowrap}
+.rg-live-follow{padding:var(--rig-s2) 0 0}
+
+/* an open step: under its row, indented past the tile and the number */
+.rg-live-detail{display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0;margin:var(--rig-s1) 0 var(--rig-s3) calc(var(--rig-s6) + var(--rig-s5));padding:var(--rig-s3) 0 var(--rig-s3) var(--rig-s4);border-left:1px solid var(--rig-line)}
+.rg-live-detail section{display:flex;flex-direction:column;gap:var(--rig-s1);min-width:0}
+.rg-live-dh{margin:0;font:var(--rig-fw-semi) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans);color:var(--rig-text)}
+.rg-live-dh2{margin:var(--rig-s1) 0 0;font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-mono);color:var(--rig-mute)}
+.rg-live-prose{margin:0;font-size:var(--rig-fs-sm);line-height:var(--rig-lead-md);color:var(--rig-text);white-space:pre-wrap;overflow-wrap:anywhere}
+.rg-live-nums{margin:0;font:var(--rig-fw-regular) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-num);font-variant-numeric:tabular-nums;color:var(--rig-mute)}
+
+/* how to start */
+.rg-live-start{display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0;padding-top:var(--rig-s4);border-top:1px solid var(--rig-line)}
+.rg-live-way{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0}
 .rg-live-cmd{font-size:var(--rig-fs-xs);overflow-wrap:anywhere}
