@@ -4,6 +4,8 @@
 .rg-live-list{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0}
 /* a row is also an .rg-btn: two classes so its own layout wins (wrapped words, left-aligned, as tall as it needs) */
 .rig .rg-live-row{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:var(--rig-s1);width:100%;height:auto;padding:var(--rig-s2) var(--rig-s3);white-space:normal;text-align:left}
+/* the open session: a tint and an accent edge, not the primary blue, so its title and lines stay readable */
+.rig .rg-live-row.pri,.rig .rg-live-row.pri:hover{background:color-mix(in srgb,var(--rig-accent) 8%,var(--rig-panel));border-color:var(--rig-accent);box-shadow:inset 3px 0 0 var(--rig-accent);color:var(--rig-text)}
 .rg-live-title{font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);color:var(--rig-text);overflow-wrap:anywhere}
 .rg-live-meta{font-size:var(--rig-fs-xs);color:var(--rig-mute);overflow-wrap:anywhere}
 .rg-live-log{display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0}
