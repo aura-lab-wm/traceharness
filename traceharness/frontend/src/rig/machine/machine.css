@@ -29,6 +29,26 @@
 .rg-mh-job{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--rig-s1) var(--rig-s3);align-items:center;padding-top:var(--rig-s3);border-top:1px solid var(--rig-line-soft);overflow-wrap:anywhere}
 .rg-mh-job>span:first-child{grid-column:1/-1}
 .rg-mh-job.other{color:var(--rig-dim)}
+/* Pause, opened under the job: what would stop, then where it will say why */
+.rg-mh-pausebox{grid-column:1/-1;display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0;margin-top:var(--rig-s1);padding:var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel2)}
+.rig .rg-mh-pausebox p{margin:0}
+.rg-mh-pausewhat{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0;margin:0;padding:0;border:0}
+.rg-mh-pausewhat legend{padding:0;margin-bottom:var(--rig-s1);color:var(--rig-dim)}
+.rg-mh-pausewhat label{display:flex;align-items:flex-start;gap:var(--rig-s2);min-width:0;cursor:pointer}
+.rg-mh-pausewhat input{margin-top:3px;flex:none}
+.rg-mh-pausebox code,.rg-mh-paused code{overflow-wrap:anywhere;font-size:var(--rig-fs-xs)}
+.rg-mh-pauseacts{gap:var(--rig-s2)}
+/* the jobs you paused: one row each, with how it starts again */
+.rg-mh-paused{min-width:0;padding:var(--rig-s3) var(--rig-s4);border:1px solid var(--rig-amb);border-radius:var(--rig-r-md);background:color-mix(in srgb,var(--rig-amb) 6%,var(--rig-panel))}
+.rg-mh-paused .rg-lbl{margin:0 0 var(--rig-s2)}
+.rg-mh-paused ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column}
+.rg-mh-pausedrow{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"what acts" "when acts" "why why";gap:var(--rig-s0) var(--rig-s3);align-items:center;padding:var(--rig-s2) 0;border-top:1px solid var(--rig-line-soft)}
+.rg-mh-pausedrow:first-child{border-top:0}
+.rg-mh-pausedwhat{grid-area:what;min-width:0}
+.rg-mh-pausedrow>.rg-small{grid-area:when}
+.rg-mh-pausedrow>.rg-new-warn{grid-area:why}
+.rg-mh-pausedrow>.rg-mh-pauseacts{grid-area:acts}
+.rg-mh-pausedrow.done{color:var(--rig-dim)}
 .rg-mh-job.other>span:first-child{grid-column:auto}
 .rg-mh-pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--rig-s2) var(--rig-s3);align-items:center;padding:var(--rig-s4);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel)}
 .rg-mh-pick.wait{background:var(--rig-panel2);border-color:var(--rig-line-soft)}

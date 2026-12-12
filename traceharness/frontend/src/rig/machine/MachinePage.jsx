@@ -15,7 +15,8 @@ import { Picks } from './Picks'
 import { HarnessPick } from './HarnessPick'
 import { RunPanel } from './RunPanel'
 import { BrowserLive } from './BrowserRun'
-import { HERE, bestGpu, gpuArg, gpuWords, keepModel, machineStatus, pagesOpened, pullName, rememberPage, serveHere, startUsing, stopJob, stopUsing } from './machineApi'
+import { HERE, bestGpu, forgetPaused, gpuArg, gpuWords, keepModel, machineStatus, pagesOpened, pausedJobs, pullName, rememberPage, resumePaused, serveHere, startUsing, stopJob, stopUsing } from './machineApi'
+import { PausedList } from './Paused'
 import './machine.css'
 
 export const FIELDS = [['coding', 'Coding'], ['browser', 'Browser use'], ['computer', 'Computer use']]
@@ -86,7 +87,8 @@ function PullRow({ p, onTry }) {
   )
 }
 
-function Serving({ host, served, used, onStop, onServeAgain, onUseAgain, onCard, onTry }) {
+// onStop ends what this console serves (its GPUs come free); onStopUse ends using a job's model (nothing comes free)
+function Serving({ host, served, used, onStop, onStopUse, onServeAgain, onUseAgain, onCard, onTry }) {
   // a model in use is named on the card of the job that serves it; here only when no card shows that job
   if (used && used.state === 'ready' && onCard) used = null
   if (!served && !used) return null
@@ -111,13 +113,13 @@ function Serving({ host, served, used, onStop, onServeAgain, onUseAgain, onCard,
       {used && used.state === 'ready' && (
         <div className="rg-mh-servhead"><span className="rg-mh-dot ready" aria-hidden="true" />
           <span><b>Using</b> the model your job serves on port {used.port}: <span className="rg-mono">{used.models.map((x) => `${host}/${x}`).join(', ')}</span></span>
-          <span className="rg-mh-servacts"><button type="button" className="rg-btn" onClick={() => onStop(stopUsing(used.id))}>Stop using</button></span></div>)}
+          <span className="rg-mh-servacts"><button type="button" className="rg-btn" onClick={() => onStopUse(stopUsing(used.id))}>Stop using</button></span></div>)}
       {used && used.state === 'dropped' && (
         <div className="rg-mh-servhead"><span className="rg-mh-dot dropped" aria-hidden="true" />
           <span><b>No longer using</b> the model on port {used.port}</span>
           <span className="rg-mh-servacts">
             <button type="button" className="rg-btn pri" onClick={() => onUseAgain(used)}>Use it again</button>
-            <button type="button" className="rg-btn" onClick={() => onStop(stopUsing(used.id))}>Dismiss</button></span>
+            <button type="button" className="rg-btn" onClick={() => onStopUse(stopUsing(used.id))}>Dismiss</button></span>
           <span className="rg-new-warn rg-mh-servwhy" role="alert">{used.error}</span></div>)}
     </section>
   )
@@ -176,6 +178,27 @@ export function MachinePage({ host }) {
   const onStop = (job) => act(async () => { const r = await stopJob(host, job); if (r.error) throw new Error(r.error); await load() })
   const onUse = (job) => act(async () => { const r = await startUsing(host, job); if (r.state !== 'ready') throw new Error(r.error || 'That server could not be used.'); refreshServed() })
   const onStopServing = (p) => act(async () => { await p; refreshServed(); await load() })
+  // the jobs you paused on this machine; a pause is read from Linux's /proc there, so only a machine with NVIDIA GPUs
+  const [paused, setPaused] = useState([])
+  const pausable = !!status && status.kind === 'nvidia'
+  const loadPaused = () => (pausable ? pausedJobs(host).then((d) => setPaused(d.paused || []), () => {}) : Promise.resolve())
+  useEffect(() => { setPaused([]); loadPaused() }, [host, pausable])   // eslint-disable-line react-hooks/exhaustive-deps
+  const onPaused = () => act(async () => { await load(); await loadPaused() })
+  const onResume = (r) => act(async () => { const d = await resumePaused(host, r.id); await loadPaused(); if (d.error) throw new Error(d.error); await load() })
+  const onForget = (r) => act(async () => { await forgetPaused(host, r.id); await loadPaused() })
+  // Stop serving frees its GPUs: what you paused on them starts again
+  const onStopServed = (p) => act(async () => {
+    const freed = served ? servedGpus(served) : []
+    await p; refreshServed(); await load()
+    const back = paused.filter((r) => !r.resumed_at && r.gpus.some((g) => freed.includes(g)))
+    const failed = []
+    try {
+      for (const r of back) {
+        try { const d = await resumePaused(host, r.id); if (d.error) failed.push(d.error) } catch (e) { failed.push(errText(e)) }
+      }
+    } finally { if (back.length) await loadPaused() }
+    if (failed.length) throw new Error(`A paused job did not start again: ${failed.join(' ')}`)
+  })
   const onServeAgain = (was) => act(async () => { await R.serveModel(host, gpuArg(servedGpus(was)), was.folder || null); refreshServed() })
   // the last ticked GPU stays: a model needs one
   const onGpu = (i) => setGpus((cur) => (cur.includes(i) ? (cur.length > 1 ? cur.filter((x) => x !== i) : cur) : [...cur, i].sort((a, b) => a - b)))
@@ -233,9 +256,10 @@ export function MachinePage({ host }) {
                 <section className="rg-mh-card" aria-label={status.kind === 'apple' ? 'Chip' : 'GPUs'}>
                   <h3><span className="rg-mh-n">1</span>{status.kind === 'apple' ? 'This computer\'s chip' : status.kind === 'cpu' ? 'Processor' : (status.gpus || []).length > 1 ? 'Pick one GPU or more' : 'Pick a GPU'}</h3>
                   <Gpus host={host} status={status} gpus={gpus} onGpu={onGpu} onStop={onStop} onUse={onUse} busy={busy}
-                    used={used} onStopUsing={(u) => onStopServing(stopUsing(u.id))} />
+                    onPaused={pausable ? onPaused : null} used={used} onStopUsing={(u) => onStopServing(stopUsing(u.id))} />
+                  <PausedList records={paused} onResume={onResume} onForget={onForget} busy={busy} />
                   {actErr && <p className="rg-new-warn" role="alert" data-el="mh-error">{actErr}</p>}
-                  <Serving host={host} served={served} used={used} onStop={onStopServing} onServeAgain={onServeAgain} onUseAgain={onUseAgain} onCard={!!usedGpu} onTry={onTry} />
+                  <Serving host={host} served={served} used={used} onStop={onStopServed} onStopUse={onStopServing} onServeAgain={onServeAgain} onUseAgain={onUseAgain} onCard={!!usedGpu} onTry={onTry} />
                 </section>
                 <section className="rg-mh-card">
                   <div className="rg-mh-cardhead"><h3><span className="rg-mh-n">2</span>Pick a model that fits</h3>

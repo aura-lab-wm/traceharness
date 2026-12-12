@@ -24,6 +24,8 @@ const PICKS = {
   coding: [PICK({ name: 'Qwen/acme-coder-7b', ollama: 'acme-coder:7b' }), PICK({ name: 'someone/acme-coder-7b-remix', original: false })],
   computer: [PICK({ name: 'google/acme-vision-12b', need_gb: 25, params: '12B', gguf: 'acme/vision-12b-GGUF' })],
 }
+const PREVIEW = { job: { pid: 4242, cmd: MINE.cmd }, run: { pid: 4200, started: '99', cmd: 'python3 -I /home/me/scripts/gpu_sched.py /home/me/scripts/jobs.json', processes: 5, cwd: '/home/me' },
+  process_alone: 1, logs: ['/data/runs/round.log', '/data/runs/server.log'], claude_md: '/home/me/.claude/CLAUDE.md' }
 const CATALOG = { harnesses: [{ id: 'claude_code', name: 'Claude Code', hash: 'h1', blocks: [{ type: 'prompt', text: 'x' }], summary: 's' }] }
 
 const HUB = {
@@ -31,7 +33,7 @@ const HUB = {
   files: { repo: 'acme/all-round-27b-GGUF', pictures: true, quants: [{ quant: 'Q4_K_M', gb: 16.6 }, { quant: 'Q8_0', gb: 29 }, { quant: 'BF16', gb: 154.7 }] },
 }
 
-function machine({ status = TWO_GPUS, calls = [], kept = [], hubFiles = null, forgetFails = false, servedList = null } = {}) {
+function machine({ status = TWO_GPUS, calls = [], kept = [], hubFiles = null, forgetFails = false, servedList = null, paused = [] } = {}) {
   const data = { ...rigFixture(), '/remote/here': { remote: null }, '/remote/hosts': { aliases: ['rocco'], patterns: [] },
     '/remote/served': { served: [] }, '/remote/machine/used': { used: [] }, '/blocks/catalog': CATALOG }
   let served = null
@@ -40,6 +42,17 @@ function machine({ status = TWO_GPUS, calls = [], kept = [], hubFiles = null, fo
     const body = opts.body ? JSON.parse(opts.body) : null
     calls.push([opts.method || 'GET', u, body])
     if (u === '/remote/machine') return json(status)
+    if (u === '/remote/machine/pause/preview') return json(PREVIEW)
+    if (u === '/remote/machine/pause') {
+      const rec = { id: 'p20261212-104100-4242', paused_at: '2026-12-12T10:41:00-0500', gpus: body.gpus, scope: body.whole ? 'run' : 'process',
+        job: MINE.cmd, root: body.whole ? PREVIEW.run.cmd : MINE.cmd, cwd: '/home/me', stopped: body.whole ? 5 : 1, logs: PREVIEW.logs, resumed_at: null, resumed_pid: null, error: null }
+      paused = [...paused, rec]
+      return json({ paused: rec })
+    }
+    if (u === '/remote/machine/paused') return json({ paused })
+    if (u === '/remote/machine/resume' && body.id.endsWith('-fails')) return json({ error: 'It could not be started again: no such file' })
+    if (u === '/remote/machine/resume') { paused = paused.map((r) => (r.id === body.id ? { ...r, resumed_at: '2026-12-12T11:00:00-0500', resumed_pid: 5555 } : r)); return json({ resumed: paused.find((r) => r.id === body.id) }) }
+    if (u === '/remote/machine/forget') { paused = paused.filter((r) => r.id !== body.id); return json({ forgot: true }) }
     if (u === '/remote/served' && servedList) return json({ served: servedList() })
     if (u.startsWith('/remote/kept?host=')) return json({ models: kept })
     if (u === '/remote/kept') { const { host: _h, ...entry } = body; kept = [entry, ...kept.filter((m) => m.name !== entry.name || m.quant !== entry.quant)]; return json({ models: kept }) }
@@ -319,6 +332,101 @@ describe('the models of a machine', () => {
     await waitFor(() => expect(env.calls.find(([m, u]) => m === 'POST' && u === '/remote/kept')).toBeTruthy(), { timeout: 4000 })
     expect(env.calls.find(([m, u]) => m === 'POST' && u === '/remote/kept')[2]).toEqual(
       { host: 'rocco', name: 'Qwen/acme-coder-7b', gguf: 'acme/coder-7b-GGUF', ollama: 'acme-coder:7b', quant: 'Q8_0', gb: 10.2, pictures: false })
+  })
+})
+
+describe('pausing a job to free its GPU', () => {
+  const job = () => within(el('mh-gpus')).getByText(/your job/).closest('[data-el~="mh-job"]')
+
+  it('Pause shows what would stop, the whole run by default, and where it will say why; Pause it pauses that', async () => {
+    const env = machine()
+    await open(env)
+    act(() => { fireEvent.click(within(job()).getByRole('button', { name: 'Pause' })) })
+    const box = await waitFor(() => { const b = el('mh-pause'); expect(b).toBeTruthy(); expect(b.textContent).toContain('gpu_sched.py'); return b })
+    expect(env.calls.find(([, u]) => u === '/remote/machine/pause/preview')[2]).toEqual({ host: 'rocco', pid: 4242, started: '123', cmd: MINE.cmd })
+    const whole = within(box).getByRole('radio', { name: /The whole run it belongs to/ })
+    expect(whole.checked).toBe(true)
+    expect(whole.closest('label').textContent).toContain('5 processes')
+    expect(within(box).getByRole('radio', { name: /Only this process/ }).closest('label').textContent).toContain('the run it belongs to may stop')
+    for (const said of ['round.log', 'server.log', '~/.traceharness-remote/paused.log', 'Claude Code on rocco']) expect(box.textContent).toContain(said)
+    expect(within(box).getByText('round.log').getAttribute('data-hint')).toBe('/data/runs/round.log')      // the whole path on hover
+    await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Pause it' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/machine/pause')[2]).toEqual(
+      { host: 'rocco', pid: 4242, started: '123', cmd: MINE.cmd, whole: true, gpus: [0], root_pid: 4200, root_started: '99' }))
+    const list = await waitFor(() => { const l = el('mh-paused'); expect(l).toBeTruthy(); return l })
+    expect(list.textContent).toContain('gpu_sched.py')
+    expect(list.textContent).toContain('GPU 0')
+    expect(list.textContent).toContain('starts again when you stop serving on GPU 0')
+  })
+
+  it('only this process can be chosen instead, and Cancel pauses nothing', async () => {
+    const env = machine()
+    await open(env)
+    act(() => { fireEvent.click(within(job()).getByRole('button', { name: 'Pause' })) })
+    let box = await waitFor(() => { const b = el('mh-pause'); expect(b.textContent).toContain('gpu_sched.py'); return b })
+    act(() => { fireEvent.click(within(box).getByRole('button', { name: 'Cancel' })) })
+    expect(el('mh-pause')).toBeNull()
+    act(() => { fireEvent.click(within(job()).getByRole('button', { name: 'Pause' })) })
+    box = await waitFor(() => { const b = el('mh-pause'); expect(b.textContent).toContain('gpu_sched.py'); return b })
+    act(() => { fireEvent.click(within(box).getByRole('radio', { name: /Only this process/ })) })
+    await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Pause it' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/machine/pause')[2].whole).toBe(false))
+  })
+
+  it('a paused job can be started again or forgotten from the list', async () => {
+    const rec = (id, gpus) => ({ id, paused_at: '2026-12-12T10:41:00-0500', gpus, scope: 'run', job: 'llama-server', root: 'python3 gpu_sched.py jobs.json', cwd: '/home/me', stopped: 5, logs: [], resumed_at: null, resumed_pid: null, error: null })
+    const env = machine({ paused: [rec('p20261212-104100-1', [1]), rec('p20261212-104200-2', [0])] })
+    await open(env)
+    const list = await waitFor(() => { const l = el('mh-paused'); expect(l).toBeTruthy(); return l })
+    const rows = within(list).getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    await act(async () => { fireEvent.click(within(rows[0]).getByRole('button', { name: 'Resume' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/machine/resume')[2]).toEqual({ host: 'rocco', id: 'p20261212-104100-1' }))
+    await waitFor(() => expect(el('mh-paused').textContent).toContain('Started again'))
+    await act(async () => { fireEvent.click(within(within(el('mh-paused')).getAllByRole('listitem')[1]).getByRole('button', { name: 'Forget' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/machine/forget')[2]).toEqual({ host: 'rocco', id: 'p20261212-104200-2' }))
+  })
+
+  it('Stop serving starts again the jobs paused on the GPUs it frees, and only those', async () => {
+    const rec = (id, gpus) => ({ id, paused_at: '2026-12-12T10:41:00-0500', gpus, scope: 'run', job: 'llama-server', root: 'python3 gpu_sched.py jobs.json', cwd: '/home/me', stopped: 5, logs: [], resumed_at: null, resumed_pid: null, error: null })
+    const served = { id: 's1', host: 'rocco', gpu: { index: 1 }, gpus: [{ index: 1 }], folder: null, state: 'ready', error: null, steps: [], pulls: {}, models: [] }
+    const env = machine({ paused: [rec('p20261212-104100-1', [1]), rec('p20261212-104200-2', [0])] })
+    env.data['/remote/served'] = { served: [served] }
+    await open(env)
+    await waitFor(() => expect(el('mh-paused')).toBeTruthy())
+    const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
+    await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Stop serving' })) })
+    await waitFor(() => expect(env.calls.some(([, u]) => u === '/remote/machine/resume')).toBe(true))
+    expect(env.calls.filter(([, u]) => u === '/remote/machine/resume').map((c) => c[2].id)).toEqual(['p20261212-104100-1'])
+  })
+})
+
+describe('starting paused jobs again on their own', () => {
+  const rec = (id, gpus) => ({ id, paused_at: '2026-12-12T10:41:00-0500', gpus, scope: 'run', job: 'llama-server', root: 'python3 gpu_sched.py jobs.json', cwd: '/home/me', stopped: 5, logs: [], resumed_at: null, resumed_pid: null, error: null })
+  const served = { id: 's1', host: 'rocco', gpu: { index: 1 }, gpus: [{ index: 1 }], folder: null, state: 'ready', error: null, steps: [], pulls: {}, models: [] }
+
+  it('Stop using a job\'s model frees nothing a paused job waits for: nothing starts again', async () => {
+    const used = { id: 'f1', host: 'rocco', pid: 9999, port: 8086, state: 'ready', error: null, models: ['other-model'], steps: [] }
+    const env = machine({ paused: [rec('p20261212-104100-1', [1])] })
+    env.data['/remote/served'] = { served: [served] }
+    env.data['/remote/machine/used'] = { used: [used] }
+    await open(env)
+    await waitFor(() => expect(el('mh-paused')).toBeTruthy())
+    const box = await waitFor(() => { const b = el('mh-serving'); expect(b.textContent).toContain('Using'); return b })
+    await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Stop using' })) })
+    await waitFor(() => expect(env.calls.some(([, u]) => u === '/remote/machine/unuse')).toBe(true))
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    expect(env.calls.some(([, u]) => u === '/remote/machine/resume')).toBe(false)
+  })
+
+  it('a job that could not start again says why, and the others still start', async () => {
+    const env = machine({ paused: [rec('p20261212-104100-1-fails', [1]), rec('p20261212-104200-2', [1])] })
+    env.data['/remote/served'] = { served: [served] }
+    await open(env)
+    await waitFor(() => expect(el('mh-paused')).toBeTruthy())
+    await act(async () => { fireEvent.click(within(el('mh-serving')).getByRole('button', { name: 'Stop serving' })) })
+    await waitFor(() => expect(env.calls.filter(([, u]) => u === '/remote/machine/resume').map((c) => c[2].id)).toEqual(['p20261212-104100-1-fails', 'p20261212-104200-2']))
+    await waitFor(() => expect(document.querySelector('[data-el="mh-page"]').textContent).toContain('It could not be started again: no such file'))
   })
 })
 

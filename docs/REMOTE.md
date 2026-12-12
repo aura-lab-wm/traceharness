@@ -48,7 +48,8 @@ this computer, at $0 and with no key. It does not need **Connect**: it opens its
 
 1. Open it from the machine badge (**This computer's page**, a machine used before, or **Another machine's page…**) or
    from **New workspace › Run on a machine**.
-2. **GPUs**: each GPU with its memory used and how busy it is, and the jobs on it. A job of yours gets **Stop** (asked
+2. **GPUs**: each GPU with its memory used and how busy it is, and the jobs on it. A job of yours gets **Pause** (it
+   starts again afterwards; see [Pausing a job to free its GPU](#pausing-a-job-to-free-its-gpu)), **Stop** (asked
    first; it stops only if the job is still the one listed) and, when it serves a model (llama.cpp's `llama-server`,
    vLLM or Ollama), **Use it**: runs here use that model through a tunnel and nothing is stopped. A job of another user
    shows only the memory it holds. An Apple chip is shown with its shared memory.
@@ -91,6 +92,35 @@ Where things go on the machine:
 - Ollama listens on `127.0.0.1` of the machine, on a free port, and reaches this computer through your SSH
   connection (see Safety below for who else can reach it). It runs only while this console serves it: it stops on
   **Stop serving**, when the console exits, and within a minute of the connection dropping. On Linux it also stops if the process that watches it is killed.
+
+## Pausing a job to free its GPU
+
+**Pause**, on a job of yours, frees its GPU for a run and starts the job again afterwards. Before anything stops,
+the machine is asked what the job belongs to. A model server started by a scheduler (`gpu_sched.py`, a round script,
+its relay and its guards) belongs to that scheduler's run, and stopping only the server usually ends the run, so
+**the whole run it belongs to** is offered first: the topmost program of yours above the job, below what holds your
+login (an ssh session, tmux, a Slurm step, VS Code or Claude Code); `bash -c` wrappers are skipped. A run that holds
+the connection the pause itself came through is refused, and the pause never stops its own process. The run that
+is paused must still be the one the page showed. **Only this process** stops just the job. Then:
+
+- What starting it again needs is saved on the machine in `~/.traceharness-remote/paused/` (folder 0700, one file
+  0600 per pause): the command, its folder, its environment and where it wrote its output. The environment stays
+  there; nothing sent back to the console carries it.
+- One line goes into the job's own output files when they are logs (a name ending `.log`, `.out` or `.err`, or
+  with `log` in it; never a data file), into `~/.traceharness-remote/paused.log` (0600) with the command to start it
+  by hand, and, once per machine, into
+  `~/.claude/CLAUDE.md`, which every Claude Code session there reads: a stopped GPU job may have been paused on purpose,
+  look at `paused.log` first.
+- The job and everything it started get SIGTERM, and SIGKILL 10 s later if still there; each signal goes only to a
+  process that is still the one listed. A process that has not gone 5 s after that is reported.
+
+**Paused by you** lists the pauses on that machine with **Resume** and **Forget**. **Stop serving** starts again the
+jobs paused on the GPUs it frees (Stop using a job's model frees none, so it starts nothing). Starting again runs the
+same command, under the same name, in the same folder with the same environment, its output added to the same files;
+a job already running again (started by hand) is not started a second time (the same command in the same folder), and two Resumes at once start one copy. Once it is
+running again, its saved environment is erased from the record. A job that cannot pick up where it stopped starts from the beginning: a scheduler that skips
+finished work (as `gpu_sched.py` does) resumes, a training run without checkpoints does not. Pausing needs Linux:
+the job is read from `/proc`.
 
 ## Safety
 

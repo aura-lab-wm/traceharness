@@ -13,6 +13,10 @@
   POST /api/remote/machine             {host}: its GPUs, chip and jobs now (`here` is this computer)
   POST /api/remote/machine/stop        {host, pid, started, cmd}: stop a job of yours, if it is still that job
   POST /api/remote/machine/picks       {host, field, free_gb, mine_gb}: the models llmfit says fit there
+  POST /api/remote/machine/pause/preview  {host, pid, started, cmd}: what pausing that job would stop (it, or its run)
+  POST /api/remote/machine/pause       {host, pid, started, cmd, whole, gpus}: stop it, keeping how to start it again
+  POST /api/remote/machine/paused      {host}: the pauses on that machine (a POST: it logs in to the machine)
+  POST /api/remote/machine/resume      {host, id}: start a paused job again; /machine/forget drops the pause
   GET  /api/remote/hub/search?q=       GGUF repositories on Hugging Face whose name matches, most downloaded first
   GET  /api/remote/hub/files?repo=     one repository's quantizations and their file sizes
   GET  /api/remote/kept?host=          the models that machine's page remembers
@@ -35,7 +39,7 @@ import os
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, field_validator
 
-from . import connect, fit, hub, machine, mode, models, serve, ssh as S
+from . import connect, fit, hub, machine, mode, models, pause as P, serve, ssh as S
 
 DEFAULT_FOLDER = "~/traceharness-lab"
 router = APIRouter(prefix="/api/remote")
@@ -183,6 +187,58 @@ def machine_stop(body: JobIn):
     if body.pid <= 1 or any(len(x) > 200 or "\n" in x for x in (body.started, body.cmd)):
         raise HTTPException(400, "That is not a job TraceHarness can stop.")
     return machine.stop_job(host, body.pid, body.started, body.cmd, ssh=_ssh())
+
+
+def _job(body: JobIn) -> str:
+    host = _machine(body.host)
+    if body.pid <= 1 or any(len(x) > 200 or "\n" in x for x in (body.started, body.cmd)):
+        raise HTTPException(400, "That is not a job TraceHarness can pause.")
+    return host
+
+
+class PauseIn(JobIn):
+    whole: bool = True
+    gpus: list[int] = []
+    root_pid: int | None = None        # the run the page showed: it must still be the run
+    root_started: str | None = None
+
+
+class PauseIdIn(BaseModel):
+    host: str
+    id: str
+
+
+@router.post("/machine/pause/preview")
+def machine_pause_preview(body: JobIn):
+    return P.preview(_job(body), body.pid, body.started, body.cmd, ssh=_ssh())
+
+
+@router.post("/machine/pause")
+def machine_pause(body: PauseIn):
+    host = _job(body)
+    if len(body.gpus) > models.MAX_GPUS or any(not 0 <= g < 64 for g in body.gpus):
+        raise HTTPException(400, "Those are not GPUs of that machine.")
+    root = None
+    if body.root_pid is not None and body.root_started is not None:
+        if body.root_pid <= 1 or len(body.root_started) > 40 or not body.root_started.isdigit():
+            raise HTTPException(400, "That is not a run TraceHarness can pause.")
+        root = (body.root_pid, body.root_started)
+    return P.pause(host, body.pid, body.started, body.cmd, body.whole, sorted(set(body.gpus)), root, ssh=_ssh())
+
+
+@router.post("/machine/paused")
+def machine_paused(body: HostIn):
+    return P.paused(_machine(body.host), ssh=_ssh())
+
+
+@router.post("/machine/resume")
+def machine_resume(body: PauseIdIn):
+    return P.resume(_machine(body.host), body.id, ssh=_ssh())
+
+
+@router.post("/machine/forget")
+def machine_forget(body: PauseIdIn):
+    return P.forget(_machine(body.host), body.id, ssh=_ssh())
 
 
 class PicksIn(BaseModel):
