@@ -203,6 +203,28 @@ class ApiTest(Base):
         self.assertEqual([s["id"] for s in self.store.sets()], ["lab"])
         self.assertEqual(self.changed, [])
 
+    def test_a_console_reachable_beyond_this_computer_wants_its_token_first(self):
+        from unittest import mock
+        from traceharness.backend import pause_api
+        body = {"name": "mine", "zip_b64": base64.b64encode(zipped(a_task("adder"))).decode(), "trusted": True}
+        with mock.patch.object(pause_api, "token_required", return_value=True), mock.patch.object(pause_api, "PAUSE_TOKEN", "the-token"):
+            for headers in ({}, {pause_api.TOKEN_HEADER: "wrong"}):
+                r = self.c.post("/api/task-sets/import", json=body, headers=headers)
+                self.assertEqual(r.status_code, 403, headers)
+                r = self.c.post("/api/task-sets/hub", json={"dataset": "openai/openai_humaneval", "trusted": True}, headers=headers)
+                self.assertEqual(r.status_code, 403, headers)
+            self.assertEqual([s["id"] for s in self.store.sets()], ["lab"])
+            r = self.c.post("/api/task-sets/import", json=body, headers={pause_api.TOKEN_HEADER: "the-token"})
+            self.assertEqual(r.status_code, 200)
+        self.assertEqual([s["id"] for s in self.store.sets()], ["lab", "mine"])
+
+    def test_a_local_console_with_a_live_token_wants_it_too(self):
+        from unittest import mock
+        body = {"name": "mine", "zip_b64": base64.b64encode(zipped(a_task("adder"))).decode(), "trusted": True}
+        with mock.patch.dict(os.environ, {"TRACEHARNESS_LIVE_TOKEN": "live-tok"}):
+            self.assertEqual(self.c.post("/api/task-sets/import", json=body).status_code, 401)
+            self.assertEqual(self.c.post("/api/task-sets/import", json=body, headers={"authorization": "Bearer live-tok"}).status_code, 200)
+
     def test_a_refusal_is_a_400_with_its_reason(self):
         r = self.c.post("/api/task-sets/import", json={"name": "mine", "zip_b64": base64.b64encode(b"nope").decode(), "trusted": True})
         self.assertEqual(r.status_code, 400)

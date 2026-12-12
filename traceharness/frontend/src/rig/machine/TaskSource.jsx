@@ -3,7 +3,7 @@
    (tasks/AUTHORING.md). The sets are read off the task list every page already has; the server is asked only when Add
    tasks… is opened. Recorded runs of the Hub are not tasks: those open as a workspace (New workspace › Hugging Face). */
 import { useState } from 'react'
-import { api } from '../../api'
+import { api, tokenHeaders } from '../../api'
 import { useRig } from '../context'
 import { useApi, refresh, fmt } from '../data'
 import { makeSpec } from '../route'
@@ -57,7 +57,7 @@ function AddTasks({ onAdded, onClose }) {
             <span><b>{h.label}</b> <span className="rg-mono rg-small rg-dim">{h.dataset}</span></span>
             {h.have ? <span className="rg-small rg-dim">already here, as {h.set}</span> : <>
               <NumberField label="How many tasks" value={many} min={HOW_MANY[0]} max={HOW_MANY[1]} onChange={setMany} disabled={!!busy} />
-              <button type="button" className="rg-btn" aria-label={`Import ${h.label}`} disabled={!!busy || !trusted} onClick={() => run(h.dataset, () => api('/task-sets/hub', { method: 'POST', body: { dataset: h.dataset, limit: many, trusted: true } }))}>
+              <button type="button" className="rg-btn" aria-label={`Import ${h.label}`} disabled={!!busy || !trusted} onClick={() => run(h.dataset, () => api('/task-sets/hub', { method: 'POST', headers: tokenHeaders(), body: { dataset: h.dataset, limit: many, trusted: true } }))}>
                 {busy === h.dataset ? 'Importing…' : 'Import'}</button></>}
           </div>))}
         <p className="rg-small rg-dim">Each row is a function to write, with the dataset's own check as its hidden test.</p>
@@ -73,7 +73,7 @@ function AddTasks({ onAdded, onClose }) {
           <label className="rg-fld">Name for these tasks
             <input className="rg-inp rg-mono" aria-label="Name for these tasks" value={name} disabled={!!busy} onChange={(e) => setName(nameFrom(e.target.value) || e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))} /></label>
           <button type="button" className="rg-btn" aria-label="Import the zip" disabled={!file || !name || !!busy || tooBig || !trusted}
-            onClick={() => run('zip', async () => api('/task-sets/import', { method: 'POST', body: { name, zip_b64: await base64Of(file), filename: file.name, trusted: true } }))}>
+            onClick={() => run('zip', async () => api('/task-sets/import', { method: 'POST', headers: tokenHeaders(), body: { name, zip_b64: await base64Of(file), filename: file.name, trusted: true } }))}>
             {busy === 'zip' ? 'Importing…' : 'Import'}</button>
         </div>
         {tooBig && <p className="rg-new-warn" role="alert">This zip is {fmt.int(Math.round(file.size / 1000))} KB; the most one import takes is {fmt.int(Math.round(maxZip / 1000))} KB.</p>}

@@ -702,6 +702,7 @@ describe('runs on a machine', () => {
     const ov = env.data['/overview']
     const extra = [{ id: 'humaneval_000', title: 'double: twice x', suite: 'imported', set: 'humaneval' }, { id: 'humaneval_001', title: 'last', suite: 'imported', set: 'humaneval' }]
     let have = imported
+    const headers = []
     const tasks = () => [...ov.tasks, ...(have ? extra : [])]
     const data = { ...env.data, '/overview': { ...ov, tasks: tasks() } }
     const fetchImpl = vi.fn(async (url, opts = {}) => {
@@ -709,11 +710,11 @@ describe('runs on a machine', () => {
       const body = opts.body ? JSON.parse(opts.body) : null
       if (u === '/task-sets') return json({ sets: [], max_zip: 1400000, hub: [{ dataset: 'openai/openai_humaneval', label: 'HumanEval', set: 'humaneval', have }] })
       if (u === '/task-sets/hub' && opts.method === 'POST') { env.calls.push(['POST', u, body]); have = true; return json({ id: 'humaneval', tasks: 2 }) }
-      if (u === '/task-sets/import' && opts.method === 'POST') { env.calls.push(['POST', u, body]); return json({ detail: 'adder: issue.md is missing' }, 400) }
+      if (u === '/task-sets/import' && opts.method === 'POST') { env.calls.push(['POST', u, body]); headers.push(opts.headers || {}); return json({ detail: 'adder: issue.md is missing' }, 400) }
       if (u === '/overview') return json({ ...ov, tasks: tasks() })
       return env.fetchImpl(url, opts)
     })
-    return { ...env, data, fetchImpl }
+    return { ...env, data, fetchImpl, headers }
   }
   const from = () => within(el('mh-tasks-from'))
 
@@ -766,6 +767,11 @@ describe('runs on a machine', () => {
     expect(sent.filename).toBe('my tasks.zip')
     expect(sent.zip_b64).toBe('UEsDBA==')
     expect(sent.trusted).toBe(true)
+    // a console reachable beyond this computer wants the pause token this tab was given, as every other write does
+    sessionStorage.setItem('traceharness.pauseToken', 'tok-9')
+    await act(async () => { fireEvent.click(within(add).getByRole('button', { name: 'Import the zip' })) })
+    await waitFor(() => expect(env.headers.at(-1)).toMatchObject({ 'X-Pause-Token': 'tok-9' }))
+    sessionStorage.removeItem('traceharness.pauseToken')
     expect(from().getByRole('button', { name: 'Lab tasks · 2' }).getAttribute('aria-pressed')).toBe('true')
   })
 
