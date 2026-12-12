@@ -1,7 +1,9 @@
 /* Rig · WorkspaceTabs.jsx — the workspace switcher at the top of the document: the workspaces open in tabs
    (openWorkspaces.js), several at once. Switching saves the one in focus and puts the other back as it was left
-   (workspaces.js openWorkspace); closing a tab shows the next one, or My Workspaces after the last; "+" starts
-   a new workspace. On a phone it is one menu.
+   (workspaces.js openWorkspace); closing a tab shows the next one, or My Workspaces after the last. "+" opens New
+   workspace as one more tab, the only one marked while its pages are in view; closing it goes back to the workspace
+   that was left. A page that is no workspace's (a machine, Harnesses, Live, Learn) marks no tab. On a phone it is
+   one menu.
    It also keeps the board of the workspace in focus in step with its pins and notes (canvas/board.js), so a
    card pinned on any page has its place on the board and in My Workspaces' map. */
 import { useEffect } from 'react'
@@ -9,13 +11,23 @@ import { IS_STATIC } from '../api'
 import { useRig } from './context'
 import { Icon } from './ui'
 import { Menu } from './primitives'
-import { NEW_HOME } from './navTree'
+import { NAV, NEW_HOME } from './navTree'
+import { parseSpec } from './route'
 import { closeWorkspace, openWorkspace, saveCanvas, useActiveWorkspace } from './workspaces'
 import { closeOpen, markOpen, useOpenWorkspaces } from './openWorkspaces'
 import { isBareCanvas, sameCanvas, syncCanvas } from './canvas/board'
 import './canvas/canvas.css'
 
 const cx = (...a) => a.filter(Boolean).join(' ')
+// the pages that belong to no workspace (the shared places of the top bar), and New workspace's own among them
+const SHARED = new Set(NAV.filter((s) => !s.dataset).flatMap((s) => s.kinds))
+const ADDING = new Set(NAV.find((s) => s.id === 'new').kinds)
+/** The kind of the page in view. */
+function kindInView(state) {
+  const pane = (state.panes || [])[state.focus || 0] || (state.panes || [])[0]
+  const spec = pane && pane.tabs ? pane.tabs[pane.active || 0] : null
+  return spec ? parseSpec(spec).kind : null
+}
 
 /** Keep the board of the workspace in focus in step with its pins and notes. An untouched board is not written. */
 function useBoardSync(ws) {
@@ -40,7 +52,11 @@ export function WorkspaceTabs() {
     if (doc) markOpen({ id: doc.id, name: doc.name, dir: doc.dir })
   }, [doc && doc.id, doc && doc.name, doc && doc.dir]) // eslint-disable-line react-hooks/exhaustive-deps
   if (IS_STATIC || !open.length) return null
-  const here = rig.state.w || null
+  const left = rig.state.w || null                       // the workspace the address still names
+  const kind = kindInView(rig.state)
+  const adding = ADDING.has(kind)
+  const here = SHARED.has(kind) ? null : left           // marked only while one of its own pages is in view
+  const back = () => { if (left) openWorkspace(left).then((d) => { if (!d) rig.openTab('workspaces', { replace: true }) }); else rig.openTab('workspaces', { replace: true }) }
   const switchTo = (id) => {
     openWorkspace(id).then((d) => { if (!d) rig.toast('Could not open that workspace') })
   }
@@ -80,8 +96,13 @@ export function WorkspaceTabs() {
             </li>
           )
         })}
+        {adding && (
+          <li className="rg-wst-tab on" data-el="workspace-tab-adding">
+            <button type="button" className="rg-wst-b" aria-current="true"><span className="rg-wst-n">New workspace</span></button>
+            <button type="button" className="rg-wst-x" aria-label="Close New workspace" data-hint={left ? 'Close: back to the workspace you left' : 'Close: back to My Workspaces'} onClick={back}><Icon name="x" size={12} /></button>
+          </li>)}
       </ul>
-      <button type="button" className="rg-wst-new" aria-label="New workspace" data-hint="New workspace" data-el="workspace-tab-new" onClick={() => rig.openTab(NEW_HOME, { replace: true })}><Icon name="plus" size={14} /></button>
+      {!adding && <button type="button" className="rg-wst-new" aria-label="New workspace" data-hint="New workspace" data-el="workspace-tab-new" onClick={() => rig.openTab(NEW_HOME, { replace: true })}><Icon name="plus" size={14} /></button>}
     </nav>
   )
 }
