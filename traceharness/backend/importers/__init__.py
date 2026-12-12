@@ -126,15 +126,22 @@ def _dir_scores(path: str) -> dict[str, dict]:
     matches lose to one certain one); the mean is what can honestly be called a confidence."""
     totals: dict[str, dict] = {}
     seen = 0
+    # Every file examined is normalized and checked to lie under the directory being walked, so a
+    # name from the walk can never point the sniff outside `path`.
+    base = os.path.abspath(path)
+    prefix = base if base.endswith(os.sep) else base + os.sep
     for dp, dn, fn in os.walk(path):
         dn[:] = [d for d in dn if not d.startswith(".")]
         for f in sorted(fn):
             # .db / .sqlite: agy and ZCode keep their sessions in SQLite stores
             if not f.endswith((".json", ".jsonl", ".eval", ".traj", ".db", ".sqlite")):
                 continue
-            if os.path.islink(os.path.join(dp, f)):
+            candidate = os.path.abspath(os.path.join(dp, f))
+            if not candidate.startswith(prefix):
                 continue
-            best, score = _file_winner(_file_scores(os.path.join(dp, f)))
+            if os.path.islink(candidate):
+                continue
+            best, score = _file_winner(_file_scores(candidate))
             if best and score >= 0.5:
                 t = totals.setdefault(best, {"total": 0.0, "files": 0})
                 t["total"] += score

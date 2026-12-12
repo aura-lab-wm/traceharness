@@ -960,7 +960,14 @@ def _run_job(job: dict):
 def _results_target(name):
     try:
         target = resolve_under(M.RUNS_ROOT, name)
-        if (":" in name or os.path.islink(os.path.join(M.RUNS_ROOT, name))
+        # The symlink check must look at the unresolved entry, so it joins the name again. Normalize that
+        # join and prove it is still directly under the runs root right here (abspath does not follow the
+        # final symlink), which is also the barrier static analysis can see.
+        base = os.path.abspath(M.RUNS_ROOT)
+        entry = os.path.abspath(os.path.join(base, name))
+        if not entry.startswith(base if base.endswith(os.sep) else base + os.sep) or os.path.dirname(entry) != base:
+            raise ValueError
+        if (":" in name or os.path.islink(entry)
                 or os.path.islink(os.path.join(target, "index.jsonl")) or (os.path.exists(target) and not os.path.isdir(target))):
             raise ValueError
         return target
