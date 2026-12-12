@@ -26,7 +26,7 @@ describe('the left list: shared places, then the workspace in focus', () => {
     expect(h.children.map((c) => [c.group, c.label])).toEqual([
       ['Run', 'One run'], ['Run', 'Experiments'], ['Run', 'Runner jobs'], ['Run', 'Sentinel'],
       ['Make a harness', 'Minimal harness'], ['Make a harness', 'Fixed harnesses'], ['Make a harness', 'Build a harness'],
-      ['Make a harness', 'One prompt, six shells'], ['Make a harness', 'Configuration file'], ['Make a harness', 'Saved versions'],
+      ['Make a harness', 'Saved versions'],
     ])
   })
   it('no row is left for Add data, Results on disk, Datasets, the Map or the old Home', () => {
@@ -124,13 +124,13 @@ describe('the model the list draws', () => {
     expect(on('harnesses', [])).toEqual(['one'])
     expect(on('harnesses', ['view', 'experiments'])).toEqual(['experiments'])
     expect(on('harnesses', ['view', 'runs'])).toEqual(['runs'])
-    expect(on('harnesses', ['view', 'file'])).toEqual(['file'])
+    expect(on('harnesses', ['view', 'file'])).toEqual(['one'])       // the configuration file is One run's, reached from it
     expect(on('harnesses', ['view', 'versions'])).toEqual(['versions'])
     expect(on('shallowWizard', [])).toEqual(['minimal'])
     expect(on('shallowCards', [])).toEqual(['fixed'])
     expect(on('blocks', [])).toEqual(['build'])
     expect(on('blocks', ['customize'])).toEqual(['one'])
-    expect(on('shallowApply', [])).toEqual(['six'])
+    expect(on('shallowApply', [])).toEqual(['fixed'])               // one prompt, six shells is a button of Fixed harnesses
     expect(on('an', ['mini', 'setup'])).toEqual(['experiments'])
   })
   it('rows carry the dataset and condition in focus', () => {

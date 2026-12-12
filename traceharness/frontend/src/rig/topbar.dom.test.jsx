@@ -164,7 +164,7 @@ describe('the Harnesses pages', () => {
     renderRig('#/rig/blocks')
     const s = document.querySelector('[data-el="harness-pages"]')
     expect([...s.querySelectorAll('.rg-nav-it')].map((b) => b.getAttribute('aria-label'))).toEqual(
-      ['One run', 'Experiments', 'Runner jobs', 'Sentinel', 'Minimal harness', 'Fixed harnesses', 'Build a harness', 'One prompt, six shells', 'Configuration file', 'Saved versions'])
+      ['One run', 'Experiments', 'Runner jobs', 'Sentinel', 'Minimal harness', 'Fixed harnesses', 'Build a harness', 'Saved versions'])
     expect(marked(s)).toEqual(['Build a harness:page'])
     fireEvent.click(s.querySelector('[data-el~="nav-runner-jobs"]'))
     expect(shown()).toBe('harnesses:view:runs')

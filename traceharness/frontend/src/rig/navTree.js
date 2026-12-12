@@ -51,10 +51,10 @@ export const NAV = [
       { id: 'runs', group: 'Run', label: 'Runner jobs', view: 'runs', el: 'nav-runner-jobs nav-recent-runs' },
       { id: 'sentinel', group: 'Run', label: 'Sentinel', spec: 'sentinel', kinds: ['sentinel'], el: 'nav-sentinel' },
       { id: 'minimal', group: 'Make a harness', label: 'Minimal harness', spec: 'shallowWizard', kinds: ['shallowWizard'], el: 'nav-minimal' },
-      { id: 'fixed', group: 'Make a harness', label: 'Fixed harnesses', spec: 'shallowCards', kinds: ['shallowCards'], el: 'nav-fixed' },
+      // "One prompt, six shells" is a button of Fixed harnesses (its page marks this row), and the configuration file a
+      // link of One run: each was a second way to the same thing, so neither has a row of its own
+      { id: 'fixed', group: 'Make a harness', label: 'Fixed harnesses', spec: 'shallowCards', kinds: ['shallowCards', 'shallowApply'], el: 'nav-fixed' },
       { id: 'build', group: 'Make a harness', label: 'Build a harness', spec: 'blocks', el: 'nav-build' },
-      { id: 'six', group: 'Make a harness', label: 'One prompt, six shells', spec: 'shallowApply', kinds: ['shallowApply'], el: 'nav-six' },
-      { id: 'file', group: 'Make a harness', label: 'Configuration file', view: 'file', el: 'nav-config-file' },
       { id: 'versions', group: 'Make a harness', label: 'Saved versions', view: 'versions', el: 'nav-saved-versions' },
     ] },
   // a machine's page (its GPUs, the models that fit, runs on it): this computer's first, the others from the page itself
@@ -90,11 +90,12 @@ export function childOf(kind, args = []) {
     if (v === 'setup') return 'experiments'
     return OUTLINE_BY_ID[v] ? v : null
   }
-  if (kind === 'harnesses') { const v = harnessView(args); return v === 'setup' ? 'one' : v }
+  // the configuration file is One run's harness as JSON: it marks One run
+  if (kind === 'harnesses') { const v = harnessView(args); return v === 'setup' || v === 'file' ? 'one' : v }
   if (kind === 'blocks') return args[0] === 'customize' ? 'one' : 'build'
   if (kind === 'shallowWizard') return 'minimal'
   if (kind === 'shallowCards') return 'fixed'
-  if (kind === 'shallowApply') return 'six'
+  if (kind === 'shallowApply') return 'fixed'
   if (kind === 'paused') return 'runs'
   for (const s of NAV) {
     const c = s.children.find((x) => (x.kinds || []).includes(kind))
