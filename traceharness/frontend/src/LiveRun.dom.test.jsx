@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react'
 import { useLiveRun } from './api'
+import { useSession } from './rig/views/live/useSession'
 
 /* A fake EventSource the tests drive by hand: emit() dispatches a message or a named event,
    open()/fail() play the browser's readyState semantics -- CLOSED (2) after a non-200 response
@@ -90,5 +91,45 @@ describe('useLiveRun', () => {
     expect(FakeES.instances).toHaveLength(2)
     expect(FakeES.instances[0].closed).toBe(true)
     expect(state()).toMatchObject({ phase: 'connecting', n: 0 })
+  })
+})
+
+describe('sentinel sessions use the live-sessions contract', () => {
+  const initial = { id: 'ls1234567890abcdef', status: 'active', events: [{ seq: 1, kind: 'turn', summary: 'hello' }] }
+  const response = data => ({ ok: true, headers: { get: () => 'application/json' }, json: async () => data })
+
+  it('flushes the final batch on the named end frame and reads only the tail for terminal metadata', async () => {
+    const fetch = vi.fn(async () => response({ ...initial, status: 'errored', error: 'stopped', ended_at: 42, events: [] }))
+    vi.stubGlobal('fetch', fetch)
+    const { result } = renderHook(() => useSession(initial))
+    const es = FakeES.instances[0]
+    expect(es.url).toBe('/api/live-sessions/' + initial.id + '/stream')
+    await act(async () => {
+      es.open()
+      es.emit('message', initial.events[0])
+      es.emit('message', 'bad json')
+      es.emit('message', { seq: 2, kind: 'tool_result', summary: 'output' })
+      es.emit('end', { status: 'errored', error: 'stopped' })
+    })
+    expect(es.closed).toBe(true)
+    expect(result.current.connection).toBe('Ended')
+    expect(result.current.data.items).toHaveLength(2)
+    expect(result.current.data.row).toMatchObject({ status: 'errored', error: 'stopped', ended_at: 42 })
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/live-sessions/' + initial.id + '?since=2'])
+  })
+
+  it('falls back to tail polling after a permanent SSE failure and accepts a revived heartbeat', async () => {
+    const idle = { ...initial, events: [], status: 'errored', error: 'no heartbeat' }
+    const fetch = vi.fn().mockResolvedValueOnce(response(idle)).mockResolvedValueOnce(response({ ...initial, events: [], error: null }))
+    vi.stubGlobal('fetch', fetch)
+    const { result, rerender } = renderHook(listed => useSession(initial, listed))
+    await act(async () => FakeES.instances[0].fail(true))
+    expect(result.current.data.row.error).toBe('no heartbeat')
+    expect(result.current.connection).toBe('Ended')
+    await act(async () => rerender({ status: 'active', event_count: 1 }))
+    expect(FakeES.instances).toHaveLength(2)
+    act(() => FakeES.instances[1].open())
+    expect(result.current.connection).toBe('Live')
+    expect(result.current.data.row.error).toBeNull()
   })
 })

@@ -79,6 +79,7 @@ export function mountKey(spec) {
   const { kind, args: raw } = parseSpec(s)
   const args = withShortModel(kind, raw)
   const chain = chainOf(s)
+  if (kind === 'live') return 'live'  // preserve rail filters while switching sessions
   if (kind === 'lanes') return makeSpec('lanes', ...args.slice(0, 4))
   if (kind === 'task') return makeSpec('task', ...args.slice(0, 4)) + chain
   if ((kind === 'span' || kind === 'fork' || kind === 'run') && args.length >= 1) return makeSpec(kind, args[0]) + chain
