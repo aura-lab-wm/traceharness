@@ -30,7 +30,6 @@
 .rg-mh-job>span:first-child{grid-column:1/-1}
 .rg-mh-job.other{color:var(--rig-dim)}
 .rg-mh-job.other>span:first-child{grid-column:auto}
-.rg-mh-picklist{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:var(--rig-s3)}
 .rg-mh-pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--rig-s2) var(--rig-s3);align-items:center;padding:var(--rig-s4);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel)}
 .rg-mh-pick.wait{background:var(--rig-panel2);border-color:var(--rig-line-soft)}
 .rg-mh-pname{grid-column:1/-1;display:flex;gap:var(--rig-s2);align-items:center;min-width:0;overflow-wrap:anywhere;line-height:var(--rig-lead-md)}
@@ -47,6 +46,41 @@
 .rg-mh-pick{align-content:start}
 .rig .rg-mh-scale{margin:0 0 var(--rig-s3)}
 .rg-mh-others summary{cursor:pointer;margin:var(--rig-s4) 0 var(--rig-s3);color:var(--rig-dim)}
+/* the models that fit, one row per model family: its name, its sizes as buttons, what the chosen size needs (a bar
+   against the GPU's memory), its speed, whether it fits, Serve. Wide: one line plus the speed under the need.
+   Narrow: name, fit and Serve, then the sizes, then the need and speed */
+.rg-mh-frows{container-type:inline-size;margin:0;padding:0;list-style:none;border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel);overflow:hidden}
+/* the tag and Serve columns have fixed widths, so every row's columns line up with the rows above and below it */
+.rg-mh-frow{display:grid;grid-template-columns:minmax(10rem,1.15fr) minmax(0,1.35fr) minmax(9rem,.9fr) 10.5rem 5rem;grid-template-areas:"name sizes need tag serve" "name sizes speed tag serve";gap:var(--rig-s0) var(--rig-s4);align-items:center;padding:var(--rig-s2) var(--rig-s3);border-top:1px solid var(--rig-line-soft);min-width:0}
+.rg-mh-frow:first-child{border-top:0}
+.rg-mh-frow:hover{background:var(--rig-row-hover)}
+.rg-mh-fname{grid-area:name;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--rig-s2);align-items:center;min-width:0}
+.rg-mh-fname>b{min-width:0;overflow-wrap:anywhere;line-height:var(--rig-lead-sm)}
+.rg-mh-fname>.rg-small{grid-column:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rg-mh-flogo{grid-row:span 2;display:inline-flex;align-items:center;justify-content:center;width:18px;min-height:18px}
+.rg-mh-frow.kept{grid-template-columns:minmax(10rem,1.15fr) minmax(0,1.35fr) minmax(9rem,.9fr) 10.5rem auto}
+.rg-mh-sizes{grid-area:sizes;display:flex;flex-wrap:wrap;gap:var(--rig-s1);min-width:0}
+.rig .rg-mh-size{display:inline-flex;align-items:center;height:22px;padding:0 var(--rig-s2);border:1px solid var(--rig-line);border-radius:var(--rig-r-sm);background:var(--rig-panel);color:var(--rig-dim);font:var(--rig-fw-medium) var(--rig-fs-xs)/1 var(--rig-num);font-variant-numeric:tabular-nums;cursor:pointer}
+.rig .rg-mh-size:hover{border-color:var(--rig-line3);color:var(--rig-text)}
+.rig .rg-mh-size:focus-visible{outline:2px solid var(--rig-sel);outline-offset:1px}
+.rig .rg-mh-size.on{border-color:var(--rig-text);background:var(--rig-sel-bg);color:var(--rig-text)}
+.rig .rg-mh-size.one{cursor:default;background:var(--rig-panel2)}
+.rg-mh-fneed{grid-area:need;display:flex;align-items:center;gap:var(--rig-s2);min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rg-mh-fneed .rg-mh-fit{grid-column:auto;flex:1 1 4rem;max-width:7rem;height:6px}
+.rg-mh-fneed .rg-mh-fit u{top:-3px;bottom:-3px}
+.rg-mh-fspeed{grid-area:speed;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.rg-mh-frow .rg-mh-tag{grid-area:tag;justify-self:start}
+.rg-mh-frow .rg-mh-serve{grid-area:serve;justify-self:end;margin:0}
+.rg-mh-frow .rg-mh-pick-acts{grid-column:auto;margin:0;flex-wrap:nowrap}
+.rg-mh-frow .rg-mh-nopic{grid-column:1/-1}
+.rg-mh-frow.wait .rg-mh-fname>b{color:var(--rig-dim)}
+.rg-mh-frow.wait .rg-mh-fit i{background:var(--rig-line2)}
+.rg-mh-more{align-self:flex-start;margin-top:var(--rig-s2)}
+.rg-mh-others .rg-mh-frows{margin-top:var(--rig-s2)}
+@container (max-width:44rem){
+  .rg-mh-frow,.rg-mh-frow.kept{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"name tag serve" "sizes sizes sizes" "need speed speed";row-gap:var(--rig-s1)}
+  .rg-mh-frow .rg-mh-tag{justify-self:end}
+}
 /* a card's buttons: Serve takes the row, Forget sits before it */
 .rg-mh-pick-acts{grid-column:1/-1;gap:var(--rig-s2);margin-top:var(--rig-s1);min-width:0}
 .rg-mh-pick .rg-mh-pick-acts .rg-btn{margin-top:0}

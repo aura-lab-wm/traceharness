@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest'
+import { familyOf, groupPicks, sizeOf } from './families'
+
+const pick = (name, o = {}) => ({ name, params: '7.6B', quant: 'Q8_0', need_gb: 10, tps: 50, now: true, original: true, ...o })
+
+describe('familyOf', () => {
+  it('drops the size and the build words, wherever the size sits in the name', () => {
+    const cases = [
+      ['Qwen/Qwen2.5-Coder-14B-Instruct', 'Qwen2.5-Coder'],
+      ['Qwen/Qwen2.5-Coder-7B', 'Qwen2.5-Coder'],
+      ['Qwen/Qwen3-Coder-30B-A3B-Instruct', 'Qwen3-Coder'],
+      ['Qwen/Qwen3-Coder-480B-A35B-Instruct', 'Qwen3-Coder'],
+      ['meta-llama/Llama-3.2-11B-Vision-Instruct', 'Llama-3.2-Vision'],
+      ['google/gemma-3-27b-it', 'gemma-3'],
+      ['google/gemma-3n-E4B-it', 'gemma-3n'],
+      ['Qwen/Qwen2.5-14B-Instruct-1M', 'Qwen2.5'],
+      ['Qwen/Qwen3.8-27B', 'Qwen3.8'],
+      ['Qwen/Qwen2.5-VL-72B-Instruct-AWQ', 'Qwen2.5-VL'],
+      ['unsloth/Qwen3.8-27B-GGUF', 'Qwen3.8'],
+      ['mistralai/Mistral-Small-3.1-24B-Instruct-2503', 'Mistral-Small-3.1'],
+      ['mistralai/Mistral-Small-24B-Instruct-2501', 'Mistral-Small'],
+      ['mistralai/Ministral-8B-Instruct-2410', 'Ministral'],
+      ['mistralai/Mistral-Nemo-Instruct-2407', 'Mistral-Nemo'],
+      ['mistralai/Mistral-7B-Instruct-v0.3', 'Mistral-v0.3'],
+      ['meta-llama/Meta-Llama-3-8B-Instruct', 'Meta-Llama-3'],
+    ]
+    for (const [name, family] of cases) expect(familyOf(name).label, name).toBe(family)
+  })
+
+  it('keeps what changes how a model behaves: a thinking build, a next version, a coder', () => {
+    expect(familyOf('Qwen/Qwen3-VL-8B-Thinking').label).toBe('Qwen3-VL-Thinking')
+    expect(familyOf('Qwen/Qwen3-Coder-Next').label).toBe('Qwen3-Coder-Next')
+    expect(familyOf('Qwen/Qwen2.5-7B-Instruct').key).not.toBe(familyOf('Qwen/Qwen2.5-Coder-7B-Instruct').key)
+  })
+
+  it('one maker\'s model is not grouped with another maker\'s model of the same name', () => {
+    expect(familyOf('Qwen/Qwen3-8B').key).not.toBe(familyOf('someone/Qwen3-8B').key)
+    expect(familyOf('Qwen/Qwen3-8B').key).toBe(familyOf('qwen/qwen3-14b').key)
+  })
+})
+
+describe('sizeOf', () => {
+  it('names a size as the model does, else from its parameter count', () => {
+    expect(sizeOf(pick('Qwen/Qwen2.5-Coder-14B-Instruct', { params: '14.8B' }))).toEqual({ label: '14B', billions: 14.8 })
+    expect(sizeOf(pick('Qwen/Qwen3-Coder-30B-A3B-Instruct', { params: '30.5B' }))).toEqual({ label: '30B', billions: 30.5 })
+    expect(sizeOf(pick('google/gemma-3n-E4B-it', { params: '6.0B' }))).toEqual({ label: 'E4B', billions: 6 })
+    expect(sizeOf(pick('Qwen/Qwen3-Coder-Next', { params: '79.7B' }))).toEqual({ label: '79.7B', billions: 79.7 })
+    expect(sizeOf(pick('google/gemma-3-1b-it', { params: '1000M' }))).toEqual({ label: '1B', billions: 1 })
+  })
+})
+
+describe('groupPicks', () => {
+  const list = [
+    pick('Qwen/Qwen2.5-Coder-14B-Instruct', { params: '14.8B', need_gb: 22 }),
+    pick('google/gemma-3-27b-it', { params: '27.4B', need_gb: 38 }),
+    pick('Qwen/Qwen2.5-Coder-32B-Instruct', { params: '32.8B', need_gb: 45, now: false }),
+    pick('Qwen/Qwen2.5-Coder-7B', { params: '7.6B', need_gb: 10 }),
+    pick('Qwen/Qwen2.5-Coder-7B-Instruct', { params: '7.6B', need_gb: 10 }),
+    pick('google/gemma-3-12b-it', { params: '12.2B', need_gb: 25 }),
+  ]
+
+  it('is one row per family in the order llmfit ranked them, sizes smallest first, one choice per size', () => {
+    const rows = groupPicks(list)
+    expect(rows.map((r) => r.label)).toEqual(['Qwen2.5-Coder', 'gemma-3'])
+    expect(rows[0].sizes.map((s) => s.label)).toEqual(['7B', '14B', '32B'])
+    // the 7B comes twice, as a base and an Instruct build: an agent needs the Instruct one
+    expect(rows[0].sizes[0].pick.name).toBe('Qwen/Qwen2.5-Coder-7B-Instruct')
+    expect(rows[1].sizes.map((s) => s.label)).toEqual(['12B', '27B'])
+  })
+
+  it('picks the size llmfit ranked highest of those that fit now, else the smallest', () => {
+    const rows = groupPicks(list)
+    expect(rows[0].chosen).toBe('Qwen/Qwen2.5-Coder-14B-Instruct')
+    expect(rows[1].chosen).toBe('google/gemma-3-27b-it')
+    // a giant squeezed onto the GPU is not the first choice just for being the largest
+    const giant = groupPicks([pick('Qwen/Qwen3-Coder-30B-A3B-Instruct', { params: '30.5B' }), pick('Qwen/Qwen3-Coder-480B-A35B-Instruct', { params: '480.2B' })])
+    expect(giant[0].chosen).toBe('Qwen/Qwen3-Coder-30B-A3B-Instruct')
+    const none = groupPicks([pick('a/big-70B', { params: '70B', now: false, need_gb: 80 }), pick('a/big-34B', { params: '34B', now: false, need_gb: 40 })])
+    expect(none[0].chosen).toBe('a/big-34B')
+  })
+
+  it('odd input gives no rows, and a pick with no size is still a row', () => {
+    expect(groupPicks(null)).toEqual([])
+    const rows = groupPicks([pick('acme/mystery', { params: null })])
+    expect(rows.map((r) => [r.label, r.sizes.map((s) => s.label)])).toEqual([['mystery', ['?']]])
+  })
+})

@@ -7,8 +7,10 @@ import { useEffect, useRef, useState } from 'react'
 import { fmt } from '../data'
 import { BrandMark } from '../brand/BrandMark'
 import { HERE, forgetModel, gpuWords, hubFiles, hubSearch, keepModel, keptModels, machinePicks, roomOf } from './machineApi'
+import { groupPicks } from './families'
 
 const FIND_FROM = 9         // a list this long gets a find box
+const BEST = 5              // models shown before Show all, in llmfit's order
 const SEARCH_WAIT_MS = 350  // typing pauses this long before Hugging Face is asked
 
 const errText = (e) => String((e && (e.detail || e.message)) || e || 'unknown error')
@@ -20,28 +22,56 @@ function why(p, host, engines) {
   return null
 }
 
-function Pick({ p, host, engines, onServe, busy, blocked, free, scale, field, onForget }) {
+function FitBar({ need, free, scale }) {
+  return need == null ? null : (
+    <span className="rg-mh-fit" aria-hidden="true"><i style={{ width: `${Math.min(100, (100 * need) / scale)}%` }} /><u style={{ left: `${Math.min(100, (100 * free) / scale)}%` }} /></span>)
+}
+
+/** One model family from llmfit: its sizes are buttons; what the row says is about the size chosen. */
+function FamilyRow({ f, host, engines, onServe, busy, blocked, free, scale }) {
+  const [chosen, setChosen] = useState(f.chosen)
+  const s = f.sizes.find((x) => x.pick.name === chosen) || f.sizes[0]
+  const p = s.pick
   const off = blocked || why(p, host, engines)
   const engineMissing = host === HERE ? !engines.llama_server : !engines.ollama
-  const [maker, ...rest] = p.name.split('/')
-  // a kept model is known by its file, not by llmfit: what is said about it is the file's size against the free memory
-  const tag = p.kept
-    ? (p.need_gb == null ? ['kept', 'ok'] : p.now ? ['file fits the free memory', 'ok'] : ['file is larger than the free memory', 'wait'])
-    : (p.now ? ['fits now', 'ok'] : ['fits if you stop your job', 'wait'])
   return (
-    <li className={p.now ? 'rg-mh-pick' : 'rg-mh-pick wait'} data-el="mh-pick" data-name={p.name}>
-      <span className="rg-mh-pname"><BrandMark kind="model" name={p.name} /><b>{rest.join('/') || maker}</b></span>
-      <span className="rg-small rg-dim rg-mh-maker">{rest.length ? maker : ''}{p.installed ? ' · downloaded' : ''}<span className="sr-only"> {p.name}</span></span>
+    <li className={p.now ? 'rg-mh-frow' : 'rg-mh-frow wait'} data-el="mh-pick" data-name={p.name} data-family={f.key}>
+      <span className="rg-mh-fname"><span className="rg-mh-flogo"><BrandMark kind="model" name={p.name} /></span><b>{f.label}</b>
+        <span className="rg-small rg-dim">{f.maker}{p.installed ? ' · downloaded' : ''}</span><span className="sr-only"> {p.name}</span></span>
+      <span className="rg-mh-sizes" role="group" aria-label={`Sizes of ${f.label}`}>{f.sizes.length > 1
+        ? f.sizes.map((x) => (
+          <button key={x.label} type="button" className={x === s ? 'rg-mh-size on' : 'rg-mh-size'} aria-pressed={x === s}
+            aria-label={`Size ${x.label}`} onClick={() => setChosen(x.pick.name)}>{x.label}</button>))
+        : <span className="rg-mh-size one">{s.label}</span>}</span>
+      <span className="rg-mh-fneed"><FitBar need={p.need_gb} free={free} scale={scale} />
+        <span className="rg-small">needs {Number(p.need_gb).toFixed(1)} GB</span></span>
+      <span className="rg-small rg-dim rg-mh-fspeed">≈ {fmt.int(Math.round(p.tps || 0))} tok/s · {p.quant}</span>
+      <span className={p.now ? 'rg-mh-tag ok' : 'rg-mh-tag wait'}>{p.now ? 'fits now' : 'fits if you stop your job'}</span>
+      <button type="button" className="rg-btn rg-mh-serve" disabled={busy || !!off || engineMissing} data-hint={off || undefined} onClick={() => onServe(p)}>Serve</button>
+    </li>
+  )
+}
+
+/** A model this page remembers: known by its file, not by llmfit, so it says the file's size against the free memory. */
+function KeptRow({ p, host, engines, onServe, busy, blocked, free, scale, field, onForget }) {
+  const off = blocked || why({ ...p, kept: true }, host, engines)
+  const engineMissing = host === HERE ? !engines.llama_server : !engines.ollama
+  const [maker, ...rest] = p.name.split('/')
+  const tag = p.need_gb == null ? ['kept', 'ok'] : p.now ? ['file fits the free memory', 'ok'] : ['file is larger than the free memory', 'wait']
+  return (
+    <li className={p.now ? 'rg-mh-frow kept' : 'rg-mh-frow kept wait'} data-el="mh-pick" data-name={p.name}>
+      <span className="rg-mh-fname"><span className="rg-mh-flogo"><BrandMark kind="model" name={p.name} /></span><b>{rest.join('/') || maker}</b>
+        <span className="rg-small rg-dim">{rest.length ? maker : ''}</span><span className="sr-only"> {p.name}</span></span>
+      <span className="rg-mh-sizes">{p.quant && <span className="rg-mh-size one">{p.quant}</span>}</span>
+      <span className="rg-mh-fneed"><FitBar need={p.need_gb} free={free} scale={scale} />
+        {p.need_gb != null && <span className="rg-small" data-hint="A model needs a little more memory than its file to run.">file {Number(p.need_gb).toFixed(1)} GB</span>}</span>
+      <span className="rg-small rg-dim rg-mh-fspeed">{p.pictures ? 'reads pictures' : 'text only'}</span>
       <span className={`rg-mh-tag ${tag[1]}`}>{tag[0]}</span>
-      {p.need_gb != null && <span className="rg-mh-fit" aria-hidden="true"><i style={{ width: `${Math.min(100, (100 * p.need_gb) / scale)}%` }} /><u style={{ left: `${Math.min(100, (100 * free) / scale)}%` }} /></span>}
-      {p.kept
-        ? <span className="rg-small rg-dim rg-mh-facts">{p.need_gb != null && <span>file {Number(p.need_gb).toFixed(1)} GB, and it needs somewhat more than that to run</span>}{p.quant && <span>{p.quant}</span>}<span>{p.pictures ? 'reads pictures' : 'text only'}</span></span>
-        : <span className="rg-small rg-dim rg-mh-facts"><span>needs {Number(p.need_gb).toFixed(1)} GB</span><span>{p.params} · {p.quant}</span><span>≈ {fmt.int(Math.round(p.tps || 0))} tok/s (estimate)</span></span>}
-      {p.kept && field !== 'coding' && !p.pictures && <span className="rg-small rg-mh-nopic">It is not listed as reading pictures, and this tab's agents send screenshots.</span>}
-      <span className="rg-row rg-mh-pick-acts">
-        {onForget && <button type="button" className="rg-btn ghost" disabled={busy} aria-label={`Forget ${p.name}`} onClick={() => onForget(p)}>Forget</button>}
+      <span className="rg-mh-serve rg-mh-pick-acts">
+        <button type="button" className="rg-btn ghost" disabled={busy} aria-label={`Forget ${p.name}`} onClick={() => onForget(p)}>Forget</button>
         <button type="button" className="rg-btn" disabled={busy || !!off || engineMissing} data-hint={off || undefined} onClick={() => onServe(p)}>Serve</button>
       </span>
+      {field !== 'coding' && !p.pictures && <span className="rg-small rg-mh-nopic">It is not listed as reading pictures, and this tab's agents send screenshots.</span>}
     </li>
   )
 }
@@ -154,6 +184,7 @@ export function Picks({ host, status, gpus, field, onServe, busy, blocked = '', 
     forgetModel(host, p).then(() => setMineTick((t) => t + 1), (e) => setKeptErr(`${p.name} could not be forgotten: ${errText(e)}`))
   }
   const [find, setFind] = useState('')
+  const [all, setAll] = useState(false)
 
   const engines = status.engines || {}
   const missing = host === HERE ? !engines.llama_server : !engines.ollama
@@ -165,10 +196,13 @@ export function Picks({ host, status, gpus, field, onServe, busy, blocked = '', 
   else if (got.error) body = <p className="rg-new-warn" role="alert">{got.error}</p>
   else {
     const want = find.trim().toLowerCase()
-    const shown = want ? got.picks.filter((p) => p.name.toLowerCase().includes(want)) : got.picks
-    const makers = shown.filter((p) => p.original)
-    const others = shown.filter((p) => !p.original)
-    const row = (p) => <Pick key={p.name} p={p} host={host} engines={engines} onServe={onServe} busy={busy} blocked={blocked} free={r.free} scale={scale} />
+    const hit = (f) => !want || f.label.toLowerCase().includes(want) || f.sizes.some((x) => x.pick.name.toLowerCase().includes(want))
+    const makerRows = groupPicks(got.picks.filter((p) => p.original))
+    const makers = makerRows.filter(hit)
+    const others = groupPicks(got.picks.filter((p) => !p.original)).filter(hit)
+    const shown = [...makers, ...others]
+    const listed = want || all ? makers : makers.slice(0, BEST)
+    const row = (f) => <FamilyRow key={`${f.key}:${f.chosen}`} f={f} host={host} engines={engines} onServe={onServe} busy={busy} blocked={blocked} free={r.free} scale={scale} />
     body = <>
       {got.picks.length === 0 && <p className="rg-small">llmfit found no model for this field that fits and can be served here.</p>}
       {got.picks.length >= FIND_FROM && (
@@ -176,9 +210,12 @@ export function Picks({ host, status, gpus, field, onServe, busy, blocked = '', 
           <input type="search" className="rg-inp" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a model in this list" placeholder="Find a model in this list" />
         </label>)}
       {want && shown.length === 0 && <p className="rg-small" role="status">No model in this list has “{find.trim()}” in its name. Search Hugging Face below for any other.</p>}
-      {got.picks.length > 0 && <p className="rg-small rg-dim rg-mh-scale">Each bar is the memory a model needs out of {cards.length > 1 ? `the ${cards.length} GPUs' ` : "the GPU's "}{Math.round(scale)} GB; the mark is the {r.free.toFixed(1)} GB free now.{cards.length > 1 ? ' A model larger than one card is split across them.' : ''}</p>}
-      {makers.length > 0 && <ul className="rg-mh-picklist">{makers.map(row)}</ul>}
-      {others.length > 0 && <details className="rg-mh-others" open={want ? true : undefined}><summary>Fine-tunes and remixes by others ({fmt.int(others.length)})</summary><ul className="rg-mh-picklist">{others.map(row)}</ul></details>}
+      {got.picks.length > 0 && <p className="rg-small rg-dim rg-mh-scale">Each bar is the memory a model needs out of {cards.length > 1 ? `the ${cards.length} GPUs' ` : "the GPU's "}{Math.round(scale)} GB; the mark is the {r.free.toFixed(1)} GB free now. Speeds are llmfit's estimates.{cards.length > 1 ? ' A model larger than one card is split across them.' : ''}</p>}
+      {listed.length > 0 && <ul className="rg-mh-frows" aria-label="Models from their makers">{listed.map(row)}</ul>}
+      {!want && makerRows.length > BEST && (
+        <button type="button" className="rg-btn ghost rg-mh-more" aria-expanded={all} onClick={() => setAll((x) => !x)}>
+          {all ? `Show the best ${BEST}` : `Show all ${fmt.int(makerRows.length)} models`}</button>)}
+      {others.length > 0 && <details className="rg-mh-others" open={want ? true : undefined}><summary>Fine-tunes and remixes by others ({fmt.int(others.length)})</summary><ul className="rg-mh-frows">{others.map(row)}</ul></details>}
     </>
   }
   return (
@@ -195,9 +232,9 @@ export function Picks({ host, status, gpus, field, onServe, busy, blocked = '', 
         <div className="rg-mh-kept" data-el="mh-kept">
           <h3 className="rg-lbl">Your models on {name}</h3>
           {keptErr && <p className="rg-new-warn" role="alert">{keptErr}</p>}
-          <ul className="rg-mh-picklist">{kept.map((m) => (
-            <Pick key={`${m.name}:${m.quant}`} host={host} engines={engines} onServe={onServe} busy={busy} blocked={blocked} free={r.free} scale={scale} field={field} onForget={onForget}
-              p={{ ...m, need_gb: m.gb, kept: true, now: m.gb == null || m.gb <= r.free }} />))}</ul>
+          <ul className="rg-mh-frows">{kept.map((m) => (
+            <KeptRow key={`${m.name}:${m.quant}`} host={host} engines={engines} onServe={onServe} busy={busy} blocked={blocked} free={r.free} scale={scale} field={field} onForget={onForget}
+              p={{ ...m, need_gb: m.gb, now: m.gb == null || m.gb <= r.free }} />))}</ul>
         </div>)}
       {body}
       {status.kind !== 'cpu' && <Hub host={host} room={r.free + r.mine} busy={busy} onKept={() => setMineTick((t) => t + 1)} />}

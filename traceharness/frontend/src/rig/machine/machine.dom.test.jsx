@@ -179,20 +179,55 @@ describe('a machine over ssh', () => {
 })
 
 describe('the models of a machine', () => {
-  const MANY = Array.from({ length: 12 }, (_, i) => PICK({ name: `Qwen/acme-coder-${i + 1}b`, gguf: `acme/coder-${i + 1}b-GGUF` }))
+  const MANY = Array.from({ length: 12 }, (_, i) => PICK({ name: `Qwen/acme-model${i + 1}-7B-Instruct`, gguf: `acme/model${i + 1}-7b-GGUF` }))
   const picks = () => el('mh-picks')
-  const names = () => [...picks().querySelectorAll('[data-el="mh-pick"]')].filter((li) => li.offsetParent !== undefined && !li.closest('details:not([open])')).map((li) => li.dataset.name)
+  const shownRows = () => [...picks().querySelectorAll('[data-el="mh-pick"]')].filter((li) => !li.closest('details:not([open])') && !li.closest('[data-el="mh-kept"]'))
+  const names = () => shownRows().map((li) => li.dataset.name)
 
-  it('a find box narrows a long list and opens the folded models that match', async () => {
+  it('one row per model: its sizes are buttons, the best that fits now is chosen, and Serve takes the size chosen', async () => {
+    const env = machine()
+    const was = PICKS.coding
+    PICKS.coding = [
+      PICK({ name: 'Qwen/acme-coder-14B-Instruct', params: '14.8B', need_gb: 22, tps: 40, gguf: 'acme/coder-14b-GGUF' }),
+      PICK({ name: 'Qwen/acme-coder-7B', params: '7.6B', need_gb: 10, gguf: 'acme/coder-7b-base-GGUF' }),
+      PICK({ name: 'Qwen/acme-coder-7B-Instruct', params: '7.6B', need_gb: 10.2, tps: 112.3, gguf: 'acme/coder-7b-GGUF' }),
+      PICK({ name: 'Qwen/acme-coder-480B-A35B-Instruct', params: '480.2B', need_gb: 70, tps: 3, gguf: 'acme/coder-480b-GGUF' }),
+      PICK({ name: 'someone/acme-coder-7b-remix', original: false }),
+    ]
+    try {
+      await open(env)
+      const row = await waitFor(() => { const r = picks().querySelector('[data-family="qwen/acme-coder"]'); expect(r).toBeTruthy(); return r })
+      expect(shownRows()).toHaveLength(1)                       // three sizes, one row
+      const sizes = within(row).getAllByRole('button', { name: /^Size / })
+      expect(sizes.map((b) => b.textContent)).toEqual(['7B', '14B', '480B'])
+      expect(sizes.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false'])   // llmfit's first that fits
+      expect(row.textContent).toContain('needs 22.0 GB')
+      expect(row.textContent).toContain('fits now')
+      act(() => { fireEvent.click(within(row).getByRole('button', { name: 'Size 480B' })) })
+      expect(row.textContent).toContain('needs 70.0 GB')
+      act(() => { fireEvent.click(within(row).getByRole('button', { name: 'Size 7B' })) })
+      expect(row.textContent).toContain('needs 10.2 GB')
+      expect(row.textContent).toContain('≈ 112 tok/s')
+      await act(async () => { fireEvent.click(within(row).getByRole('button', { name: 'Serve' })) })
+      // the 7B came twice, a base and an Instruct build: the Instruct one is served
+      await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/served/pull')[2].name).toBe('hf.co/acme/coder-7b-GGUF:Q8_0'))
+    } finally { PICKS.coding = was }
+  })
+
+  it('the five llmfit ranks best come first; the rest wait behind Show all; a find searches all of them', async () => {
     const env = machine()
     const was = PICKS.coding
     PICKS.coding = [...MANY, PICK({ name: 'someone/special-remix', original: false })]
     try {
       await open(env)
       const find = await waitFor(() => within(picks()).getByRole('searchbox', { name: 'Find a model in this list' }))
+      expect(names()).toEqual(MANY.slice(0, 5).map((p) => p.name))
+      act(() => { fireEvent.click(within(picks()).getByRole('button', { name: 'Show all 12 models' })) })
       expect(names()).toHaveLength(12)
-      act(() => { fireEvent.change(find, { target: { value: 'CODER-12' } }) })
-      expect(names()).toEqual(['Qwen/acme-coder-12b'])
+      act(() => { fireEvent.click(within(picks()).getByRole('button', { name: 'Show the best 5' })) })
+      expect(names()).toHaveLength(5)
+      act(() => { fireEvent.change(find, { target: { value: 'MODEL12' } }) })
+      expect(names()).toEqual(['Qwen/acme-model12-7B-Instruct'])
       act(() => { fireEvent.change(find, { target: { value: 'special' } }) })
       expect(names()).toEqual(['someone/special-remix'])
       act(() => { fireEvent.change(find, { target: { value: 'nothing-like-this' } }) })
