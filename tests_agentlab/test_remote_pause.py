@@ -86,7 +86,7 @@ class Case(unittest.TestCase):
         m.add(BASE + 15, BASE + 13, ["python3", "-m", "relay", "--port", "8095"], cwd=w)
         m.add(BASE + 16, BASE + 13, ["python3", "-m", "other_users_helper"], uid=ME + 4242)      # not yours: never stopped
         m.add(BASE + 20, BASE + 30, ["claude", "--continue"])
-        m.add(BASE + 40, 1, ["python3", "-I", "host_guard2.py"])                                 # another run of yours
+        m.add(BASE + 40, 1, ["python3", "-I", "other_job.py"])                                    # another run of yours
 
     def file(self, name, text):
         path = os.path.join(self.work, name)
