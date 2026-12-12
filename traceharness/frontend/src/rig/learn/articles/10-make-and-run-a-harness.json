@@ -27,7 +27,7 @@
     "The Run group starts, plans and watches runs:",
     {
      "list": [
-      "One run: choose a harness, a model and a task, review them and run.",
+      "One run: choose a harness, a model and a task, review them and run. Its Configuration file link opens the harness as JSON, for a field no form shows.",
       "Experiments: run harness snapshots across models and tasks as one experiment, on the local runner. Its Run setup plans many runs of a dataset, with their cost and power.",
       "Runner jobs: the runs started on this computer in this server session.",
       "Sentinel: an early warning that scores a run at every step and can stop a submit it expects to fail. Its numbers come from the dataset it was trained on, which its page names."
@@ -37,10 +37,8 @@
     {
      "list": [
       "Minimal harness: build a new, small harness from six answers. Start here.",
-      "Fixed harnesses: six TraceHarness copies of coding apps. You can edit their standing prompt, but not their tools or limits.",
+      "Fixed harnesses: six TraceHarness copies of coding apps. You can edit their standing prompt, but not their tools or limits. Its button Preview one prompt across six shells previews one prompt inside each of those six copies.",
       "Build a harness: stack every block yourself, from the prompt to the sampling settings. It has its own Run button.",
-      "One prompt, six shells: preview one prompt inside each of those six copies.",
-      "Configuration file: edit the harness as JSON, for a field no form shows.",
       "Saved versions: checkpoints, files and the harnesses saved on this computer. Its button Reopen one in Advanced settings finds a saved harness by its ID."
      ]
     }
