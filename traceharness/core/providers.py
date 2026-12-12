@@ -1,4 +1,4 @@
-"""Model back-ends. Zero third-party dependencies: plain HTTPS via urllib.
+"""Model back-ends. Standalone calls use urllib. The web runner uses cancellable HTTP.
 
   OpenAIProvider     any OpenAI-compatible chat-completions endpoint
                      (OpenAI, OpenRouter, Together, vLLM, Ollama, ...);
@@ -13,8 +13,10 @@ All providers speak the same internal message format (OpenAI chat style):
    "tool_call_id": str}                                 # tool only
 """
 from __future__ import annotations
-import json, os, time, urllib.request, urllib.error
+import asyncio, json, math, os, time, urllib.request, urllib.error
 from urllib.parse import urlsplit
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -57,6 +59,8 @@ PRICES = {
     "claude-fable-5-1": (10.0, 50.0),   # https://platform.claude.com/docs/en/about-claude/pricing
     "claude-sonnet-5": (2.0, 10.0),
     "claude-sonnet-4": (3.0, 15.0),
+    "claude-haiku-5-5": (0.10, 0.50),
+    "claude-haiku-5.5": (0.10, 0.50),
     "claude-haiku-4": (1.0, 5.0),
     "claude-opus-5": (5.0, 25.0),
     "claude-opus-4": (5.0, 25.0),
@@ -127,31 +131,112 @@ def cost_usd(model: str, input_tokens: int, output_tokens: int, override=None,
             + cache_write_tokens / 1e6 * pi * write_mult)
 
 
+class RequestCancelled(Exception):
+    pass
+
+
+_should_stop = ContextVar("provider_should_stop", default=None)
+
+
+@contextmanager
+def cancellable_requests(should_stop):
+    """Scope cancellation to this worker, including any sentinel calls."""
+    token = _should_stop.set(should_stop)
+    try:
+        yield
+    finally:
+        _should_stop.reset(token)
+
+
+def _http_error(status, body):
+    # Never copy an upstream body (possibly echoing the prompt or credentials)
+    # to a run summary. Preserve the seed-negotiation signal.
+    hint = " (seed rejected)" if status in (400, 422) and b"seed" in body.lower() else ""
+    return RuntimeError(f"HTTP {status}{hint}")
+
+
+def _finite(raw):
+    value = float(raw)
+    if not math.isfinite(value):
+        raise ValueError("non-finite number")
+    return value
+
+
+def _decode(data):
+    try:
+        result = json.loads(data, parse_constant=_finite, parse_float=_finite)
+    except (ValueError, RecursionError):
+        raise RuntimeError("provider returned a non-JSON response") from None
+    if not isinstance(result, dict) or result.get("error"):
+        raise RuntimeError("provider returned an error or invalid response")
+    return result
+
+
+async def _job_post(url, headers, data, timeout, should_stop):
+    # Cancelling the task closes the transport even while waiting for headers
+    # or the first body byte. Do not replay a potentially billable job request.
+    import httpx
+    if should_stop():
+        raise RequestCancelled
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+        call = asyncio.create_task(client.post(url, headers=headers, content=data))
+        try:
+            while not call.done():
+                await asyncio.wait([call], timeout=0.05)
+                if should_stop():
+                    call.cancel()
+                    await asyncio.gather(call, return_exceptions=True)
+                    raise RequestCancelled
+            response = call.result()
+        except httpx.HTTPError as exc:
+            raise RuntimeError(f"provider request failed ({type(exc).__name__})") from None
+        if not response.is_success:
+            raise _http_error(response.status_code, response.content)
+        return _decode(response.content)
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
 def _post_json(url: str, headers: dict, payload: dict, timeout: int = 120, retries: int = 4) -> dict:
-    data = json.dumps(payload).encode()
+    data = json.dumps(payload, allow_nan=False).encode()
+    headers = {**headers, "Content-Type": "application/json"}
+    should_stop = _should_stop.get()
+    if should_stop is not None:
+        return asyncio.run(_job_post(url, headers, data, timeout, should_stop))
+    opener = urllib.request.build_opener(_NoRedirect)
     last = None
     for attempt in range(retries):
-        req = urllib.request.Request(url, data=data, headers={**headers, "Content-Type": "application/json"}, method="POST")
+        req = urllib.request.Request(url, data=data, headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                return json.loads(r.read().decode())
+            with opener.open(req, timeout=timeout) as r:
+                return _decode(r.read())
         except urllib.error.HTTPError as e:
-            body = e.read().decode(errors="replace")
-            last = RuntimeError(f"HTTP {e.code}: {body[:500]}")
-            if e.code in (429, 500, 502, 503, 529):
-                time.sleep(2 ** attempt)
-                continue
-            raise last
+            with e:
+                last = _http_error(e.code, e.read(4096))
+            if e.code not in (429, 500, 502, 503, 529):
+                raise last from None
         except (urllib.error.URLError, TimeoutError) as e:
             last = e
+        if attempt + 1 < retries:
             time.sleep(2 ** attempt)
     raise RuntimeError(f"request failed after {retries} attempts: {last}")
+
+
+def accepts_temperature(model):
+    return not model.lower().split("/")[-1].startswith(("o1", "o3", "o4", "gpt-5", "claude-haiku-5-5", "claude-haiku-5.5"))
 
 
 class Provider:
     name = "base"
 
-    def __init__(self, model: str, temperature: float = 0.0, price=None):
+    def __init__(self, model: str, temperature: Optional[float] = None, price=None):
+        if temperature is not None and not 0 <= temperature <= 2:
+            raise ValueError("temperature must be between 0 and 2")
+        if price is not None and (len(price) != 2 or any(not math.isfinite(v) or v < 0 for v in price)):
+            raise ValueError("price must contain two finite, non-negative rates")
         self.model, self.temperature, self.price = model, temperature, price
 
     def chat(self, messages: list[dict], tools: list[dict], max_tokens: int = 2048) -> ChatResponse:
@@ -165,7 +250,7 @@ class Provider:
 class OpenAIProvider(Provider):
     name = "openai"
 
-    def __init__(self, model: str, temperature: float = 0.0, price=None, api_key: Optional[str] = None,
+    def __init__(self, model: str, temperature: Optional[float] = None, price=None, api_key: Optional[str] = None,
                  base_url: Optional[str] = None, route: Optional[list] = None, api_model: Optional[str] = None):
         super().__init__(model, temperature, price)
         # the name the endpoint knows (a served model's "qwen2.5-coder:7b"); `model` stays what the run records
@@ -214,9 +299,8 @@ class OpenAIProvider(Provider):
         else:
             payload["max_completion_tokens"] = max_tokens
         # Reasoning models reject a temperature parameter; only send it when non-default.
-        bare = self.model.split("/")[-1]
         sent_t = None
-        if self.temperature not in (None, 1.0) and not bare.startswith(("o1", "o3", "o4", "gpt-5")):
+        if self.temperature not in (None, 1.0) and accepts_temperature(self.api_model):
             payload["temperature"] = self.temperature
             sent_t = float(self.temperature)
         if self.seed is not None and self.seed_supported:
@@ -235,17 +319,29 @@ class OpenAIProvider(Provider):
             self.seed_supported = False
             payload.pop("seed")
             r = _post_json(f"{self.base_url}/chat/completions", headers, payload)
+        if not isinstance(r.get("choices"), list) or not r["choices"]:
+            raise RuntimeError("provider returned empty or missing choices")
         choice = r["choices"][0]
+        if not isinstance(choice, dict) or choice.get("error") or not isinstance(choice.get("message"), dict):
+            raise RuntimeError("provider returned an invalid choice")
         msg = choice["message"]
+        if choice.get("finish_reason") == "error" or not (msg.get("content") or msg.get("tool_calls")):
+            raise RuntimeError("provider returned an empty or failed message")
         calls = []
         for tc in msg.get("tool_calls") or []:
             try:
-                args = json.loads(tc["function"].get("arguments") or "{}")
+                args = json.loads(tc["function"].get("arguments") or "{}", parse_constant=_finite, parse_float=_finite)
             except json.JSONDecodeError:
                 args = {"_raw": tc["function"].get("arguments")}
             calls.append(ToolCall(tc["id"], tc["function"]["name"], args))
         usage = r.get("usage", {}) or {}
+        for field in ("prompt_tokens", "completion_tokens"):
+            count = usage.get(field, 0)
+            if type(count) is not int or not 0 <= count <= 10**18:
+                raise RuntimeError(f"provider returned invalid {field}")
         reported = usage.get("cost")
+        if reported is not None and (not 0 <= float(reported) <= 1e18):
+            raise RuntimeError("provider returned invalid cost")
         return ChatResponse(text=msg.get("content") or "", tool_calls=calls,
                             input_tokens=usage.get("prompt_tokens", 0), output_tokens=usage.get("completion_tokens", 0),
                             finish_reason=choice.get("finish_reason", ""), latency_ms=int((time.time() - t0) * 1000), raw=r,
@@ -259,19 +355,29 @@ class OpenAIProvider(Provider):
 class AnthropicProvider(Provider):
     name = "anthropic"
 
-    def __init__(self, model: str, temperature: float = 0.0, price=None, api_key: Optional[str] = None):
+    def __init__(self, model: str, temperature: Optional[float] = None, price=None, api_key: Optional[str] = None):
         super().__init__(model, temperature, price)
+        self._tool_turns = {}
         self.api_key = api_key or os.environ.get("ANTHROPIC_API_KEY", "")
         if not self.api_key:
             raise RuntimeError("ANTHROPIC_API_KEY is not set")
 
     def chat(self, messages, tools, max_tokens=2048) -> ChatResponse:
+        # Signed thinking and redacted_thinking must be replayed byte-for-byte
+        # in block order. Keep them in this conversation only, off the ledger.
+        ids = {tc["id"] for m in messages for tc in m.get("tool_calls") or []}
+        self._tool_turns = {k: v for k, v in self._tool_turns.items() if k in ids}
         system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
         conv = []
         for m in messages:
             if m["role"] == "system":
                 continue
             if m["role"] == "assistant":
+                if m.get("tool_calls"):
+                    original = self._tool_turns.get(m["tool_calls"][0]["id"])
+                    if original:
+                        conv.append({"role": "assistant", "content": original})
+                        continue
                 blocks = []
                 if m.get("content"):
                     blocks.append({"type": "text", "text": m["content"]})
@@ -289,7 +395,7 @@ class AnthropicProvider(Provider):
                 conv.append({"role": "user", "content": m["content"]})
         payload = {"model": self.model, "max_tokens": max_tokens, "system": system, "messages": conv,
                    "tools": [{"name": t["name"], "description": t["description"], "input_schema": t["parameters"]} for t in tools]}
-        if self.temperature is not None:
+        if self.temperature is not None and accepts_temperature(self.model):
             payload["temperature"] = self.temperature
         t0 = time.time()
         r = _post_json("https://api.anthropic.com/v1/messages",
@@ -300,16 +406,20 @@ class AnthropicProvider(Provider):
                 text.append(b["text"])
             elif b["type"] == "tool_use":
                 calls.append(ToolCall(b["id"], b["name"], b.get("input") or {}))
+        if calls and any(b["type"] in ("thinking", "redacted_thinking") for b in r["content"]):
+            self._tool_turns[calls[0].id] = r["content"]
+        if not calls and not text:
+            raise RuntimeError("provider returned no text or tool calls")
         u = r.get("usage", {})
         inp = u.get("input_tokens", 0) + u.get("cache_read_input_tokens", 0) + u.get("cache_creation_input_tokens", 0)
         return ChatResponse(text="\n".join(text), tool_calls=calls, input_tokens=inp, output_tokens=u.get("output_tokens", 0),
                             finish_reason=r.get("stop_reason", ""), latency_ms=int((time.time() - t0) * 1000), raw=r,
                             served_by="anthropic", response_model=r.get("model") if isinstance(r.get("model"), str) else None,
-                            sent_temperature=float(self.temperature) if self.temperature is not None else None)
+                            sent_temperature=payload.get("temperature"))
 
 
 # ----------------------------------------------------------------------------
-def make_provider(kind: str, model: str, temperature: float = 0.0, price=None, seed: Optional[int] = None, **kw) -> Provider:
+def make_provider(kind: str, model: str, temperature: Optional[float] = None, price=None, seed: Optional[int] = None, **kw) -> Provider:
     kind = kind.lower()
     if kind == "openrouter":
         kw.setdefault("base_url", "https://openrouter.ai/api/v1")

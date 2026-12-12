@@ -11,7 +11,7 @@ come from `analysis.py` and the prose comes from here.
     print(card_markdown(card))
 """
 from __future__ import annotations
-import json, math, time
+import html, json, math, time
 from collections import Counter
 
 from .analysis import (task_table, aggregate, bootstrap_ci, flip_rate, boundary_rate,
@@ -178,7 +178,7 @@ def card_markdown(c: dict, source: str = "") -> str:
            "## 6. What this card does not tell you", ""] + [f"- {m}" for m in c["missing"]] + [""]
     if config_details:
         md += ["", "## Recorded configuration provenance", ""] + config_details
-    return "\n".join(md)
+    return html.escape("\n".join(md), quote=False)
 
 
 # --------------------------------------------------------------------------- leakage primitives (exercise 5)

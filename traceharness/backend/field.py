@@ -23,6 +23,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import HTMLResponse
 
 from .confine import resolve_under
+from .json_safety import clean
 from .paths import LAB_ROOT
 
 router = APIRouter()
@@ -54,7 +55,7 @@ def field_html(payload: dict) -> str:
         html = html.replace(FONTS_MARKER, f.read())
     # `<`, `>` and `&` leave as \u escapes, so no payload string (a results name from the query, a
     # task title from disk) can close the script element or open a comment inside it.
-    data = json.dumps(payload).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    data = json.dumps(clean(payload), allow_nan=False).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     body = html.replace(DATA_MARKER, data)
     return ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
@@ -101,7 +102,7 @@ def status(results: str = DEFAULT_RESULTS):
 
     The page refetches /api/bundle when `version` moves, so this must stay free of ledger parsing.
     """
-    from .app import JOBS, job_public                          # late: app.py includes this router
+    from .app import jobs as list_jobs                          # late: app.py includes this router
 
     path = _results_dir(results)
     index = os.path.join(path, "index.jsonl")
@@ -110,7 +111,7 @@ def status(results: str = DEFAULT_RESULTS):
         mtime = os.path.getmtime(index)
         with open(index, "rb") as f:
             n_runs = sum(1 for line in f if line.strip())
-    jobs = [job_public(j) for j in JOBS.values()]
+    jobs = list_jobs()
     running = [r for j in jobs for r in (j.get("running") or [])]
     return {"version": f"{n_runs}:{int(mtime)}", "runs": n_runs, "jobs": jobs, "running": running}
 

@@ -29,3 +29,6 @@ data/downloads/
 data/runs/.hf_trials.sqlite
 data/runs/*/.load_state.json
 data/runs/*/.load.lock
+
+.live_token
+stress/

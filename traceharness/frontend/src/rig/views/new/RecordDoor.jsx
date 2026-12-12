@@ -70,7 +70,7 @@ function Agents({ al, onChanged }) {
       <div className="rg-new-acts">
         <button type="button" className="rg-btn" data-el="record-all" disabled={off || !defaults.some((d) => d.exists && !d.listed)} onClick={() => change({ defaults: true }, 'all')}>Tick every folder on this computer</button>
       </div>
-      {needToken && <div className="rg-small" data-el="record-token"><p>This server answers on a non-loopback host, so changing this list needs its pause token. It was printed when the server started.</p>
+      {needToken && <div className="rg-small" data-el="record-token"><p>This server answers on a non-loopback host, so changing this list needs its pause token. Use the server’s TRACEHARNESS_PAUSE_TOKEN.</p>
         <TokenForm draft={draft} setDraft={setDraft} onToken={takeToken} /></div>}
       {err && <p className="rg-new-warn" role="alert" data-el="record-agents-error">The list was not changed: {err}
         {token && /token/i.test(err) && <> <button type="button" className="rg-tlink" onClick={() => { setDraft(''); takeToken('') }}>Change token</button></>}</p>}
