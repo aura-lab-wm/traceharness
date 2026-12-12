@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useApi } from '../data'
 
-const MARK = { todo: '○', doing: '…', done: '✓', failed: '✗' }
+const MARK = { todo: '', doing: '', done: '✓', failed: '✗' }
 
 /** `start`: a machine to begin on (one connected to before); a name no Host of the config has goes in the typed field. */
 export function useMachine(open, start = null) {
@@ -43,7 +43,7 @@ export function Steps({ steps, el }) {
   if (!steps || !steps.length) return null
   return (
     <ol className="rg-rem-steps" data-el={el}>{steps.map((s) => (
-      <li key={s.id} className={`rg-rem-step ${s.state}`}><span className="rg-rem-mark" aria-hidden="true">{MARK[s.state] || '○'}</span>
+      <li key={s.id} className={`rg-rem-step ${s.state}`} aria-current={s.state === 'doing' ? 'step' : undefined}><span className="rg-rem-mark" aria-hidden="true">{MARK[s.state] || ''}</span>
         <span>{s.label}{s.detail && <span className="rg-mute"> · {s.detail}</span>}</span></li>))}</ol>
   )
 }

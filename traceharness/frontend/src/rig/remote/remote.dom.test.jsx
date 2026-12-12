@@ -154,6 +154,66 @@ describe('the badge switches machines', () => {
   })
 })
 
+describe('the Connect box finds the data', () => {
+  const open = async (opts) => {
+    renderRig('#/rig/workspaces', opts)
+    const badge = await waitFor(() => { const b = el('machine-badge'); expect(b).toBeTruthy(); return b })
+    act(() => { fireEvent.click(within(badge).getByRole('button')) })
+  }
+  /** A machine whose default folder is empty and whose data is in /scratch/me/lab. */
+  function elsewhere() {
+    const base = local()
+    const fetchImpl = vi.fn(async (url, opts = {}) => {
+      if (String(url).endsWith('/api/remote/check')) {
+        const folder = JSON.parse(opts.body).folder
+        base.calls.push(['POST', String(url), JSON.parse(opts.body)])
+        const here = folder === '/scratch/me/lab'
+        return json({ host: 'gpu1', python: '3.12.3', ok_python: true, folder: here ? folder : '/home/m/traceharness-lab', exists: here, writable: true,
+          datasets: here ? ['osworld_holo4', 'swe_live'] : [], found: here ? [] : [{ folder: '/scratch/me/lab', datasets: 2 }], installed: true })
+      }
+      return base.fetchImpl(url, opts)
+    })
+    return { ...base, fetchImpl }
+  }
+
+  it('opened on a machine, it checks by itself and offers the folders there that hold datasets; Use fills one in', async () => {
+    const { data, fetchImpl, calls } = elsewhere()
+    await open({ data, fetchImpl, storage: { 'rig.machine.pages': JSON.stringify(['gpu1']) } })
+    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'gpu1' })) })
+    const said = await waitFor(() => { const c = el('connect-check'); expect(c).toBeTruthy(); return c })
+    expect(said.textContent).toContain('No datasets in this folder')
+    const found = el('connect-found')
+    expect(found.textContent).toContain('/scratch/me/lab')
+    expect(found.textContent).toContain('2 datasets')
+    await act(async () => { fireEvent.click(within(found).getByRole('button', { name: 'Use /scratch/me/lab' })) })
+    const dlg = el('connect-dialog')
+    expect(within(dlg).getByRole('textbox', { name: 'Folder on that machine' }).value).toBe('/scratch/me/lab')
+    await waitFor(() => expect(el('connect-check').textContent).toContain('2 datasets: osworld_holo4, swe_live'))
+    expect(el('connect-found')).toBeNull()
+    expect(calls.some((c) => c[1].endsWith('/api/remote/connect'))).toBe(false)
+  })
+
+  it('a machine connected to before whose folder holds nothing is not connected at once: its folders with data are offered', async () => {
+    const { data, fetchImpl, calls } = elsewhere()
+    await open({ data, fetchImpl, storage: { [R.MACHINES_KEY]: JSON.stringify([{ host: 'gpu1', folder: '~/traceharness-lab' }]) } })
+    await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'gpu1 · ~/traceharness-lab' })) })
+    await waitFor(() => expect(el('connect-found')).toBeTruthy())
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
+    expect(calls.some((c) => c[1].endsWith('/api/remote/connect'))).toBe(false)
+  })
+
+  it('while it connects, the step under way is marked as such and the fields are held still', async () => {
+    vi.spyOn(R, 'goTo').mockImplementation(() => {})
+    const { data, fetchImpl } = local()
+    await open({ data, fetchImpl })
+    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Another machine…' })) })
+    const dlg = el('connect-dialog')
+    await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Connect' })) })
+    expect(within(dlg).getByRole('textbox', { name: 'Folder on that machine' }).disabled).toBe(true)
+    expect(within(el('connect-steps')).getAllByRole('listitem').every((li) => li.querySelector('.rg-rem-mark'))).toBe(true)
+  })
+})
+
 describe('machines connected to before', () => {
   const menu = async () => {
     const badge = await waitFor(() => { const b = el('machine-badge'); expect(b).toBeTruthy(); return b })
