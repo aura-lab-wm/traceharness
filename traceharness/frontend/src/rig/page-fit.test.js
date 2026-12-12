@@ -146,3 +146,22 @@ describe('a link to a pair with no runs', () => {
     expect(body('views/dataset.css', '.rg-ds-cond.rg-ds-none')).toContain('grid-template-columns:minmax(0,1fr);grid-template-areas:none')
   })
 })
+
+describe('Live', () => {
+  // a session row is also a button: its own rule must outrank .rg-btn, or the words stay on one centred line and spill
+  it('a session row wraps its words inside the row', () => {
+    const css = sheet('./views/live.css')
+    expect(css).toMatch(/\.rig \.rg-live-row\{[^}]*white-space:normal/)
+    expect(css).toMatch(/\.rig \.rg-live-row\{[^}]*justify-content:flex-start/)
+    expect(css).toMatch(/\.rig \.rg-live-row\{[^}]*height:auto/)
+  })
+
+  // the open session's row keeps dark words: a primary button's blue would hide its dark title and grey lines
+  it('the open session\'s row is tinted, its words still dark', () => {
+    const rule = sheet('./views/live.css').match(/\.rig \.rg-live-row\.pri[^{]*\{([^}]*)\}/)
+    expect(rule).toBeTruthy()
+    expect(rule[1]).toMatch(/color:var\(--rig-text\)/)
+    expect(rule[1]).not.toMatch(/background:var\(--rig-accent\)/)
+  })
+})
+
