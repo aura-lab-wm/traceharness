@@ -146,3 +146,14 @@ describe('a link to a pair with no runs', () => {
     expect(body('views/dataset.css', '.rg-ds-cond.rg-ds-none')).toContain('grid-template-columns:minmax(0,1fr);grid-template-areas:none')
   })
 })
+
+describe('Live', () => {
+  // a session row is also a button: its own rule must outrank .rg-btn, or the words stay on one centred line and spill
+  it('a session row wraps its words inside the row', () => {
+    const css = sheet('./views/live.css')
+    expect(css).toMatch(/\.rig \.rg-live-row\{[^}]*white-space:normal/)
+    expect(css).toMatch(/\.rig \.rg-live-row\{[^}]*justify-content:flex-start/)
+    expect(css).toMatch(/\.rig \.rg-live-row\{[^}]*height:auto/)
+  })
+})
+
