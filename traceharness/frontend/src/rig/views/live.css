@@ -79,7 +79,11 @@
 .rg-live-metrics dd{display:flex;min-width:0;flex-wrap:wrap;align-items:center;gap:var(--rig-s2);font:var(--rig-fw-semi) var(--rig-fs-fig-md)/var(--rig-lead-xl) var(--rig-num);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .rg-live-breakdown{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 var(--rig-s1)}
 .rg-live-breakdown dd{font-size:var(--rig-fs-xs);line-height:var(--rig-lead-sm);justify-content:end}
-.rg-live-spark{flex:1;min-width:0;height:28px;max-width:100px;overflow:visible}
+.rg-live-metrics>div{overflow:hidden}
+/* Each sparkline owns a grid track next to its figure and is clipped to it, so it can never spill into the next stat. */
+.rg-live-metrics>.rg-live-metric-spark>dd{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);align-items:center;gap:var(--rig-s2);flex-wrap:nowrap}
+.rg-live-metric-spark>dd>span{min-width:0;overflow-wrap:anywhere}
+.rg-live-spark{display:block;justify-self:stretch;width:100%;min-width:0;max-width:100px;height:28px;overflow:hidden}
 
 .rg-live-spark[data-metric=tokens] path{stroke:var(--rig-ser1)}
 .rg-live-spark[data-metric=cost] path{stroke:var(--rig-m2)}

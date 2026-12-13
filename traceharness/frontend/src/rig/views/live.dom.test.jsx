@@ -463,6 +463,10 @@ describe('live boundary cases', () => {
     expect(live).toMatch(/@container live \(max-width:440px\)\{\s*\.rg-live-metrics\{grid-template-columns:repeat\(2,/)
     expect(live).toMatch(/@container rgdoc \(max-width:950px\)[\s\S]*?\.rg-live-browse\{display:inline-flex/)
     expect(live).toMatch(/\.rg-live-metrics dd\{[^}]*flex-wrap:wrap/)
+    // Header sparklines own a clipped grid track beside their figure, so they cannot spill into the next stat.
+    expect(live).toMatch(/\.rg-live-metrics>\.rg-live-metric-spark>dd\{display:grid;grid-template-columns:minmax\(0,auto\) minmax\(0,1fr\)/)
+    expect(live).toMatch(/\.rg-live-spark\{[^}]*overflow:hidden/)
+    expect(live).toMatch(/\.rg-live-metrics>div\{overflow:hidden\}/)
     expect(live).toMatch(/\.rg-live-chips \.rg-filt\[aria-pressed=true\]\{[^}]*text-decoration:underline/)
     expect(live).toMatch(/\.rg-live-scroll:has\(\+\.rg-live-jump\)\{[^}]*scroll-padding-bottom:/)
     expect(css('../rig.css')).toMatch(/prefers-reduced-motion:reduce\)\{\.rig \*[^}]*animation:none!important/)
