@@ -67,13 +67,13 @@ export function Header({ data, connection, toggle, failed }) {
       {row.error && <div className="rg-live-failure" role="region" aria-label="Session error" tabIndex={0}><Icon name="alert" size={16} />{row.error}</div>}
       <dl className="rg-live-metrics" aria-label="Session telemetry">
         <div data-hint={row.started && 'Started ' + row.started}><dt>Elapsed</dt><Elapsed row={row} paused={paused} /></div>
-        <div data-hint="Total input and output tokens"><dt>Total tokens</dt><dd>{fmt.int(tokensOf(row))}<Spark items={items} metric="tokens" /></dd></div>
+        <div className="rg-live-metric-spark" data-hint="Total input and output tokens"><dt>Total tokens</dt><dd><span>{fmt.int(tokensOf(row))}</span><Spark items={items} metric="tokens" /></dd></div>
         <div className="rg-live-breakdown">
           <dt>Input</dt><dd>{fmt.int(row.input_tokens)}</dd>
           <dt>Output</dt><dd>{fmt.int(row.output_tokens)}</dd>
           <dt data-hint="Input tokens read from cache">Cached</dt><dd>{fmt.int(cached)}</dd>
         </div>
-        <div><dt>Cost (USD)</dt><dd>{money(row.cost_usd)}<Spark items={items} metric="cost" /></dd></div>
+        <div className="rg-live-metric-spark"><dt>Cost (USD)</dt><dd><span>{money(row.cost_usd)}</span><Spark items={items} metric="cost" /></dd></div>
         <div data-hint="Tool calls and shell commands"><dt>Tool calls</dt><dd>{fmt.int(row.tool_calls)}</dd></div>
         <div data-hint="Error events and session failures"><dt>Errors</dt><dd data-state={errors ? 'errored' : undefined}>{errors}</dd></div>
       </dl>
