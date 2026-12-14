@@ -188,10 +188,21 @@ def catalog_public() -> list[dict]:
     return out
 
 
+def _tool_def(name: str) -> dict:
+    """A tool as a real model receives it: its name, what it does, and each input with its type."""
+    spec = ALL_TOOLS[name]
+    props = (spec.get("parameters") or {}).get("properties") or {}
+    required = set((spec.get("parameters") or {}).get("required") or [])
+    return {"name": name, "description": spec.get("description", ""),
+            "inputs": [{"name": k, "type": v.get("type", ""), "required": k in required, "description": v.get("description", "")}
+                       for k, v in props.items()]}
+
+
 def palette() -> dict:
     return {
         "types": list(BLOCK_TYPES),
         "tools": list(TOOL_NAMES),
+        "tool_defs": [_tool_def(n) for n in TOOL_NAMES],
         "policies": ["strict", "permissive"],
         "blank": [
             _prompt(DEFAULT_SYSTEM),
