@@ -83,6 +83,9 @@ function MakerGroup({ g, open, onToggle, all, row }) {
   )
 }
 
+/** The size a model's name gives ("…-27B-GGUF" → 27B, "A3B" experts left out), or ''. */
+const sizeIn = (name) => { const m = String(name || '').match(/(?:^|[^A-Za-z0-9.])(\d+(?:\.\d+)?)B(?![A-Za-z0-9])/i); return m ? `${m[1]}B` : '' }
+
 /** A model this page remembers: known by its file, not by llmfit, so it says the file's size against the free memory. */
 function KeptRow({ p, host, engines, onServe, busy, blocked, free, scale, field, onForget }) {
   const off = blocked || why({ ...p, kept: true }, host, engines)
@@ -93,10 +96,10 @@ function KeptRow({ p, host, engines, onServe, busy, blocked, free, scale, field,
     <li className={p.now ? 'rg-mh-frow kept' : 'rg-mh-frow kept wait'} data-el="mh-pick" data-name={p.name}>
       <span className="rg-mh-fname"><span className="rg-mh-flogo"><BrandMark kind="model" name={p.name} /></span><b>{rest.join('/') || maker}</b>
         <span className="rg-small rg-dim">{rest.length ? maker : ''}</span><span className="sr-only"> {p.name}</span></span>
-      <span className="rg-mh-sizes">{p.quant && <span className="rg-mh-size one">{p.quant}</span>}</span>
+      <span className="rg-mh-sizes">{sizeIn(p.name) && <span className="rg-mh-size one">{sizeIn(p.name)}</span>}</span>
       <span className="rg-mh-fneed"><FitBar need={p.need_gb} free={free} scale={scale} />
         {p.need_gb != null && <span className="rg-small" data-hint="A model needs a little more memory than its file to run.">file {Number(p.need_gb).toFixed(1)} GB</span>}</span>
-      <span className="rg-small rg-dim rg-mh-fspeed">{p.pictures ? 'reads pictures' : 'text only'}</span>
+      <span className="rg-small rg-dim rg-mh-fspeed">{p.quant ? `${p.quant} · ` : ''}{p.pictures ? 'reads pictures' : 'text only'}</span>
       <span className={`rg-mh-tag ${tag[1]}`}>{tag[0]}</span>
       <span className="rg-mh-serve rg-mh-pick-acts">
         <button type="button" className="rg-btn ghost" disabled={busy} aria-label={`Forget ${p.name}`} onClick={() => onForget(p)}>Forget</button>

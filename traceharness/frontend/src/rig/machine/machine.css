@@ -94,7 +94,7 @@
 .rig .rg-mh-size:hover{border-color:var(--rig-line3);color:var(--rig-text)}
 .rig .rg-mh-size:focus-visible{outline:2px solid var(--rig-sel);outline-offset:1px}
 .rig .rg-mh-size.on{border-color:var(--rig-text);background:var(--rig-sel-bg);color:var(--rig-text)}
-.rig .rg-mh-size.one{cursor:default;background:var(--rig-panel2)}
+.rig .rg-mh-size.one{align-self:flex-start;cursor:default;background:var(--rig-panel2)}
 .rg-mh-fneed{grid-area:need;display:flex;align-items:center;gap:var(--rig-s2);min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}
 .rg-mh-fneed .rg-mh-fit{grid-column:auto;flex:1 1 4rem;max-width:7rem;height:6px}
 .rg-mh-fneed .rg-mh-fit u{top:-3px;bottom:-3px}

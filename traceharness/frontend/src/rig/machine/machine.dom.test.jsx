@@ -355,6 +355,14 @@ describe('the models of a machine', () => {
     await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/served/pull')[2].name).toBe('hf.co/acme/all-round-27b-GGUF:Q4_K_M'))
   })
 
+  it('a kept model shows its size as a tag and its file type in the small line, as the other rows do', async () => {
+    const env = machine({ kept: [{ name: 'acme/Coder-27B-GGUF', gguf: 'acme/Coder-27B-GGUF', ollama: null, quant: 'Q4_K_M', gb: 16.6, pictures: true }] })
+    await open(env)
+    const row = await waitFor(() => { const r = document.querySelector('[data-el="mh-pick"][data-name="acme/Coder-27B-GGUF"]'); expect(r).toBeTruthy(); return r })
+    expect([...row.querySelectorAll('.rg-mh-size')].map((x) => x.textContent)).toEqual(['27B'])
+    expect(row.querySelector('.rg-mh-fspeed').textContent).toBe('Q4_K_M · reads pictures')
+  })
+
   it('kept models are cards on top of every tab; one that reads no pictures says so on a picture tab; Forget drops it', async () => {
     const env = machine({ kept: [{ name: 'acme/text-only-GGUF', gguf: 'acme/text-only-GGUF', ollama: null, quant: 'Q8_0', gb: 120, pictures: false }] })
     await open(env)
