@@ -83,6 +83,42 @@ class TestQueuedPrompts(unittest.TestCase):
         self.assertEqual(events_from_record("claude_code", {"type": "attachment", "attachment": {"type": "hook_success"}}, 10), [])
 
 
+PNG_1x1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
+
+class TestImages(unittest.TestCase):
+    """A screenshot in a prompt or a tool result is named, never stored: its kind, pixel size and file size."""
+    def _img(self):
+        return {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": PNG_1x1}}
+
+    def test_a_prompt_with_a_screenshot_says_so(self):
+        rec = {"type": "user", "uuid": "u1", "timestamp": "2026-09-10T10:00:00Z", "cwd": "/w",
+               "message": {"role": "user", "content": [{"type": "text", "text": "this page is broken"}, self._img()]}}
+        ev = events_from_record("claude_code", rec, 3)
+        self.assertEqual(ev[0]["kind"], "turn")
+        self.assertIn("this page is broken", ev[0]["summary"])
+        self.assertIn("1 image attached (PNG 1×1, under 1 KB)", ev[0]["summary"])
+        self.assertEqual(ev[0]["detail"]["images"], 1)
+        self.assertNotIn(PNG_1x1, json.dumps(ev))
+
+    def test_a_prompt_that_is_only_a_screenshot_is_still_a_turn(self):
+        rec = {"type": "user", "uuid": "u2", "message": {"role": "user", "content": [self._img(), self._img()]}}
+        ev = events_from_record("claude_code", rec, 4)
+        self.assertEqual([(e["kind"], e["summary"]) for e in ev], [("turn", "2 images attached (PNG 1×1, under 1 KB in all)")])
+
+    def test_a_tool_that_returns_an_image_says_what_it_returned(self):
+        rec = {"type": "user", "uuid": "u3", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "t1", "content": [self._img()]}]}}
+        ev = events_from_record("claude_code", rec, 5)
+        self.assertEqual((ev[0]["kind"], ev[0]["summary"], ev[0]["detail"]["images"]), ("tool_result", "1 image returned (PNG 1×1, under 1 KB)", 1))
+
+    def test_a_screenshot_in_a_prompt_typed_mid_turn_says_so(self):
+        rec = {"type": "attachment", "uuid": "q2", "attachment": {"type": "queued_command", "humanTurn": True,
+               "prompt": [{"type": "text", "text": "[Image #5] see this"}, self._img()]}}
+        ev = events_from_record("claude_code", rec, 6)
+        self.assertIn("1 image attached", ev[0]["summary"])
+
+
 class TestWatch(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix="th-sentinel-")

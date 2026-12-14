@@ -7,6 +7,8 @@ token count, a timestamp or a tool result the file did not carry.
 """
 from __future__ import annotations
 
+import base64
+
 import json
 
 SUMMARY = 240
@@ -102,6 +104,45 @@ def events_from_record(source: str, record: dict, agent_seq: int) -> list[dict]:
     return []
 
 
+def _png_size(b64: str):
+    """(width, height) from a base64 PNG's header, or None: only the first bytes are decoded."""
+    try:
+        head = base64.b64decode(b64[:44] + "=" * (-len(b64[:44]) % 4))
+    except (ValueError, TypeError):
+        return None
+    if len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+        return None
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+
+def _images(content) -> dict:
+    """What the image blocks in a message or tool result are (count, kind, pixel size, file size), never their data."""
+    n, size, kinds, dims = 0, 0, [], []
+    for block in content if isinstance(content, list) else []:
+        if not isinstance(block, dict) or block.get("type") != "image":
+            continue
+        src = block.get("source") if isinstance(block.get("source"), dict) else {}
+        data = src.get("data") if isinstance(src.get("data"), str) else ""
+        n += 1
+        size += len(data) * 3 // 4
+        kind = str(src.get("media_type") or "").split("/")[-1].upper() or "image"
+        if kind not in kinds:
+            kinds.append(kind)
+        wh = _png_size(data) if data else None
+        if wh and f"{wh[0]}×{wh[1]}" not in dims:
+            dims.append(f"{wh[0]}×{wh[1]}")
+    if not n:
+        return {}
+    kb = "under 1 KB" if size < 1024 else f"{size / 1024:.0f} KB" if size < 1024 * 1024 else f"{size / 1024 / 1024:.1f} MB"
+    what = " ".join([", ".join(kinds), ", ".join(dims[:3])]).strip()
+    return {"images": n, "image_bytes": size, "image_note": f"({what}, {kb}{' in all' if n > 1 else ''})"}
+
+
+def _image_line(info: dict, verb: str) -> str:
+    n = info["images"]
+    return f"{n} image{'s' if n != 1 else ''} {verb} {info['image_note']}"
+
+
 def _queued_prompt(record: dict, n: int) -> list[dict]:
     """A prompt the person typed while the agent was working: Claude Code keeps it as a queued_command attachment."""
     att = record.get("attachment")
@@ -111,11 +152,17 @@ def _queued_prompt(record: dict, n: int) -> list[dict]:
     if not (att.get("humanTurn") is True or origin.get("kind") == "human"):
         return []
     text = _text_of(att.get("prompt"))
+    pics = _images(att.get("prompt"))
+    if pics:
+        text = (text.rstrip() + "\n" if text.strip() else "") + _image_line(pics, "attached")
     if not text.strip():
         return []
     ts = record.get("timestamp") if isinstance(record.get("timestamp"), str) else None
     cwd = record.get("cwd") if isinstance(record.get("cwd"), str) else None
-    return [_event("turn", text, n, 0, {"role": "user", "cwd": cwd, "queued": True}, ts)]
+    detail = {"role": "user", "cwd": cwd, "queued": True}
+    if pics:
+        detail.update(images=pics["images"], image_bytes=pics["image_bytes"])
+    return [_event("turn", text, n, 0, detail, ts)]
 
 
 def _claude(record: dict, n: int) -> list[dict]:
@@ -136,8 +183,14 @@ def _claude(record: dict, n: int) -> list[dict]:
     text = _text_of(content)
     role = message.get("role") or kind
     toolish = isinstance(content, list) and any(isinstance(b, dict) and b.get("type") in ("tool_use", "tool_result") for b in content)
+    pics = _images(content)
+    if pics and not (toolish and role == "user"):
+        text = (text.rstrip() + "\n" if text.strip() else "") + _image_line(pics, "attached")
     if text.strip() and not (toolish and role == "user"):
-        out.append(_event("turn", text, n, i, {"role": role, "cwd": cwd, "model": message.get("model")}, ts))
+        detail = {"role": role, "cwd": cwd, "model": message.get("model")}
+        if pics:
+            detail.update(images=pics["images"], image_bytes=pics["image_bytes"])
+        out.append(_event("turn", text, n, i, detail, ts))
         i += 1
     if isinstance(content, list):
         for block in content:
@@ -157,6 +210,10 @@ def _claude(record: dict, n: int) -> list[dict]:
             elif block.get("type") == "tool_result":
                 body = _text_of(block.get("content"))
                 detail = {"tool_use_id": block.get("tool_use_id")}
+                pics = _images(block.get("content"))
+                if pics:
+                    body = (body.rstrip() + "\n" if body.strip() else "") + _image_line(pics, "returned")
+                    detail.update(images=pics["images"], image_bytes=pics["image_bytes"])
                 if block.get("is_error") is True:
                     detail["is_error"] = True
                 out.append(_event("tool_result", body or ("error" if block.get("is_error") else "result"), n, i, detail, ts))
