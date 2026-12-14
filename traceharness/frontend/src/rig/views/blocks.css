@@ -1,22 +1,7 @@
-/* Rig · blocks.css — one harness block card (views/blocks.jsx BlockCard, also rendered by the
-   composer's advanced settings) and the block builder's fieldset. Tokens only (UI contract v1).
-   The card head is one line: the block's name on the left, three square icon buttons on the right
-   at the shared control height (36px with a mouse, 44px on touch). Selectors carry enough classes
-   to outrank the older `.rg-harness-blocks .rg-pnl-h .rg-btn` sizes in harnessWorkspace.css. */
+/* Rig · blocks.css — the harness settings (harnessSections.jsx) on Build a harness and in One run's Advanced
+   settings, and Build a harness's run bar. Tokens only (UI contract v1). */
 
 .rig fieldset.rg-blk-fs{border:0;padding:0;margin:0;min-width:0}
-
-.rig .rg-pnl-h.rg-blk-h{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:var(--rig-s2);min-height:calc(var(--rig-h-ctl) + 2 * var(--rig-s2));padding-top:var(--rig-s1);padding-bottom:var(--rig-s1)}
-.rig .rg-blk-h .rg-blk-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rig .rg-blk-h .rg-blk-acts{display:flex;align-items:center;gap:var(--rig-s1);flex:none;margin-left:auto}
-.rig .rg-blk-h .rg-blk-acts .rg-btn.rg-blk-ico{width:var(--rig-h-ctl);min-width:var(--rig-h-ctl);min-height:var(--rig-h-ctl);padding:0;border-color:transparent;background:none;color:var(--rig-dim);font-size:var(--rig-fs-sm)}
-.rig .rg-blk-h .rg-blk-acts .rg-btn.rg-blk-ico:hover:not(:disabled){background:var(--rig-panel3);color:var(--rig-text)}
-.rig .rg-blk-h .rg-blk-acts .rg-btn.rg-blk-rm:hover:not(:disabled){color:var(--rig-red-t)}
-.rig .rg-blk-h .rg-blk-acts .rg-btn.rg-blk-ico:disabled{opacity:.35;cursor:not-allowed}
-
-/* a checkbox option: the whole row is the target */
-.rig .rg-blk-opt{gap:var(--rig-s2);min-height:var(--rig-hit);cursor:pointer}
-.rig .rg-blk-opt input[type=checkbox]{flex:none;margin:0}
 
 /* ---------------------------------------------------------------- Build a harness (views/blocks.jsx, harnessSections.jsx)
    The run bar stays at the top of the page while the settings scroll under it. Each section reads as a settings row:
@@ -33,7 +18,7 @@
 .rig .rg-build-go{display:contents}
 .rig .rg-build-go [data-el="harness-check"]{grid-column:1/-1;margin-top:calc(-1 * var(--rig-s2));overflow-wrap:anywhere}
 
-.rig .rg-build-secs{display:grid;gap:var(--rig-s3)}
+.rig .rg-build-secs{display:grid;gap:var(--rig-s3);container-type:inline-size}
 .rig .rg-build-sec{display:grid;grid-template-columns:minmax(11rem,17rem) minmax(0,1fr);grid-template-areas:"head body" "head note";column-gap:var(--rig-s6);row-gap:var(--rig-s2);padding:var(--rig-s4) var(--rig-s5);border:1px solid var(--rig-line);border-radius:var(--rig-r-lg);background:var(--rig-panel)}
 .rig .rg-build-head{grid-area:head;min-width:0}
 .rig .rg-build-head h2{margin:0 0 var(--rig-s1);font:var(--rig-fw-semi) var(--rig-fs-md)/var(--rig-lead-sm) var(--rig-sans);color:var(--rig-text)}
@@ -43,6 +28,11 @@
 .rig .rg-build-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:var(--rig-s3) var(--rig-s5);align-items:start}
 .rig .rg-build-check{display:flex;align-items:center;gap:var(--rig-s2);min-height:var(--rig-hit);cursor:pointer}
 .rig .rg-build-check input{flex:none;margin:0}
+/* tool settings under the table: each explanation starts under its label's text */
+.rig .rg-build-opts{display:grid;gap:var(--rig-s2);margin-top:var(--rig-s3)}
+.rig .rg-build-opt{--rig-build-box:1rem}
+.rig .rg-build-opt input{width:var(--rig-build-box);height:var(--rig-build-box)}
+.rig .rg-build-opt p{margin:calc(-1 * var(--rig-s1)) 0 0 calc(var(--rig-build-box) + var(--rig-s2))}
 
 /* tools: one row each, as a real model receives it */
 .rig .rg-build-tools{width:100%;border-collapse:collapse;font-size:var(--rig-fs-sm)}
@@ -77,5 +67,13 @@
 @media (max-width:1023px){
   .rig .rg-build-run{position:static;grid-template-columns:minmax(0,1fr)}
   .rig .rg-build-run .rg-build-dataset:has(.rg-mh-dataset.on),.rig .rg-build-run .rg-build-task,.rig .rg-build-run .rg-build-key{grid-row:auto;grid-column:auto}
+}
+
+/* a narrower column (One run's editor beside its run panel, a smaller window): the section names take less room,
+   and when there is too little for two columns they go above their controls */
+@container (max-width:1000px){
+  .rig .rg-build-sec{grid-template-columns:minmax(9rem,12rem) minmax(0,1fr);column-gap:var(--rig-s4)}
+}
+@container (max-width:720px){
   .rig .rg-build-sec{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "body" "note"}
 }

@@ -93,6 +93,8 @@ KNOBS = {
     "temperature": "Sampling temperature. Drives the flip rate (same task, different outcome) more than it drives pass@1.",
     "max_tokens_per_call": "Output cap per model call. Too small truncates long patches mid-edit.",
     "no_action_retries": "What happens when a reply invokes no tool. 0 ends the run (exit no_action); N re-prompts the model up to N times, each costing a step.",
+    "edit_match": "How edit_file treats text found more than once. first changes the first match without saying so; unique refuses the edit and tells the agent how many matches there are.",
+    "read_lines": "Whether read_file takes start_line and end_line. Off, a long file comes back whole and observation_chars cuts out its middle.",
     "include_file_listing": "Whether the repository listing is pasted into the first user message. Free orientation, or an extra 1k tokens of noise.",
     "sentinel": "The early-warning hook: part of the harness, not an observer. If it nudges or blocks, it changed the trajectory.",
     "pause": "Where the harness stops to ask a person (before named tools, at steps, before the first edit, above a Sentinel risk). A person's decision changes the trajectory, so those runs are marked and left out of aggregate statistics. {} never pauses and is left out of the content hash.",

@@ -20,6 +20,10 @@ const toolDefs = [
   { name: 'bash', description: 'Run a shell command.', inputs: [{ name: 'command', type: 'string', required: true, description: '' }] },
   { name: 'submit', description: 'Declare the task finished.', inputs: [{ name: 'summary', type: 'string', required: false, description: '' }] },
 ]
+const variants = {
+  read_lines: { read_file: { name: 'read_file', description: 'Read a file, or some of its lines.', inputs: [{ name: 'path', type: 'string', required: true, description: '' }, { name: 'start_line', type: 'integer', required: false, description: '' }, { name: 'end_line', type: 'integer', required: false, description: '' }] } },
+  edit_unique: { edit_file: { name: 'edit_file', description: 'Replace text that appears exactly once.', inputs: toolDefs[1].inputs } },
+}
 const json = (body) => ({ ok: true, status: 200, statusText: 'OK', headers: { get: () => 'application/json' }, json: async () => body })
 
 function serve() {
@@ -28,7 +32,7 @@ function serve() {
     const path = String(url)
     const body = opts.body ? JSON.parse(opts.body) : null
     if (body) posts.push([path.replace(/^.*\/api/, ''), body])
-    if (path.endsWith('/blocks/palette')) return json({ tools: toolDefs.map((d) => d.name), tool_defs: toolDefs, types: blank.map((b) => b.type), blank })
+    if (path.endsWith('/blocks/palette')) return json({ tools: toolDefs.map((d) => d.name), tool_defs: toolDefs, tool_variants: variants, types: blank.map((b) => b.type), blank })
     if (path.endsWith('/blocks/catalog')) return json({ harnesses: [] })
     if (path.endsWith('/blocks/compile')) return json({ ok: true, hash: 'abc', warnings: [], harness: { id: 'built_abc' } })
     if (path.endsWith('/blocks/run')) return json({ job: { status: 'queued', out: 'built_abc' }, harness_id: 'built_abc', model: body.model, task: body.task, warnings: [] })
@@ -67,6 +71,23 @@ describe('Build a harness', () => {
       const last = posts.filter(([p]) => p === '/blocks/compile').at(-1)[1]
       expect(last.blocks.find((b) => b.type === 'tools').names).toEqual(['read_file', 'edit_file', 'bash', 'submit'])
     })
+  })
+
+  it('two tool settings change what read_file and edit_file send, and go into the harness only when on', async () => {
+    const { posts } = await open()
+    const table = document.querySelector('[data-el="hb-tool-table"]')
+    const row = (name) => within(table).getByRole('row', { name: new RegExp(name) }).textContent
+    const tools = () => posts.filter(([p]) => p === '/blocks/compile').at(-1)[1].blocks.find((b) => b.type === 'tools')
+    act(() => { fireEvent.click(screen.getByRole('checkbox', { name: 'Refuse an edit whose text appears more than once' })) })
+    expect(row('edit_file')).toContain('Replace text that appears exactly once.')
+    await waitFor(() => expect(tools().edit_match).toBe('unique'))
+    act(() => { fireEvent.click(screen.getByRole('checkbox', { name: 'Let read_file read a range of lines' })) })
+    expect(row('read_file')).toContain('start_line integer, optional')
+    await waitFor(() => expect(tools().read_lines).toBe(true))
+    act(() => { fireEvent.click(screen.getByRole('checkbox', { name: 'Refuse an edit whose text appears more than once' })) })
+    act(() => { fireEvent.click(screen.getByRole('checkbox', { name: 'Let read_file read a range of lines' })) })
+    expect(row('edit_file')).toContain('Replace text in a file.')
+    await waitFor(() => expect(Object.keys(tools())).toEqual(['type', 'names']))
   })
 
   it('says when a model takes no temperature', async () => {

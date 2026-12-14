@@ -102,7 +102,7 @@ describe('Customize opens One run with Advanced settings open', () => {
     await act(async () => { fireEvent.click(panel.getByRole('button', { name: 'Open selected harness' })) })
     expect(requests.some((r) => r.url === `/api/shallow/harnesses/${B.id}` && r.method === 'GET')).toBe(true)
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Prompt' }).value).toBe(B.prompt))
-    expect(within(advanced()).getByRole('checkbox', { name: 'bash' }).checked).toBe(true)
+    expect(within(advanced()).getByRole('checkbox', { name: 'Offer bash' }).checked).toBe(true)
   })
   it('nothing can be edited while a reopen waits for the server', async () => {
     let answer
@@ -149,11 +149,13 @@ describe('Customize opens One run with Advanced settings open', () => {
     fireEvent.click(within(document.querySelector('[data-el="minimal-customize-nav"]')).getByRole('button', { name: 'Reset to Wizard Answers' }))
     expect(note()).toBeNull()
   })
-  it('numbers nothing twice: the settings are named, not numbered after the three pickers', async () => {
+  it('shows the settings as Build a harness does, named in the order a harness is programmed, with the prompt left to its own editor', async () => {
     const { fetchImpl } = local()
     renderRig('#/rig/blocks:customize', { fetchImpl })
-    const titles = [...advanced().querySelectorAll('[data-el="harness-block"] .rg-blk-t')].map((t) => t.textContent)
-    expect(titles).toEqual(['Tools', 'Permission', 'Context', 'Stop', 'Sampling', 'File list'])
+    const titles = [...advanced().querySelectorAll('.rg-build-sec h2')].map((t) => t.textContent)
+    expect(titles).toEqual(['Model call', 'Instructions', 'Tools', 'Permissions', 'Context and tool output', 'Loop and stop'])
+    expect(within(advanced()).queryByRole('textbox', { name: 'System prompt' })).toBeNull()
+    expect(within(advanced()).queryByRole('checkbox', { name: 'Refuse an edit whose text appears more than once' })).toBeNull()
   })
 })
 

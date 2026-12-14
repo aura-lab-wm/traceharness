@@ -50,7 +50,7 @@ export const HARNESS_TOURS = {
   ],
   customize: [
     VIEWS, PICK, PROMPT,
-    { id: 'advanced', title: 'Advanced settings', spots: [['[data-tour="advanced-settings"]']], body: 'The blocks of this harness: tools, permission, context, stop, sampling and file list.' },
+    { id: 'advanced', title: 'Advanced settings', spots: [['[data-tour="advanced-settings"]']], body: 'The settings of this harness, as on Build a harness: the model call, the file list, tools, permissions, context, and when it stops.' },
     { id: 'library', title: 'Your saved harnesses', loaded: '[data-tour="advanced-settings"]', spots: [['[data-el="member-harness-library"]']], body: 'Harnesses saved on this computer; each opens here.' },
     REVIEW,
   ],

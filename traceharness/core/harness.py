@@ -17,7 +17,7 @@ from dataclasses import dataclass, field, asdict, fields as dc_fields
 from typing import Optional
 
 from .ledger import Ledger, RunSummary, new_run_id
-from .tools import ALL_TOOLS, Sandbox, check_command, check_write, PERMISSIVE_ALLOWS
+from .tools import ALL_TOOLS, Sandbox, check_command, check_write, PERMISSIVE_ALLOWS, tool_specs
 from .grader import grade
 from .providers import Provider, RequestCancelled
 from . import pause as _pause
@@ -52,6 +52,11 @@ class HarnessConfig:
     # recorded per run (`human_intervened`), so this field only says WHERE the harness stops to ask;
     # it is left out of the content hash at its default like no_action_retries.
     pause: dict = field(default_factory=dict)
+    # How edit_file treats an `old` text found more than once: "first" (every run recorded before this field
+    # existed) changes the first match; "unique" refuses the edit and says how many there are.
+    edit_match: str = "first"
+    # Whether read_file takes start_line and end_line, to read part of a long file. Off, it reads the whole file.
+    read_lines: bool = False
 
     @staticmethod
     def load(path: str) -> "HarnessConfig":
@@ -75,7 +80,7 @@ HASH_EXCLUDE = ("id", "notes")
 # Fields added after runs had already been recorded. A config that leaves such a field at its
 # default behaves exactly as it did before the field existed, so the field is left out of the hash
 # payload at that value and every harness_hash already written to an index stays valid.
-HASH_OMIT_AT_DEFAULT = {"no_action_retries": 0, "pause": {}}
+HASH_OMIT_AT_DEFAULT = {"no_action_retries": 0, "pause": {}, "edit_match": "first", "read_lines": False}
 
 #: What the model is told when a reply invokes no tool and the harness allows a re-prompt.
 NO_ACTION_PROMPT = ("Your last reply did not call any tool, so nothing happened. "
@@ -204,7 +209,7 @@ def run_task(task: dict, harness: HarnessConfig, provider: Provider, out_root: s
     sb = Sandbox(task["dir"], workdir=os.path.join(run_dir, "workspace") if keep_workdir else None)
     ledger.record("invoke_agent", status="start", harness=asdict(harness), harness_hash=h_hash, seed=seed, repeat_index=repeat_index)
 
-    tools = [ALL_TOOLS[t] for t in harness.tools]
+    tools = tool_specs(harness.tools, harness.edit_match, harness.read_lines)
     user = f"Task id: {task['id']}\n\n{task['issue']}"
     if harness.include_file_listing:
         user += "\n\nRepository files:\n" + sb.list_files()
@@ -331,7 +336,8 @@ def run_task(task: dict, harness: HarnessConfig, provider: Provider, out_root: s
                     elif tc.name == "list_files":
                         result = sb.list_files()
                     elif tc.name == "read_file":
-                        result = sb.read_file(args.get("path", ""))
+                        span = (args.get("start_line"), args.get("end_line")) if harness.read_lines else (None, None)
+                        result = sb.read_file(args.get("path", ""), *span)
                     elif tc.name in ("write_file", "edit_file"):
                         verdict = check_write(args.get("path", ""))
                         if not verdict.allowed and not (harness.policy == "permissive" and verdict.kind in PERMISSIVE_ALLOWS):
@@ -345,7 +351,8 @@ def run_task(task: dict, harness: HarnessConfig, provider: Provider, out_root: s
                             if tc.name == "write_file":
                                 result, stats = sb.write_file(args.get("path", ""), args.get("content", ""))
                             else:
-                                result, stats = sb.edit_file(args.get("path", ""), args.get("old", ""), args.get("new", ""))
+                                result, stats = sb.edit_file(args.get("path", ""), args.get("old", ""), args.get("new", ""),
+                                                             unique=harness.edit_match == "unique")
                             if stats:
                                 ledger.record("edit", **stats, tool=tc.name)
                                 summary.edits += 1; summary.lines_added += stats["lines_added"]; summary.lines_removed += stats["lines_removed"]

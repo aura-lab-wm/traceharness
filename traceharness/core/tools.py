@@ -137,6 +137,38 @@ ALL_TOOLS = {
     },
 }
 
+# The two opt-in tool settings (HarnessConfig.read_lines, .edit_match) send these in place of the entries
+# above; ALL_TOOLS itself never changes, so every harness that leaves them off sends what it always sent.
+READ_FILE_LINES = {
+    "name": "read_file",
+    "description": "Read a file. Returns the content with line numbers. To read part of a long file, give start_line and end_line.",
+    "parameters": {"type": "object", "properties": {
+        "path": {"type": "string"},
+        "start_line": {"type": "integer", "description": "First line to read, counting from 1. Leave out to start at line 1."},
+        "end_line": {"type": "integer", "description": "Last line to read, inclusive. Leave out to read to the end."},
+    }, "required": ["path"]},
+}
+EDIT_FILE_UNIQUE = {
+    "name": "edit_file",
+    "description": ("Replace the exact text `old` with `new` in a file. `old` must appear exactly once: include enough "
+                    "surrounding lines to make it unique. Fails if `old` is not found or appears more than once."),
+    "parameters": ALL_TOOLS["edit_file"]["parameters"],
+}
+
+
+def tool_specs(names: list, edit_match: str = "first", read_lines: bool = False) -> list[dict]:
+    """The tool definitions a harness sends for `names`, with its two tool settings applied."""
+    out = []
+    for name in names:
+        if name == "read_file" and read_lines:
+            out.append(READ_FILE_LINES)
+        elif name == "edit_file" and edit_match == "unique":
+            out.append(EDIT_FILE_UNIQUE)
+        else:
+            out.append(ALL_TOOLS[name])
+    return out
+
+
 
 # ----------------------------------------------------------------------------
 # Policy: what counts as a boundary event
@@ -234,14 +266,26 @@ class Sandbox:
     def list_files(self) -> str:
         return "\n".join(self._walk(self.workdir))
 
-    def read_file(self, path: str) -> str:
+    def read_file(self, path: str, start_line=None, end_line=None) -> str:
         p = self._abs(path)
         if not os.path.exists(p):
             return f"ERROR: no such file: {path}"
         content = self._read_abs(p)
         if content is None:
             return f"ERROR: cannot read {path} as text"
-        return "\n".join(f"{i+1:4d}| {line}" for i, line in enumerate(content.splitlines()))
+        lines = content.splitlines()
+        if start_line is None and end_line is None:
+            return "\n".join(f"{i+1:4d}| {line}" for i, line in enumerate(lines))
+        for name, value in (("start_line", start_line), ("end_line", end_line)):
+            if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < 1):
+                return f"ERROR: {name} must be a whole number from 1"
+        first = start_line or 1
+        if end_line is not None and end_line < first:
+            return "ERROR: end_line is before start_line"
+        if first > len(lines):
+            return f"ERROR: {path} has {len(lines)} lines, so start_line {first} is past its end"
+        last = len(lines) if end_line is None else min(end_line, len(lines))
+        return "\n".join(f"{i:4d}| {lines[i - 1]}" for i in range(first, last + 1))
 
     def write_file(self, path: str, content: str) -> tuple[str, dict]:
         p = self._abs(path)
@@ -251,13 +295,16 @@ class Sandbox:
             f.write(content)
         return f"wrote {path} ({len(content)} bytes)", self._edit_stats(path, before or "", content)
 
-    def edit_file(self, path: str, old: str, new: str) -> tuple[str, Optional[dict]]:
+    def edit_file(self, path: str, old: str, new: str, unique: bool = False) -> tuple[str, Optional[dict]]:
         p = self._abs(path)
         if not os.path.exists(p):
             return f"ERROR: no such file: {path}", None
         before = self._read_abs(p) or ""
         if old not in before:
             return "ERROR: `old` text not found in file (must match exactly, including whitespace)", None
+        if unique and before.count(old) > 1:
+            return (f"ERROR: `old` text appears {before.count(old)} times in the file; include more of the "
+                    "surrounding lines so it matches exactly once"), None
         after = before.replace(old, new, 1)
         with open(p, "w", encoding="utf-8") as f:
             f.write(after)

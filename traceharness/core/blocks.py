@@ -17,7 +17,7 @@ import re
 from dataclasses import asdict, fields as dc_fields
 
 from .harness import DEFAULT_SYSTEM, HarnessConfig, content_hash
-from .tools import ALL_TOOLS
+from .tools import ALL_TOOLS, EDIT_FILE_UNIQUE, READ_FILE_LINES
 
 TOOL_NAMES = tuple(ALL_TOOLS)
 FILE_TOOLS = ["list_files", "read_file", "write_file", "edit_file", "run_tests", "submit"]
@@ -188,9 +188,9 @@ def catalog_public() -> list[dict]:
     return out
 
 
-def _tool_def(name: str) -> dict:
+def _tool_def(name: str, spec: dict | None = None) -> dict:
     """A tool as a real model receives it: its name, what it does, and each input with its type."""
-    spec = ALL_TOOLS[name]
+    spec = spec or ALL_TOOLS[name]
     props = (spec.get("parameters") or {}).get("properties") or {}
     required = set((spec.get("parameters") or {}).get("required") or [])
     return {"name": name, "description": spec.get("description", ""),
@@ -203,6 +203,9 @@ def palette() -> dict:
         "types": list(BLOCK_TYPES),
         "tools": list(TOOL_NAMES),
         "tool_defs": [_tool_def(n) for n in TOOL_NAMES],
+        # what each tool setting sends in place of the plain definition
+        "tool_variants": {"read_lines": {"read_file": _tool_def("read_file", READ_FILE_LINES)},
+                          "edit_unique": {"edit_file": _tool_def("edit_file", EDIT_FILE_UNIQUE)}},
         "policies": ["strict", "permissive"],
         "blank": [
             _prompt(DEFAULT_SYSTEM),
@@ -297,7 +300,14 @@ def _apply(cfg: HarnessConfig, kind: str, block: dict) -> None:
             raise ValueError("unknown tool " + ", ".join(unknown))
         if len(set(names)) != len(names):
             raise ValueError("tool list has a duplicate")
+        edit_match = block.get("edit_match", "first")
+        if edit_match not in ("first", "unique"):
+            raise ValueError("edit_match must be first or unique")
+        read_lines = block.get("read_lines", False)
+        if not isinstance(read_lines, bool):
+            raise ValueError("read_lines must be true or false")
         cfg.tools = list(names)
+        cfg.edit_match, cfg.read_lines = edit_match, read_lines
     elif kind == "policy":
         mode = block.get("mode")
         if mode not in ("strict", "permissive"):

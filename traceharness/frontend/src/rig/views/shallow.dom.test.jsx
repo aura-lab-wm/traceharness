@@ -119,7 +119,7 @@ describe('shallow doors', () => {
     expect(back.getAttribute('data-spec')).toBe('shallowWizard')
     const root = container.querySelector('[data-el="minimal-customize-nav"]')
     expect(root).toBeTruthy()
-    const tool = (name) => [...container.querySelectorAll('label')].find((node) => node.textContent.trim() === name).querySelector('input')
+    const tool = (name) => screen.getByRole('checkbox', { name: `Offer ${name}` })
     expect(tool('edit_file').checked).toBe(false)
     fireEvent.click(tool('edit_file'))
     expect(tool('edit_file').checked).toBe(true)

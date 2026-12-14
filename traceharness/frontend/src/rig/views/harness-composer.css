@@ -123,11 +123,6 @@
 .rg-composer-guide .rg-harness-option{min-height:var(--rig-hit);padding:var(--rig-s2) var(--rig-s3);font-size:var(--rig-fs-sm)}
 .rg-composer-guide .rg-harness-question .rg-row{gap:var(--rig-s2);margin-top:var(--rig-s2)}
 .rg-composer .rg-harness-blocks{display:block}
-.rg-composer-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr));border:0;padding:0;margin:0;gap:var(--rig-s4);min-inline-size:0}
-.rg-composer-fields>.rg-pnl{min-width:0}
-.rg-composer-fields>[data-block-type=tools]{grid-column:1/-1}
-.rg-composer-fields .rg-pnl-h{padding:var(--rig-s2) var(--rig-s4)}
-.rg-composer-fields .rg-pnl-b{padding:var(--rig-s4)}
 .rg-composer-key .rg-pnl-h>.rg-ico{color:var(--rig-dim)}
 .rg-composer-key .rg-pnl-b>.rg-fld{max-width:32rem;margin:0}
 .rg-composer-key .rg-small{margin:0}

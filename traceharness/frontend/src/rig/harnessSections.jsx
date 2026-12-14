@@ -55,7 +55,7 @@ function ToolTable({ defs, names, onChange }) {
           <td><input type="checkbox" checked={on.has(d.name)} aria-label={`Offer ${d.name}`} onChange={(e) => toggle(d.name, e.target.checked)} /></td>
           <th scope="row" className="rg-mono">{d.name}</th>
           <td>{d.description}</td>
-          <td>{d.inputs.length ? d.inputs.map((i) => (
+          <td>{d.inputs == null ? null : d.inputs.length ? d.inputs.map((i) => (
             <span key={i.name} className="rg-build-input"><span className="rg-mono">{i.name}</span> {i.type}{i.required ? '' : ', optional'}</span>))
             : <span className="rg-dim">none</span>}</td>
         </tr>))}</tbody>
@@ -63,10 +63,28 @@ function ToolTable({ defs, names, onChange }) {
   )
 }
 
-/** `blocks` is the full stack (fullStack); `onChange(type, block)` replaces that type's block. */
-export function HarnessSections({ blocks, toolDefs, model, onChange }) {
+// the two tool settings: each, when on, sends another definition of one tool (palette.tool_variants)
+const TOOL_SETTINGS = [
+  { key: 'edit_match', on: 'unique', variant: ['edit_unique', 'edit_file'], label: 'Refuse an edit whose text appears more than once',
+    what: 'edit_file then fails and says how many matches it found, instead of changing the first one.' },
+  { key: 'read_lines', on: true, variant: ['read_lines', 'read_file'], label: 'Let read_file read a range of lines',
+    what: 'read_file then takes start_line and end_line, so the agent can read part of a long file instead of all of it.' },
+]
+
+const without = (block, key) => Object.fromEntries(Object.entries(block).filter(([k]) => k !== key))
+
+/** `blocks` is the full stack (fullStack); `onChange(type, block)` replaces that type's block. One run edits the
+ *  prompt in its own editor and its configurations carry no tool settings, so it turns both off. */
+export function HarnessSections({ blocks, toolDefs, toolVariants = {}, model, onChange, withPrompt = true, toolSettings = true }) {
   const get = (type) => blocks.find((b) => b.type === type) || freshBlock(type)
   const set = (type, patch) => onChange(type, { ...get(type), ...patch })
+  const tools = get('tools')
+  const sent = toolDefs.map((d) => {
+    const s = TOOL_SETTINGS.find((t) => t.variant[1] === d.name && tools[t.key] === t.on)
+    return (s && toolVariants[s.variant[0]]?.[d.name]) || d
+  })
+  // a setting left off is left out, so the harness JSON shows only what was chosen
+  const setTool = (s, checked) => onChange('tools', checked ? { ...tools, [s.key]: s.on } : without(tools, s.key))
   const num = (type, key, over) => {
     const f = field(type, key, over)
     return <NumericField key={key} field={f} value={get(type)[key]} onChange={(value) => set(type, { [key]: value })} />
@@ -83,18 +101,28 @@ export function HarnessSections({ blocks, toolDefs, model, onChange }) {
           {num('sampling', 'max_tokens_per_call', { label: 'Output tokens per call' })}
         </div>
       </Section>
-      <Section id="instructions" heading="Instructions" what="What the agent is told before it starts: the system prompt, then the task's first message.">
-        <label className="rg-fld">System prompt
+      <Section id="instructions" heading="Instructions" what={withPrompt ? "What the agent is told before it starts: the system prompt, then the task's first message."
+        : "What the agent is told before it starts: the prompt above, then the task's first message."}>
+        {withPrompt && <label className="rg-fld">System prompt
           <textarea className="rg-inp" rows={5} value={get('prompt').text || ''} onChange={(e) => set('prompt', { text: e.target.value })} />
-        </label>
+        </label>}
         <label className="rg-build-check">
           <input type="checkbox" checked={!!get('listing').include} onChange={(e) => set('listing', { include: e.target.checked })} />
           <span>Start the first message with the repository's file list</span>
         </label>
       </Section>
       <Section id="tools" heading="Tools" what="What the agent can do. A real model receives each tool it is offered as a definition: its name, what it does, and its inputs."
-        note="Only these seven exist here: a tool cannot be added or changed yet. The mock model follows a script and calls only the tools it is offered.">
-        <ToolTable defs={toolDefs} names={get('tools').names || []} onChange={(names) => set('tools', { names })} />
+        note="Only these seven exist here: a new tool cannot be added yet. The mock model follows a script and calls only the tools it is offered.">
+        <ToolTable defs={sent} names={tools.names || []} onChange={(names) => set('tools', { names })} />
+        {toolSettings && <div className="rg-build-opts">{TOOL_SETTINGS.map((s) => (
+          <div key={s.key} className="rg-build-opt">
+            <label className="rg-build-check">
+              <input type="checkbox" checked={tools[s.key] === s.on} aria-describedby={`hb-opt-${s.key}`} onChange={(e) => setTool(s, e.target.checked)} />
+              <span>{s.label}</span>
+            </label>
+            <p id={`hb-opt-${s.key}`} className="rg-small rg-dim">{s.what}</p>
+          </div>))}
+        </div>}
       </Section>
       <Section id="permissions" heading="Permissions" what="What the harness stops the agent from doing. It checks bash, write_file and edit_file."
         note="A check by pattern, not a sandbox: it does not stop every way round it.">

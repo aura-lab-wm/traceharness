@@ -163,19 +163,16 @@ describe('Experiments matrix choices that change nothing', () => {
   })
 })
 
-describe('Advanced settings block moves', () => {
-  it('the first block shown cannot move up (it says so); the last cannot move down', async () => {
+describe('Advanced settings', () => {
+  // the compiler applies blocks by type, so their order never changed a harness: there is nothing to reorder
+  it('has nothing to reorder, and a change to a setting lands', async () => {
     renderRig('#/rig/harnesses:customize', { storage: { 'rig.nav': 'open' }, fetchImpl })
     await ready(); await flush()
-    const cards = [...document.querySelectorAll('[data-el="harness-block"]')]
-    const up = cards[0].querySelector('button[aria-label="Move block up"]')
-    expect(up.disabled).toBe(true)
-    expect(up.getAttribute('data-hint')).toBe('First block')
-    expect(cards[cards.length - 1].querySelector('button[aria-label="Move block down"]').disabled).toBe(true)
-    // a move goes past the next block shown
-    const before = cards.map((n) => n.dataset.blockType)
-    await act(async () => { fireEvent.click(cards[1].querySelector('button[aria-label="Move block up"]')) }); await flush()
-    const after = [...document.querySelectorAll('[data-el="harness-block"]')].map((n) => n.dataset.blockType)
-    expect(after.slice(0, 2)).toEqual([before[1], before[0]])
+    const region = screen.getByRole('region', { name: 'Advanced harness settings' })
+    expect(within(region).queryByRole('button', { name: /Move block/ })).toBeNull()
+    const permissive = within(region).getByRole('radio', { name: /Permissive/ })
+    expect(permissive.checked).toBe(false)
+    await act(async () => { fireEvent.click(permissive) }); await flush()
+    expect(within(region).getByRole('radio', { name: /Permissive/ }).checked).toBe(true)
   })
 })

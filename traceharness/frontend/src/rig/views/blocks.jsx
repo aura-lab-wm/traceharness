@@ -1,101 +1,26 @@
 /* Rig · views/blocks.jsx — build a harness from blocks and run it.
    A live model needs a key typed into this page. The key stays in component
    state and is sent only on Run. It is not written into the tab store.
-   Build keeps its own editor (blocks can be added and removed) and its own launcher. Customize
-   (blocks:customize, the Minimal harness's way on) opens One run › Advanced settings, the one editor
-   of the seven blocks. */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+   Build keeps its own editor and its own launcher. Customize (blocks:customize, the Minimal harness's
+   way on) opens One run › Advanced settings, which shows the same settings (harnessSections.jsx). */
+import { useEffect, useState } from 'react'
 import { useOverview } from '../data'
 import { DatasetChoice, LAB, keptChoice } from '../machine/TaskSource'
 import { HarnessSections, fullStack } from '../harnessSections'
 import { api } from '../../api'
 import { HarnessJson } from '../HarnessJson'
-import { Btn, ErrorState, Go, Icon, Loading, Modal, Note, PageHeader } from '../ui'
+import { Btn, ErrorState, Go, Loading, Modal, Note, PageHeader } from '../ui'
 import { EvidenceOrigin, evidenceOrigin, withEvidenceOrigin } from '../shallowEvidence'
-import { HarnessNav, NumericField } from '../harnessWorkspace'
-import { NUMBER_FIELDS, fieldIssues } from '../harnessFields'
+import { HarnessNav } from '../harnessWorkspace'
+import { fieldIssues } from '../harnessFields'
 import { HarnessComposer } from './harness-composer'
 import './blocks.css'
 import { standInName } from '../harnessNames'
 
-const TYPE_LABEL = {
-  prompt: 'Prompt',
-  tools: 'Tools',
-  policy: 'Permission',
-  context: 'Context',
-  stop: 'Stop',
-  sampling: 'Sampling',
-  listing: 'File list',
-}
-
-export function BlockCard({ block, index, number = index + 1, count, tools, onChange, onMove, onRemove, allowRemove = true, first = index === 0, last = index === count - 1 }) {
-  const set = (patch) => onChange(index, { ...block, ...patch })
-  const moveButtons = useRef({})
-  const focusAfterMove = useRef(null)
-  useLayoutEffect(() => {
-    const direction = focusAfterMove.current
-    if (!direction) return
-    const requested = moveButtons.current[direction]
-    const target = requested?.disabled ? moveButtons.current[direction === 'up' ? 'down' : 'up'] : requested
-    target?.focus()
-    focusAfterMove.current = null
-  }, [index])
-  return (
-    <article className="rg-pnl" data-el="harness-block" data-block-type={block.type}>
-      <div className="rg-pnl-h rg-blk-h">
-        <span className="rg-lbl rg-blk-t">{number == null ? '' : `${number} · `}{TYPE_LABEL[block.type] || block.type}</span>
-        <span className="rg-blk-acts">
-          <button ref={(node) => { moveButtons.current.up = node }} type="button" className="rg-btn ghost rg-blk-ico" disabled={first} onClick={() => { focusAfterMove.current = 'up'; onMove(index, -1) }} aria-label="Move block up" data-hint={first ? 'First block' : 'Move up'}><Icon name="up" size={16} /></button>
-          <button ref={(node) => { moveButtons.current.down = node }} type="button" className="rg-btn ghost rg-blk-ico" disabled={last} onClick={() => { focusAfterMove.current = 'down'; onMove(index, 1) }} aria-label="Move block down" data-hint={last ? 'Last block' : 'Move down'}><Icon name="chev" size={16} /></button>
-          {allowRemove && <button type="button" className="rg-btn ghost rg-blk-ico rg-blk-rm" onClick={() => onRemove(index)} aria-label="Remove" data-hint="Remove block"><Icon name="x" size={16} /></button>}
-        </span>
-      </div>
-      <div className="rg-pnl-b rg-col">
-        {block.type === 'prompt' && (
-          <label className="rg-fld">Prompt
-            <textarea className="rg-inp" rows={5} value={block.text || ''} onChange={(e) => set({ text: e.target.value })} />
-          </label>
-        )}
-        {block.type === 'tools' && (
-          <div className="rg-row rg-wrap" role="group" aria-label="Tools">
-            {tools.map((name) => (
-              <label key={name} className="rg-row rg-blk-opt">
-                <input type="checkbox" checked={(block.names || []).includes(name)} onChange={(e) => {
-                  const cur = new Set(block.names || [])
-                  if (e.target.checked) cur.add(name)
-                  else cur.delete(name)
-                  set({ names: tools.filter((t) => cur.has(t)) })
-                }} />
-                <span>{name}</span>
-              </label>
-            ))}
-          </div>
-        )}
-        {block.type === 'policy' && (
-          <label className="rg-fld">Mode
-            <select className="rg-selc" value={block.mode} onChange={(e) => set({ mode: e.target.value })}>
-              <option value="strict">strict — block a flagged command</option>
-              <option value="permissive">permissive — record it and let some through</option>
-            </select>
-          </label>
-        )}
-        {NUMBER_FIELDS[block.type] && <div className="rg-row rg-wrap">
-          {NUMBER_FIELDS[block.type].map((field) => <NumericField key={field.key} field={field} value={block[field.key]} onChange={(value) => set({ [field.key]: value })} />)}
-        </div>}
-        {block.type === 'listing' && (
-          <label className="rg-row rg-blk-opt">
-            <input type="checkbox" checked={!!block.include} onChange={(e) => set({ include: e.target.checked })} />
-            <span>Show the repository file list in the first message</span>
-          </label>
-        )}
-      </div>
-    </article>
-  )
-}
-
 function Blocks({ args } = {}) {
   const [catalog, setCatalog] = useState(null)
   const [toolDefs, setToolDefs] = useState([])
+  const [toolVariants, setToolVariants] = useState({})
   const [blocks, setBlocks] = useState(null)
   const [blank, setBlank] = useState([])
   const [cleared, setCleared] = useState(null)
@@ -121,6 +46,7 @@ function Blocks({ args } = {}) {
       if (!live) return
       setCatalog(cat.harnesses)
       setToolDefs(pal.tool_defs || (pal.tools || []).map((name) => ({ name, description: '', inputs: [] })))
+      setToolVariants(pal.tool_variants || {})
       setBlank(pal.blank || [])
       setBlocks(fullStack(pal.blank || []))
     }).catch((e) => { if (live) setLoadError(e) })
@@ -257,7 +183,7 @@ function Blocks({ args } = {}) {
       )}
 
       <fieldset className="rg-blk-fs" aria-label="Harness settings" disabled={busy}>
-        <HarnessSections blocks={blocks} toolDefs={toolDefs} model={model} onChange={onChange} />
+        <HarnessSections blocks={blocks} toolDefs={toolDefs} toolVariants={toolVariants} model={model} onChange={onChange} />
       </fieldset>
 
       <Modal open={showJson} onClose={() => setShowJson(false)} title="Harness JSON" width="52rem" el="harness-json">
