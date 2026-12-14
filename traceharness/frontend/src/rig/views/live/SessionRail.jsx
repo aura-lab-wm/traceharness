@@ -6,6 +6,24 @@ import { agent, elapsed, money, sessionTitle, statuses } from './events'
 
 const groups = { ...statuses, unknown: 'Unknown' }
 
+// a session's project is the folder its agent ran in; the list can show one project's sessions, kept for next time
+const PROJECT_KEY = 'rig.live.project'
+const NO_FOLDER = '-'
+const folderOf = (row) => (typeof row.cwd === 'string' && row.cwd.trim() ? row.cwd.trim().replace(/\/+$/, '') || '/' : NO_FOLDER)
+const readProject = () => { try { return localStorage.getItem(PROJECT_KEY) || '' } catch { return '' } }
+const keepProject = (v) => { try { if (v) localStorage.setItem(PROJECT_KEY, v); else localStorage.removeItem(PROJECT_KEY) } catch { /* this visit only */ } }
+
+/** [[folder, label, count]] in the order the list shows them, No folder last; a name two folders share shows its parent. */
+function projectsOf(sessions) {
+  const counts = new Map()
+  for (const row of sessions) counts.set(folderOf(row), (counts.get(folderOf(row)) || 0) + 1)
+  const folders = [...counts.keys()].filter((f) => f !== NO_FOLDER)
+  const tail = (f, n) => f.split('/').filter(Boolean).slice(-n).join('/') || f
+  const names = folders.map((f) => tail(f, 1))
+  const out = folders.map((f, i) => [f, names.indexOf(names[i]) !== names.lastIndexOf(names[i]) ? tail(f, 2) : names[i], counts.get(f)])
+  return counts.has(NO_FOLDER) ? [...out, [NO_FOLDER, 'No folder', counts.get(NO_FOLDER)]] : out
+}
+
 const SessionRow = memo(function SessionRow({ row, selected, open, now }) {
   const tokens = row.input_tokens == null && row.output_tokens == null ? 'tokens not recorded'
     : (row.input_tokens ?? '—') + ' in · ' + (row.output_tokens ?? '—') + ' out'
@@ -31,13 +49,23 @@ const SessionRow = memo(function SessionRow({ row, selected, open, now }) {
 export function SessionRail({ list, sessions, id, open }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('')
+  const [picked, setPicked] = useState(readProject)
+  const projects = useMemo(() => projectsOf(sessions), [sessions])
+  const project = projects.some(([f]) => f === picked) ? picked : ''
   const now = useClock(sessions.some(row => row.status === 'active'))
   const match = query.trim().toLowerCase()
-  const visible = useMemo(() => sessions.filter(row => (!filter || filter === row.status) &&
-    [row.title, row.id, row.source, agent(row), row.cwd, row.host, row.model].join(' ').toLowerCase().includes(match)), [sessions, filter, match])
+  const visible = useMemo(() => sessions.filter(row => (!filter || filter === row.status) && (!project || folderOf(row) === project) &&
+    [row.title, row.id, row.source, agent(row), row.cwd, row.host, row.model].join(' ').toLowerCase().includes(match)), [sessions, filter, project, match])
   return (
     <section className="rg-live-list" data-el="live-sessions" aria-label="Sessions">
       {sessions.length > 0 && <>
+        <div className="rg-live-project">
+          <select className="rg-selc" aria-label="Project" data-el="live-project" value={project}
+            onChange={e => { setPicked(e.target.value); keepProject(e.target.value) }}>
+            <option value="">All projects</option>
+            {projects.map(([folder, label, n]) => <option key={folder} value={folder}>{label} ({n})</option>)}
+          </select>
+        </div>
         <div className="rg-live-filters">
           <label className="rg-search"><Icon name="search" size={14} />
             <input type="text" className="rg-inp" value={query} placeholder="Find sessions" aria-label="Search sessions" onChange={e => setQuery(e.target.value)} />

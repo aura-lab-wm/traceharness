@@ -40,6 +40,20 @@ function data() {
 const page = () => document.querySelector('[data-el="live"]')
 
 describe('Live', () => {
+  it('a Project picker shows one project\'s sessions, by its folder, and is kept for next time', () => {
+    const d = data()
+    const rows0 = d['/live-sessions'].sessions
+    d['/live-sessions'] = { sessions: [rows0[0], { ...rows0[1], cwd: '/work/other-app' }, { ...rows0[1], id: 'ls00000000000000aa', title: 'No folder kept', cwd: '' }] }
+    renderRig('#/rig/live', { data: d })
+    const pick = page().querySelector('[data-el="live-project"]')
+    expect([...pick.options].map((o) => o.textContent)).toEqual(['All projects', 'demo (1)', 'other-app (1)', 'No folder (1)'])
+    const titles = () => [...page().querySelectorAll('[data-el="live-session"] .rg-live-title')].map((t) => t.textContent)
+    expect(titles()).toHaveLength(3)
+    act(() => { fireEvent.change(pick, { target: { value: '/work/other-app' } }) })
+    expect(titles()).toEqual(['Rename a flag'])
+    expect(localStorage.getItem('rig.live.project')).toBe('/work/other-app')
+  })
+
   it('the session list has an edge you drag to make it wider, kept for next time', () => {
     renderRig('#/rig/live', { data: data() })
     const edge = page().querySelector('[data-el="live-resize"]')

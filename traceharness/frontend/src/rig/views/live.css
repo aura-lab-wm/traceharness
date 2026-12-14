@@ -28,6 +28,9 @@
 .rg-live .rg-ph-tl{align-items:center}
 .rg-live .rg-live-browse{display:none}
 .rg-live-filters{padding:0 var(--rig-s4) var(--rig-s3)}
+/* the project picker: one project's sessions, by the folder its agent ran in */
+.rg-live-project{padding:0 var(--rig-s4) var(--rig-s2)}
+.rg-live .rg-live-project select{width:100%;font-size:var(--rig-fs-xs)}
 .rg-live-filters .rg-search{flex:1;min-width:0}
 .rg-live .rg-live-filters input{padding-right:var(--rig-s1)}
 .rg-live .rg-live-filters select{max-width:43%;padding-inline:6px;font-size:var(--rig-fs-xs);field-sizing:content}
