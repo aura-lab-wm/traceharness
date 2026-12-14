@@ -4,10 +4,10 @@ import { prepareHarnessJSON } from './harness-json'
 import './harness-json.css'
 
 /** Every document is the complete source object, not a table's selected fields. */
-export function HarnessJson({ documents = [], source, description, identity, loading = false, error, errorText = 'Harness JSON could not be loaded.', onRetry, title = 'Full harness JSON', missing = 'No harness JSON was recorded. A current preset is not substituted.' }) {
+export function HarnessJson({ documents = [], source, description, identity, loading = false, error, errorText = 'Harness JSON could not be loaded.', onRetry, title = 'Full harness JSON', missing = 'No harness JSON was recorded. A current preset is not substituted.' , initiallyOpen = false }) {
   const id = useId()
   const [selected, setSelected] = useState('')
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(initiallyOpen)
   const [wrap, setWrap] = useState(true)
   const [notice, setNotice] = useState('')
   const options = documents.filter((doc) => doc.value != null)

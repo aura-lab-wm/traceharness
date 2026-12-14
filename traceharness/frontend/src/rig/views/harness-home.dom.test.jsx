@@ -158,15 +158,14 @@ describe('Customize opens One run with Advanced settings open', () => {
 })
 
 describe('Build a harness stays its own editor', () => {
-  it('keeps its presets, Add a block and its own launcher, with no Customize controls', async () => {
+  it('keeps its presets, its settings in order and its own launcher, with no Customize controls', async () => {
     const { fetchImpl } = local()
     const { container } = renderRig('#/rig/blocks', { fetchImpl })
     await screen.findByRole('heading', { name: 'Build a harness' })
     expect(screen.getByRole('button', { name: 'Claude Code — TraceHarness copy' })).toBeTruthy()
-    expect(screen.getByLabelText('Add a block')).toBeTruthy()
     expect(container.querySelector('[data-el="harness-run"]')).toBeTruthy()
     expect(container.querySelector('[data-el="minimal-customize-nav"], [data-el="member-harness-library"]')).toBeNull()
-    expect([...container.querySelectorAll('[data-el="harness-block"] .rg-blk-t')][0].textContent).toBe('1 · Prompt')
+    expect([...container.querySelectorAll('.rg-build-sec h2')].map((h) => h.textContent)).toEqual(['Model call', 'Instructions', 'Tools', 'Permissions', 'Context and tool output', 'Loop and stop'])
     expect(container.querySelector('[data-el="copy-not-app"]').textContent).toContain('your installed app')
   })
 })
