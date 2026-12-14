@@ -86,23 +86,22 @@ describe('inside a workspace: Overview, Data, Analysis and My work in the sideba
   it('draws the four sections with every page under its own, the page in view marked', async () => {
     inWorkspace(`an:${MINI}:outcomes`)
     const s = await waitFor(() => { expect(strip()).toBeTruthy(); return strip() })
-    expect(heads(s)).toEqual(['Overview', 'Data', 'Analysis', 'My work'])
+    expect(heads(s)).toEqual(['Overview', 'My work'])
+    expect([...s.querySelectorAll('.rg-wsnav-sec')].map((x) => x.textContent)).toEqual(['Data', 'Analysis'])
     expect(groups(s)).toEqual([['overview', []], ['data', ['Tasks', 'Runs']],
       ['results', ['Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity', 'Trajectory features', 'Report']], ['work', []]])
     expect(marked(s)).toEqual(['Analysis:location', 'Outcomes:page'])
-    for (const el of ['nav-overview', 'outline-overview', 'nav-data', 'nav-tasks', 'nav-runs', 'nav-results', 'outline-family', 'outline-tokens', 'nav-work'])
+    for (const el of ['nav-overview', 'outline-overview', 'nav-tasks', 'nav-runs', 'outline-family', 'outline-tokens', 'nav-work'])
       expect(s.querySelector(`[data-el~="${el}"]`), el).toBeTruthy()
   })
-  it('a section\'s name opens its page and the mark moves with it', async () => {
+  it('a section with pages is their name, not a second way to its first page; the mark moves with the page', async () => {
     inWorkspace(`ds:${MINI}`)
     await waitFor(() => expect(strip()).toBeTruthy())
     expect(marked(strip())).toEqual(['Overview:page'])
-    act(() => { fireEvent.click(strip().querySelector('[data-el~="nav-data"]')) })
+    expect(strip().querySelector('[data-el~="nav-data"]')).toBeNull()
+    act(() => { fireEvent.click(strip().querySelector('[data-el~="nav-tasks"]')) })
     expect(shown()).toMatch(/^tasks:mini/)
-    // Data opens its first page, Tasks: Tasks is the page in view, Data the section it is in (one mark bar), and
-    // Data still says "you are here" rather than opening the same page again
     expect(marked(strip())).toEqual(['Data:location', 'Tasks:page'])
-    expect(strip().querySelector('[data-el~="nav-data"]').hasAttribute('data-here')).toBe(true)
     act(() => { fireEvent.click(strip().querySelector('[data-el~="nav-work"]')) })
     expect(shown()).toMatch(/^ws:w-/)
     expect(marked(strip())).toEqual(['My work:page'])

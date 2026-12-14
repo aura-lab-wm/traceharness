@@ -850,7 +850,8 @@ export default function RigApp() {
           </>}
           <div className="rg-work-row">
             {navShown && <WorkspaceSidebar sections={sections} strip={top.strip} loose={loose} dir={focusCtx.dir || conditionDir} onSaved={keepAsWorkspace}
-              onGo={go} folded={navClosed} onFold={toggleNav} width={sideW} onWidth={setSideW} onFoldTo={foldNav} />}
+              onGo={go} folded={navClosed} onFold={toggleNav} width={sideW} onWidth={setSideW} onFoldTo={foldNav}
+              about={{ dir: focusCtx.dir || conditionDir, model: condition && condition.model, harness: condition && condition.harness }} />}
             <div className="rg-panes">
               {panes.map((p, pi) => {
                 const o = panes.length > 1 ? panes[pi ? 0 : 1] : null
