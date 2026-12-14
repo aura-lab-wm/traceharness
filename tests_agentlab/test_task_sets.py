@@ -189,6 +189,21 @@ class HubAnyTest(Base):
         self.assertEqual(made, {"id": "my_bench", "tasks": 2})
         self.assertEqual([t["id"] for t in self.store.tasks("my_bench")], ["my_bench_000", "my_bench_001"])
 
+    def test_the_check_shows_the_code_that_would_run_and_whether_the_dataset_is_a_suggested_one(self):
+        fetch, _ = self.fake(ROWS)
+        c = T.hub_check("someone/My-Bench", fetch=fetch)
+        self.assertFalse(c["suggested"])
+        self.assertIn("def check(candidate)", c["code"])
+        self.assertIn("assert candidate(3) == 6", c["code"])
+        self.assertEqual(c["code_of"], "HumanEval/0")
+        long = [{**ROWS[0], "test": "def check(candidate):\n" + "    assert candidate(1) == 2\n" * 400}]
+        fetch, _ = self.fake(long)
+        c = T.hub_check("someone/Long-Bench", fetch=fetch)
+        self.assertLessEqual(len(c["code"]), T.CODE_SHOWN + 40)
+        self.assertTrue(c["code"].endswith("(cut here: the rest is longer)"))
+        fetch, _ = self.fake(ROWS)
+        self.assertTrue(T.hub_check("openai/openai_humaneval", fetch=fetch)["suggested"])
+
     def test_a_dataset_of_recorded_runs_is_not_runnable_and_says_what_it_holds(self):
         fetch, _ = self.fake([{"messages": [], "reward": 1.0, "instance_id": "x"}])
         c = T.hub_check("someone/agent-traces", fetch=fetch)

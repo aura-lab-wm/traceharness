@@ -334,8 +334,14 @@ def _where(dataset: str, fetch) -> tuple[str, str, int | None]:
     return config, split, rows
 
 
+#: How much of a task's check the page shows before an import (the check is the code that runs at grading).
+CODE_SHOWN = 1500
+
+
 def hub_check(dataset: str, fetch=None) -> dict:
-    """Whether a Hub dataset is function tasks this can run: {dataset, config, split, rows, runnable, why, columns}."""
+    """Whether a Hub dataset is function tasks this can run: {dataset, config, split, rows, runnable, why, columns,
+    suggested, code, code_of}. `code` is the first task's check, the code that would run here when a run is graded,
+    so it can be read before anything is brought in; `suggested` says whether the dataset is one offered by name."""
     from ..catalog import hf_fetch as H
     H.check_id(dataset)
     fetch = fetch or H.http_fetch
@@ -346,7 +352,14 @@ def hub_check(dataset: str, fetch=None) -> dict:
     runnable = bool(sample) and all(_is_function_row(r) for r in sample)
     why = "" if runnable else ("Its rows are not tasks to run: it holds " + (", ".join(columns[:8]) or "nothing readable")
                                + ". A dataset of recorded runs opens as a workspace instead (New workspace › Hugging Face).")
-    return {"dataset": dataset, "config": config, "split": split, "rows": rows, "runnable": runnable, "why": why, "columns": columns}
+    code, code_of = "", None
+    if runnable:
+        code = sample[0]["test"].strip()
+        if len(code) > CODE_SHOWN:
+            code = code[:CODE_SHOWN].rstrip() + "\n(cut here: the rest is longer)"
+        code_of = sample[0].get("task_id") if isinstance(sample[0].get("task_id"), str) else None
+    return {"dataset": dataset, "config": config, "split": split, "rows": rows, "runnable": runnable, "why": why, "columns": columns,
+            "suggested": dataset in HUB, "code": code, "code_of": code_of}
 
 
 def import_from_hub(store: Store, dataset: str, limit: int = 20, fetch=None, set_id: str | None = None) -> dict:

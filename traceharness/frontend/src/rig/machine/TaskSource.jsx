@@ -74,6 +74,10 @@ function HubWay({ run, busy, trusted }) {
                 : c.error ? <span className="rg-small rg-red">{c.error}</span>
                   : c.runnable ? <span className="rg-mh-hubok">
                     <span className="rg-small">{c.rows != null ? `${fmt.int(c.rows)} tasks` : 'tasks'} to run</span>
+                    {!c.suggested && <span className="rg-small rg-mh-warn" data-el="mh-hub-unvetted">Not one of the suggested benchmarks: read its check before you import it.</span>}
+                    {c.code && <details className="rg-mh-hubcode" data-el="mh-hub-code" open={!c.suggested}>
+                      <summary className="rg-small">The code that runs on this computer at grading{c.code_of ? ` (${c.code_of})` : ''}</summary>
+                      <pre className="rg-pre rg-mono">{c.code}</pre></details>}
                     <NumberField label="How many" value={many} min={HOW_MANY[0]} max={HOW_MANY[1]} onChange={setMany} disabled={!!busy} />
                     <button type="button" className="rg-btn" aria-label={`Import ${d.id}`} disabled={!!busy || !trusted}
                       onClick={() => run(d.id, () => api('/task-sets/hub', { method: 'POST', headers: tokenHeaders(), body: { dataset: d.id, limit: many, trusted: true } }))}>

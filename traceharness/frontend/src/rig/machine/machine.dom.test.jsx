@@ -741,7 +741,8 @@ describe('runs on a machine', () => {
       if (u.startsWith('/task-sets/hub/search')) return json({ datasets: [{ id: 'acme/func-bench', downloads: 1200 }, { id: 'acme/agent-traces', downloads: 90 }] })
       if (u.startsWith('/task-sets/hub/check')) {
         return json(u.includes('agent-traces') ? { dataset: 'acme/agent-traces', runnable: false, columns: ['messages'], why: 'Its rows are not tasks to run: it holds messages.' }
-          : { dataset: 'acme/func-bench', runnable: true, config: 'default', split: 'test', rows: 164, columns: ['prompt', 'test', 'entry_point'] })
+          : { dataset: 'acme/func-bench', runnable: true, config: 'default', split: 'test', rows: 164, columns: ['prompt', 'test', 'entry_point'],
+            suggested: false, code: 'def check(candidate):\n    assert candidate(3) == 6', code_of: 'Bench/0' })
       }
       if (u === '/task-sets/hub' && opts.method === 'POST') { env.calls.push(['POST', u, body]); have = true; return json({ id: 'humaneval', tasks: 2 }) }
       if (u === '/task-sets/import' && opts.method === 'POST') { env.calls.push(['POST', u, body]); headers.push(opts.headers || {}); return json({ detail: 'adder: issue.md is missing' }, 400) }
@@ -788,6 +789,11 @@ describe('runs on a machine', () => {
     await waitFor(() => expect(el('mh-way-hub').textContent).toContain('not tasks to run'))
     await act(async () => { fireEvent.click(from().getByRole('button', { name: 'Check acme/func-bench' })) })
     const imp = await waitFor(() => from().getByRole('button', { name: 'Import acme/func-bench' }))
+    // before anything comes in: the code it would run here, open, and a word that it is not a suggested benchmark
+    expect(el('mh-hub-code').open).toBe(true)
+    expect(el('mh-hub-code').textContent).toContain('assert candidate(3) == 6')
+    expect(el('mh-hub-code').textContent).toContain('(Bench/0)')
+    expect(el('mh-hub-unvetted').textContent).toContain('Not one of the suggested benchmarks')
     await act(async () => { fireEvent.click(imp) })
     await waitFor(() => expect(env.calls.find(([, u]) => u === '/task-sets/hub')[2]).toEqual({ dataset: 'acme/func-bench', limit: 20, trusted: true }))
     await waitFor(() => expect(el('mh-tasks-from').textContent).toContain('humaneval · 2 tasks'))
