@@ -41,6 +41,15 @@ function Job({ host, job, gpu, onStop, onUse, onPaused, busy, used, onStopUsing 
   )
 }
 
+/** A click anywhere on a GPU card ticks it, unless it landed on a control inside (the tick box and its label, a job's
+ *  buttons) or ends a text selection. The tick box stays the keyboard's way in. */
+const CONTROL = 'button,a,input,select,textarea,label,[role="menu"],[role="menuitem"],[role="dialog"]'
+const ticksOnClick = (tick) => (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.target.closest(CONTROL)) return
+  if (typeof window !== 'undefined' && window.getSelection && String(window.getSelection())) return
+  tick()
+}
+
 export function Gpus({ host, status, gpus, onGpu, onStop, onUse, onPaused, busy, used, onStopUsing }) {
   if (status.kind === 'cpu') {
     return <p className="rg-small" data-el="mh-gpus">No GPU here: {fmt.int(status.cpu.cores)} CPU cores{status.cpu.ram_mib ? `, ${gbOf(status.cpu.ram_mib)} GB of memory` : ''}. This page serves models on a GPU or an Apple chip.</p>
@@ -52,7 +61,7 @@ export function Gpus({ host, status, gpus, onGpu, onStop, onUse, onPaused, busy,
       const mine = Math.min(g.used_mib || 0, (g.jobs || []).filter((j) => j.mine && j.mib).reduce((a, j) => a + j.mib, 0))
       const others = Math.max(0, (g.used_mib || 0) - mine)
       return (
-        <li key={g.index} className={gpus.includes(g.index) ? 'rg-mh-gpu on' : 'rg-mh-gpu'} data-el="mh-gpu">
+        <li key={g.index} className={gpus.includes(g.index) ? 'rg-mh-gpu on' : 'rg-mh-gpu'} data-el="mh-gpu" onClick={ticksOnClick(() => onGpu(g.index))}>
           <label className="rg-mh-gpuhead">
             <input type="checkbox" checked={gpus.includes(g.index)} onChange={() => onGpu(g.index)} aria-label={status.kind === 'apple' ? g.name : `GPU ${g.index}`} />
             <b>{status.kind === 'apple' ? g.name : `GPU ${g.index}`}</b>

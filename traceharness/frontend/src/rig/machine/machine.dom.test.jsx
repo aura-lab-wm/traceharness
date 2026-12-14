@@ -83,6 +83,26 @@ async function open(env, spec = 'machine:rocco') {
 }
 
 describe('a machine over ssh', () => {
+  it('a click anywhere on a GPU card ticks it, and again unticks it; its own buttons keep their own jobs', async () => {
+    const env = machine()
+    const gpus = await open(env)
+    const card = () => within(gpus).getAllByRole('listitem').filter((li) => li.dataset.el === 'mh-gpu')[0]
+    const box = () => within(card()).getByRole('checkbox')
+    const was = box().checked
+    act(() => { fireEvent.click(card().querySelector('.rg-mh-free')) })   // the free-memory figure
+    expect(box().checked).toBe(!was)
+    act(() => { fireEvent.click(card()) })
+    expect(box().checked).toBe(was)
+    // the tick box itself still works once, not twice
+    act(() => { fireEvent.click(box()) })
+    expect(box().checked).toBe(!was)
+    act(() => { fireEvent.click(box()) })
+    // a button inside the card does its own job and leaves the tick alone
+    const mine = within(card()).getByText(/your job/).closest('[data-el~="mh-job"]')
+    act(() => { fireEvent.click(within(mine).getByRole('button', { name: 'Use it' })) })
+    expect(box().checked).toBe(was)
+  })
+
   it('shows each GPU, your job with Stop and Use it, and another user\'s job with neither', async () => {
     const env = machine()
     const gpus = await open(env)

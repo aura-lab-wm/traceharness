@@ -16,6 +16,11 @@
 .rg-mh-jobs,.rg-mh-models{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--rig-s2)}
 .rg-mh-gpu{display:flex;flex-direction:column;gap:var(--rig-s1);padding:var(--rig-s4);border:2px solid var(--rig-line-soft);border-radius:var(--rig-r-md);background:var(--rig-panel)}
 .rg-mh-gpu.on{border-color:var(--rig-text)}
+/* the whole card ticks the GPU: it says so under the pointer */
+.rg-mh-gpu{cursor:pointer}
+.rg-mh-gpu:not(.on):hover{border-color:var(--rig-line3)}
+.rg-mh-gpu :is(.rg-mh-jobs,.rg-mh-jobs *){cursor:auto}
+.rg-mh-gpu :is(button,a,input,label){cursor:pointer}
 .rg-mh-gpuhead{display:flex;gap:var(--rig-s2);align-items:baseline;cursor:pointer}
 .rg-mh-gpuhead .rg-small{margin-left:auto}
 .rig .rg-mh-free{margin:var(--rig-s2) 0 0;color:var(--rig-mute)}
