@@ -2,7 +2,7 @@
    every section and its pages, folded to the --rig-rail-w rail of icons. The place in view is ink on a marker bar. */
 
 .rig .rg-work-row{display:flex;flex:1 1 auto;min-width:0;min-height:0}
-.rig .rg-wsnav{display:flex;flex-direction:column;flex:none;width:var(--rig-side-w);min-height:0;background:var(--rig-panel);border-right:1px solid var(--rig-line)}
+.rig .rg-wsnav{position:relative;display:flex;flex-direction:column;flex:none;width:var(--rig-side-w);min-height:0;background:var(--rig-panel);border-right:1px solid var(--rig-line)}
 .rig .rg-wsnav.folded{width:var(--rig-rail-w)}
 .rig .rg-wsnav-list{display:flex;flex-direction:column;gap:var(--rig-s3);flex:1 1 auto;min-height:0;padding:var(--rig-s3) var(--rig-s2);overflow-y:auto;scrollbar-width:thin}
 .rig .rg-wsnav-g{display:flex;flex-direction:column;gap:1px;min-width:0}
@@ -45,3 +45,7 @@
 .rig .rg-wsnav .rg-nows.compact .rg-nows-b{display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none}
 
 @media print{.rig .rg-wsnav{display:none}}
+/* the right edge drags the sidebar wider or narrower (WorkspaceSidebar's Edge), as the right panel's left edge does */
+.rig .rg-wsnav-edge{position:absolute;top:0;bottom:0;right:calc(var(--rig-gap) / -2);z-index:var(--rig-z-sticky);width:var(--rig-gap);cursor:col-resize;outline:none;border-radius:var(--rig-r-xs)}
+.rig .rg-wsnav-edge:hover{background:var(--rig-line3);opacity:.55}
+.rig .rg-wsnav-edge:focus-visible{background:var(--rig-sel);opacity:.55}

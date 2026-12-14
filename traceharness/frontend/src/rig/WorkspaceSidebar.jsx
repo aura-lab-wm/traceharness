@@ -1,9 +1,11 @@
 /* Rig · WorkspaceSidebar.jsx — the left sidebar of a workspace's pages: Overview · Data · Analysis · My work, each
    with all its pages; on a Harnesses page the Harnesses pages in their groups. Folded, it is the 76 px rail: an icon
-   and a short word for each, and a section with pages opens a menu of them. ⌘B folds it or opens it (RigApp). */
+   and a short word for each, and a section with pages opens a menu of them. ⌘B folds it or opens it (RigApp); its
+   right edge drags it wider or narrower, and past the narrowest into the rail (sideWidth.js). */
 import { Icon, MOD, Menu } from './ui'
 import { useRig } from './context'
 import { NoWorkspace, Place, harnessGroups } from './TopBar'
+import { RAIL_W, SIDE_DEFAULT, SIDE_MAX, SIDE_MIN, SIDE_SNAP, SIDE_STEP } from './sideWidth'
 import './sidebar.css'
 
 const cx = (...a) => a.filter(Boolean).join(' ')
@@ -47,9 +49,38 @@ function FoldedGroup({ g, onGo }) {
   )
 }
 
+/** The right edge: drag it, or use the arrows; a double-click puts the usual width back. */
+function Edge({ folded, width, onWidth, onFoldTo }) {
+  if (!onWidth || !onFoldTo) return null
+  const startDrag = (e) => {
+    if (e.button) return
+    e.preventDefault()
+    const x0 = e.clientX
+    const w0 = folded ? (e.currentTarget.parentElement.getBoundingClientRect().width || RAIL_W) : width
+    let isFolded = folded
+    const move = (ev) => {
+      const w = w0 + ev.clientX - x0
+      if (w < SIDE_SNAP) { if (!isFolded) { isFolded = true; onFoldTo(true) } return }
+      if (isFolded) { isFolded = false; onFoldTo(false) }
+      onWidth(w)
+    }
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); document.body.classList.remove('rg-resizing') }
+    document.body.classList.add('rg-resizing')
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
+  }
+  const onKeyDown = (e) => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); if (folded) onFoldTo(false); else onWidth(width + SIDE_STEP) }
+    else if (e.key === 'ArrowLeft' && !folded) { e.preventDefault(); if (width <= SIDE_MIN) onFoldTo(true); else onWidth(width - SIDE_STEP) }
+  }
+  return <div className="rg-wsnav-edge" role="separator" aria-orientation="vertical" aria-label="Resize the sidebar" tabIndex={0}
+    aria-valuenow={folded ? 0 : width} aria-valuemin={SIDE_MIN} aria-valuemax={SIDE_MAX} data-el="nav-resize"
+    data-hint="Drag to resize; double-click for the usual width" onPointerDown={startDrag} onKeyDown={onKeyDown}
+    onDoubleClick={() => { onFoldTo(false); onWidth(SIDE_DEFAULT) }} />
+}
+
 /** `sections` of the workspace in focus, else `strip` (the Harnesses section) on a Harnesses page. `loose` says the
  *  page is a workspace's, opened with none (NoWorkspace at the top). */
-export function WorkspaceSidebar({ sections, strip, loose, dir, onSaved, onGo, folded, onFold }) {
+export function WorkspaceSidebar({ sections, strip, loose, dir, onSaved, onGo, folded, onFold, width, onWidth, onFoldTo }) {
   const harness = !sections.length && !!strip
   const groups = harness ? harnessGroups(strip) : sections
   if (!groups.length) return null
@@ -66,6 +97,7 @@ export function WorkspaceSidebar({ sections, strip, loose, dir, onSaved, onGo, f
         data-hint={`${fold} (${MOD === '⌘' ? '⌘B' : 'Ctrl B'})`} onClick={onFold}>
         <Icon name={folded ? 'right' : 'chevl'} size={14} />{!folded && <span>Fold</span>}
       </button>
+      <Edge folded={folded} width={width} onWidth={onWidth} onFoldTo={onFoldTo} />
     </nav>
   )
 }
