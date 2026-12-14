@@ -36,8 +36,9 @@
   .rig .rg-top .rg-cmd:hover{background:var(--rig-panel3);color:var(--rig-text)}
   .rig .rg-top .rg-cmd-ph,.rig .rg-top .rg-cmd-k{display:none}
 }
-/* the status dot's words and actions need the room of a wide bar; the dot opens them */
-@media (max-width:1279px){.rig .rg-top .rg-pill-t,.rig .rg-top .rg-pill-a{display:none}}
+/* the status dot's words and actions need the room of a wide bar; the dot opens them. A run waiting for a person's
+   answer always shows: it is the one thing here that cannot wait */
+@media (max-width:1279px){.rig .rg-top .rg-pill-t,.rig .rg-top .rg-pill-a:not([data-el="waiting-for-you"]){display:none}}
 /* six places need the room: on a small laptop the places sit closer and Tour is its icon; under 1280 px the
    logo is its pins alone and Settings the gear, with the word as its name */
 @media (max-width:1439px){
@@ -60,7 +61,7 @@
 .rig .rg-top:is(.fit-1,.fit-2) .rg-tourbtn-l{display:none}
 .rig .rg-top:is(.fit-1,.fit-2) .rg-cmd{width:var(--rig-h-ctl);padding:0;justify-content:center;border-color:transparent;background:none;color:var(--rig-dim)}
 .rig .rg-top:is(.fit-1,.fit-2) .rg-cmd-ph,.rig .rg-top:is(.fit-1,.fit-2) .rg-cmd-k{display:none}
-.rig .rg-top:is(.fit-1,.fit-2) .rg-pill-t,.rig .rg-top:is(.fit-1,.fit-2) .rg-pill-a{display:none}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-pill-t,.rig .rg-top:is(.fit-1,.fit-2) .rg-pill-a:not([data-el="waiting-for-you"]){display:none}
 .rig .rg-top:is(.fit-1,.fit-2) .rg-top-brand .rg-mark-w{display:none}
 .rig .rg-top:is(.fit-1,.fit-2) .rg-top-set{width:var(--rig-h-ctl);justify-content:center;padding:0;margin-left:0}
 .rig .rg-top:is(.fit-1,.fit-2) .rg-top-set .rg-ico{display:block}
