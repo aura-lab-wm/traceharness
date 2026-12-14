@@ -53,6 +53,20 @@
   .rig .rg-top-set .rg-ico{display:block}
   .rig .rg-top-set .rg-top-lbl{display:none}
 }
+/* the bar measures itself (TopBar useBarFit): when its places and tools do not fit, as with large text or a narrow
+   window, it takes the compact form a small laptop gets (fit-1), then shows the places as icons (fit-2) */
+.rig .rg-top:is(.fit-1,.fit-2) .rg-top-it{padding:0 var(--rig-s2)}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-tourbtn{width:var(--rig-h-ctl);padding:0;justify-content:center}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-tourbtn-l{display:none}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-cmd{width:var(--rig-h-ctl);padding:0;justify-content:center;border-color:transparent;background:none;color:var(--rig-dim)}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-cmd-ph,.rig .rg-top:is(.fit-1,.fit-2) .rg-cmd-k{display:none}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-pill-t,.rig .rg-top:is(.fit-1,.fit-2) .rg-pill-a{display:none}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-top-brand .rg-mark-w{display:none}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-top-set{width:var(--rig-h-ctl);justify-content:center;padding:0;margin-left:0}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-top-set .rg-ico{display:block}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-top-set .rg-top-lbl{display:none}
+.rig .rg-top.fit-2 .rg-top-nav .rg-top-it{justify-content:center;min-width:var(--rig-h-ctl)}
+
 /* phone: the places fold into Menu */
 .rig .rg-top-menu{display:inline-flex;align-items:center;gap:var(--rig-s2);flex:none;height:var(--rig-h-ctl);padding:0 var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-sm);background:var(--rig-panel);color:var(--rig-text);font:var(--rig-fw-semi) var(--rig-fs-sm)/1 var(--rig-sans)}
 .rig .rg-top-menu:hover{border-color:var(--rig-line3)}

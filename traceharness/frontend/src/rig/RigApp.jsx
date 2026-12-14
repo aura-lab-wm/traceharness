@@ -63,6 +63,7 @@ const LAB_KEY = 'hs.studentLab'
 /** The console's home: My Workspaces (a read-only snapshot keeps no workspaces, so About TraceHarness there). */
 const HOME_SPEC = IS_STATIC ? 'start' : 'workspaces'
 import { clampSide, keepSideW, readSideW } from './sideWidth'
+import { TEXT_KEY, TEXT_SIZES, readTextSize, useTextSize, writeTextSize } from './textSize'
 const DOCKW_KEY = 'rig.dockW'
 const DOCK_MIN = 320, DOCK_DEFAULT = 420
 const clampDock = (w) => Math.round(Math.max(DOCK_MIN, Math.min(w, (typeof window !== 'undefined' ? window.innerWidth : 1600) * 0.6)))
@@ -204,6 +205,9 @@ export default function RigApp() {
   const [lab, setLabState] = useState(readLab)
   const [themePref, setThemePref] = useState(readTheme)
   const [cvd, setCvdState] = useState(readCvd)
+  const [textSize, setTextSizeState] = useState(readTextSize)
+  const rigRoot = useRef(null)
+  useTextSize(rigRoot, textSize)
   const [lastFocus, setLastFocus] = useState(readDataset)   // the dataset in focus last: this visit, else the last one
   const [pop, setPop] = useState(null)          // { id: 'cond'|'oracle', left } | null
   const [keysOpen, setKeysOpen] = useState(false)   // the ? shortcut sheet (not deep-linked)
@@ -308,7 +312,7 @@ export default function RigApp() {
   }, [route.lab]) // eslint-disable-line react-hooks/exhaustive-deps
   // another tab's Settings may flip Student Lab, the theme or the status colours
   useEffect(() => {
-    const on = (e) => { if (e.key === LAB_KEY) setLabState(readLab()); if (e.key === THEME_KEY) setThemePref(readTheme()); if (e.key === CVD_KEY) setCvdState(readCvd()) }
+    const on = (e) => { if (e.key === LAB_KEY) setLabState(readLab()); if (e.key === THEME_KEY) setThemePref(readTheme()); if (e.key === TEXT_KEY) setTextSizeState(readTextSize()); if (e.key === CVD_KEY) setCvdState(readCvd()) }
     window.addEventListener('storage', on)
     return () => window.removeEventListener('storage', on)
   }, [])
@@ -517,6 +521,7 @@ export default function RigApp() {
   }, [commit])
   const setTheme = useCallback((t) => { writeTheme(t); setThemePref(validTheme(t)); if (routeRef.current.theme) commit({ ...routeRef.current, theme: null }, true) }, [commit])
   const cycleTheme = useCallback(() => setTheme(nextTheme(pref)), [setTheme, pref])
+  const setTextSize = useCallback((n) => { if (TEXT_SIZES.includes(n)) { writeTextSize(n); setTextSizeState(n) } }, [])
   const setCvd = useCallback((on) => {
     const ok = writeCvd(on); setCvdState(!!on)
     showToast(`Colour-blind safe status colours ${on ? 'on' : 'off'}${ok ? '' : ' for this visit only — browser storage is unavailable'}`)
@@ -708,10 +713,10 @@ export default function RigApp() {
     isHere,
     state: route, openTab, replaceTab, leaveTo, closeTab, focusTab, toggleSplit, maximized: !!route.max, setMax, toggleMax, setDock, toggleDock, setPalette,
     oracle: route.oracle, setOracle, openOracle, openCondition, condition, conditionFor, setCondition,
-    lab, setLab, theme, themePref: pref, setTheme, cvd, setCvd, isMobile, focusCtx, toast: showToast, datasets, showGuidance, startTour, startPageTour,
+    lab, setLab, theme, themePref: pref, setTheme, cvd, setCvd, textSize, setTextSize, isMobile, focusCtx, toast: showToast, datasets, showGuidance, startTour, startPageTour,
     selection: parseSel(route.sel), select,
     rewriteTab, bumpCrumbs, crumbTick, switchDataset,
-  }), [isHere, crumbTick, bumpCrumbs, switchDataset, route, openTab, replaceTab, rewriteTab, leaveTo, closeTab, focusTab, toggleSplit, setMax, toggleMax, setDock, toggleDock, setPalette, setOracle, openOracle, openCondition, condition, conditionFor, setCondition, lab, setLab, theme, pref, setTheme, cvd, setCvd, isMobile, focusCtx, datasets, showGuidance, startTour, startPageTour, select])
+  }), [isHere, crumbTick, bumpCrumbs, switchDataset, route, openTab, replaceTab, rewriteTab, leaveTo, closeTab, focusTab, toggleSplit, setMax, toggleMax, setDock, toggleDock, setPalette, setOracle, openOracle, openCondition, condition, conditionFor, setCondition, lab, setLab, theme, pref, setTheme, cvd, setCvd, textSize, setTextSize, isMobile, focusCtx, datasets, showGuidance, startTour, startPageTour, select])
 
   /* ---- keyboard */
   useEffect(() => {
@@ -837,7 +842,7 @@ export default function RigApp() {
 
   return (
     <RigContext.Provider value={rig}>
-      <div className={cx('rig', sideDock && 'has-side')} data-rig-theme={theme} data-rig-cvd={cvd ? '1' : undefined} data-rig-mobile={isMobile ? '1' : undefined} data-rig-max={route.max && !isMobile ? '1' : undefined} style={{ '--rig-dock-w': `${dockW}px`, '--rig-side-w': `${sideW}px`, '--rig-nav-w': navW }}>
+      <div ref={rigRoot} className={cx('rig', sideDock && 'has-side')} data-rig-text={textSize !== 100 ? String(textSize) : undefined} data-rig-theme={theme} data-rig-cvd={cvd ? '1' : undefined} data-rig-mobile={isMobile ? '1' : undefined} data-rig-max={route.max && !isMobile ? '1' : undefined} style={{ '--rig-dock-w': `${dockW}px`, '--rig-side-w': `${sideW}px`, '--rig-nav-w': navW }}>
         <a className="rg-skip" href="#rig-doc-main" data-el="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('rig-doc-main')?.focus() }}>Skip to document</a>
         <TopBar model={top} onGo={go} onHome={() => openTab(HOME_SPEC, { replace: true })} homeHere={isHere(HOME_SPEC)} onMenu={() => setSheet(route.sheet ? null : 'tabs')} end={controls} />
 
