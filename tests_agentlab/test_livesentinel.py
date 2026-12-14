@@ -112,6 +112,12 @@ class TestImages(unittest.TestCase):
         ev = events_from_record("claude_code", rec, 5)
         self.assertEqual((ev[0]["kind"], ev[0]["summary"], ev[0]["detail"]["images"]), ("tool_result", "1 image returned (PNG 1×1, under 1 KB)", 1))
 
+    def test_the_note_claude_code_adds_about_a_shrunk_image_is_a_note_not_a_prompt(self):
+        rec = {"type": "user", "uuid": "m1", "isMeta": True,
+               "message": {"role": "user", "content": "[Image: original 2880x1800, displayed at 2420x1512. Multiply coordinates by 1.19]"}}
+        ev = events_from_record("claude_code", rec, 7)
+        self.assertEqual([(e["kind"], e["summary"][:40]) for e in ev], [("note", "[Image: original 2880x1800, displayed at")])
+
     def test_a_screenshot_in_a_prompt_typed_mid_turn_says_so(self):
         rec = {"type": "attachment", "uuid": "q2", "attachment": {"type": "queued_command", "humanTurn": True,
                "prompt": [{"type": "text", "text": "[Image #5] see this"}, self._img()]}}

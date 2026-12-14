@@ -183,6 +183,13 @@ def _claude(record: dict, n: int) -> list[dict]:
         return [_event("status", f"permission mode: {mode}", n, 0, {"permission_mode": mode}, None)]
     if kind in _CLAUDE_SKIP or kind not in ("user", "assistant"):
         return []
+    # a line Claude Code writes itself into the user's turn (isMeta: how a pasted image was shrunk, a command's
+    # output) is a note in the activity, not a prompt the person typed, and never the session's title
+    if kind == "user" and record.get("isMeta") is True:
+        msg = record.get("message") if isinstance(record.get("message"), dict) else {}
+        note = _text_of(msg.get("content"))
+        ts = record.get("timestamp") if isinstance(record.get("timestamp"), str) else None
+        return [_event("note", note, n, 0, {"meta": True}, ts)] if note.strip() else []
     message = record.get("message")
     if not isinstance(message, dict):
         return []
