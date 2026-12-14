@@ -44,4 +44,4 @@ p.rg-rec-calc{margin:0}
 .rg-rec-method{margin:0;max-width:calc(var(--rig-measure) + 24rem);font-size:var(--rig-fs-md);line-height:var(--rig-lead-lg);color:var(--rig-text);user-select:text;overflow-wrap:anywhere}
 .rg-rec-chip{display:inline-block;margin:0 var(--rig-s2) var(--rig-s1) 0;padding:1px var(--rig-s2);border:1px solid var(--rig-line2);border-radius:var(--rig-r-sm);font:var(--rig-fw-medium) var(--rig-fs-xs)/var(--rig-lead-md) var(--rig-num);white-space:nowrap;font-variant-numeric:tabular-nums}
 .rg-rec-ex td:first-child b,.rg-rec-ex td.rg-num{color:var(--rig-mute)}
-.rg-rec .rg-tbl td{vertical-align:top}
+.rg-rec .rg-tbl td{vertical-align:baseline}

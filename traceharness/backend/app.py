@@ -41,6 +41,7 @@ from . import sentinel as S                                        # noqa: E402
 from . import real_import as RI                                    # noqa: E402
 from . import judge_runner as JR                                   # noqa: E402
 from . import token_cache as TC                                    # noqa: E402
+from . import task_sets                                            # noqa: E402  (imported task sets)
 from .private_guard import private_results_guard                   # noqa: E402
 from .guard import security_guard                                  # noqa: E402
 from traceharness.remote import models as _remote_models            # noqa: E402
@@ -101,6 +102,8 @@ app.middleware("http")(_remote_mode.guard())
 app.middleware("http")(security_guard())
 HARNESS_DIR = os.path.join(LAB_ROOT, "harnesses")
 TASK_DIR = os.path.join(LAB_ROOT, "tasks")
+#: the lab's tasks and the sets a user imported beside them (backend/task_sets.py)
+TASKS = task_sets.Store(TASK_DIR, os.path.join(LAB_ROOT, "data", "task_sets"))
 DIST = os.path.join(os.path.dirname(HERE), "frontend", "dist")
 _SETTINGS_LOCK = threading.Lock()
 SETTINGS = {"openrouter_key": os.environ.get("OPENROUTER_API_KEY", ""), "base_url": os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")}
@@ -190,8 +193,9 @@ def list_tasks(suite: str = "full"):
         if os.path.exists(os.path.join(p, "task.json")):
             t = load_task(p)
             out.append({"id": tid, "title": t.get("title"), "probe": t.get("probe"), "issue": t.get("issue"),
-                        "src_files": t.get("src_files"), "suite": task_suite(p)})
-    return out
+                        "src_files": t.get("src_files"), "suite": task_suite(p), "set": task_sets.LAB})
+    # the tasks of imported sets ride along in the full list, each naming its set: a run on one finds its page
+    return out + TASKS.imported_tasks() if suite == "full" else out
 
 
 @app.get("/api/harnesses")
@@ -406,8 +410,8 @@ def run_detail(name: str, run_id: str):
 def _issue_for(tid) -> str:
     if not isinstance(tid, str) or not tid or "/" in tid or tid in (".", ".."):
         return "(this run's first span names no task: the issue text is unavailable)"
-    p = os.path.join(TASK_DIR, tid)
-    if os.path.isdir(p) and os.path.exists(os.path.join(p, "task.json")):
+    p = TASKS.find(tid)
+    if p:
         return load_task(p)["issue"]
     return f"(no local task for {tid}: this run was imported; the issue text lives in the source dataset)"
 
@@ -932,7 +936,7 @@ def _run_job(job: dict):
             harnesses = job.pop("_configs")
         BUS.publish("job", job=job_public(job))
         rmodel = S.load_model()
-        tasks_ = [load_task(resolve_under(TASK_DIR, t)) for t in job["tasks"]]
+        tasks_ = [load_task(TASKS.find(t)) for t in job["tasks"]]
         os.makedirs(resolve_under(M.RUNS_ROOT, job["out"]), exist_ok=True)
         with ThreadPoolExecutor(max_workers=min(8, job["parallel"])) as ex:
             futures = [ex.submit(_run_one, job, {"model": model}, task, h, repeat, rmodel)
@@ -1005,9 +1009,8 @@ def create_job(j: JobIn):
         validate_numbers(raw)
         for hid in j.harnesses:
             safe_segment(hid)
-        available = set(list_task_ids(TASK_DIR, "full"))
         for task in set(j.tasks):
-            if task not in available or not os.path.isfile(resolve_under(TASK_DIR, task, "task.json")):
+            if not TASKS.find(task):
                 raise HTTPException(400, f"unknown task {task}")
         configs = _expand_harnesses(raw)
         for config in configs:
@@ -1249,6 +1252,8 @@ _fork_hoist(app)   # keep /api/live and /api/runs/*/stream ahead of the SPA catc
 # --- live coding sessions: the sentinel posts, the Live view reads ---
 from traceharness.backend.live_sessions_api import router as live_sessions_router
 app.include_router(live_sessions_router)
+from .task_sets_api import make_router as _task_sets_router   # noqa: E402
+app.include_router(_task_sets_router(TASKS))
 _fork_hoist(app)   # keep /api/live-sessions ahead of the SPA catch-all
 
 # --- human-in-the-loop pause: list waiting runs, post a decision ---

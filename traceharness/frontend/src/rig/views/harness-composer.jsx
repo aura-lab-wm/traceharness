@@ -904,6 +904,7 @@ export function HarnessComposer({ args = [], spec }) {
           { n: checkpoints.length, word: checkpoints.length === 1 ? 'saved version' : 'saved versions' },
         ]} /></>}
       actions={view !== 'setup' && saveButton && <div className="rg-composer-head-actions">{saveButton}</div>} />
+    {view === 'setup' && <p className="rg-small rg-dim" data-el="harness-where">One run uses a cloud model, with your API key. For a model on your own GPU, free, use <Go spec="machine:here" className="rg-tlink">Machines</Go>.</p>}
     <Tabs tabs={HARNESS_VIEWS.map((row) => [row.id, row.label, row.id === 'versions' && checkpoints.length ? checkpoints.length : null])} value={view} onChange={goView} label="Harnesses views" idBase={instanceId + '-view'} el="harness-views" />
     <input ref={importInput} type="file" accept="application/json,.json" aria-label="Import configuration file" hidden onChange={importConfiguration} />
     <EvidenceOrigin args={args} />

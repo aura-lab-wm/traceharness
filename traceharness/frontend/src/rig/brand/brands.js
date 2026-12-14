@@ -22,6 +22,7 @@ export const BRANDS = {
   openai: { label: 'OpenAI', ink: 'mono' },
   codex: { label: 'OpenAI Codex', ink: 'mono' },
   gemini: { label: 'Google Gemini', ink: 'color' },
+  google: { label: 'Google', ink: 'color' },        // Google's open models (Gemma): Gemma's own mark is hairlines at this size
   qwen: { label: 'Qwen', ink: 'mono' },
   minimax: { label: 'MiniMax', ink: 'color' },
   deepseek: { label: 'DeepSeek', ink: 'mono' },
@@ -29,6 +30,8 @@ export const BRANDS = {
   mistral: { label: 'Mistral AI', ink: 'color' },
   kimi: { label: 'Kimi', ink: 'mono' },
   grok: { label: 'Grok', ink: 'mono' },
+  nvidia: { label: 'NVIDIA', ink: 'color' },
+  cline: { label: 'Cline', ink: 'mono' },
   huggingface: { label: 'Hugging Face', ink: 'color' },
   openhands: { label: 'OpenHands', ink: 'dark-mono' },
   sweagent: { label: 'SWE-agent', ink: 'art' },
@@ -52,12 +55,14 @@ const ANY = '' // the word may run on (qwen3, deepseek-v3, mistral-large)
 /** Names that never get a logo, whatever else they say ("unknown" has none because no rule claims it). */
 const NONE = [W('mock')]
 
-/** First rule that matches wins. */
+/** The rule whose match starts first in the name wins (a fine-tune named "Qwen…-Gemini…" is Qwen's); on a tie, the
+ *  first rule listed. */
 const RULES = {
   model: [
     ['claude', [W('claude'), /^anthropic\//, W('opus|sonnet|haiku', '-?\\d')]],
     ['openai', [W('(?:chat)?gpt'), /^openai\//]],
     ['gemini', [W('gemini')]],
+    ['google', [W('gemma', ANY)]],
     ['qwen', [W('qwen', ANY)]],
     ['minimax', [W('minimax', ANY)]],
     ['deepseek', [W('deepseek', ANY)]],
@@ -65,6 +70,7 @@ const RULES = {
     ['mistral', [W('mistral|mixtral|codestral|devstral|magistral|ministral', ANY)]],
     ['kimi', [W('kimi'), /^moonshot(?:ai)?\//]],
     ['grok', [W('grok')]],
+    ['nvidia', [/^nvidia\//, W('nemotron|minitron', ANY)]],
   ],
   harness: [
     ['claudecode', [W('claude-?code')]],
@@ -79,6 +85,7 @@ const RULES = {
     ['kimi', [W('kimi')]],
     ['qwen', [W('qwen')]],
     ['grok', [W('grok')]],
+    ['cline', [W('cline')]],
   ],
   // the app a group of tasks runs in, as the task ids name it (OSWorld: chrome, libreoffice-calc, os)
   app: [
@@ -103,8 +110,15 @@ export function brandKey(name) {
 }
 
 function match(kind, key) {
-  for (const [id, tests] of RULES[kind] || []) if (tests.some((re) => re.test(key))) return id
-  return null
+  let best = null
+  let at = Infinity
+  for (const [id, tests] of RULES[kind] || []) {
+    for (const re of tests) {
+      const m = re.exec(key)
+      if (m && m.index < at) { best = id; at = m.index }
+    }
+  }
+  return best
 }
 
 /** The brand id of a name of this kind, or null (no rule claims it, a mock model, "unknown", an empty name). */

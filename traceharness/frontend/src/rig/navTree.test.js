@@ -10,7 +10,7 @@ const ws = { id: 'w-0123456789ab', name: 'Mini study', dir: 'mini' }
 
 describe('the left list: shared places, then the workspace in focus', () => {
   it('lists My Workspaces and New workspace, the four sections of the workspace, then Harnesses, Learn and Settings', () => {
-    expect(NAV.map((s) => s.label)).toEqual(['My Workspaces', 'New workspace', 'Overview', 'Data', 'Analysis', 'My work', 'Harnesses', 'Live', 'Learn', 'Settings'])
+    expect(NAV.map((s) => s.label)).toEqual(['My Workspaces', 'New workspace', 'Overview', 'Data', 'Analysis', 'My work', 'Harnesses', 'Machines', 'Live', 'Learn', 'Settings'])
     expect(NAV.filter((s) => s.dataset).map((s) => s.id)).toEqual(['overview', 'data', 'results', 'work'])
   })
   it('Overview comes first, a page of its own; Data and Results hold one job each; My work is the canvas alone', () => {
@@ -24,9 +24,9 @@ describe('the left list: shared places, then the workspace in focus', () => {
   it('Harnesses holds Run (One run, Experiments, Runner jobs, Sentinel) and Make a harness; Run setup is no row of its own', () => {
     const h = NAV.find((s) => s.id === 'harnesses')
     expect(h.children.map((c) => [c.group, c.label])).toEqual([
-      ['Run', 'One run'], ['Run', 'Experiments'], ['Run', 'Runner jobs'], ['Run', 'Sentinel'],
-      ['Make a harness', 'Minimal harness'], ['Make a harness', 'Fixed harnesses'], ['Make a harness', 'Build a harness'],
-      ['Make a harness', 'One prompt, six shells'], ['Make a harness', 'Configuration file'], ['Make a harness', 'Saved versions'],
+      ['Run', 'One run'], ['Run', 'Experiments'], ['Run', 'Runner jobs'], ['Run', 'Early warning (Sentinel)'],
+      ['Make a harness', 'Build a harness'],
+      ['Make a harness', 'Saved versions'],
     ])
   })
   it('no row is left for Add data, Results on disk, Datasets, the Map or the old Home', () => {
@@ -78,7 +78,7 @@ describe('every page has one home', () => {
       ['an', ['mini', 'features'], 'results'], ['an', ['mini', 'report'], 'results'],
       ['an', ['mini', 'setup'], 'harnesses'], ['paused', [], 'harnesses'],
       ['harnesses', [], 'harnesses'], ['shallowCards', [], 'harnesses'], ['shallowWizard', [], 'harnesses'], ['shallowApply', [], 'harnesses'], ['blocks', [], 'harnesses'], ['blocks', ['customize'], 'harnesses'],
-      ['guide', ['learn'], 'learn'], ['package', [], 'learn'], ['settings', [], 'settings'], ['live', [], 'live'], ['live', ['ls0123456789abcdef'], 'live'],
+      ['guide', ['learn'], 'learn'], ['package', [], 'learn'], ['settings', [], 'settings'], ['live', [], 'live'], ['live', ['ls0123456789abcdef'], 'live'], ['machine', ['here'], 'machines'], ['machine', ['rocco'], 'machines'],
     ]
     for (const [kind, args, want] of table) expect(sectionOf(kind, args), `${kind}:${args.join(':')}`).toBe(want)
     expect(sectionOf('start', [])).toBeNull()
@@ -98,7 +98,7 @@ describe('the model the list draws', () => {
   it('the groups of the workspace are open; another section only while it holds the page', () => {
     const m = navModel({ kind: 'an', args: ['mini', 'outcomes', 'beta-2', 'terse'], dir: 'mini', condition: cond })
     // no saved workspace: no My work
-    expect(ids(m)).toEqual(['workspaces', 'new', 'overview', 'data', 'results', 'harnesses', 'live', 'learn', 'settings'])
+    expect(ids(m)).toEqual(['workspaces', 'new', 'overview', 'data', 'results', 'harnesses', 'machines', 'live', 'learn', 'settings'])
     expect(m.sections.filter((s) => s.open).map((s) => s.id)).toEqual(['data', 'results'])
     const r = m.sections.find((s) => s.id === 'results')
     expect(r.has).toBe(true)
@@ -124,13 +124,13 @@ describe('the model the list draws', () => {
     expect(on('harnesses', [])).toEqual(['one'])
     expect(on('harnesses', ['view', 'experiments'])).toEqual(['experiments'])
     expect(on('harnesses', ['view', 'runs'])).toEqual(['runs'])
-    expect(on('harnesses', ['view', 'file'])).toEqual(['file'])
+    expect(on('harnesses', ['view', 'file'])).toEqual(['one'])       // the configuration file is One run's, reached from it
     expect(on('harnesses', ['view', 'versions'])).toEqual(['versions'])
-    expect(on('shallowWizard', [])).toEqual(['minimal'])
-    expect(on('shallowCards', [])).toEqual(['fixed'])
+    expect(on('shallowWizard', [])).toEqual(['build'])        // six questions start a harness on Build a harness
+    expect(on('shallowCards', [])).toEqual(['build'])         // an app's copy is a start of Build a harness
     expect(on('blocks', [])).toEqual(['build'])
     expect(on('blocks', ['customize'])).toEqual(['one'])
-    expect(on('shallowApply', [])).toEqual(['six'])
+    expect(on('shallowApply', [])).toEqual(['build'])               // one prompt, six shells: a button of Fixed harnesses
     expect(on('an', ['mini', 'setup'])).toEqual(['experiments'])
   })
   it('rows carry the dataset and condition in focus', () => {

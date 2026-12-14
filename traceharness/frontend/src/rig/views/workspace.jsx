@@ -912,7 +912,7 @@ function Sentinel({ spec }) {
     const dir = (datasets.find((d) => d.name === 'llma4se_live') || datasets.find((d) => d.kind === 'recorded') || datasets[0] || {}).name || 'llma4se_live'
     return (
       <div className="rg-dpad rg-ws rg-ws-doc" data-el="sentinel">
-        <Head sub="Early warning on a partial run" title="Sentinel">No trained model on disk.</Head>
+        <Head sub="Early warning on a partial run" title="Early warning (Sentinel)">No trained model on disk.</Head>
         <Empty title="Nothing to show yet." actions={[{ label: `Open ${dir}`, spec: makeSpec('ds', dir) }]}>
           <p className="rg-ws-p">An untrained sentinel has no operating points, so this page cannot say what a threshold buys. Train one on recorded runs from a terminal in the lab root:</p>
           <CopyCmd cmd={trainCmd(dir)} el="sentinel-train" />
@@ -935,7 +935,7 @@ function Sentinel({ spec }) {
   const maxw = Math.max(1e-6, ...feats.map((f) => Math.abs(f.w)))
   return (
     <div className="rg-dpad rg-ws rg-ws-doc" data-el="sentinel">
-      <Head sub="Score the partial run at every step; block the submit when it crosses" title="Sentinel" badge={trainedOn(M, sn.data.active || M.name)}>
+      <Head sub="Score the partial run at every step; block the submit when it crosses" title="Early warning (Sentinel)" badge={trainedOn(M, sn.data.active || M.name)}>
         Model <span className="rg-mono">{sn.data.active || M.name || '—'}</span>, trained {String(M.trained_at || '').slice(0, 10) || '—'} on {plural(M.n_runs, 'run')} ({int(M.n_examples)} prefixes) · {M.folds}-fold{M.cv_grouping ? ` by ${M.cv_grouping}` : ''} · harness filter <span className="rg-mono">{M.harness_filter || 'none'}</span> · fail rate {pct(M.fail_rate)}.
       </Head>
       <p className="rg-scope" data-el="figure-scope">Sentinel model · {scopeWords({ kind: 'trained', n: M.n_runs })}, not one cell</p>
@@ -1679,7 +1679,7 @@ export const views = {
     crumbs: (a) => [['Add data', addTabOf(a[0]) === 'import' ? null : 'sources'], [ADD_TABS.find(([k]) => k === addTabOf(a[0]))[1]]] },
   capture: { tag: 'cap', title: () => 'Add data', render: CaptureDoc,
     crumbs: () => [['Add data', 'sources'], [LABELS.capture_local]] },
-  sentinel: { tag: 'sent', title: () => 'Sentinel', render: Sentinel, crumbs: () => [['Harnesses', 'harnesses'], ['Sentinel']], outsideGuided: () => true,
+  sentinel: { tag: 'sent', title: () => 'Early warning (Sentinel)', render: Sentinel, crumbs: () => [['Harnesses', 'harnesses'], ['Early warning (Sentinel)']], outsideGuided: () => true,
     palette: () => [{ title: 'Sentinel', detail: 'early warning on a partial trajectory', spec: 'sentinel' }] },
   canvas: { tag: 'cv', title: () => 'Map', render: Canvas, crumbs: () => [['New workspace', 'new:load'], ['Map']], outsideGuided: () => true,
     palette: () => [{ title: 'Map', detail: 'Datasets · node canvas of datasets, models, conditions', spec: 'canvas', keywords: 'canvas graph' }] },

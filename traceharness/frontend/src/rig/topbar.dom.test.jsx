@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/* The top bar on every page: My Workspaces · New workspace · Harnesses · Live · Learn, Settings at the right, the place in view
+/* The top bar on every page: My Workspaces · New workspace · Harnesses · Machines · Live · Learn, Settings at the right, the place in view
    marked. Inside a workspace the sidebar holds Overview, Data, Analysis and My work with their pages; on a Harnesses page it
    holds the Harnesses pages. Without a workspace a dataset's page keeps the same sidebar, for the dataset in focus, and says
    in one quiet line that it is in no workspace. Under 768 px the places fold into Menu and the sections stay tabs. */
@@ -35,7 +35,7 @@ describe('the top bar replaces the left list', () => {
       renderRig(`#/rig/${spec}`)
       expect(bar(), spec).toBeTruthy()
       expect(document.querySelector('.rg-rail'), spec).toBeNull()
-      expect(places(), spec).toEqual(['My Workspaces', 'New workspace', 'Harnesses', 'Live', 'Learn'])
+      expect(places(), spec).toEqual(['My Workspaces', 'New workspace', 'Harnesses', 'Machines', 'Live', 'Learn'])
       const end = bar().querySelector('.rg-top-end')
       expect(end.querySelector('[data-el="nav-settings"]'), spec).toBeTruthy()
       resetRig()
@@ -164,7 +164,7 @@ describe('the Harnesses pages', () => {
     renderRig('#/rig/blocks')
     const s = document.querySelector('[data-el="harness-pages"]')
     expect([...s.querySelectorAll('.rg-nav-it')].map((b) => b.getAttribute('aria-label'))).toEqual(
-      ['One run', 'Experiments', 'Runner jobs', 'Sentinel', 'Minimal harness', 'Fixed harnesses', 'Build a harness', 'One prompt, six shells', 'Configuration file', 'Saved versions'])
+      ['One run', 'Experiments', 'Runner jobs', 'Early warning (Sentinel)', 'Build a harness', 'Saved versions'])
     expect(marked(s)).toEqual(['Build a harness:page'])
     fireEvent.click(s.querySelector('[data-el~="nav-runner-jobs"]'))
     expect(shown()).toBe('harnesses:view:runs')

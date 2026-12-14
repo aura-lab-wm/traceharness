@@ -232,7 +232,13 @@ class Served(Tunnel):
                         return self._pull_set(name, state="failed", error="Stopped before the download finished.")
                     line = json.loads(raw)
                     if line.get("error"):
-                        return self._pull_set(name, state="failed", error=f"Ollama: {line['error']}")
+                        said = f"Ollama: {line['error']}"
+                        if name.startswith("hf.co/") and "file does not exist" in str(line["error"]):
+                            # seen with unsloth/Qwen3.8-27B-GGUF:Q4_K_M (2026-12): its listing names a file the Hub
+                            # answers 404 for, while other sizes of the same repository download
+                            said += (". Hugging Face's listing for this size can name a file it does not serve;"
+                                     " another size of the same model may download.")
+                        return self._pull_set(name, state="failed", error=said)
                     key = line.get("digest") or line.get("status") or ""
                     if line.get("total"):
                         totals[key], done[key] = int(line["total"]), int(line.get("completed") or 0)

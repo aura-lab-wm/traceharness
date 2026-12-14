@@ -1,5 +1,5 @@
-/* Rig · machine/RunPanel.jsx — Start on a machine's page: the model it serves, the harness picked above, the lab's
-   coding tasks and repeats (browser use: BrowserRun.jsx), one run at a time (a served model answers one request at a time). The job is the same one
+/* Rig · machine/RunPanel.jsx — Start on a machine's page: the model it serves, the harness picked above, the coding
+   dataset chosen (TaskSource.jsx: none until one is; its tasks are a count, each one only under Choose tasks) and repeats (browser use: BrowserRun.jsx), one run at a time (a served model answers one request at a time). The job is the same one
    Run a model posts; runs are written to data/runs/<name> here and follow below as they are written. */
 import { useEffect, useState } from 'react'
 import { api } from '../../api'
@@ -10,6 +10,7 @@ import { NumberField } from '../NumberField'
 import { cleanOut } from '../views/new/flow'
 import { LiveRows } from './LiveRows'
 import { BrowserRun } from './BrowserRun'
+import { DatasetChoice, LAB, keptChoice } from './TaskSource'
 
 const REPEATS = [1, 20]
 const SUITES = [['core', 'core'], ['extended', 'extended'], ['full', 'all']]
@@ -29,7 +30,12 @@ export function RunPanel({ field, models, harness, where, host }) {
   const { openTab } = useRig()
   const ov = useOverview()
   const jobs = useJobs(2000)
-  const all = (ov.data && ov.data.tasks) || []
+  const every = (ov.data && ov.data.tasks) || []
+  // no dataset until one is chosen (the last one chosen in this browser, while it is still here)
+  const [from, setFrom] = useState(keptChoice)
+  const [choosing, setChoosing] = useState(false)
+  const chosenSet = from && every.some((t) => (t.set || LAB) === from) ? from : null
+  const all = chosenSet ? every.filter((t) => (t.set || LAB) === chosenSet) : []
   const [model, setModel] = useState(null)
   const [tasks, setTasks] = useState(null)
   const [rep, setRep] = useState(1)
@@ -38,14 +44,15 @@ export function RunPanel({ field, models, harness, where, host }) {
   const [posted, setPosted] = useState(null)
   const [err, setErr] = useState('')
   const chosen = model && models.includes(model) ? model : models[0] || null
-  const picked = tasks || all.filter((t) => (t.suite || 'core') === 'core').map((t) => t.id)
+  // the lab starts on its core tasks; a set brought in starts on all of its own
+  const picked = tasks || all.filter((t) => chosenSet !== LAB || (t.suite || 'core') === 'core').map((t) => t.id)
   useEffect(() => { if (!edited) setOut(chosen ? outFor(chosen) : '') }, [chosen, edited])
 
   const job = posted ? (jobs.data.jobs.find((j) => j.id === posted.id) || posted) : null
   useEffect(() => { if (job && (job.results || []).length) datasetChanged(job.out) }, [job && (job.results || []).length])   // eslint-disable-line react-hooks/exhaustive-deps
   const running = !!job && (job.status === 'queued' || job.status === 'running')
   const why = NOT_YET[field] || (!models.length ? 'Serve a model above, or use one a job of yours serves, to start runs.'
-    : !harness ? 'Pick a harness above.' : !picked.length ? 'Pick at least one task.' : !out ? 'Name where the runs go.' : running ? 'Runs are going.' : '')
+    : !harness ? 'Pick a harness above.' : !chosenSet ? 'Choose a dataset for the runs.' : !picked.length ? 'Pick at least one task.' : !out ? 'Name where the runs go.' : running ? 'Runs are going.' : '')
 
   async function start() {
     setErr('')
@@ -66,18 +73,25 @@ export function RunPanel({ field, models, harness, where, host }) {
         <div><dt>Cost</dt><dd>$0, no key</dd></div>
       </dl>
       {field === 'browser' ? <BrowserRun model={chosen} host={host} /> : <>
-      <h4 className="rg-mh-sub">Tasks</h4>
-      <div className="rg-row rg-wrap rg-mh-suites" role="group" aria-label="Select a task set">{SUITES.map(([s, label]) => {
-        const ids = all.filter((t) => s === 'full' || (t.suite || 'core') === s).map((t) => t.id)
-        if (!ids.length) return null
-        const cur = ids.length === picked.length && ids.every((id) => picked.includes(id))
-        return <button key={s} type="button" className="rg-btn" aria-pressed={cur} disabled={running} onClick={() => setTasks(ids)}>{label} · {fmt.int(ids.length)}</button>
-      })}</div>
-      <div className="rg-row rg-wrap rg-an-tchips">{all.map((t) => (
-        <label key={t.id} className={picked.includes(t.id) ? 'rg-tag rg-an-tchip on' : 'rg-tag rg-an-tchip dash'} data-hint={t.title || t.id}>
-          <input type="checkbox" className="sr-only" checked={picked.includes(t.id)} disabled={running} onChange={() => setTasks(toggle(picked, t.id))} />
-          <span className="rg-mono">{t.id}</span>
-        </label>))}</div>
+      <h4 className="rg-mh-sub">Which dataset?</h4>
+      <DatasetChoice tasks={every} value={chosenSet} disabled={running} onChange={(id) => { setFrom(id); setTasks(null); setChoosing(false) }} />
+      {chosenSet && <div className="rg-mh-runsof" data-el="mh-tasks">
+        <span className="rg-small" data-el="mh-tasks-count">{picked.length === all.length ? `All ${fmt.plural(all.length, 'task')} will run` : `${fmt.int(picked.length)} of ${fmt.plural(all.length, 'task')} will run`}</span>
+        <button type="button" className="rg-tlink" aria-expanded={choosing} disabled={running} onClick={() => setChoosing(!choosing)}>{choosing ? 'Done' : 'Choose tasks'}</button>
+        {choosing && <>
+          {chosenSet === LAB && <div className="rg-row rg-wrap rg-mh-suites" role="group" aria-label="Select a task set">{SUITES.map(([su, label]) => {
+            const ids = all.filter((t) => su === 'full' || (t.suite || 'core') === su).map((t) => t.id)
+            if (!ids.length) return null
+            const cur = ids.length === picked.length && ids.every((id) => picked.includes(id))
+            return <button key={su} type="button" className="rg-btn sm" aria-pressed={cur} disabled={running} onClick={() => setTasks(ids)}>{label} · {fmt.int(ids.length)}</button>
+          })}</div>}
+          <ul className="rg-mh-tasklist" aria-label="Tasks">{all.map((t) => (
+            <li key={t.id}><label className="rg-mh-task">
+              <input type="checkbox" checked={picked.includes(t.id)} disabled={running} onChange={() => setTasks(toggle(picked, t.id))} />
+              <span className="rg-mono">{t.id}</span>{t.title && <span className="rg-small rg-dim">{t.title}</span>}
+            </label></li>))}</ul>
+        </>}
+      </div>}
       <div className="rg-row rg-wrap rg-mh-acts">
         <NumberField label="Repeats" value={rep} min={REPEATS[0]} max={REPEATS[1]} onChange={setRep} disabled={running} />
         <label className="rg-fld">Output name

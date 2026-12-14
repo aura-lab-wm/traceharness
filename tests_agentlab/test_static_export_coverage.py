@@ -37,6 +37,12 @@ EXCLUDED_FROM_EXPORT = {
         "the models jobs on your machines serve to this console right now: an exported file uses none",
     "/api/remote/served/size":
         "a model's download size, asked before downloading it to a machine: an exported file downloads nothing",
+    "/api/remote/hub/search":
+        "a machine's page asks Hugging Face for models: a file opened from disk has no machine to serve one on",
+    "/api/remote/hub/files":
+        "the sizes of one Hugging Face repository, for the same page",
+    "/api/remote/kept":
+        "the models a machine's page remembers: part of working on a machine, which an export does not do",
     "/api/browser/setup":
         "whether this computer can start browser-use runs (docs/BROWSER.md): an exported file starts none",
     "/api/browser/runs":
@@ -181,6 +187,12 @@ EXCLUDED_FROM_EXPORT = {
     "/api/live":
         "a live poll of the runs in progress on this machine; a frozen export has none, and the "
         "run page never asks for it when IS_STATIC (RunPage.jsx reads run_detail alone there)",
+    "/api/task-sets/hub/search":
+        "a search of the Hub for task datasets to run: a snapshot runs nothing and asks the Hub nothing",
+    "/api/task-sets/hub/check":
+        "whether a Hub dataset can be run as tasks: a snapshot runs nothing and asks the Hub nothing",
+    "/api/task-sets":
+        "the task sets a user imported to run: a snapshot runs nothing, so it lists no tasks to pick from",
     "/api/live-sessions":
         "the Live page's list of coding sessions a sentinel is forwarding; a frozen export has "
         "none, and the page shows the data.live_events note instead of fetching",

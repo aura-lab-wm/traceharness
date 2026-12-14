@@ -24,9 +24,16 @@ const PICKS = {
   coding: [PICK({ name: 'Qwen/acme-coder-7b', ollama: 'acme-coder:7b' }), PICK({ name: 'someone/acme-coder-7b-remix', original: false })],
   computer: [PICK({ name: 'google/acme-vision-12b', need_gb: 25, params: '12B', gguf: 'acme/vision-12b-GGUF' })],
 }
+const PREVIEW = { job: { pid: 4242, cmd: MINE.cmd }, run: { pid: 4200, started: '99', cmd: 'python3 -I /home/me/scripts/gpu_sched.py /home/me/scripts/jobs.json', processes: 5, cwd: '/home/me' },
+  process_alone: 1, logs: ['/data/runs/round.log', '/data/runs/server.log'], claude_md: '/home/me/.claude/CLAUDE.md' }
 const CATALOG = { harnesses: [{ id: 'claude_code', name: 'Claude Code', hash: 'h1', blocks: [{ type: 'prompt', text: 'x' }], summary: 's' }] }
 
-function machine({ status = TWO_GPUS, calls = [] } = {}) {
+const HUB = {
+  search: { models: [{ repo: 'acme/all-round-27b-GGUF', downloads: 9231356, pictures: false }, { repo: 'someone/all-round-27b-remix-GGUF', downloads: 50, pictures: true }] },
+  files: { repo: 'acme/all-round-27b-GGUF', pictures: true, quants: [{ quant: 'Q4_K_M', gb: 16.6 }, { quant: 'Q8_0', gb: 29 }, { quant: 'BF16', gb: 154.7 }] },
+}
+
+function machine({ status = TWO_GPUS, calls = [], kept = [], hubFiles = null, forgetFails = false, servedList = null, paused = [] } = {}) {
   const data = { ...rigFixture(), '/remote/here': { remote: null }, '/remote/hosts': { aliases: ['rocco'], patterns: [] },
     '/remote/served': { served: [] }, '/remote/machine/used': { used: [] }, '/blocks/catalog': CATALOG }
   let served = null
@@ -35,6 +42,24 @@ function machine({ status = TWO_GPUS, calls = [] } = {}) {
     const body = opts.body ? JSON.parse(opts.body) : null
     calls.push([opts.method || 'GET', u, body])
     if (u === '/remote/machine') return json(status)
+    if (u === '/remote/machine/pause/preview') return json(PREVIEW)
+    if (u === '/remote/machine/pause') {
+      const rec = { id: 'p20261212-104100-4242', paused_at: '2026-12-12T10:41:00-0500', gpus: body.gpus, scope: body.whole ? 'run' : 'process',
+        job: MINE.cmd, root: body.whole ? PREVIEW.run.cmd : MINE.cmd, cwd: '/home/me', stopped: body.whole ? 5 : 1, logs: PREVIEW.logs, resumed_at: null, resumed_pid: null, error: null }
+      paused = [...paused, rec]
+      return json({ paused: rec })
+    }
+    if (u === '/remote/machine/paused') return json({ paused })
+    if (u === '/remote/machine/resume' && body.id.endsWith('-fails')) return json({ error: 'It could not be started again: no such file' })
+    if (u === '/remote/machine/resume') { paused = paused.map((r) => (r.id === body.id ? { ...r, resumed_at: '2026-12-12T11:00:00-0500', resumed_pid: 5555 } : r)); return json({ resumed: paused.find((r) => r.id === body.id) }) }
+    if (u === '/remote/machine/forget') { paused = paused.filter((r) => r.id !== body.id); return json({ forgot: true }) }
+    if (u === '/remote/served' && servedList) return json({ served: servedList() })
+    if (u.startsWith('/remote/kept?host=')) return json({ models: kept })
+    if (u === '/remote/kept') { const { host: _h, ...entry } = body; kept = [entry, ...kept.filter((m) => m.name !== entry.name || m.quant !== entry.quant)]; return json({ models: kept }) }
+    if (u === '/remote/kept/forget' && forgetFails) return json({ detail: 'the lab folder is read-only' }, 500)
+    if (u === '/remote/kept/forget') { kept = kept.filter((m) => m.name !== body.name || (m.quant || '') !== (body.quant || '')); return json({ models: kept }) }
+    if (u.startsWith('/remote/hub/search?q=')) return json(HUB.search)
+    if (u.startsWith('/remote/hub/files?repo=')) return json(hubFiles ? await hubFiles(decodeURIComponent(u.split('=')[1])) : HUB.files)
     if (u === '/remote/machine/picks') return json({ picks: PICKS[body.field] || [], free_gb: body.free_gb })
     if (u === '/remote/machine/stop') return json({ stopped: true })
     if (u === '/remote/served/stop' || u === '/remote/machine/unuse') return json({ stopped: true })
@@ -58,6 +83,26 @@ async function open(env, spec = 'machine:rocco') {
 }
 
 describe('a machine over ssh', () => {
+  it('a click anywhere on a GPU card ticks it, and again unticks it; its own buttons keep their own jobs', async () => {
+    const env = machine()
+    const gpus = await open(env)
+    const card = () => within(gpus).getAllByRole('listitem').filter((li) => li.dataset.el === 'mh-gpu')[0]
+    const box = () => within(card()).getByRole('checkbox')
+    const was = box().checked
+    act(() => { fireEvent.click(card().querySelector('.rg-mh-free')) })   // the free-memory figure
+    expect(box().checked).toBe(!was)
+    act(() => { fireEvent.click(card()) })
+    expect(box().checked).toBe(was)
+    // the tick box itself still works once, not twice
+    act(() => { fireEvent.click(box()) })
+    expect(box().checked).toBe(!was)
+    act(() => { fireEvent.click(box()) })
+    // a button inside the card does its own job and leaves the tick alone
+    const mine = within(card()).getByText(/your job/).closest('[data-el~="mh-job"]')
+    act(() => { fireEvent.click(within(mine).getByRole('button', { name: 'Use it' })) })
+    expect(box().checked).toBe(was)
+  })
+
   it('shows each GPU, your job with Stop and Use it, and another user\'s job with neither', async () => {
     const env = machine()
     const gpus = await open(env)
@@ -166,8 +211,309 @@ describe('a machine over ssh', () => {
   })
 })
 
+describe('the models of a machine', () => {
+  const MANY = Array.from({ length: 12 }, (_, i) => PICK({ name: `Qwen/acme-model${i + 1}-7B-Instruct`, gguf: `acme/model${i + 1}-7b-GGUF` }))
+  const picks = () => el('mh-picks')
+  const shownRows = () => [...picks().querySelectorAll('[data-el="mh-pick"]')].filter((li) => !li.closest('details:not([open])') && !li.closest('[data-el="mh-kept"]'))
+  const names = () => shownRows().map((li) => li.dataset.name)
+
+  it('one row per model: its sizes are buttons, the best that fits now is chosen, and Serve takes the size chosen', async () => {
+    const env = machine()
+    const was = PICKS.coding
+    PICKS.coding = [
+      PICK({ name: 'Qwen/acme-coder-14B-Instruct', params: '14.8B', need_gb: 22, tps: 40, gguf: 'acme/coder-14b-GGUF' }),
+      PICK({ name: 'Qwen/acme-coder-7B', params: '7.6B', need_gb: 10, gguf: 'acme/coder-7b-base-GGUF' }),
+      PICK({ name: 'Qwen/acme-coder-7B-Instruct', params: '7.6B', need_gb: 10.2, tps: 112.3, gguf: 'acme/coder-7b-GGUF' }),
+      PICK({ name: 'Qwen/acme-coder-480B-A35B-Instruct', params: '480.2B', need_gb: 70, tps: 3, gguf: 'acme/coder-480b-GGUF' }),
+      PICK({ name: 'someone/acme-coder-7b-remix', original: false }),
+    ]
+    try {
+      await open(env)
+      const row = await waitFor(() => { const r = picks().querySelector('[data-family="qwen/acme-coder"]'); expect(r).toBeTruthy(); return r })
+      expect(shownRows()).toHaveLength(1)                       // three sizes, one row
+      const sizes = within(row).getAllByRole('button', { name: /^Size / })
+      expect(sizes.map((b) => b.textContent)).toEqual(['7B', '14B', '480B'])
+      expect(sizes.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false'])   // llmfit's first that fits
+      expect(row.textContent).toContain('needs 22.0 GB')
+      expect(row.textContent).toContain('fits now')
+      act(() => { fireEvent.click(within(row).getByRole('button', { name: 'Size 480B' })) })
+      expect(row.textContent).toContain('needs 70.0 GB')
+      act(() => { fireEvent.click(within(row).getByRole('button', { name: 'Size 7B' })) })
+      expect(row.textContent).toContain('needs 10.2 GB')
+      expect(row.textContent).toContain('≈ 112 tok/s')
+      await act(async () => { fireEvent.click(within(row).getByRole('button', { name: 'Serve' })) })
+      // the 7B came twice, a base and an Instruct build: the Instruct one is served
+      await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/served/pull')[2].name).toBe('hf.co/acme/coder-7b-GGUF:Q8_0'))
+    } finally { PICKS.coding = was }
+  })
+
+  it('one row per line of models: its versions and its sizes are buttons; Serve takes the version and size chosen', async () => {
+    const env = machine()
+    const was = PICKS.coding
+    PICKS.coding = [
+      PICK({ name: 'Qwen/Qwen2.5-Coder-14B-Instruct', params: '14.8B', need_gb: 22, gguf: 'q/25c14-GGUF' }),
+      PICK({ name: 'Qwen/Qwen3-Coder-30B-A3B-Instruct', params: '30.5B', need_gb: 36, gguf: 'q/3c30-GGUF' }),
+      PICK({ name: 'Qwen/Qwen2.5-Coder-7B-Instruct', params: '7.6B', need_gb: 10, gguf: 'q/25c7-GGUF' }),
+      PICK({ name: 'Qwen/Qwen3-Coder-480B-A35B-Instruct', params: '480.2B', need_gb: 90, now: false, gguf: 'q/3c480-GGUF' }),
+      PICK({ name: 'Qwen/Qwen3-Coder-Next', params: '79.7B', need_gb: 67, now: false, gguf: 'q/3cn-GGUF' }),
+    ]
+    try {
+      await open(env)
+      const row = await waitFor(() => { const r = picks().querySelector('[data-el="mh-pick"]'); expect(r).toBeTruthy(); return r })
+      expect(shownRows()).toHaveLength(1)
+      expect(row.querySelector('.rg-mh-fname b').textContent).toBe('Qwen Coder')
+      const versions = () => within(row).getAllByRole('button', { name: /^Version / })
+      const sizes = () => within(row).getAllByRole('button', { name: /^Size / })
+      expect(versions().map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['2.5', 'true'], ['3', 'false'], ['3 Next', 'false']])
+      expect(sizes().map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['7B', 'false'], ['14B', 'true']])
+      act(() => { fireEvent.click(within(row).getByRole('button', { name: 'Version 3' })) })
+      expect(sizes().map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['30B', 'true'], ['480B', 'false']])
+      expect(row.textContent).toContain('needs 36.0 GB')
+      act(() => { fireEvent.click(within(row).getByRole('button', { name: 'Version 3 Next' })) })
+      expect(within(row).queryAllByRole('button', { name: /^Size / })).toHaveLength(0)       // one size: shown, not a choice
+      expect(row.textContent).toContain('needs 67.0 GB')
+      act(() => { fireEvent.click(within(row).getByRole('button', { name: 'Version 3' })) })
+      await act(async () => { fireEvent.click(within(row).getByRole('button', { name: 'Serve' })) })
+      await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/served/pull')[2].name).toBe('hf.co/q/3c30-GGUF:Q8_0'))
+    } finally { PICKS.coding = was }
+  })
+
+  it('models are grouped by their maker, the best three of each shown, the rest behind Show more', async () => {
+    const env = machine()
+    const was = PICKS.coding
+    PICKS.coding = [
+      PICK({ name: 'Qwen/Qwen2.5-Coder-14B-Instruct' }), PICK({ name: 'codellama/CodeLlama-34b-Instruct-hf' }),
+      PICK({ name: 'Qwen/Qwen3-Coder-30B-A3B-Instruct' }), PICK({ name: 'google/gemma-3-12b-it' }), PICK({ name: 'Qwen/Qwen3-8B' }),
+      PICK({ name: 'Qwen/Qwen3.5-9B' }), PICK({ name: 'Qwen/Qwen2.5-VL-7B-Instruct' }), PICK({ name: 'Qwen/Qwen2.5-Math-7B-Instruct' }),
+      PICK({ name: 'deepseek-ai/DeepSeek-R1-0528-Qwen3-8B' }),
+    ]
+    try {
+      await open(env)
+      const groups = await waitFor(() => { const g = [...picks().querySelectorAll('[data-el="mh-maker"]')]; expect(g.length).toBeGreaterThan(0); return g })
+      expect(groups.map((g) => g.querySelector('.rg-mh-makerh b').textContent)).toEqual(['Qwen', 'Meta Llama', 'Google', 'DeepSeek'])
+      expect(groups.map((g) => g.querySelector('.rg-logo')?.getAttribute('data-brand'))).toEqual(['qwen', 'meta', 'google', 'deepseek'])
+      const qwen = groups[0]
+      expect(qwen.querySelector('.rg-mh-makerh').textContent).toContain('6 models')
+      expect(within(qwen).getAllByRole('listitem').map((li) => li.querySelector('.rg-mh-fname b').textContent)).toEqual(['Qwen Coder', 'Qwen', 'Qwen2.5-VL'])
+      // a row says its publisher only where the group's name does not already say it
+      expect(qwen.querySelector('[data-el="mh-pick"] .rg-mh-fname').textContent).not.toMatch(/^Qwen CoderQwen/)
+      expect(groups[1].querySelector('[data-el="mh-pick"] .rg-mh-fname').textContent).toContain('codellama')
+      act(() => { fireEvent.click(within(qwen).getByRole('button', { name: 'Show 1 more from Qwen' })) })
+      expect(within(qwen).getAllByRole('listitem')).toHaveLength(4)
+      act(() => { fireEvent.click(within(qwen).getByRole('button', { name: 'Show fewer from Qwen' })) })
+      expect(within(qwen).getAllByRole('listitem')).toHaveLength(3)
+    } finally { PICKS.coding = was }
+  })
+
+  it('a find searches every model, shown or folded', async () => {
+    const env = machine()
+    const was = PICKS.coding
+    PICKS.coding = [...MANY, PICK({ name: 'someone/special-remix', original: false })]
+    try {
+      await open(env)
+      const find = await waitFor(() => within(picks()).getByRole('searchbox', { name: 'Find a model in this list' }))
+      expect(names()).toEqual(MANY.slice(0, 3).map((p) => p.name))
+      act(() => { fireEvent.change(find, { target: { value: 'MODEL12' } }) })
+      expect(names()).toEqual(['Qwen/acme-model12-7B-Instruct'])
+      act(() => { fireEvent.change(find, { target: { value: 'special' } }) })
+      expect(names()).toEqual(['someone/special-remix'])
+      act(() => { fireEvent.change(find, { target: { value: 'nothing-like-this' } }) })
+      expect(picks().textContent).toContain('No model in this list has “nothing-like-this” in its name')
+    } finally { PICKS.coding = was }
+  })
+
+  it('a short list has no find box', async () => {
+    const env = machine()
+    await open(env)
+    await waitFor(() => expect(names().length).toBeGreaterThan(0))
+    expect(within(picks()).queryByRole('searchbox', { name: 'Find a model in this list' })).toBeNull()
+  })
+
+  it('a Hugging Face search lists repositories; one opens to its sizes; a size becomes a card that is remembered', async () => {
+    const env = machine()
+    await open(env)
+    const box = await waitFor(() => within(picks()).getByRole('searchbox', { name: 'Search Hugging Face for a model' }))
+    act(() => { fireEvent.change(box, { target: { value: 'all round 27b' } }) })
+    const results = await waitFor(() => { const r = el('mh-hub-results'); expect(r).toBeTruthy(); return r }, { timeout: 3000 })
+    expect(env.calls.find(([, u]) => u.startsWith('/remote/hub/search'))[1]).toBe('/remote/hub/search?q=all%20round%2027b')
+    expect(results.textContent).toContain('acme/all-round-27b-GGUF')
+    expect(results.textContent).toContain('9,231,356 downloads')
+    act(() => { fireEvent.click(within(results).getByRole('button', { name: /acme\/all-round-27b-GGUF/ })) })
+    const sizes = await waitFor(() => { const q = el('mh-hub-quants'); expect(q).toBeTruthy(); return q })
+    expect(env.calls.find(([, u]) => u.startsWith('/remote/hub/files'))[1]).toBe('/remote/hub/files?repo=acme%2Fall-round-27b-GGUF')
+    // GPU 1 is ticked: 79 GB free. The 154.7 GB file is said to be larger than that, the others not
+    expect(within(sizes).getByRole('button', { name: /Q4_K_M · 16.6 GB/ }).textContent).not.toContain('larger')
+    expect(within(sizes).getByRole('button', { name: /BF16 · 154.7 GB/ }).textContent).toContain('larger than the free memory')
+    act(() => { fireEvent.click(within(sizes).getByRole('button', { name: /Q4_K_M · 16.6 GB/ })) })
+    await waitFor(() => expect(env.calls.find(([m, u]) => m === 'POST' && u === '/remote/kept')[2]).toEqual(
+      { host: 'rocco', name: 'acme/all-round-27b-GGUF', gguf: 'acme/all-round-27b-GGUF', ollama: null, quant: 'Q4_K_M', gb: 16.6, pictures: true }))
+    const mine = await waitFor(() => { const k = el('mh-kept'); expect(k).toBeTruthy(); return k })
+    const card = within(mine).getByText('all-round-27b-GGUF').closest('[data-el="mh-pick"]')
+    for (const said of ['acme', 'file 16.6 GB', 'Q4_K_M', 'reads pictures', 'fits the free memory']) expect(card.textContent).toContain(said)
+    // Serve pulls exactly that file
+    await act(async () => { fireEvent.click(within(card).getByRole('button', { name: 'Serve' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/served/pull')[2].name).toBe('hf.co/acme/all-round-27b-GGUF:Q4_K_M'))
+  })
+
+  it('a kept model shows its size as a tag and its file type in the small line, as the other rows do', async () => {
+    const env = machine({ kept: [{ name: 'acme/Coder-27B-GGUF', gguf: 'acme/Coder-27B-GGUF', ollama: null, quant: 'Q4_K_M', gb: 16.6, pictures: true }] })
+    await open(env)
+    const row = await waitFor(() => { const r = document.querySelector('[data-el="mh-pick"][data-name="acme/Coder-27B-GGUF"]'); expect(r).toBeTruthy(); return r })
+    expect([...row.querySelectorAll('.rg-mh-size')].map((x) => x.textContent)).toEqual(['27B'])
+    expect(row.querySelector('.rg-mh-fspeed').textContent).toBe('Q4_K_M · reads pictures')
+  })
+
+  it('kept models are cards on top of every tab; one that reads no pictures says so on a picture tab; Forget drops it', async () => {
+    const env = machine({ kept: [{ name: 'acme/text-only-GGUF', gguf: 'acme/text-only-GGUF', ollama: null, quant: 'Q8_0', gb: 120, pictures: false }] })
+    await open(env)
+    await waitFor(() => expect(el('mh-kept')).toBeTruthy())
+    expect(env.calls.find(([, u]) => u.startsWith('/remote/kept?host='))[1]).toBe('/remote/kept?host=rocco')
+    const card = () => within(el('mh-kept')).getByText('text-only-GGUF').closest('[data-el="mh-pick"]')
+    expect(card().textContent).toContain('larger than the free memory')
+    expect(card().textContent).not.toContain('screenshots')
+    expect(within(card()).getByRole('button', { name: 'Serve' }).disabled).toBe(false)      // your call: it is not blocked
+    act(() => { fireEvent.click(screen.getByRole('tab', { name: 'Browser use' })) })
+    await waitFor(() => expect(card().textContent).toContain('not listed as reading pictures'))
+    await act(async () => { fireEvent.click(within(card()).getByRole('button', { name: 'Forget acme/text-only-GGUF' })) })
+    await waitFor(() => expect(el('mh-kept')).toBeNull())
+    expect(env.calls.find(([, u]) => u === '/remote/kept/forget')[2]).toEqual({ host: 'rocco', name: 'acme/text-only-GGUF', quant: 'Q8_0' })
+  })
+
+  it('the sizes shown are those of the repository clicked last, whichever answer comes back last', async () => {
+    const waiting = {}
+    const env = machine({ hubFiles: (repo) => new Promise((done) => { waiting[repo] = () => done({ ...HUB.files, repo, quants: [{ quant: repo.startsWith('acme') ? 'Q4_K_M' : 'Q8_0', gb: 5 }] }) }) })
+    await open(env)
+    const box = await waitFor(() => within(picks()).getByRole('searchbox', { name: 'Search Hugging Face for a model' }))
+    act(() => { fireEvent.change(box, { target: { value: 'all round' } }) })
+    const results = await waitFor(() => { const r = el('mh-hub-results'); expect(r).toBeTruthy(); return r }, { timeout: 3000 })
+    act(() => { fireEvent.click(within(results).getByRole('button', { name: /acme\/all-round-27b-GGUF/ })) })
+    act(() => { fireEvent.click(within(results).getByRole('button', { name: /someone\/all-round-27b-remix-GGUF/ })) })
+    await waitFor(() => expect(Object.keys(waiting)).toHaveLength(2))
+    await act(async () => { waiting['someone/all-round-27b-remix-GGUF']() })
+    await waitFor(() => expect(el('mh-hub-quants').textContent).toContain('someone/all-round-27b-remix-GGUF'))
+    await act(async () => { waiting['acme/all-round-27b-GGUF']() })       // the first click answers late
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
+    expect(el('mh-hub-quants').textContent).toContain('someone/all-round-27b-remix-GGUF')
+    expect(el('mh-hub-quants').textContent).toContain('Q8_0 · 5 GB')
+  })
+
+  it('a model that could not be forgotten stays, and the page says why', async () => {
+    const env = machine({ forgetFails: true, kept: [{ name: 'acme/text-only-GGUF', gguf: 'acme/text-only-GGUF', ollama: null, quant: 'Q8_0', gb: 12, pictures: false }] })
+    await open(env)
+    const mine = await waitFor(() => { const k = el('mh-kept'); expect(k).toBeTruthy(); return k })
+    await act(async () => { fireEvent.click(within(mine).getByRole('button', { name: 'Forget acme/text-only-GGUF' })) })
+    await waitFor(() => expect(within(el('mh-kept')).getByRole('alert').textContent).toContain('the lab folder is read-only'))
+    expect(within(el('mh-kept')).getByText('text-only-GGUF')).toBeTruthy()
+  })
+
+  it('a model served from the list is remembered for that machine', async () => {
+    const env = machine()
+    await open(env)
+    const card = await waitFor(() => { const c = picks().querySelector('[data-name="Qwen/acme-coder-7b"]'); expect(c).toBeTruthy(); return c })
+    await act(async () => { fireEvent.click(within(card).getByRole('button', { name: 'Serve' })) })
+    await waitFor(() => expect(env.calls.find(([m, u]) => m === 'POST' && u === '/remote/kept')).toBeTruthy(), { timeout: 4000 })
+    expect(env.calls.find(([m, u]) => m === 'POST' && u === '/remote/kept')[2]).toEqual(
+      { host: 'rocco', name: 'Qwen/acme-coder-7b', gguf: 'acme/coder-7b-GGUF', ollama: 'acme-coder:7b', quant: 'Q8_0', gb: 10.2, pictures: false })
+  })
+})
+
+describe('pausing a job to free its GPU', () => {
+  const job = () => within(el('mh-gpus')).getByText(/your job/).closest('[data-el~="mh-job"]')
+
+  it('Pause shows what would stop, the whole run by default, and where it will say why; Pause it pauses that', async () => {
+    const env = machine()
+    await open(env)
+    act(() => { fireEvent.click(within(job()).getByRole('button', { name: 'Pause' })) })
+    const box = await waitFor(() => { const b = el('mh-pause'); expect(b).toBeTruthy(); expect(b.textContent).toContain('gpu_sched.py'); return b })
+    expect(env.calls.find(([, u]) => u === '/remote/machine/pause/preview')[2]).toEqual({ host: 'rocco', pid: 4242, started: '123', cmd: MINE.cmd })
+    const whole = within(box).getByRole('radio', { name: /The whole run it belongs to/ })
+    expect(whole.checked).toBe(true)
+    expect(whole.closest('label').textContent).toContain('5 processes')
+    expect(within(box).getByRole('radio', { name: /Only this process/ }).closest('label').textContent).toContain('the run it belongs to may stop')
+    for (const said of ['round.log', 'server.log', '~/.traceharness-remote/paused.log', 'Claude Code on rocco']) expect(box.textContent).toContain(said)
+    expect(within(box).getByText('round.log').getAttribute('data-hint')).toBe('/data/runs/round.log')      // the whole path on hover
+    await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Pause it' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/machine/pause')[2]).toEqual(
+      { host: 'rocco', pid: 4242, started: '123', cmd: MINE.cmd, whole: true, gpus: [0], root_pid: 4200, root_started: '99' }))
+    const list = await waitFor(() => { const l = el('mh-paused'); expect(l).toBeTruthy(); return l })
+    expect(list.textContent).toContain('gpu_sched.py')
+    expect(list.textContent).toContain('GPU 0')
+    expect(list.textContent).toContain('starts again when you stop serving on GPU 0')
+  })
+
+  it('only this process can be chosen instead, and Cancel pauses nothing', async () => {
+    const env = machine()
+    await open(env)
+    act(() => { fireEvent.click(within(job()).getByRole('button', { name: 'Pause' })) })
+    let box = await waitFor(() => { const b = el('mh-pause'); expect(b.textContent).toContain('gpu_sched.py'); return b })
+    act(() => { fireEvent.click(within(box).getByRole('button', { name: 'Cancel' })) })
+    expect(el('mh-pause')).toBeNull()
+    act(() => { fireEvent.click(within(job()).getByRole('button', { name: 'Pause' })) })
+    box = await waitFor(() => { const b = el('mh-pause'); expect(b.textContent).toContain('gpu_sched.py'); return b })
+    act(() => { fireEvent.click(within(box).getByRole('radio', { name: /Only this process/ })) })
+    await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Pause it' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/machine/pause')[2].whole).toBe(false))
+  })
+
+  it('a paused job can be started again or forgotten from the list', async () => {
+    const rec = (id, gpus) => ({ id, paused_at: '2026-12-12T10:41:00-0500', gpus, scope: 'run', job: 'llama-server', root: 'python3 gpu_sched.py jobs.json', cwd: '/home/me', stopped: 5, logs: [], resumed_at: null, resumed_pid: null, error: null })
+    const env = machine({ paused: [rec('p20261212-104100-1', [1]), rec('p20261212-104200-2', [0])] })
+    await open(env)
+    const list = await waitFor(() => { const l = el('mh-paused'); expect(l).toBeTruthy(); return l })
+    const rows = within(list).getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    await act(async () => { fireEvent.click(within(rows[0]).getByRole('button', { name: 'Resume' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/machine/resume')[2]).toEqual({ host: 'rocco', id: 'p20261212-104100-1' }))
+    await waitFor(() => expect(el('mh-paused').textContent).toContain('Started again'))
+    await act(async () => { fireEvent.click(within(within(el('mh-paused')).getAllByRole('listitem')[1]).getByRole('button', { name: 'Forget' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/machine/forget')[2]).toEqual({ host: 'rocco', id: 'p20261212-104200-2' }))
+  })
+
+  it('Stop serving starts again the jobs paused on the GPUs it frees, and only those', async () => {
+    const rec = (id, gpus) => ({ id, paused_at: '2026-12-12T10:41:00-0500', gpus, scope: 'run', job: 'llama-server', root: 'python3 gpu_sched.py jobs.json', cwd: '/home/me', stopped: 5, logs: [], resumed_at: null, resumed_pid: null, error: null })
+    const served = { id: 's1', host: 'rocco', gpu: { index: 1 }, gpus: [{ index: 1 }], folder: null, state: 'ready', error: null, steps: [], pulls: {}, models: [] }
+    const env = machine({ paused: [rec('p20261212-104100-1', [1]), rec('p20261212-104200-2', [0])] })
+    env.data['/remote/served'] = { served: [served] }
+    await open(env)
+    await waitFor(() => expect(el('mh-paused')).toBeTruthy())
+    const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
+    await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Stop serving' })) })
+    await waitFor(() => expect(env.calls.some(([, u]) => u === '/remote/machine/resume')).toBe(true))
+    expect(env.calls.filter(([, u]) => u === '/remote/machine/resume').map((c) => c[2].id)).toEqual(['p20261212-104100-1'])
+  })
+})
+
+describe('starting paused jobs again on their own', () => {
+  const rec = (id, gpus) => ({ id, paused_at: '2026-12-12T10:41:00-0500', gpus, scope: 'run', job: 'llama-server', root: 'python3 gpu_sched.py jobs.json', cwd: '/home/me', stopped: 5, logs: [], resumed_at: null, resumed_pid: null, error: null })
+  const served = { id: 's1', host: 'rocco', gpu: { index: 1 }, gpus: [{ index: 1 }], folder: null, state: 'ready', error: null, steps: [], pulls: {}, models: [] }
+
+  it('Stop using a job\'s model frees nothing a paused job waits for: nothing starts again', async () => {
+    const used = { id: 'f1', host: 'rocco', pid: 9999, port: 8086, state: 'ready', error: null, models: ['other-model'], steps: [] }
+    const env = machine({ paused: [rec('p20261212-104100-1', [1])] })
+    env.data['/remote/served'] = { served: [served] }
+    env.data['/remote/machine/used'] = { used: [used] }
+    await open(env)
+    await waitFor(() => expect(el('mh-paused')).toBeTruthy())
+    const box = await waitFor(() => { const b = el('mh-serving'); expect(b.textContent).toContain('Using'); return b })
+    await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Stop using' })) })
+    await waitFor(() => expect(env.calls.some(([, u]) => u === '/remote/machine/unuse')).toBe(true))
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    expect(env.calls.some(([, u]) => u === '/remote/machine/resume')).toBe(false)
+  })
+
+  it('a job that could not start again says why, and the others still start', async () => {
+    const env = machine({ paused: [rec('p20261212-104100-1-fails', [1]), rec('p20261212-104200-2', [1])] })
+    env.data['/remote/served'] = { served: [served] }
+    await open(env)
+    await waitFor(() => expect(el('mh-paused')).toBeTruthy())
+    await act(async () => { fireEvent.click(within(el('mh-serving')).getByRole('button', { name: 'Stop serving' })) })
+    await waitFor(() => expect(env.calls.filter(([, u]) => u === '/remote/machine/resume').map((c) => c[2].id)).toEqual(['p20261212-104100-1-fails', 'p20261212-104200-2']))
+    await waitFor(() => expect(document.querySelector('[data-el="mh-page"]').textContent).toContain('It could not be started again: no such file'))
+  })
+})
+
 describe('a model that stopped being served', () => {
-  const withState = (extra) => { const env = machine(); return { ...env, data: { ...env.data, ...extra } } }
+  const withState = (extra, opts) => { const env = machine(opts); return { ...env, data: { ...env.data, ...extra } } }
 
   it('a dropped connection says why and offers Serve again on the same GPU', async () => {
     const dropped = { id: 's1', host: 'rocco', gpu: { index: 1 }, folder: '/data/models', state: 'dropped', error: 'The connection to rocco dropped, so Ollama there stopped.', steps: [], models: [], pulls: {} }
@@ -184,7 +530,7 @@ describe('a model that stopped being served', () => {
     const env = withState({ '/remote/served': { served: [dropped] } })
     await open(env)
     const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
-    expect(box.textContent).toContain('rocco, GPUs 0 and 1')
+    expect(box.textContent).toContain('rocco · GPUs 0 and 1')
     await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Serve again' })) })
     await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/serve')[2]).toEqual({ host: 'rocco', gpu: [0, 1], folder: '/data/models' }))
   })
@@ -249,22 +595,85 @@ describe('a model that stopped being served', () => {
     const env = withState({ '/remote/served': { served: [served] } })
     await open(env)
     const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
-    expect(box.textContent).toContain('not checked')
+    expect(within(box).getByText('acme-old:7b').closest('[data-el="mh-model"]').textContent).toContain('downloaded')
     expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(true)
+  })
+
+  const PULL = 'hf.co/unsloth/Qwen3.8-27B-GGUF:Q4_K_M'
+  const busyServe = (pct) => ({ id: 's1', host: 'rocco', gpu: { index: 1 }, gpus: [{ index: 1 }], folder: null, state: 'ready', error: null, steps: [],
+    models: [{ name: 'qwen2.5-coder:7b', size: 4.7e9, tools: 'ok' }, { name: 'llama3.2-vision:11b', size: 7.8e9, tools: 'checking' },
+      { name: 'qwen3:8b', size: 5.2e9, tools: 'not checked' }, { name: 'tiny:1b', size: 1.3e9, tools: 'It answered without calling the tool it was given.' }],
+    pulls: { [PULL]: { name: PULL, state: 'pulling', status: 'pulling sha256:ab12', completed: pct * 166e6, total: 16.6e9, error: null } } })
+
+  it('a download shows its progress, and the panel stays on screen every time it is read again', async () => {
+    let pct = 14
+    const env = withState({ '/remote/served': { served: [busyServe(14)] } }, { servedList: () => { pct += 10; return [busyServe(pct)] } })
+    await open(env)
+    const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
+    expect(box.querySelector('[data-el="mh-serving-head"]').textContent).toContain('Serving on rocco · GPU 1')
+    const pull = () => el('mh-pull')
+    expect(pull().textContent).toContain('Qwen3.8-27B-GGUF')
+    expect(pull().textContent).toContain('14% · 2.3 of 16.6 GB')
+    expect(pull().querySelector('[role="progressbar"]').getAttribute('aria-valuenow')).toBe('14')
+    // the blink was the panel leaving the page while it was read again: watch for that across two reads
+    let left = 0
+    const watch = new MutationObserver(() => { if (!document.querySelector('[data-el~="mh-serving"]')) left += 1 })
+    watch.observe(document.body, { childList: true, subtree: true })
+    await waitFor(() => expect(Number(pull().querySelector('[role="progressbar"]').getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(34), { timeout: 5000 })
+    watch.disconnect()
+    expect(left).toBe(0)
+    const now = pull().querySelector('[role="progressbar"]').getAttribute('aria-valuenow')
+    expect(pull().textContent).toContain(`${now}% · `)
+  })
+
+  it('a download that failed says why and can be tried again', async () => {
+    const failed = { ...busyServe(14), models: [], pulls: { [PULL]: { name: PULL, state: 'failed', status: 'pulling 5fcd', completed: 17.4e9, total: 17.5e9,
+      error: "Ollama: file does not exist. Hugging Face's listing for this size can name a file it does not serve; another size of the same model may download." } } }
+    const env = withState({ '/remote/served': { served: [failed] } })
+    await open(env)
+    const row = await waitFor(() => { const r = el('mh-pull'); expect(r).toBeTruthy(); return r })
+    expect(within(row).getByRole('alert').textContent).toContain('another size of the same model may download')
+    expect(row.querySelector('[role="progressbar"]')).toBeNull()
+    await act(async () => { fireEvent.click(within(row).getByRole('button', { name: `Try ${PULL} again` })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/served/pull')[2]).toEqual({ id: 's1', name: PULL }))
+  })
+
+  it('each model says where it stands, and one that is only downloaded or failed its check can be tried for runs', async () => {
+    const env = withState({ '/remote/served': { served: [busyServe(14)] } })
+    await open(env)
+    const box = await waitFor(() => { const b = el('mh-serving'); expect(b).toBeTruthy(); return b })
+    const row = (name) => within(box).getByText(name).closest('[data-el="mh-model"]')
+    expect(row('qwen2.5-coder:7b').textContent).toContain('ready for runs')
+    expect(row('qwen2.5-coder:7b').textContent).toContain('4.7 GB')
+    expect(within(row('qwen2.5-coder:7b')).queryByRole('button')).toBeNull()
+    expect(row('llama3.2-vision:11b').textContent).toContain('checking it can call tools')
+    expect(row('qwen3:8b').textContent).toContain('downloaded')
+    expect(row('tiny:1b').textContent).toContain('It answered without calling the tool it was given.')
+    await act(async () => { fireEvent.click(within(row('qwen3:8b')).getByRole('button', { name: 'Use qwen3:8b for runs' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/remote/served/pull')[2]).toEqual({ id: 's1', name: 'qwen3:8b' }))
+    await act(async () => { fireEvent.click(within(row('tiny:1b')).getByRole('button', { name: 'Try tiny:1b again' })) })
+    await waitFor(() => expect(env.calls.filter(([, u]) => u === '/remote/served/pull').map((c) => c[2].name)).toEqual(['qwen3:8b', 'tiny:1b']))
   })
 })
 
 describe('the machine badge', () => {
-  it('lists this computer and the machines used before, without asking the server anything', async () => {
+  it('lists the machines used before without asking any of them anything; their GPUs are the top bar\'s Machines', async () => {
     localStorage.setItem(MACHINES_KEY, JSON.stringify([{ host: 'rocco', folder: '/data/lab' }]))
     const env = machine()
     renderRig('#/rig/workspaces', env)
     const badge = await waitFor(() => { const b = el('machine-badge'); expect(b).toBeTruthy(); return b })
     act(() => { fireEvent.click(within(badge).getByRole('button')) })
-    expect(screen.getByRole('menuitem', { name: "This computer's page" })).toBeTruthy()
-    expect(screen.getByRole('menuitem', { name: "rocco's page" })).toBeTruthy()
-    expect(screen.queryByRole('menuitem', { name: /Serve a model/ })).toBeNull()
+    expect(screen.getByRole('menuitem', { name: 'rocco · /data/lab' })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: /GPUs and runs|Serve a model/ })).toBeNull()
     expect(env.calls.some(([, u]) => u.startsWith('/remote/machine'))).toBe(false)
+  })
+
+  it('Machines in the top bar opens the machine looked at last', async () => {
+    localStorage.setItem('rig.machine.pages', JSON.stringify(['rocco']))
+    renderRig('#/rig/workspaces', machine())
+    const place = await waitFor(() => { const b = document.querySelector('[data-el="topbar"] [data-el~="nav-machines"]'); expect(b).toBeTruthy(); return b })
+    act(() => { fireEvent.click(place) })
+    await waitFor(() => expect(location.hash).toContain('machine:rocco'))
   })
 })
 
@@ -277,7 +686,8 @@ class FakeES {
 }
 FakeES.instances = []
 
-function running({ calls = [] } = {}) {
+function running({ calls = [], dataset = 'lab' } = {}) {
+  if (dataset) localStorage.setItem('rig.machine.dataset', dataset)
   const base = machine({ calls })
   const served = { id: 's1', host: 'rocco', gpu: { index: 1 }, state: 'ready', steps: [], pulls: {}, models: [{ name: 'acme-coder-7b', tools: 'ok' }] }
   const data = { ...base.data, '/remote/served': { served: [served] } }
@@ -313,6 +723,125 @@ describe('runs on a machine', () => {
       out: 'acme-coder-7b-20261208', models: ['rocco/acme-coder-7b'], harnesses: ['built_h1'],
       harness_inline: { built_h1: { id: 'built_h1' } }, tasks: ['t1', 't2'], repeats: 1, parallel: 1 })
     vi.useRealTimers()
+  })
+
+  /** `running()` with no dataset chosen yet, two tasks of a set beside the lab's, and the routes the ways in use. */
+  function withSets({ imported = true } = {}) {
+    const env = running({ dataset: null })
+    const ov = env.data['/overview']
+    const extra = [{ id: 'humaneval_000', title: 'double: twice x', suite: 'imported', set: 'humaneval' }, { id: 'humaneval_001', title: 'last', suite: 'imported', set: 'humaneval' }]
+    let have = imported
+    const headers = []
+    const tasks = () => [...ov.tasks, ...(have ? extra : [])]
+    const data = { ...env.data, '/overview': { ...ov, tasks: tasks() }, '/remote/hosts': { aliases: ['rocco', 'gpu1'], patterns: [] } }
+    const fetchImpl = vi.fn(async (url, opts = {}) => {
+      const u = String(url).replace(/^\/api/, '')
+      const body = opts.body ? JSON.parse(opts.body) : null
+      if (u === '/task-sets') return json({ sets: [], max_zip: 1400000, hub: [{ dataset: 'openai/openai_humaneval', label: 'HumanEval', set: 'humaneval', have }] })
+      if (u.startsWith('/task-sets/hub/search')) return json({ datasets: [{ id: 'acme/func-bench', downloads: 1200 }, { id: 'acme/agent-traces', downloads: 90 }] })
+      if (u.startsWith('/task-sets/hub/check')) {
+        return json(u.includes('agent-traces') ? { dataset: 'acme/agent-traces', runnable: false, columns: ['messages'], why: 'Its rows are not tasks to run: it holds messages.' }
+          : { dataset: 'acme/func-bench', runnable: true, config: 'default', split: 'test', rows: 164, columns: ['prompt', 'test', 'entry_point'],
+            suggested: false, code: 'def check(candidate):\n    assert candidate(3) == 6', code_of: 'Bench/0' })
+      }
+      if (u === '/task-sets/hub' && opts.method === 'POST') { env.calls.push(['POST', u, body]); have = true; return json({ id: 'humaneval', tasks: 2 }) }
+      if (u === '/task-sets/import' && opts.method === 'POST') { env.calls.push(['POST', u, body]); headers.push(opts.headers || {}); return json({ detail: 'adder: issue.md is missing' }, 400) }
+      if (u === '/task-sets/remote' && opts.method === 'POST') { env.calls.push(['POST', u, body]); have = true; return json({ id: 'humaneval', tasks: 2 }) }
+      if (u === '/overview') return json({ ...ov, tasks: tasks() })
+      return env.fetchImpl(url, opts)
+    })
+    return { ...env, data, fetchImpl, headers }
+  }
+  const from = () => within(el('mh-tasks-from'))
+  const way = (name) => { act(() => { fireEvent.click(from().getByRole('button', { name })) }); act(() => { fireEvent.click(from().getByRole('checkbox', { name: /I trust the one/ })) }) }
+
+  it('lists no task until a dataset is chosen; a chosen one is one line with its count, and Choose tasks lists them', async () => {
+    const env = withSets()
+    await open(env)
+    await waitFor(() => expect(from().getByRole('button', { name: 'Use humaneval' })).toBeTruthy())
+    expect(el('mh-run').querySelector('[data-el="mh-tasks"]')).toBeNull()
+    expect(el('mh-run').textContent).not.toContain('humaneval_000')
+    expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(true)
+    expect(el('mh-run-why').textContent).toBe('Choose a dataset for the runs.')
+    expect(from().getByRole('button', { name: 'Use TraceHarness sample tasks' })).toBeTruthy()
+    act(() => { fireEvent.click(from().getByRole('button', { name: 'Use humaneval' })) })
+    expect(el('mh-tasks-from').textContent).toContain('humaneval · 2 tasks')
+    expect(el('mh-tasks-count').textContent).toBe('All 2 tasks will run')
+    expect(el('mh-run').querySelectorAll('.rg-mh-task')).toHaveLength(0)
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Choose tasks' })) })
+    expect([...el('mh-run').querySelectorAll('.rg-mh-task')].map((x) => x.textContent)).toEqual(['humaneval_000double: twice x', 'humaneval_001last'])
+    act(() => { fireEvent.click(within(el('mh-run')).getByRole('checkbox', { name: /humaneval_001/ })) })
+    expect(el('mh-tasks-count').textContent).toBe('1 of 2 tasks will run')
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start' })) })
+    await waitFor(() => expect(env.calls.find(([m, u]) => m === 'POST' && u === '/jobs')[2].tasks).toEqual(['humaneval_000']))
+    expect(localStorage.getItem('rig.machine.dataset')).toBe('humaneval')
+  })
+
+  it('Hugging Face: a search, a check that says a dataset of runs is not tasks, and Import brings a task dataset in and chooses it', async () => {
+    const env = withSets({ imported: false })
+    await open(env)
+    await waitFor(() => expect(from().getByRole('button', { name: 'Hugging Face' })).toBeTruthy())
+    way('Hugging Face')
+    fireEvent.change(from().getByRole('textbox', { name: 'Search Hugging Face' }), { target: { value: 'bench' } })
+    await act(async () => { fireEvent.click(from().getByRole('button', { name: 'Search' })) })
+    await waitFor(() => expect(el('mh-way-hub').querySelectorAll('[data-el="mh-hub-row"]')).toHaveLength(2))
+    await act(async () => { fireEvent.click(from().getByRole('button', { name: 'Check acme/agent-traces' })) })
+    await waitFor(() => expect(el('mh-way-hub').textContent).toContain('not tasks to run'))
+    await act(async () => { fireEvent.click(from().getByRole('button', { name: 'Check acme/func-bench' })) })
+    const imp = await waitFor(() => from().getByRole('button', { name: 'Import acme/func-bench' }))
+    // before anything comes in: the code it would run here, open, and a word that it is not a suggested benchmark
+    expect(el('mh-hub-code').open).toBe(true)
+    expect(el('mh-hub-code').textContent).toContain('assert candidate(3) == 6')
+    expect(el('mh-hub-code').textContent).toContain('(Bench/0)')
+    expect(el('mh-hub-unvetted').textContent).toContain('Not one of the suggested benchmarks')
+    await act(async () => { fireEvent.click(imp) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/task-sets/hub')[2]).toEqual({ dataset: 'acme/func-bench', limit: 20, trusted: true }))
+    await waitFor(() => expect(el('mh-tasks-from').textContent).toContain('humaneval · 2 tasks'))
+  })
+
+  it('nothing is brought in until its code is said to be trusted', async () => {
+    const env = withSets({ imported: false })
+    await open(env)
+    await waitFor(() => expect(from().getByRole('button', { name: 'This computer' })).toBeTruthy())
+    act(() => { fireEvent.click(from().getByRole('button', { name: 'This computer' })) })
+    fireEvent.change(from().getByRole('textbox', { name: 'Folder on this computer' }), { target: { value: '~/my-tasks' } })
+    expect(from().getByRole('button', { name: 'Import the folder' }).disabled).toBe(true)
+    act(() => { fireEvent.click(from().getByRole('checkbox', { name: /I trust the one/ })) })
+    expect(from().getByRole('button', { name: 'Import the folder' }).disabled).toBe(false)
+  })
+
+  it('a zip that is refused says why, and nothing is chosen', async () => {
+    const env = withSets({ imported: false })
+    await open(env)
+    await waitFor(() => expect(from().getByRole('button', { name: 'This computer' })).toBeTruthy())
+    way('This computer')
+    const file = new File([new Uint8Array([80, 75, 3, 4])], 'my tasks.zip', { type: 'application/zip' })
+    await act(async () => { fireEvent.change(from().getByLabelText('Zip of task folders'), { target: { files: [file] } }) })
+    expect(from().getByRole('textbox', { name: 'Name for these tasks' }).value).toBe('my_tasks')
+    await act(async () => { fireEvent.click(from().getByRole('button', { name: 'Import the zip' })) })
+    await waitFor(() => expect(from().getByRole('alert').textContent).toContain('issue.md is missing'))
+    const sent = env.calls.find(([, u]) => u === '/task-sets/import')[2]
+    expect(sent).toMatchObject({ name: 'my_tasks', filename: 'my tasks.zip', zip_b64: 'UEsDBA==', trusted: true })
+    // a console reachable beyond this computer wants the pause token this tab was given, as every other write does
+    sessionStorage.setItem('traceharness.pauseToken', 'tok-9')
+    await act(async () => { fireEvent.click(from().getByRole('button', { name: 'Import the zip' })) })
+    await waitFor(() => expect(env.headers.at(-1)).toMatchObject({ 'X-Pause-Token': 'tok-9' }))
+    sessionStorage.removeItem('traceharness.pauseToken')
+    expect(el('mh-run').querySelector('[data-el="mh-tasks"]')).toBeNull()
+  })
+
+  it('a machine over SSH: its folder of task folders is brought in by the machine of the SSH config picked', async () => {
+    const env = withSets({ imported: false })
+    await open(env)
+    await waitFor(() => expect(from().getByRole('button', { name: 'A machine (SSH)' })).toBeTruthy())
+    way('A machine (SSH)')
+    const ssh = await waitFor(() => { const w = el('mh-way-ssh'); expect(within(w).getByRole('combobox', { name: 'Machine' }).value).toBe('rocco'); return w })
+    fireEvent.change(within(ssh).getByRole('combobox', { name: 'Machine' }), { target: { value: 'gpu1' } })
+    fireEvent.change(within(ssh).getByRole('textbox', { name: 'Folder on that machine' }), { target: { value: '/scratch/me/my-tasks' } })
+    expect(within(ssh).getByRole('textbox', { name: 'Name for these tasks' }).value).toBe('my_tasks')
+    await act(async () => { fireEvent.click(within(ssh).getByRole('button', { name: 'Import from the machine' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/task-sets/remote')[2]).toEqual({ name: 'my_tasks', host: 'gpu1', folder: '/scratch/me/my-tasks', trusted: true }))
+    await waitFor(() => expect(el('mh-tasks-from').textContent).toContain('humaneval · 2 tasks'))
   })
 
   it('each task gets a row: queued, then running with its steps as they are written, then done', async () => {

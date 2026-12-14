@@ -1,5 +1,5 @@
 /* Rig · TopBar.jsx — the console's navigation (navTree.js topModel):
-     * the top bar: the logo, My Workspaces · New workspace (its ▾ lists the ways in) · Harnesses · Live · Learn, and at
+     * the top bar: the logo, My Workspaces · New workspace (its ▾ lists the ways in) · Harnesses · Machines · Live · Learn, and at
        the right the status dot, search, Tour, Help, More and Settings; under 768 px the places fold into Menu;
      * under 768 px, the strip under the workspace tabs: a workspace's sections (Overview · Data · Analysis · My work),
        or the Harnesses groups, as tabs over the pages of one (wider windows have the sidebar, WorkspaceSidebar.jsx);
@@ -11,6 +11,8 @@ import './topbar.css'
 import { Icon, Kbd, MOD, Menu } from './ui'
 import { MachineBadge } from './remote/MachineBadge'
 import { NEW_MENU } from './navTree'
+import { makeSpec } from './route'
+import { pagesOpened } from './machine/machineApi'
 import { createWorkspace } from './workspaces'
 
 const cx = (...a) => a.filter(Boolean).join(' ')
@@ -53,7 +55,10 @@ export function Place({ s, onGo, className, head = false, icon = null, text = s.
 export function TopBar({ model, onGo, onHome, onMenu, end, homeHere }) {
   const rig = useRig()
   const { places, settings } = model
-  const [mine, add, harnesses, live, learn] = places
+  const [mine, add, harnesses, machines, live, learn] = places
+  // Machines opens the machine looked at last, else this computer's page
+  const last = pagesOpened()[0]
+  const machinesAt = last && !machines.on ? { ...machines, spec: makeSpec('machine', last) } : machines
   return (
     <header className="rg-top" data-el="topbar" data-tour="topbar">
       <button type="button" className="rg-top-brand" data-el="brand" aria-label="TraceHarness: My Workspaces" aria-disabled={homeHere || undefined}
@@ -70,6 +75,7 @@ export function TopBar({ model, onGo, onHome, onMenu, end, homeHere }) {
               items={NEW_MENU.map((m) => ({ label: m.label, el: m.el, onClick: () => onGo(m.spec, {}) }))} />
           </span>
           <Place s={harnesses} onGo={onGo} className="rg-top-it" />
+          <Place s={machinesAt} onGo={onGo} className="rg-top-it" />
           <Place s={live} onGo={onGo} className="rg-top-it" />
           <Place s={learn} onGo={onGo} className="rg-top-it" />
         </nav>

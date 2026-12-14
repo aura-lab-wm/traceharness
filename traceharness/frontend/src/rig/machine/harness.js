@@ -19,7 +19,7 @@ export function saveCopy(name, blocks, presetId = null) {
   return copies
 }
 
-/** [{key, label, preset_id, blocks, summary}]: one entry per distinct loop, named after every preset that makes it. */
+/** [{key, label, names, preset_id, blocks, summary}]: one entry per distinct loop, named after every preset that makes it. */
 export function loops(catalog) {
   const byHash = new Map()
   for (const h of catalog || []) {
@@ -27,5 +27,5 @@ export function loops(catalog) {
     if (cur) cur.names.push(h.name)
     else byHash.set(h.hash, { key: h.hash, names: [h.name], preset_id: h.id, blocks: h.blocks, summary: h.summary })
   }
-  return [...byHash.values()].map(({ names, ...rest }) => ({ ...rest, label: names.join(' · ') }))
+  return [...byHash.values()].map(({ names, ...rest }) => ({ ...rest, names, label: names.join(' · ') }))
 }

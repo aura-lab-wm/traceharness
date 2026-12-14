@@ -134,6 +134,9 @@
 .rig .rg-menu-it{display:flex;align-items:center;gap:var(--rig-s2);min-height:var(--rig-h-ctl);padding:var(--rig-s1) var(--rig-s2);border:0;border-radius:5px;background:none;color:var(--rig-text);font:var(--rig-fw-regular) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans);text-align:left;text-decoration:none;white-space:normal}
 .rig .rg-menu-it:hover,.rig .rg-menu-it:focus-visible{background:var(--rig-panel3)}
 .rig .rg-menu-it:disabled{color:var(--rig-mute)}
+/* a heading over a group of items: plain words, not a button */
+.rg-menu-h{padding:var(--rig-s2) var(--rig-s2) var(--rig-s1);color:var(--rig-mute);font-size:var(--rig-fs-xs)}
+.rg-menu-h:first-child{padding-top:var(--rig-s1)}
 .rig .rg-menu-it.rg-danger{color:var(--rig-red-t)}
 
 /* ---------------------------------------------------------------- card: one bordered level, consistent padding

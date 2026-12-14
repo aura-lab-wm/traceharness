@@ -14,6 +14,22 @@ export const startUsing = (host, j) => post('/remote/machine/use', { host, pid: 
 export const stopUsing = (id) => post('/remote/machine/unuse', { id })
 export const serveHere = (gguf, quant) => post('/remote/serve-here', { gguf, quant })
 
+/* Pause a job of yours to free its GPU, and start it again (remote/pause_job.py runs on the machine). */
+export const pausePreview = (host, j) => post('/remote/machine/pause/preview', { host, pid: j.pid, started: j.started, cmd: j.cmd })
+export const pauseJob = (host, j, whole, gpus, run) => post('/remote/machine/pause', {
+  host, pid: j.pid, started: j.started, cmd: j.cmd, whole, gpus, ...(whole && run ? { root_pid: run.pid, root_started: run.started } : {}) })
+export const pausedJobs = (host) => post('/remote/machine/paused', { host })
+export const resumePaused = (host, id) => post('/remote/machine/resume', { host, id })
+export const forgetPaused = (host, id) => post('/remote/machine/forget', { host, id })
+
+/* Models from the Hugging Face Hub, and the ones a machine's page remembers (remote/hub.py). */
+export const hubSearch = (text) => api(`/remote/hub/search?q=${encodeURIComponent(text)}`)
+export const hubFiles = (repo) => api(`/remote/hub/files?repo=${encodeURIComponent(repo)}`)
+export const keptModels = (host) => api(`/remote/kept?host=${encodeURIComponent(host)}`)
+export const keepModel = (host, m) => post('/remote/kept', {
+  host, name: m.name, gguf: m.gguf || null, ollama: m.ollama || null, quant: m.quant || '', gb: m.gb ?? null, pictures: !!m.pictures })
+export const forgetModel = (host, m) => post('/remote/kept/forget', { host, name: m.name, quant: m.quant || '' })
+
 /** What Ollama downloads for a pick: its own name, else the GGUF file on Hugging Face at llmfit's quantization. */
 export const pullName = (p) => p.ollama || `hf.co/${p.gguf}:${p.quant}`
 

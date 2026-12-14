@@ -304,7 +304,7 @@ describe('Rig shell', () => {
   })
   it('the top bar is the same places on every page; inside a workspace the sidebar holds Overview, Data, Analysis and My work', async () => {
     const top = () => [...document.querySelectorAll('[data-el="topbar"] .rg-nav-it')].map((b) => b.getAttribute('aria-label'))
-    const want = ['My Workspaces', 'New workspace', 'Harnesses', 'Live', 'Learn', 'Settings']
+    const want = ['My Workspaces', 'New workspace', 'Harnesses', 'Machines', 'Live', 'Learn', 'Settings']
     for (const hash of ['#/rig/home', '#/rig/an:mini:outcomes', '#/rig/task:mini:alpha-1:baseline:t2:1', '#/rig/harnesses:view:versions']) {
       resetRig()
       renderRig(hash)
@@ -336,9 +336,9 @@ describe('Rig shell', () => {
     for (const [spec, want] of [
       ['workspaces', ['My Workspaces']], ['new', ['New workspace']], ['home', ['New workspace']], ['canvas', ['New workspace']],
       ['ds:mini', ['Overview']], ['q:mini', ['Overview']], ['tasks:mini', ['Data', 'Tasks']], ['run:a00003', ['Data', 'Runs']],
-      ['an:mini:outcomes', ['Analysis', 'Outcomes']], ['an:mini:report', ['Analysis', 'Report']], ['sentinel', ['Harnesses', 'Sentinel']],
+      ['an:mini:outcomes', ['Analysis', 'Outcomes']], ['an:mini:report', ['Analysis', 'Report']], ['sentinel', ['Harnesses', 'Early warning (Sentinel)']],
       ['paused', ['Harnesses', 'Runner jobs']], ['an:mini:setup', ['Harnesses', 'Experiments']],
-      ['harnesses', ['Harnesses', 'One run']], ['harnesses:view:experiments', ['Harnesses', 'Experiments']], ['harnesses:view:runs', ['Harnesses', 'Runner jobs']], ['shallowCards', ['Harnesses', 'Fixed harnesses']], ['blocks', ['Harnesses', 'Build a harness']], ['blocks:customize', ['Harnesses', 'One run']],
+      ['harnesses', ['Harnesses', 'One run']], ['harnesses:view:experiments', ['Harnesses', 'Experiments']], ['harnesses:view:runs', ['Harnesses', 'Runner jobs']], ['shallowCards', ['Harnesses', 'Build a harness']], ['blocks', ['Harnesses', 'Build a harness']], ['blocks:customize', ['Harnesses', 'One run']],
       ['recommend', ['New workspace']], ['sources', ['New workspace']], ['sources:disk', ['New workspace']], ['capture', ['New workspace']],
       ['guide', ['Learn']], ['package', ['Learn']], ['settings', ['Settings']], ['start', ['Help']],
     ]) {

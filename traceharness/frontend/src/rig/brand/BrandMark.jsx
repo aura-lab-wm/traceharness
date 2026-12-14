@@ -14,6 +14,11 @@ function Mark({ id }) {
   return <i className="rg-logo" data-brand={id} data-ink={BRANDS[id].ink} aria-hidden="true" />
 }
 
+/** The logo of a brand already known by its id (a maker's group of models), or nothing. */
+export function BrandLogo({ id }) {
+  return id && BRANDS[id] ? <Mark id={id} /> : null
+}
+
 export function BrandMark({ kind, name }) {
   const id = brandOf(kind, name)
   return id ? <Mark id={id} /> : null

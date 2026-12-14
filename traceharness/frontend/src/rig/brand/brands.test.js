@@ -11,6 +11,7 @@ const css = readFileSync(new URL('./brand.css', import.meta.url), 'utf8')
 
 describe('brandOf: models', () => {
   const cases = [
+    ['google/gemma-3-27b-it', 'google'], ['gemma-4-31b', 'google'], ['unsloth/gemma-3n-E4B-it-GGUF', 'google'],
     ['google/gemini-9.1-flash-test', 'gemini'], ['gemini-9-pro', 'gemini'],
     ['openai/gpt-9-mini', 'openai'], ['gpt-9o', 'openai'], ['chatgpt-9o-latest', 'openai'], ['openai/o9-mini', 'openai'],
     ['qwen/qwen9.9-7b', 'qwen'], ['Qwen/Qwen9-Coder-1B-Instruct', 'qwen'], ['dashscope/qwen9-plus', 'qwen'],
@@ -19,14 +20,23 @@ describe('brandOf: models', () => {
     ['meta-llama/Llama-9-8B-Instruct', 'meta'], ['swe-agent-llama-9b', 'meta'], ['codellama-9b', 'meta'],
     ['mistralai/devstral-small-9', 'mistral'], ['mixtral-9x7b', 'mistral'],
     ['moonshotai/kimi-k9', 'kimi'], ['x-ai/grok-9', 'grok'],
+    ['nvidia/Llama-3.1-Nemotron-70B-Instruct', 'nvidia'], ['nvidia/Mistral-NeMo-Minitron-8B-Instruct', 'nvidia'], ['Nemotron-Mini-4B', 'nvidia'],
   ]
   for (const [name, want] of cases) it(`${name} → ${want}`, () => expect(brandOf('model', name)).toBe(want))
+
+  it('a name that names two families is the one it names first: a fine-tune is its base model\'s', () => {
+    expect(brandOf('model', 'DavidAU/Qwen3.5-Gemini3-Pro-High-Reasoning-Compact-Thinking')).toBe('qwen')
+    expect(brandOf('model', 'DavidAU/Qwen3-VL-Gemini-Heretic-Uncensored-Thinking')).toBe('qwen')
+    expect(brandOf('model', 'unsloth/DeepSeek-R1-Distill-Qwen-14B-GGUF')).toBe('deepseek')
+    expect(brandOf('model', 'acme/Llama-3-Gemma-Merge')).toBe('meta')
+    expect(brandOf('model', 'anthropic/claude-gemini-bridge')).toBe('claude')      // the org says it at the start
+  })
 
   it('mock models, "unknown" and empty names get no logo', () => {
     for (const n of ['mock', 'mock-b', 'mock-weak', 'acme/mock-gpt-9', 'unknown', 'Unknown', '', '  ', null, undefined]) expect(brandOf('model', n)).toBeNull()
   })
   it('a name no rule claims gets no logo, and a word only counts where it starts a word', () => {
-    for (const n of ['acme/alpha-1', 'beta-2', 'ollama/zeta-9', 'swellama-9b', 'opus-mt-en-de', 'mockingbird-9', 'notgpt-9', 'agemini-9']) expect(brandOf('model', n)).toBeNull()
+    for (const n of ['acme/alpha-1', 'beta-2', 'ollama/zeta-9', 'swellama-9b', 'opus-mt-en-de', 'mockingbird-9', 'notgpt-9', 'agemini-9', 'enigemma-2']) expect(brandOf('model', n)).toBeNull()
   })
   it('a harness name is not read as a model and a model name not as a harness', () => {
     expect(brandOf('model', 'claude-code@9.x')).toBe('claude')
@@ -46,6 +56,7 @@ describe('brandOf: harnesses, agents and importers', () => {
     ['cursor', 'cursor'], ['copilot_cli', 'copilot'], ['github-copilot', 'copilot'],
     ['agy', 'antigravity'], ['Antigravity', 'antigravity'], ['kimi_code', 'kimi'], ['Kimi', 'kimi'],
     ['qwen_code', 'qwen'], ['Qwen Code', 'qwen'], ['grok', 'grok'],
+    ['cline', 'cline'], ['Cline', 'cline'],
   ]
   for (const [name, want] of cases) it(`${name} → ${want}`, () => expect(brandOf('harness', name)).toBe(want))
 

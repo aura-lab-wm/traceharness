@@ -119,10 +119,28 @@ describe('the workspace switcher', () => {
     expect(a.id).toBeTruthy()
   })
 
-  it('"+" starts a new workspace', async () => {
-    await twoOpen()
+  it('"+" opens New workspace as a tab of its own: no workspace is marked, and closing it goes back to the one left', async () => {
+    const { b } = await twoOpen()
     fireEvent.click(within(strip()).getByRole('button', { name: 'New workspace' }))
     await waitFor(() => expect(parseHash(location.hash).panes.flatMap((p) => p.tabs)).toContain('new'))
+    const added = await waitFor(() => { const t = strip().querySelector('[data-el="workspace-tab-adding"]'); expect(t).toBeTruthy(); return t })
+    expect(added.textContent).toContain('New workspace')
+    expect(added.querySelector('.rg-wst-b').getAttribute('aria-current')).toBe('true')
+    expect(tabNamed('Live B').getAttribute('aria-current')).toBe(null)
+    expect(tabNamed('Study A').getAttribute('aria-current')).toBe(null)
+    expect(strip().querySelector('[data-el="workspace-tab-new"]')).toBeNull()   // the + is the tab now
+    fireEvent.click(within(added).getByRole('button', { name: 'Close New workspace' }))
+    await waitFor(() => expect(getActive().id).toBe(b.id))
+    await waitFor(() => expect(strip().querySelector('[data-el="workspace-tab-adding"]')).toBeNull())
+    expect(tabNamed('Live B').getAttribute('aria-current')).toBe('true')
+  })
+
+  it('a page that is no workspace\'s (a machine, Harnesses, Live) marks no workspace tab', async () => {
+    await twoOpen()
+    expect(tabNamed('Live B').getAttribute('aria-current')).toBe('true')
+    act(() => { history.pushState(null, '', `#/rig/live?w=${w()}`); window.dispatchEvent(new PopStateEvent('popstate')) })
+    await waitFor(() => expect(tabNamed('Live B').getAttribute('aria-current')).toBe(null))
+    expect(strip().querySelector('[data-el="workspace-tab-adding"]')).toBeNull()
   })
 
   it('on a phone the open workspaces are one menu', async () => {

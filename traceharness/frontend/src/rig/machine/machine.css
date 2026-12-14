@@ -4,7 +4,7 @@
 .rig .rg-dpad.rg-mh{max-width:1520px;margin-inline:auto;width:100%}
 .rig .rg-mh h3{display:flex;align-items:center;gap:var(--rig-s3);margin:0 0 var(--rig-s4);font-size:var(--rig-fs-lg)}
 .rg-mh-n{display:grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;background:var(--rig-text);color:var(--rig-panel);font-size:var(--rig-fs-xs);font-weight:var(--rig-fw-bold,700);flex:none}
-.rg-mh-switch,.rg-mh-acts,.rg-mh-jobacts,.rg-mh-another,.rg-mh-suites{gap:var(--rig-s2);align-items:end}
+.rg-mh-switch,.rg-mh-acts,.rg-mh-jobacts,.rg-mh-another,.rg-mh-suites,.rg-mh-sets{gap:var(--rig-s2);align-items:end}
 .rg-mh-flow{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:var(--rig-s5);align-items:start}
 .rg-mh-main{display:grid;gap:var(--rig-s5);min-width:0}
 .rg-mh-side{position:sticky;top:var(--rig-s4);min-width:0}
@@ -16,6 +16,11 @@
 .rg-mh-jobs,.rg-mh-models{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--rig-s2)}
 .rg-mh-gpu{display:flex;flex-direction:column;gap:var(--rig-s1);padding:var(--rig-s4);border:2px solid var(--rig-line-soft);border-radius:var(--rig-r-md);background:var(--rig-panel)}
 .rg-mh-gpu.on{border-color:var(--rig-text)}
+/* the whole card ticks the GPU: it says so under the pointer */
+.rg-mh-gpu{cursor:pointer}
+.rg-mh-gpu:not(.on):hover{border-color:var(--rig-line3)}
+.rg-mh-gpu :is(.rg-mh-jobs,.rg-mh-jobs *){cursor:auto}
+.rg-mh-gpu :is(button,a,input,label){cursor:pointer}
 .rg-mh-gpuhead{display:flex;gap:var(--rig-s2);align-items:baseline;cursor:pointer}
 .rg-mh-gpuhead .rg-small{margin-left:auto}
 .rig .rg-mh-free{margin:var(--rig-s2) 0 0;color:var(--rig-mute)}
@@ -29,8 +34,27 @@
 .rg-mh-job{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--rig-s1) var(--rig-s3);align-items:center;padding-top:var(--rig-s3);border-top:1px solid var(--rig-line-soft);overflow-wrap:anywhere}
 .rg-mh-job>span:first-child{grid-column:1/-1}
 .rg-mh-job.other{color:var(--rig-dim)}
+/* Pause, opened under the job: what would stop, then where it will say why */
+.rg-mh-pausebox{grid-column:1/-1;display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0;margin-top:var(--rig-s1);padding:var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel2)}
+.rig .rg-mh-pausebox p{margin:0}
+.rg-mh-pausewhat{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0;margin:0;padding:0;border:0}
+.rg-mh-pausewhat legend{padding:0;margin-bottom:var(--rig-s1);color:var(--rig-dim)}
+.rg-mh-pausewhat label{display:flex;align-items:flex-start;gap:var(--rig-s2);min-width:0;cursor:pointer}
+.rg-mh-pausewhat input{margin-top:3px;flex:none}
+.rg-mh-pausebox code,.rg-mh-paused code{overflow-wrap:anywhere;font-size:var(--rig-fs-xs)}
+.rg-mh-pauseacts{gap:var(--rig-s2)}
+/* the jobs you paused: one row each, with how it starts again */
+.rg-mh-paused{min-width:0;padding:var(--rig-s3) var(--rig-s4);border:1px solid var(--rig-amb);border-radius:var(--rig-r-md);background:color-mix(in srgb,var(--rig-amb) 6%,var(--rig-panel))}
+.rg-mh-paused .rg-lbl{margin:0 0 var(--rig-s2)}
+.rg-mh-paused ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column}
+.rg-mh-pausedrow{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"what acts" "when acts" "why why";gap:var(--rig-s0) var(--rig-s3);align-items:center;padding:var(--rig-s2) 0;border-top:1px solid var(--rig-line-soft)}
+.rg-mh-pausedrow:first-child{border-top:0}
+.rg-mh-pausedwhat{grid-area:what;min-width:0}
+.rg-mh-pausedrow>.rg-small{grid-area:when}
+.rg-mh-pausedrow>.rg-new-warn{grid-area:why}
+.rg-mh-pausedrow>.rg-mh-pauseacts{grid-area:acts}
+.rg-mh-pausedrow.done{color:var(--rig-dim)}
 .rg-mh-job.other>span:first-child{grid-column:auto}
-.rg-mh-picklist{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:var(--rig-s3)}
 .rg-mh-pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--rig-s2) var(--rig-s3);align-items:center;padding:var(--rig-s4);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel)}
 .rg-mh-pick.wait{background:var(--rig-panel2);border-color:var(--rig-line-soft)}
 .rg-mh-pname{grid-column:1/-1;display:flex;gap:var(--rig-s2);align-items:center;min-width:0;overflow-wrap:anywhere;line-height:var(--rig-lead-md)}
@@ -47,10 +71,107 @@
 .rg-mh-pick{align-content:start}
 .rig .rg-mh-scale{margin:0 0 var(--rig-s3)}
 .rg-mh-others summary{cursor:pointer;margin:var(--rig-s4) 0 var(--rig-s3);color:var(--rig-dim)}
+/* the models that fit, one row per model family: its name, its sizes as buttons, what the chosen size needs (a bar
+   against the GPU's memory), its speed, whether it fits, Serve. Wide: one line plus the speed under the need.
+   Narrow: name, fit and Serve, then the sizes, then the need and speed */
+.rg-mh-frows{container-type:inline-size;margin:0;padding:0;list-style:none;border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel);overflow:hidden}
+/* the tag and Serve columns have fixed widths, so every row's columns line up with the rows above and below it */
+.rg-mh-frow{display:grid;grid-template-columns:minmax(12rem,1.25fr) minmax(0,1.6fr) minmax(9rem,.85fr) 10.5rem 5rem;grid-template-areas:"name sizes need tag serve" "name sizes speed tag serve";gap:var(--rig-s0) var(--rig-s4);align-items:center;padding:var(--rig-s2) var(--rig-s3);border-top:1px solid var(--rig-line-soft);min-width:0}
+.rg-mh-frow:first-child{border-top:0}
+.rg-mh-frow:hover{background:var(--rig-row-hover)}
+.rg-mh-fname{grid-area:name;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--rig-s2);align-items:center;min-width:0}
+/* a long name keeps to two lines, broken at its hyphens; the whole name is its hover */
+.rg-mh-fname>b{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:break-word;line-height:var(--rig-lead-sm)}
+.rg-mh-fname>.rg-small{grid-column:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rg-mh-flogo{grid-row:span 2;display:inline-flex;align-items:center;justify-content:center;width:18px;min-height:18px}
+.rg-mh-frow.kept{grid-template-columns:minmax(12rem,1.25fr) minmax(0,1.6fr) minmax(9rem,.85fr) 10.5rem auto}
+.rg-mh-sizes{grid-area:sizes;display:flex;flex-direction:column;gap:var(--rig-s1);min-width:0}
+.rg-mh-chips{display:flex;flex-wrap:wrap;gap:var(--rig-s1);min-width:0}
+/* versions are tabs (the chosen one underlined), sizes are tags: the two rows of choices read apart */
+.rig .rg-mh-size.rg-mh-ver{padding:0 var(--rig-s1);border-color:transparent;border-radius:0;background:none;font-family:var(--rig-sans)}
+.rig .rg-mh-size.rg-mh-ver:hover{border-color:transparent;color:var(--rig-text)}
+.rig .rg-mh-size.rg-mh-ver.on{border-color:transparent;background:none;color:var(--rig-text);font-weight:var(--rig-fw-semi);box-shadow:inset 0 -2px 0 var(--rig-text)}
+.rig .rg-mh-size{display:inline-flex;align-items:center;height:22px;padding:0 var(--rig-s2);border:1px solid var(--rig-line);border-radius:var(--rig-r-sm);background:var(--rig-panel);color:var(--rig-dim);font:var(--rig-fw-medium) var(--rig-fs-xs)/1 var(--rig-num);font-variant-numeric:tabular-nums;cursor:pointer}
+.rig .rg-mh-size:hover{border-color:var(--rig-line3);color:var(--rig-text)}
+.rig .rg-mh-size:focus-visible{outline:2px solid var(--rig-sel);outline-offset:1px}
+.rig .rg-mh-size.on{border-color:var(--rig-text);background:var(--rig-sel-bg);color:var(--rig-text)}
+.rig .rg-mh-size.one{align-self:flex-start;cursor:default;background:var(--rig-panel2)}
+.rg-mh-fneed{grid-area:need;display:flex;align-items:center;gap:var(--rig-s2);min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rg-mh-fneed .rg-mh-fit{grid-column:auto;flex:1 1 4rem;max-width:7rem;height:6px}
+.rg-mh-fneed .rg-mh-fit u{top:-3px;bottom:-3px}
+.rg-mh-fspeed{grid-area:speed;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.rg-mh-frow .rg-mh-tag{grid-area:tag;justify-self:start}
+.rg-mh-frow .rg-mh-serve{grid-area:serve;justify-self:end;margin:0}
+.rg-mh-frow .rg-mh-pick-acts{grid-column:auto;margin:0;flex-wrap:nowrap}
+.rg-mh-frow .rg-mh-nopic{grid-column:1/-1}
+.rg-mh-frow.wait .rg-mh-fname>b{color:var(--rig-dim)}
+.rg-mh-frow.wait .rg-mh-fit i{background:var(--rig-line2)}
+/* the models by maker: a heading with its logo, its rows, Show more */
+.rg-mh-makers{display:flex;flex-direction:column;gap:var(--rig-s4);min-width:0}
+.rg-mh-maker{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0}
+.rg-mh-makerh{display:flex;align-items:center;gap:var(--rig-s2);margin:0;font:var(--rig-fw-regular) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);color:var(--rig-text)}
+.rg-mh-makerh b{font-weight:var(--rig-fw-semi)}
+.rg-mh-fname.nomark{grid-template-columns:minmax(0,1fr)}
+.rg-mh-fname.nomark>.rg-small{grid-column:1}
+.rg-mh-fname>.rg-small:empty{display:none}
+.rg-mh-more{align-self:flex-start;margin-top:0}
+.rg-mh-others .rg-mh-frows{margin-top:var(--rig-s2)}
+@container (max-width:44rem){
+  .rg-mh-frow,.rg-mh-frow.kept{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"name tag serve" "sizes sizes sizes" "need speed speed";row-gap:var(--rig-s1)}
+  .rg-mh-frow .rg-mh-tag{justify-self:end}
+}
+/* a card's buttons: Serve takes the row, Forget sits before it */
+.rg-mh-pick-acts{grid-column:1/-1;gap:var(--rig-s2);margin-top:var(--rig-s1);min-width:0}
+.rg-mh-pick .rg-mh-pick-acts .rg-btn{margin-top:0}
+.rg-mh-pick .rg-mh-pick-acts .rg-btn:last-child{flex:1 1 auto}
+.rg-mh-nopic{grid-column:1/-1;color:var(--rig-amb-t)}
+/* the models this page remembers, above llmfit's list; the find box over that list */
+.rg-mh-kept{margin-bottom:var(--rig-s5);padding-bottom:var(--rig-s5);border-bottom:1px solid var(--rig-line)}
+.rg-mh-kept .rg-lbl{margin:0 0 var(--rig-s3)}
+.rg-mh-find{margin:0 0 var(--rig-s3);max-width:min(24rem,100%)}
+/* Hugging Face search: results as rows, then the sizes of the one opened */
+.rg-mh-hub{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0;margin-top:var(--rig-s5);padding-top:var(--rig-s4);border-top:1px solid var(--rig-line)}
+.rg-mh-hub>.rg-fld{max-width:min(24rem,100%)}
+.rig .rg-mh-hub p{margin:0}
+.rg-mh-hublist{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;min-width:0;max-height:22rem;overflow:auto;border:1px solid var(--rig-line-soft);border-radius:var(--rig-r-md)}
+.rig .rg-mh-hubrow{all:unset;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--rig-s1) var(--rig-s3);width:100%;padding:var(--rig-s2) var(--rig-s3);border-bottom:1px solid var(--rig-line-soft);cursor:pointer}
+.rg-mh-hublist li:last-child .rg-mh-hubrow{border-bottom:0}
+.rig .rg-mh-hubrow:hover{background:var(--rig-row-hover)}
+.rig .rg-mh-hubrow:focus-visible{outline:2px solid var(--rig-sel);outline-offset:-2px}
+.rg-mh-hubrow .rg-mh-pname{grid-column:auto;flex:1 1 14rem}
+.rg-mh-quants{display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0}
+.rg-mh-quants .rg-row{gap:var(--rig-s2)}
+.rg-btn.rg-mh-big{color:var(--rig-amb-t)}
+.rg-mh-back{min-height:0;padding:0 var(--rig-s1)}
 .rg-mh-another{margin-top:var(--rig-s4)}
 .rg-mh-another .rg-inp{min-width:min(22rem,100%)}
-.rg-mh-serving{margin-top:var(--rig-s4);padding:var(--rig-s3) var(--rig-s4);border-radius:var(--rig-r-md);background:var(--rig-panel2)}
-.rig .rg-mh-serving p{margin:0 0 var(--rig-s2);display:flex;gap:var(--rig-s2);align-items:baseline;flex-wrap:wrap}
+/* what this machine serves: a status line, downloads as bars, then one row per model with where it stands. It is read
+   again every second while something moves, so numbers are tabular and the bar eases between readings (a transform:
+   motion never animates a layout property) */
+.rg-mh-serving{display:flex;flex-direction:column;gap:var(--rig-s3);margin-top:var(--rig-s4);padding:var(--rig-s4);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel)}
+.rig .rg-mh-serving p{margin:0;display:flex;gap:var(--rig-s2);align-items:baseline;flex-wrap:wrap}
+.rg-mh-servhead{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2) var(--rig-s3);min-width:0}
+.rg-mh-servacts{display:flex;flex-wrap:wrap;gap:var(--rig-s2);margin-left:auto}
+.rg-mh-servwhy{flex-basis:100%}
+.rg-mh-dot{flex:none;width:var(--rig-s2);height:var(--rig-s2);border-radius:var(--rig-r-full);background:var(--rig-line3)}
+.rg-mh-dot.ready{background:var(--rig-sky-t)}
+.rg-mh-dot.connecting{background:var(--rig-amb-t)}
+.rg-mh-dot.failed,.rg-mh-dot.dropped{background:var(--rig-red-t)}
+.rg-mh-pulls{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--rig-s2)}
+.rg-mh-pull{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0;padding:var(--rig-s3);border:1px solid var(--rig-line-soft);border-radius:var(--rig-r-md);background:var(--rig-panel2)}
+.rg-mh-bar{position:relative;display:block;height:6px;border-radius:var(--rig-r-full);background:var(--rig-panel3);overflow:hidden}
+.rg-mh-bar i{position:absolute;inset:0;transform-origin:left center;background:var(--rig-ser1);transition:transform var(--rig-dur-2) var(--rig-ease)}
+.rg-mh-pullwords{font-variant-numeric:tabular-nums}
+.rg-mh-pullfail{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2) var(--rig-s3)}
+.rg-mh-pullfail .rg-new-warn{flex:1 1 20rem}
+.rg-mh-serving .rg-mh-models{gap:0}
+.rg-mh-model{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s3);min-width:0;padding:var(--rig-s2) 0;border-top:1px solid var(--rig-line-soft)}
+.rg-mh-model .rg-mh-pname{flex:1 1 14rem}
+.rg-mh-msize{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rg-mh-mstate{padding:2px 8px;border-radius:var(--rig-r-full);font-size:var(--rig-fs-xs);font-weight:var(--rig-fw-medium);background:var(--rig-panel3);color:var(--rig-dim);white-space:nowrap}
+.rg-mh-mstate.ok{background:color-mix(in srgb,var(--rig-sky) 18%,var(--rig-panel));color:var(--rig-sky-t)}
+.rg-mh-mstate.bad{background:var(--rig-amb-bg);color:var(--rig-amb-t);white-space:normal}
+@media (prefers-reduced-motion:reduce){.rg-mh-bar i{transition:none}}
 .rg-mh-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:var(--rig-s3)}
 .rg-mh-opt{display:flex;gap:var(--rig-s2);align-items:baseline;padding:var(--rig-s3) var(--rig-s4);border:2px solid var(--rig-line-soft);border-radius:var(--rig-r-md);cursor:pointer}
 .rg-mh-opt.on{border-color:var(--rig-text)}
@@ -95,4 +216,32 @@
 .rg-mh-job.in-use{border-left:3px solid var(--rig-accent);padding-left:var(--rig-s3)}
 .rg-mh-serving-now{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2);grid-column:1/-1}
 .rg-mh-now{margin-bottom:var(--rig-s3);border-color:var(--rig-accent)}
-
+/* Which dataset?: the ways in and the ones here until one is chosen, then one line; its tasks a count until Choose tasks */
+.rg-mh-dataset{display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0;margin-bottom:var(--rig-s3)}
+.rg-mh-dataset>p{margin:0}
+.rg-mh-dataset.on{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--rig-s2);padding:var(--rig-s2) var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel2)}
+.rg-mh-bring{display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0}
+.rg-mh-way{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0;padding:var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel2)}
+.rg-mh-way p{margin:0}
+.rg-mh-trust{display:flex;align-items:flex-start;gap:var(--rig-s2);font-size:var(--rig-fs-sm);line-height:var(--rig-lead-sm);color:var(--rig-text)}
+.rg-mh-trust input{flex:none;margin-top:.2em}
+.rig .rg-mh-addh{margin:0;font:var(--rig-fw-semi) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);color:var(--rig-text)}
+.rg-mh-addrow{display:flex;flex-wrap:wrap;align-items:end;gap:var(--rig-s2) var(--rig-s3);min-width:0}
+.rg-mh-addrow .rg-grow{flex:1 1 12rem;min-width:0}
+.rg-mh-addrow input[type="file"]{max-width:100%;font-size:var(--rig-fs-xs)}
+.rg-mh-hubs,.rg-mh-here,.rg-mh-tasklist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--rig-s1);min-width:0}
+.rg-mh-hubs{max-height:26rem;overflow:auto}
+.rg-mh-hubs>li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s3);padding:var(--rig-s1) 0;border-bottom:1px solid var(--rig-line-soft);min-width:0}
+.rg-mh-hubs>li>.rg-mono{flex:1 1 12rem;min-width:0}
+.rg-mh-hubok{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:end;gap:var(--rig-s2);min-width:0}
+.rg-mh-hubok>.rg-mh-warn{flex:1 0 100%}
+.rg-mh-hubcode{flex:1 0 100%;min-width:0}
+.rg-mh-hubcode pre{max-height:12rem;overflow:auto;margin:var(--rig-s1) 0 0;font-size:var(--rig-fs-xs);white-space:pre}
+.rig .rg-mh-hereb{all:unset;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--rig-s2);width:100%;padding:var(--rig-s2) var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel);cursor:pointer}
+.rig .rg-mh-hereb:hover{border-color:var(--rig-line3)}
+.rig .rg-mh-hereb:focus-visible{outline:2px solid var(--rig-sel);outline-offset:1px}
+.rg-mh-runsof{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2) var(--rig-s3);min-width:0;margin-bottom:var(--rig-s3)}
+.rg-mh-runsof>.rg-mh-suites,.rg-mh-runsof>.rg-mh-tasklist{flex:1 0 100%}
+.rg-mh-tasklist{max-height:16rem;overflow:auto;padding:var(--rig-s2);border:1px solid var(--rig-line);border-radius:var(--rig-r-md)}
+.rg-mh-task{display:flex;align-items:baseline;gap:var(--rig-s2);min-width:0;font-size:var(--rig-fs-sm);cursor:pointer}
+.rg-mh-task>.rg-small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

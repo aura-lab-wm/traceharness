@@ -124,6 +124,31 @@ class ProbeTest(unittest.TestCase):
         self.install()
         self.assertTrue(self.run_probe(folder)["installed"])
 
+    def test_it_finds_the_other_folders_that_hold_datasets(self):
+        # the folder asked about is empty; the data is elsewhere in the home, and under a scratch root of the user's
+        for d in ("labs/mine/data/runs/a", "labs/mine/data/runs/b", "other/data/runs/c", ".cache/x/data/runs/z",
+                  "node_modules/pkg/data/runs/n", "empty/data/runs"):
+            os.makedirs(os.path.join(self.home, d))
+        scratch = os.path.realpath(tempfile.mkdtemp())
+        os.makedirs(os.path.join(scratch, "me-123", "th_data", "data", "runs", "s1"))
+        asked = os.path.join(self.home, "traceharness-lab")
+        a = ssh.probe_args("rocco", asked, "0.6.0-abc")
+        out = subprocess.run(["sh", "-c", a[-1]], capture_output=True, text=True, check=True,
+                             env=dict(os.environ, HOME=self.home, TRACEHARNESS_PROBE_ROOTS=scratch)).stdout
+        r = json.loads(out.strip().splitlines()[-1])
+        self.assertEqual(r["datasets"], [])
+        # the one with the most datasets first
+        self.assertEqual(r["found"][0], {"folder": os.path.join(self.home, "labs", "mine"), "datasets": 2})
+        self.assertEqual(sorted(x["folder"] for x in r["found"][1:]),
+                         sorted([os.path.join(self.home, "other"), os.path.join(scratch, "me-123", "th_data")]))
+        self.assertEqual({x["datasets"] for x in r["found"][1:]}, {1})
+
+    def test_the_folder_asked_about_is_not_listed_as_found(self):
+        os.makedirs(os.path.join(self.home, "lab", "data", "runs", "a"))
+        r = self.run_probe(os.path.join(self.home, "lab"))
+        self.assertEqual(r["datasets"], ["a"])
+        self.assertEqual(r["found"], [])
+
     def test_a_shared_data_folder_is_fine_because_the_helper_is_not_in_it(self):
         folder = os.path.realpath(tempfile.mkdtemp())
         os.chmod(folder, 0o770)

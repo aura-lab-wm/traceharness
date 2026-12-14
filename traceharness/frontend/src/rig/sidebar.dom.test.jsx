@@ -56,7 +56,7 @@ describe('the workspace sidebar', () => {
     expect(s.getAttribute('data-el')).toBe('harness-pages')
     expect([...s.querySelectorAll('.rg-wsnav-gname')].map((g) => g.textContent)).toEqual(['Run', 'Make a harness'])
     expect([...s.querySelectorAll('.rg-nav-it')].map((b) => b.getAttribute('aria-label'))).toEqual(
-      ['One run', 'Experiments', 'Runner jobs', 'Sentinel', 'Minimal harness', 'Fixed harnesses', 'Build a harness', 'One prompt, six shells', 'Configuration file', 'Saved versions'])
+      ['One run', 'Experiments', 'Runner jobs', 'Early warning (Sentinel)', 'Build a harness', 'Saved versions'])
     expect(marked(s)).toEqual(['Build a harness:page'])
   })
   it('a page no workspace holds has no sidebar', () => {
@@ -126,7 +126,7 @@ describe('folding', () => {
     const buttons = [...side().querySelectorAll('.rg-menu > button')]
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Run', 'Make a harness'])
     act(() => { fireEvent.click(buttons[0]) })
-    expect([...side().querySelectorAll('[role="menuitem"]')].map((b) => b.textContent)).toEqual(['One run', 'Experiments', 'Runner jobs', 'Sentinel'])
+    expect([...side().querySelectorAll('[role="menuitem"]')].map((b) => b.textContent)).toEqual(['One run', 'Experiments', 'Runner jobs', 'Early warning (Sentinel)'])
   })
 })
 

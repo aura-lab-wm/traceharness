@@ -57,6 +57,17 @@ describe('HarnessPick', () => {
     expect(posts.at(-1)).toEqual(['/blocks/compile', { blocks: B('h2'), preset_id: 'codex' }])
   })
 
+  it('each name on a card has its own logo, once; a name with no logo of its own has none', async () => {
+    prime({ '/blocks/catalog': CATALOG })
+    server()
+    mount()
+    const group = await screen.findByRole('radiogroup', { name: 'Harness' })
+    const logos = (i) => [...within(group).getAllByRole('radio')[i].closest('label').querySelectorAll('.rg-logo')].map((x) => x.dataset.brand)
+    expect(logos(0)).toEqual(['claudecode'])
+    expect(logos(1)).toEqual(['codex', 'antigravity', 'cline'])
+    expect(logos(2)).toEqual(['openhands'])
+  })
+
   it('Edit refuses text that is not JSON or not blocks, then keeps a good copy and picks it', async () => {
     prime({ '/blocks/catalog': CATALOG })
     server()

@@ -50,7 +50,7 @@ const GO_DETAIL = {
   Tasks: ['every task and the outcome of its runs', 'trajectory explorer trajectories'],
   Runs: ['every run, with filters', 'trajectories run list field every run span'],
   Questions: ['Overview · the nine questions its findings answer, each in full', 'ask why how analysis findings'],
-  Sentinel: ['Harnesses · early warning on a partial run', 'risk detectors analysis'],
+  'Early warning (Sentinel)': ['Harnesses · scores a partial run, can block its submit; not Live', 'sentinel risk detectors analysis early warning'],
   Live: ['coding sessions as they are written, on this computer or over the network', 'live view sentinel watch stream'],
   Harnesses: ['One run: design a harness and run it', 'harness workspace'],
   'One run': ['Harnesses · choose a harness, model and task, then run', 'set up a run composer guide me advanced settings customize'],

@@ -218,7 +218,8 @@ describe('a saved workspace comes back as it was left', () => {
     // My Workspaces is in no workspace: A is saved and left first
     await waitFor(() => expect(getActive().id).toBe(null))
     const card = await waitFor(() => { const c = document.querySelector(`[data-el="workspace-card"][data-id="${A}"]`); expect(c).toBeTruthy(); return c })
-    fireEvent.click(within(card).getByRole('button', { name: 'Delete' }))
+    fireEvent.click(within(card).getByRole('button', { name: /^More for / }))
+    fireEvent.click(within(card).getByRole('menuitem', { name: 'Delete' }))
     await waitFor(() => expect(wOf()).toBe(null))
     expect(getActive().id).toBe(null)
     await waitFor(() => expect(server.docs.has(A)).toBe(false))

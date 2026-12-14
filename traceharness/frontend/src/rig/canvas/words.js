@@ -39,10 +39,9 @@ export function whenWords(iso, now = new Date()) {
 export const openedWords = (iso, now) => { const w = whenWords(iso, now); return w ? `Opened ${w}` : 'Not opened yet' }
 
 /** "2 pins, 1 note" · "Nothing pinned yet, no notes". */
-export function pinNoteWords(pins, notes) {
-  const p = pins > 0 ? plural(pins, 'pin') : 'Nothing pinned yet'
-  const n = notes > 0 ? plural(notes, 'note') : 'no notes'
-  return `${p}, ${n}`
+/** What a workspace keeps, in words: "2 pins, 1 note", "1 pin"; nothing where it keeps nothing. */
+export function keptWords(pins, notes) {
+  return [pins > 0 && plural(pins, 'pin'), notes > 0 && plural(notes, 'note')].filter(Boolean).join(', ')
 }
 
 /** The pass rate of an overview row where runs were graded, else null. */
