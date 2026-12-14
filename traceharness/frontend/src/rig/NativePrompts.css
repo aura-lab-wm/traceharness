@@ -270,7 +270,7 @@
   .rg-native-tabrow>.rg-scrollx{display:none}
   .rg-native-view-pick{display:block}
   .rg-native-workspace:not(.is-inspecting) .rg-native-inspector{display:none}
-  .rg-native-workspace>.rg-split{display:none}
+  .rg-native-workspace>.rg-resize{display:none}
   .rg-native-workspace.is-inspecting .rg-native-list{display:none}
   .rg-native-prompts .rg-native-inspector-nav .rg-native-back{display:inline-flex}
   .rg-native-inventory .rg-native-bulk{order:3}

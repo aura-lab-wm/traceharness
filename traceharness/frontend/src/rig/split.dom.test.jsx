@@ -4,6 +4,8 @@
    widens as its edge is dragged left. */
 import { afterEach, describe, expect, it } from 'vitest'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { SplitEdge, useSplit } from './split'
 
 afterEach(() => { cleanup(); localStorage.clear() })
@@ -46,5 +48,20 @@ describe('the edge between a list and its page', () => {
     expect(box().style.getPropertyValue('--w')).toBe('')
     expect(localStorage.getItem('rig.split.demo')).toBeNull()
     expect(edge().getAttribute('aria-label')).toBe('Resize the list')
+  })
+
+  // .rg-split is the shared two-column layout (primitives.jsx Split): an edge styled under that name made it
+  // zero wide on every page built on it
+  it('never borrows the shared two-column layout class', () => {
+    const { container } = render(<Panes />)
+    const wrap = container.querySelector('[role="separator"]').parentElement
+    expect(wrap.classList.contains('rg-split')).toBe(false)
+    const css = readFileSync(join(process.cwd(), 'src/rig/split.css'), 'utf8')
+    expect(css).toContain('.rg-resize')
+    expect(css).not.toMatch(/\.rg-split(?![-\w])/)
+    // nor does any stylesheet hide the shared layout where it means to hide an edge
+    const sheets = readdirSync(join(process.cwd(), 'src/rig'), { recursive: true }).filter((f) => String(f).endsWith('.css'))
+    const hiding = sheets.filter((f) => /\.rg-split\{display:none\}/.test(readFileSync(join(process.cwd(), 'src/rig', String(f)), 'utf8')))
+    expect(hiding).toEqual([])
   })
 })

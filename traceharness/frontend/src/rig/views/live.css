@@ -176,7 +176,7 @@
 }
 @container rgdoc (max-width:950px){
   .rig .rg-live{display:flex;flex-direction:column;min-height:100%;height:auto}
-  .rg-live>.rg-split{display:none}
+  .rg-live>.rg-resize{display:none}
   .rg-live-rail{border:0;border-bottom:1px solid var(--rig-line)}
   .rg-live .rg-live-browse{display:inline-flex}
   .rg-live .rg-ph{padding-block:var(--rig-s2)}

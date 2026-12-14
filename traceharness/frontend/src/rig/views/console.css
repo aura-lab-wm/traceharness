@@ -214,7 +214,7 @@
 /* stacked: the list keeps a scroll of its own, the step and the facts follow it on the page */
 @container rgcx (max-width:720px){
   .rig .rg-cx-cols,.rig .rg-cx-cols.rg-cx-nofacts,.rig .rg-cx-cols.rg-cx-nopanel,.rig .rg-cx-cols.rg-cx-nopanel.rg-cx-nofacts{grid-template-columns:minmax(0,1fr);height:auto}
-  .rig .rg-cx-cols>.rg-split{display:none}
+  .rig .rg-cx-cols>.rg-resize{display:none}
   .rig .rg-cx-col{border-right:0}
   .rig .rg-cx-stepcol{max-height:min(62vh,640px)}
   .rig .rg-cx-detail,.rig .rg-cx-facts{max-height:none;overflow:visible;border-top:1px solid var(--rig-line)}
@@ -222,7 +222,7 @@
 }
 @media (max-width:1023px){
   .rig .rg-cx-cols,.rig .rg-cx-cols.rg-cx-nofacts,.rig .rg-cx-cols.rg-cx-nopanel,.rig .rg-cx-cols.rg-cx-nopanel.rg-cx-nofacts{grid-template-columns:minmax(0,1fr);height:auto}
-  .rig .rg-cx-cols>.rg-split{display:none}
+  .rig .rg-cx-cols>.rg-resize{display:none}
   .rig .rg-cx-col{border-right:0}
   .rig .rg-cx-stepcol{max-height:min(62vh,640px)}
   .rig .rg-cx-detail,.rig .rg-cx-facts{max-height:none;overflow:visible;border-top:1px solid var(--rig-line)}

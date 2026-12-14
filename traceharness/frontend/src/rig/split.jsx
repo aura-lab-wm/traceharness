@@ -52,8 +52,8 @@ export function SplitEdge({ side = 'left', width, onWidth, onReset, min, max, la
     onWidth(panel() + (e.key === 'ArrowRight' ? dir : -dir) * STEP)
   }
   return (
-    <div className="rg-split">
-      <div ref={ref} className="rg-split-edge" role="separator" aria-orientation="vertical" aria-label={label} tabIndex={0}
+    <div className="rg-resize">
+      <div ref={ref} className="rg-resize-edge" role="separator" aria-orientation="vertical" aria-label={label} tabIndex={0}
         aria-valuenow={width || undefined} aria-valuemin={min} aria-valuemax={max} data-el={el}
         data-hint="Drag to resize; double-click for the usual width" onPointerDown={startDrag} onKeyDown={onKeyDown} onDoubleClick={onReset} />
     </div>

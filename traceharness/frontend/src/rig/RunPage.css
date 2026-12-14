@@ -92,7 +92,7 @@
   .rig .rg-run-body,.rig .rg-run-gate{flex:none;min-height:0}
   .rig .rg-run-body{overflow:visible}
   .rig .rg-run-gate{grid-template-columns:minmax(0,1fr)}
-  .rig .rg-run-gate>.rg-split{display:none}
+  .rig .rg-run-gate>.rg-resize{display:none}
   .rig .rg-run-gate-side{border-left:0;border-top:1px solid var(--rig-line)}
   .rig .rg-run-acts{margin-left:0}
 }
