@@ -146,3 +146,11 @@ describe('a link to a pair with no runs', () => {
     expect(body('views/dataset.css', '.rg-ds-cond.rg-ds-none')).toContain('grid-template-columns:minmax(0,1fr);grid-template-areas:none')
   })
 })
+
+describe('the benchmark table (Which benchmark? › Why these three)', () => {
+  // a rule chip has its own padding and border: cells pinned to the top put the chip's words lower than the score's
+  it('lines every cell of a row up on its first line of words', () => {
+    expect(body('views/recommend.css', '.rg-rec .rg-tbl td')).toContain('vertical-align:baseline')
+  })
+})
+
