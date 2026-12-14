@@ -2,6 +2,7 @@
    to watch. The opened episode lists its steps as the agent takes them and shows the screenshot the agent saw at the
    picked step, with what it thought and did; it follows the newest step until an earlier one is picked. */
 import { useEffect, useState } from 'react'
+import { SplitEdge, useSplit } from '../split'
 import { useApi, fmt } from '../data'
 import { Modal } from '../ui'
 
@@ -11,7 +12,10 @@ const WORD = { running: 'running', pass: 'passed', fail: 'failed', error: 'error
 const short = (task) => task.slice(task.indexOf('.') + 1)
 const screenUrl = (id, e, n) => `/api/browser/runs/screen?id=${encodeURIComponent(id)}&run=${e.run}&task=${encodeURIComponent(e.task)}&step=${n}`
 
+const STEPS = { min: 180, max: 520 }   // the step list's width, dragged at its edge
+
 function Watch({ id, row, onClose }) {
+  const [stepsW, setStepsW, resetStepsW] = useSplit('browser-steps', STEPS)
   const going = row.state === 'running'
   const got = useApi(`/browser/runs/episode?id=${encodeURIComponent(id)}&run=${row.run}&task=${encodeURIComponent(row.task)}`, { poll: going ? POLL_MS : 0 })
   const [picked, setPicked] = useState(null)      // null: follow the newest step
@@ -29,7 +33,7 @@ function Watch({ id, row, onClose }) {
   return (
     <Modal open onClose={onClose} width="64rem" el="mh-browser-episode"
       title={<>{short(row.task)} <span className="rg-small rg-dim">run {row.run} · {WORD[ep ? ep.state : row.state]}</span></>}>
-      <div className="rg-mh-watch">
+      <div className="rg-mh-watch" style={stepsW ? { '--rig-mh-steps-w': `${stepsW}px` } : undefined}>
         <div className="rg-mh-watch-steps">
           <p className="rg-small rg-dim" role="status">{fmt.plural(steps.length, 'step')}{going ? ', more as the agent acts' : ''}</p>
           <ul aria-label="Steps" className="rg-mh-rows">{steps.map((s) => (
@@ -42,6 +46,7 @@ function Watch({ id, row, onClose }) {
             </li>))}</ul>
           {going && !following && <button type="button" className="rg-btn" onClick={() => setPicked(null)}>Follow the newest step</button>}
         </div>
+        <SplitEdge side="left" width={stepsW} onWidth={setStepsW} onReset={resetStepsW} {...STEPS} label="Resize the step list" el="mh-steps-resize" />
         <div className="rg-mh-watch-screen">
           {cur ? <>
             {missing === cur.n ? <p className="rg-small rg-dim" role="status">The screenshot of this step is not saved yet.</p>

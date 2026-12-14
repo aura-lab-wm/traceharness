@@ -1,0 +1,7 @@
+/* Rig · split.css — the draggable edge between a list or panel and its page (split.jsx), drawn like the left sidebar's */
+.rig .rg-split,.rg-split{position:relative;width:0;min-width:0;min-height:0;align-self:stretch}
+.rg-split>.rg-split-edge{position:absolute;top:0;bottom:0;left:calc(var(--rig-gap) / -2);z-index:var(--rig-z-sticky);width:var(--rig-gap);cursor:col-resize;outline:none;border-radius:var(--rig-r-xs)}
+.rg-split>.rg-split-edge:hover{background:var(--rig-line3);opacity:.55}
+.rg-split>.rg-split-edge:focus-visible{background:var(--rig-sel);opacity:.55}
+/* a phone stacks the list over the page: nothing to drag */
+@media (max-width:767px){.rg-split{display:none}}

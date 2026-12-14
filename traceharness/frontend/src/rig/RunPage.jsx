@@ -20,6 +20,7 @@
    Shift-J / Shift-K the run (next / previous run of the same task, model and harness).
    ==================================================================================== */
 import { Fragment, memo, startTransition, useEffect, useMemo, useRef, useState } from 'react'
+import { SplitEdge, useSplit } from './split'
 import { makeSel, makeSpec, parseSpec } from './route'
 import { withVS } from './viewState'
 import { withEvidenceOrigin } from './shallowEvidence'
@@ -195,12 +196,15 @@ const RunSide = memo(function RunSide({ run, att, oracle, detail, spans, cfg, ti
   </>)
 })
 
+const FACTS = { min: 240, max: 560 }   // the facts panel's width, dragged at its edge
+
 export function RunDoc({ spec, args }) {
   const { oracle, replaceTab, leaveTo, toast, selection, select, setDock, bumpCrumbs } = useRig()
   const pinToast = usePinToast()
   const { focused } = usePane()
   // the run's facts and Sentinel are the inspector: closed until asked for (Run facts, or i); the link keeps it
   const factsOpen = focused && !!selection && selection.kind === 'facts'
+  const [sideW, setSideW, resetSideW] = useSplit('run-facts', FACTS)
   useEffect(() => {
     if (!focused) return undefined
     const on = () => select('facts')
@@ -421,8 +425,9 @@ export function RunDoc({ spec, args }) {
         {bad && <div className="rg-run-note"><Note>{bad}</Note></div>}
         {replay && spans.length ? <div className="rg-run-pad"><ReplayLanes run={run} spans={spans} onExit={() => setReplay(false)} /></div>
           : gate ? (
-            <div className="rg-run-gate">
+            <div className="rg-run-gate" style={sideW ? { '--rig-run-side-w': `${sideW}px` } : undefined}>
               <div className="rg-run-gate-main">{gate}</div>
+              {factsOpen && <SplitEdge side="right" width={sideW} onWidth={setSideW} onReset={resetSideW} {...FACTS} label="Resize the facts panel" el="run-side-resize" />}
               <aside className="rg-cx-col rg-cx-facts rg-run-gate-side" aria-label="Facts" data-el="run-side" hidden={!factsOpen}><div className="rg-cx-fx">{side}</div></aside>
             </div>
           ) : (

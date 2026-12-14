@@ -5,7 +5,9 @@
    pane), the panel and the facts stack under the list. One step line is steprows.css. */
 
 .rig .rg-cx-stage{min-width:0;height:100%;container-type:inline-size;container-name:rgcx}
-.rig .rg-cx-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,44%) 300px;height:100%;min-height:0;border-top:1px solid var(--rig-line);background:var(--rig-panel)}
+/* the step panel (or, on a run with screenshots, the step list) and the facts are dragged at their edges (split.jsx):
+   each edge is a zero-width column of its own */
+.rig .rg-cx-cols{display:grid;grid-template-columns:minmax(0,1fr) 0 var(--rig-cx-detail-w,minmax(340px,44%)) 0 var(--rig-cx-facts-w,300px);height:100%;min-height:0;border-top:1px solid var(--rig-line);background:var(--rig-panel)}
 .rig .rg-cx-col{position:relative;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;border-right:1px solid var(--rig-line);scrollbar-width:thin;scrollbar-color:var(--rig-line2) transparent}
 .rig .rg-cx-col:last-child{border-right:0}
 .rig .rg-cx-colh{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:var(--rig-s2);height:36px;padding:0 var(--rig-s3);border-bottom:1px solid var(--rig-line);background:var(--rig-panel)}
@@ -195,23 +197,24 @@
 .rig .rg-cx-dets li.fired .d::before{background:var(--rig-amb)}
 
 /* ------------------------------------------------------------------ the panel and the facts, open or not */
-.rig .rg-cx-cols.rg-cx-nofacts{grid-template-columns:minmax(0,1fr) minmax(340px,46%)}
-.rig .rg-cx-cols.rg-cx-nopanel{grid-template-columns:minmax(0,1fr) 300px}
+.rig .rg-cx-cols.rg-cx-nofacts{grid-template-columns:minmax(0,1fr) 0 var(--rig-cx-detail-w,minmax(340px,46%))}
+.rig .rg-cx-cols.rg-cx-nopanel{grid-template-columns:minmax(0,1fr) 0 var(--rig-cx-facts-w,300px)}
 .rig .rg-cx-cols.rg-cx-nopanel.rg-cx-nofacts{grid-template-columns:minmax(0,1fr)}
 .rig .rg-cx-facts[hidden]{display:none}
 @container rgcx (max-width:1000px){
-  .rig .rg-cx-cols:not(.rg-cx-nofacts):not(.rg-cx-nopanel){grid-template-columns:minmax(0,1fr) minmax(300px,42%) 252px}
+  .rig .rg-cx-cols:not(.rg-cx-nofacts):not(.rg-cx-nopanel){grid-template-columns:minmax(0,1fr) 0 var(--rig-cx-detail-w,minmax(300px,42%)) 0 var(--rig-cx-facts-w,252px)}
 }
 /* a run with step screenshots: the step and its picture take the larger share; the stacked layouts stay as they are */
 @media (min-width:1024px){
   @container rgcx (min-width:721px){
-    .rig .rg-cx-cols.rg-cx-screens:not(.rg-cx-nopanel):not(.rg-cx-nofacts){grid-template-columns:minmax(260px,32%) minmax(0,1fr) 252px}
-    .rig .rg-cx-cols.rg-cx-screens.rg-cx-nofacts:not(.rg-cx-nopanel){grid-template-columns:minmax(300px,38%) minmax(0,1fr)}
+    .rig .rg-cx-cols.rg-cx-screens:not(.rg-cx-nopanel):not(.rg-cx-nofacts){grid-template-columns:var(--rig-cx-steps-w,minmax(260px,32%)) 0 minmax(0,1fr) 0 var(--rig-cx-facts-w,252px)}
+    .rig .rg-cx-cols.rg-cx-screens.rg-cx-nofacts:not(.rg-cx-nopanel){grid-template-columns:var(--rig-cx-steps-w,minmax(300px,38%)) 0 minmax(0,1fr)}
   }
 }
 /* stacked: the list keeps a scroll of its own, the step and the facts follow it on the page */
 @container rgcx (max-width:720px){
   .rig .rg-cx-cols,.rig .rg-cx-cols.rg-cx-nofacts,.rig .rg-cx-cols.rg-cx-nopanel,.rig .rg-cx-cols.rg-cx-nopanel.rg-cx-nofacts{grid-template-columns:minmax(0,1fr);height:auto}
+  .rig .rg-cx-cols>.rg-split{display:none}
   .rig .rg-cx-col{border-right:0}
   .rig .rg-cx-stepcol{max-height:min(62vh,640px)}
   .rig .rg-cx-detail,.rig .rg-cx-facts{max-height:none;overflow:visible;border-top:1px solid var(--rig-line)}
@@ -219,6 +222,7 @@
 }
 @media (max-width:1023px){
   .rig .rg-cx-cols,.rig .rg-cx-cols.rg-cx-nofacts,.rig .rg-cx-cols.rg-cx-nopanel,.rig .rg-cx-cols.rg-cx-nopanel.rg-cx-nofacts{grid-template-columns:minmax(0,1fr);height:auto}
+  .rig .rg-cx-cols>.rg-split{display:none}
   .rig .rg-cx-col{border-right:0}
   .rig .rg-cx-stepcol{max-height:min(62vh,640px)}
   .rig .rg-cx-detail,.rig .rg-cx-facts{max-height:none;overflow:visible;border-top:1px solid var(--rig-line)}

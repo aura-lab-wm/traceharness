@@ -1,5 +1,5 @@
 /* Live fills one Rig document. The rail and the timeline scroll independently. */
-.rig .rg-live{display:grid;grid-template-columns:clamp(270px,23%,340px) minmax(0,1fr);height:100%;min-height:620px;isolation:isolate;font-variant-numeric:tabular-nums}
+.rig .rg-live{display:grid;grid-template-columns:var(--rig-live-rail-w,clamp(270px,23%,340px)) 0 minmax(0,1fr);height:100%;min-height:620px;isolation:isolate;font-variant-numeric:tabular-nums}
 .rg-live :is(.rg-live-rail,.rg-live-list,.rg-live-log,.rg-live-activity,.rg-live-drawer){display:flex;flex-direction:column;min-height:0;min-width:0}
 .rg-live :is(.rg-live-list,.rg-live-activity,.rg-live-feed,.rg-live-rows,.rg-live-details){flex:1;min-height:0;min-width:0}
 .rg-live :is(.rg-live-rows,.rg-live-scroll,.rg-live-details){overflow:auto;overscroll-behavior:contain}
@@ -173,6 +173,7 @@
 }
 @container rgdoc (max-width:950px){
   .rig .rg-live{display:flex;flex-direction:column;min-height:100%;height:auto}
+  .rg-live>.rg-split{display:none}
   .rg-live-rail{border:0;border-bottom:1px solid var(--rig-line)}
   .rg-live .rg-live-browse{display:inline-flex}
   .rg-live .rg-ph{padding-block:var(--rig-s2)}

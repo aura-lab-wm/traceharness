@@ -40,6 +40,17 @@ function data() {
 const page = () => document.querySelector('[data-el="live"]')
 
 describe('Live', () => {
+  it('the session list has an edge you drag to make it wider, kept for next time', () => {
+    renderRig('#/rig/live', { data: data() })
+    const edge = page().querySelector('[data-el="live-resize"]')
+    expect(edge.getAttribute('aria-label')).toBe('Resize the session list')
+    resetRig()
+    renderRig('#/rig/live', { data: data(), storage: { 'rig.split.live': '300' } })
+    act(() => { fireEvent.keyDown(page().querySelector('[data-el="live-resize"]'), { key: 'ArrowRight' }) })
+    expect(page().style.getPropertyValue('--rig-live-rail-w')).toBe('316px')
+    expect(localStorage.getItem('rig.split.live')).toBe('316')
+  })
+
   it('lists active and completed sessions and shows the sentinel command', () => {
     renderRig('#/rig/live', { data: data() })
     const live = page()

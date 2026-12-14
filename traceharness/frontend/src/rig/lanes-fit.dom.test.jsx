@@ -145,7 +145,8 @@ describe('lanes that do not fit', () => {
     expect(el('run-lanes').closest('[data-end]')).toBeTruthy()          // the edge where more lies fades
   })
   it('the step docked beside them takes a narrower share, and a folded lane keeps a width it can be read at', () => {
-    expect(css()).toMatch(/\.rg-ln-body\.with-panel\{grid-template-columns:minmax\(0,1fr\) minmax\(340px,33%\)\}/)
+    // the step panel keeps its share unless its edge is dragged; the zero-width column between them holds that edge
+    expect(css()).toMatch(/\.rg-ln-body\.with-panel\{grid-template-columns:minmax\(0,1fr\) 0 var\(--rig-ln-panel-w,minmax\(340px,33%\)\)\}/)
     expect(css()).toMatch(/--rig-ln-compact:8rem/)
   })
   it('the rows look clickable at rest, and a step name is never cut (the line wraps)', () => {

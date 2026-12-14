@@ -10,6 +10,7 @@ import { Header } from './live/Header'
 import { SessionRail } from './live/SessionRail'
 import { validId } from './live/events'
 import { useLiveRead, useSession } from './live/useSession'
+import { SplitEdge, useSplit } from '../split'
 import './live.css'
 
 export const WATCH_CMD = 'traceharness livesentinel --watch --allow-defaults --yes'
@@ -59,6 +60,8 @@ function Session({ initial, listed }) {
   )
 }
 
+const RAIL = { min: 220, max: 560 }   // the session list's width, dragged at its edge
+
 export function Live({ args = [] }) {
   if (IS_STATIC) return <Unavailable capability="data.live_events" what="Live sessions" />
   return <Browser requested={args[0]} />
@@ -72,6 +75,7 @@ function Detail({ id, listed }) {
 }
 
 function Browser({ requested }) {
+  const [railW, setRailW, resetRailW] = useSplit('live', RAIL)
   const rig = useRig()
   const list = useLiveRead()
   const sessions = list.data || []
@@ -89,7 +93,7 @@ function Browser({ requested }) {
   }
   const empty = !id && list.data && sessions.length === 0
   return (
-    <div className="rg-live" data-el="live" data-empty={!!empty} data-browse={showRail}>
+    <div className="rg-live" data-el="live" data-empty={!!empty} data-browse={showRail} style={railW ? { '--rig-live-rail-w': `${railW}px` } : undefined}>
       <aside className="rg-live-rail" aria-label="Live sessions">
         <PageHeader el="live-head" badge={false} title={<><Icon name="pulse" size={22} />My sessions</>}
           subtitle={sessions.length ? sessions.length + (sessions.length === 1 ? ' session' : ' sessions') : 'Coding sessions'}
@@ -102,6 +106,7 @@ function Browser({ requested }) {
           <Setup />
         </details>}
       </aside>
+      <SplitEdge side="left" width={railW} onWidth={setRailW} onReset={resetRailW} {...RAIL} label="Resize the session list" el="live-resize" />
       {empty ? <Onboarding /> : id && (validId(id)
         ? <Detail key={id} id={id} listed={sessions.find(row => row.id === id) ?? (list.data ? null : undefined)} />
         : <ErrorState error={new Error('Invalid session ID.')} what="This live session" />)}

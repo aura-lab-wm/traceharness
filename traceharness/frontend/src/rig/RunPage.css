@@ -55,7 +55,7 @@
 .rig .rg-run-pad{flex:1 1 auto;padding:var(--rig-s4) 20px var(--rig-s5);border-top:1px solid var(--rig-line)}
 /* a live replay grows as it plays: the page takes its height, and Model calls below moves down with it */
 .rig .rg-run-page:has(>.rg-run>.rg-run-pad),.rig .rg-run:has(>.rg-run-pad){height:auto}
-.rig .rg-run-gate{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;border-top:1px solid var(--rig-line)}
+.rig .rg-run-gate{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 0 var(--rig-run-side-w,300px);border-top:1px solid var(--rig-line)}
 .rig .rg-run-gate-main{padding:var(--rig-s5) 20px;min-width:0;overflow:auto}
 .rig .rg-run-gate-side{border-left:1px solid var(--rig-line);border-right:0}
 .rig .rg-run-below{padding:var(--rig-s5) 20px 0;border-top:1px solid var(--rig-line)}
@@ -92,6 +92,7 @@
   .rig .rg-run-body,.rig .rg-run-gate{flex:none;min-height:0}
   .rig .rg-run-body{overflow:visible}
   .rig .rg-run-gate{grid-template-columns:minmax(0,1fr)}
+  .rig .rg-run-gate>.rg-split{display:none}
   .rig .rg-run-gate-side{border-left:0;border-top:1px solid var(--rig-line)}
   .rig .rg-run-acts{margin-left:0}
 }

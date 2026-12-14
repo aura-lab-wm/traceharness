@@ -72,7 +72,7 @@ describe('a step docked between 1024 and 1279 px', () => {
     expect(mid['.rig .rg-ln-page.docked']).toMatch(/height:100%/)
     expect(mid['.rig .rg-ln-page.docked .rg-ln-body']).toMatch(/flex:1 1 0/)
     // the same share as the docked step from 1280 (lanes-fit: minmax(340px,33%))
-    expect(mid['.rig .rg-ln-page.docked .rg-ln-body']).toMatch(/grid-template-columns:minmax\(0,1fr\) minmax\(340px,33%\)/)
+    expect(mid['.rig .rg-ln-page.docked .rg-ln-body']).toMatch(/grid-template-columns:minmax\(0,1fr\) 0 var\(--rig-ln-panel-w,minmax\(340px,33%\)\)/)
     expect(mid['.rig .rg-ln-page.docked .rg-ln-scroll']).toMatch(/max-height:none/)
     expect(mid['.rig .rg-ln-page.docked .rg-ln-scroll']).toMatch(/scroll-snap-type:none/)
     // its lane keeps a readable width, the others fold (the --rig-ln-cols the lanes set when a step is docked)

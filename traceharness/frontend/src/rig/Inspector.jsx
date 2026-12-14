@@ -11,6 +11,7 @@
    An overlay takes the focus when it opens and gives it back when it closes. `i` opens it on the
    page's default selection (`onInspect`) or closes it. */
 import { useEffect, useRef } from 'react'
+import { SplitEdge, useSplit } from './split'
 import { createPortal } from 'react-dom'
 import { useRig, usePane } from './context'
 import { Icon, useSize } from './ui'
@@ -50,10 +51,13 @@ function Frame({ mode, title, sub, onClose, children }) {
   )
 }
 
+const COLUMN = { min: 240, max: 640 }   // the inspector column's width, dragged at its edge
+
 export function AnalysisLayout({ inspector, wide = 0, onInspect, el, children }) {
   const { select } = useRig()
   const { focused, el: paneEl } = usePane()
   const ref = useRef(null)
+  const [colW, setColW, resetColW] = useSplit('inspector', COLUMN)
   const { width } = useSize(ref)
   const mode = inspectorMode(width, wide)
   const open = !!inspector && focused
@@ -67,8 +71,10 @@ export function AnalysisLayout({ inspector, wide = 0, onInspect, el, children })
   }, [focused])
   const frame = open ? <Frame mode={mode} title={inspector.title} sub={inspector.sub} onClose={() => select(null)}>{inspector.body}</Frame> : null
   return (
-    <div className={cx('rg-al', open && mode === 'column' && 'rg-al-col')} ref={ref} data-el={el} data-insp={open ? mode : undefined}>
+    <div className={cx('rg-al', open && mode === 'column' && 'rg-al-col')} ref={ref} data-el={el} data-insp={open ? mode : undefined}
+      style={open && mode === 'column' && colW ? { '--rig-al-side-w': `${colW}px` } : undefined}>
       <div className="rg-al-doc">{children}</div>
+      {open && mode === 'column' && <SplitEdge side="right" width={colW} onWidth={setColW} onReset={resetColW} {...COLUMN} label="Resize the inspector" el="inspector-resize" />}
       {open && mode === 'column' && frame}
       {open && mode !== 'column' && (paneEl ? createPortal(frame, paneEl) : frame)}
     </div>

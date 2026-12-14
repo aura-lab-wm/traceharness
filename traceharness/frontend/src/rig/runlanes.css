@@ -8,7 +8,7 @@
 .rig .rg-ln-rule{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2) var(--rig-s3);margin:var(--rig-s2) 0 0;font-size:var(--rig-fs-sm);color:var(--rig-dim)}
 .rig .rg-ln-keys{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1);margin-left:auto;font-size:var(--rig-fs-2xs);color:var(--rig-mute)}
 .rig .rg-ln-body{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);border-top:1px solid var(--rig-line);background:var(--rig-panel)}
-.rig .rg-ln-body.with-panel{grid-template-columns:minmax(0,1fr) minmax(340px,33%)}
+.rig .rg-ln-body.with-panel{grid-template-columns:minmax(0,1fr) 0 var(--rig-ln-panel-w,minmax(340px,33%))}
 /* the lanes' box and its edge fades: a side where more lanes lie fades, and the cue above says how many */
 .rig .rg-ln-lanes{position:relative;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);min-width:0;min-height:0}
 .rig .rg-ln-lanes::before,.rig .rg-ln-lanes::after{content:"";position:absolute;top:0;bottom:0;width:28px;z-index:3;pointer-events:none;opacity:0;transition:opacity var(--rig-dur-1) var(--rig-ease)}
@@ -60,6 +60,7 @@
 @media (max-width:1279px){
   .rig .rg-ln-page{height:auto;min-height:0}
   .rig .rg-ln-body,.rig .rg-ln-body.with-panel{flex:none;grid-template-columns:minmax(0,1fr)}
+  .rig .rg-ln-body>.rg-split{display:none}
   .rig .rg-ln-scroll{max-height:62vh;scroll-snap-type:x mandatory}
   .rig .rg-ln-grid{grid-template-columns:repeat(var(--rig-ln-n),min(84vw,340px))}
   .rig .rg-ln-head{scroll-snap-align:start}
@@ -70,7 +71,7 @@
    keeps a readable width, the others fold */
 @media (min-width:1024px) and (max-width:1279px){
   .rig .rg-ln-page.docked{height:100%;min-height:560px}
-  .rig .rg-ln-page.docked .rg-ln-body{flex:1 1 0;grid-template-columns:minmax(0,1fr) minmax(340px,33%)}
+  .rig .rg-ln-page.docked .rg-ln-body{flex:1 1 0;grid-template-columns:minmax(0,1fr) 0 var(--rig-ln-panel-w,minmax(340px,33%))}
   .rig .rg-ln-page.docked .rg-ln-scroll{max-height:none;scroll-snap-type:none}
   .rig .rg-ln-page.docked .rg-ln-grid{grid-template-columns:var(--rig-ln-cols)}
   .rig .rg-ln-page.docked .rg-ln-body>.rg-cx-detail{overflow:auto;border-top:0;border-left:1px solid var(--rig-line)}
