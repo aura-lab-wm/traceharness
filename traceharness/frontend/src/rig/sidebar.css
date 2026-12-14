@@ -2,7 +2,7 @@
    every section and its pages, folded to the --rig-rail-w rail of icons. The place in view is ink on a marker bar. */
 
 .rig .rg-work-row{display:flex;flex:1 1 auto;min-width:0;min-height:0}
-.rig .rg-wsnav{display:flex;flex-direction:column;flex:none;width:var(--rig-side-w);min-height:0;background:var(--rig-panel);border-right:1px solid var(--rig-line)}
+.rig .rg-wsnav{position:relative;display:flex;flex-direction:column;flex:none;width:var(--rig-side-w);min-height:0;background:var(--rig-panel);border-right:1px solid var(--rig-line)}
 .rig .rg-wsnav.folded{width:var(--rig-rail-w)}
 .rig .rg-wsnav-list{display:flex;flex-direction:column;gap:var(--rig-s3);flex:1 1 auto;min-height:0;padding:var(--rig-s3) var(--rig-s2);overflow-y:auto;scrollbar-width:thin}
 .rig .rg-wsnav-g{display:flex;flex-direction:column;gap:1px;min-width:0}
@@ -17,22 +17,21 @@
 /* a section's own name: ink, its icon beside it; the pages under it indented to the name */
 .rig .rg-wsnav .rg-wsnav-head{color:var(--rig-text);font-weight:var(--rig-fw-semi)}
 .rig .rg-wsnav .rg-wsnav-it{padding-left:calc(var(--rig-s2) + 16px + var(--rig-s2))}
+/* dragged narrow, a long name takes a second line rather than being cut at the edge */
+.rig .rg-wsnav:not(.folded) .rg-nav-it{height:auto;min-height:var(--rig-h-ctl);padding-top:var(--rig-s1);padding-bottom:var(--rig-s1);white-space:normal}
 .rig .rg-wsnav-gname{padding:var(--rig-s1) var(--rig-s2);color:var(--rig-mute);font:var(--rig-fw-semi) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans)}
 /* the page in view */
 .rig .rg-wsnav .rg-nav-it[aria-current="page"]{background:color-mix(in srgb,var(--rig-mark-line) 11%,var(--rig-panel));color:var(--rig-text);font-weight:var(--rig-fw-semi)}
 /* a page under a section page (a run under Runs, a view of Model × harness): that page in ink on the soft bar */
 .rig .rg-wsnav .rg-wsnav-it.on[aria-current="location"]{background:color-mix(in srgb,var(--rig-mark-line) 11%,var(--rig-panel));color:var(--rig-text);font-weight:var(--rig-fw-medium)}
 
-/* folded: an icon and a short word under it; a section with pages opens a menu of them beside the rail */
-/* not a scroll box when folded: a scroll box would clip the menu beside the rail, and scroll sideways to show it */
+/* folded: one icon for every page, its name on hover; a line parts the groups */
 .rig .rg-wsnav.folded{position:relative;z-index:1}
-.rig .rg-wsnav.folded .rg-wsnav-list{gap:var(--rig-s1);padding:var(--rig-s2) var(--rig-s1);overflow:visible}
-.rig .rg-wsnav .rg-wsnav-rail{flex-direction:column;justify-content:center;gap:2px;height:auto;min-height:52px;padding:var(--rig-s1) 2px;font-size:var(--rig-fs-2xs);text-align:center}
-.rig .rg-wsnav .rg-wsnav-rail .rg-top-lbl{max-width:100%}
+.rig .rg-wsnav.folded .rg-wsnav-list{gap:var(--rig-s2);padding:var(--rig-s2) var(--rig-s1)}
+.rig .rg-wsnav.folded .rg-wsnav-g+.rg-wsnav-g{padding-top:var(--rig-s2);border-top:1px solid var(--rig-line-soft)}
+.rig .rg-wsnav .rg-wsnav-rail{justify-content:center;height:var(--rig-h-ctl);padding:0}
+.rig .rg-wsnav .rg-wsnav-rail .rg-ico{width:18px;height:18px}
 .rig .rg-wsnav .rg-wsnav-rail.on,.rig .rg-wsnav .rg-wsnav-rail[aria-current]{background:color-mix(in srgb,var(--rig-mark-line) 11%,var(--rig-panel));color:var(--rig-text)}
-.rig .rg-wsnav.folded .rg-menu{display:block;position:relative}
-.rig .rg-wsnav.folded .rg-menu-list{left:calc(100% + var(--rig-s1));top:0;right:auto;min-width:13rem}
-.rig .rg-wsnav.folded .rg-menu-it[aria-current="page"]{background:color-mix(in srgb,var(--rig-mark-line) 11%,var(--rig-panel));color:var(--rig-text);font-weight:var(--rig-fw-semi)}
 
 /* the fold button, at the foot */
 .rig .rg-wsnav-fold{display:flex;align-items:center;gap:var(--rig-s2);flex:none;height:var(--rig-h-ctl);margin:var(--rig-s1) var(--rig-s2) var(--rig-s2);padding:0 var(--rig-s2);border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-mute);font:var(--rig-fw-medium) var(--rig-fs-xs)/1 var(--rig-sans)}
@@ -45,3 +44,7 @@
 .rig .rg-wsnav .rg-nows.compact .rg-nows-b{display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none}
 
 @media print{.rig .rg-wsnav{display:none}}
+/* the right edge drags the sidebar wider or narrower (WorkspaceSidebar's Edge), as the right panel's left edge does */
+.rig .rg-wsnav-edge{position:absolute;top:0;bottom:0;right:calc(var(--rig-gap) / -2);z-index:var(--rig-z-sticky);width:var(--rig-gap);cursor:col-resize;outline:none;border-radius:var(--rig-r-xs)}
+.rig .rg-wsnav-edge:hover{background:var(--rig-line3);opacity:.55}
+.rig .rg-wsnav-edge:focus-visible{background:var(--rig-sel);opacity:.55}

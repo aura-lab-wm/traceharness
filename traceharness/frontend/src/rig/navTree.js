@@ -18,7 +18,9 @@ import { OUTLINE_BY_ID } from './outline'
 import { harnessView, harnessSpec } from './harnessViews'
 import { LABELS } from '../shared/index.js'
 
-const an = (id, label = OUTLINE_BY_ID[id].label) => ({ id, label, an: id, el: `outline-${id}` })
+// each page's icon on the folded rail, where it stands without its name
+const AN_ICON = { family: 'cmp', outcomes: 'grade', tokens: 'data', judge: 'shield', features: 'flag', report: 'file' }
+const an = (id, label = OUTLINE_BY_ID[id].label) => ({ id, label, an: id, el: `outline-${id}`, icon: AN_ICON[id] })
 /** The three views of the one Model × harness page: the grid, each harness against the baseline, the fit. */
 export const GRID_VIEWS = ['family', 'delta', 'fit']
 const LEARN = makeSpec('guide', 'learn')
@@ -33,8 +35,8 @@ export const NAV = [
   { id: 'overview', label: 'Overview', icon: 'mark', el: 'nav-overview outline-overview', tour: 'nav-overview', kinds: ['ds', 'q'], dataset: true, children: [] },
   { id: 'data', label: 'Data', icon: 'database', el: 'nav-data', tour: 'nav-data', kinds: ['tasks', 'task', 'lanes', 'field', 'run', 'span', 'cmp', 'fork'], dataset: true,
     children: [
-      { id: 'tasks', label: 'Tasks', kinds: ['tasks', 'task', 'lanes'], el: 'outline-tasks nav-tasks', tour: 'nav-tasks', needs: true },
-      { id: 'runs', label: 'Runs', kinds: ['field', 'run', 'span', 'cmp', 'fork'], el: 'outline-runs nav-runs', tour: 'nav-runs', needs: true },
+      { id: 'tasks', label: 'Tasks', icon: 'tasks', kinds: ['tasks', 'task', 'lanes'], el: 'outline-tasks nav-tasks', tour: 'nav-tasks', needs: true },
+      { id: 'runs', label: 'Runs', icon: 'traj', kinds: ['field', 'run', 'span', 'cmp', 'fork'], el: 'outline-runs nav-runs', tour: 'nav-runs', needs: true },
     ] },
   { id: 'results', label: 'Analysis', icon: 'chart', el: 'nav-results', tour: 'nav-results', kinds: [], views: [...GRID_VIEWS, 'outcomes', 'tokens', 'judge', 'features', 'report'], dataset: true,
     children: [
@@ -45,17 +47,17 @@ export const NAV = [
   { id: 'work', label: 'My work', icon: 'compass', el: 'nav-work nav-ws-canvas', tour: 'nav-work', kinds: ['ws'], dataset: true, ws: true, children: [] },
   { id: 'harnesses', label: 'Harnesses', icon: 'sliders', el: 'nav-harnesses', kinds: ['harnesses', 'shallowCards', 'shallowWizard', 'shallowApply', 'blocks', 'paused', 'sentinel'], views: ['setup'], rule: true,
     children: [
-      { id: 'one', group: 'Run', label: 'One run', view: 'setup', el: 'nav-one-run' },
+      { id: 'one', group: 'Run', label: 'One run', icon: 'play', view: 'setup', el: 'nav-one-run' },
       // Run setup (planning many runs of a dataset) is part of Experiments
-      { id: 'experiments', group: 'Run', label: 'Experiments', view: 'experiments', el: 'nav-experiments nav-run-setup' },
-      { id: 'runs', group: 'Run', label: 'Runner jobs', view: 'runs', el: 'nav-runner-jobs nav-recent-runs' },
+      { id: 'experiments', group: 'Run', label: 'Experiments', icon: 'layout', view: 'experiments', el: 'nav-experiments nav-run-setup' },
+      { id: 'runs', group: 'Run', label: 'Runner jobs', icon: 'list', view: 'runs', el: 'nav-runner-jobs nav-recent-runs' },
       // the early-warning model that scores a partial run and can block its submit; not Live, which only watches sessions
-      { id: 'sentinel', group: 'Run', label: 'Early warning (Sentinel)', spec: 'sentinel', kinds: ['sentinel'], el: 'nav-sentinel' },
+      { id: 'sentinel', group: 'Run', label: 'Early warning (Sentinel)', icon: 'sent', spec: 'sentinel', kinds: ['sentinel'], el: 'nav-sentinel' },
       // one way in to make a harness: Build a harness starts from six questions (Minimal harness), an app's copy (Fixed
       // harnesses, with its one-prompt-six-shells preview), a preset or a blank stack; those pages mark this row. The
       // configuration file is a link of One run.
-      { id: 'build', group: 'Make a harness', label: 'Build a harness', spec: 'blocks', kinds: ['blocks', 'shallowWizard', 'shallowCards', 'shallowApply'], el: 'nav-build' },
-      { id: 'versions', group: 'Make a harness', label: 'Saved versions', view: 'versions', el: 'nav-saved-versions' },
+      { id: 'build', group: 'Make a harness', label: 'Build a harness', icon: 'wrench', spec: 'blocks', kinds: ['blocks', 'shallowWizard', 'shallowCards', 'shallowApply'], el: 'nav-build' },
+      { id: 'versions', group: 'Make a harness', label: 'Saved versions', icon: 'copy', view: 'versions', el: 'nav-saved-versions' },
     ] },
   // a machine's page (its GPUs, the models that fit, runs on it): this computer's first, the others from the page itself
   { id: 'machines', label: 'Machines', short: 'Machines', icon: 'monitor', el: 'nav-machines', spec: makeSpec('machine', 'here'), kinds: ['machine'], children: [] },

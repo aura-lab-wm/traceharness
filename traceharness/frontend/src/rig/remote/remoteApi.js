@@ -35,6 +35,8 @@ export function goTo(url) { window.location.assign(url) }
 
 /** The console on the machine, told which connection it came through. */
 export const remoteUrl = (url, id) => `${url}?connection=${encodeURIComponent(id)}#/rig/workspaces`
+/** A machine's page in this computer's console: the connection stays open, so Back returns to the machine. */
+export const machineUrl = (back, host) => `${back}/#/rig/machine:${encodeURIComponent(host)}`
 /** This computer's console, told which connection to end. */
 export const backUrl = (back, id) => (id ? `${back}/?disconnect=${encodeURIComponent(id)}#/rig/workspaces` : `${back}/#/rig/workspaces`)
 

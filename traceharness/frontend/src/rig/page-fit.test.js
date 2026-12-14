@@ -154,3 +154,12 @@ describe('the benchmark table (Which benchmark? › Why these three)', () => {
   })
 })
 
+
+describe('the left sidebar, dragged narrow', () => {
+  it('wraps a long page name onto a second line instead of cutting it', () => {
+    const row = body('sidebar.css', '.rig .rg-wsnav:not(.folded) .rg-nav-it')
+    expect(row).toContain('white-space:normal')
+    expect(row).toContain('height:auto')
+    expect(row).toMatch(/min-height:var\(--rig-h-ctl\)/)
+  })
+})

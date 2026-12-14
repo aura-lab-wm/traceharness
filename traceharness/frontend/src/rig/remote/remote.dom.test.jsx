@@ -298,6 +298,27 @@ describe('on another machine', () => {
     expect(go).toHaveBeenCalledWith('http://127.0.0.1:8765/?disconnect=abc#/rig/workspaces')
   })
 
+  it('Machines opens that machine\'s page in this computer\'s console, and the connection stays open', async () => {
+    env.applyRuntime({ capabilities: { 'capture.local': { reason: 'remote_off' }, 'run.local': { reason: 'remote_off' } } })
+    const go = vi.spyOn(R, 'goTo').mockImplementation(() => {})
+    sessionStorage.setItem('rig.remote.connection', 'abc')
+    const data = { ...rigFixture(), '/remote/here': { remote: { label: 'rocco', folder: '/scratch/x', back: 'http://127.0.0.1:8765' } } }
+    renderRig('#/rig/machine:here', { data })
+    await waitFor(() => expect(go).toHaveBeenCalledWith('http://127.0.0.1:8765/#/rig/machine:rocco'))
+    expect(go.mock.calls.some(([url]) => url.includes('disconnect'))).toBe(false)
+    expect(el('machine-away').textContent).toContain('rocco')
+  })
+
+  it('with no way back, Machines says where that machine\'s page is', async () => {
+    env.applyRuntime({ capabilities: { 'capture.local': { reason: 'remote_off' }, 'run.local': { reason: 'remote_off' } } })
+    const go = vi.spyOn(R, 'goTo').mockImplementation(() => {})
+    const data = { ...rigFixture(), '/remote/here': { remote: { label: 'rocco', folder: '/scratch/x', back: null } } }
+    renderRig('#/rig/machine:here', { data })
+    const note = await waitFor(() => { const n = el('machine-away'); expect(n.textContent).toContain('Machines › rocco'); return n })
+    expect(note.textContent).toContain('your own computer')
+    expect(go).not.toHaveBeenCalled()
+  })
+
   it('a capability it has off says why', () => {
     env.applyRuntime({ capabilities: { 'judge.run': { reason: 'remote_off' } } })
     const data = { ...rigFixture(), '/judge': { status: 'idle', report: null, history: [] } }

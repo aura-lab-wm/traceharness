@@ -62,6 +62,7 @@ import './feel.css'
 const LAB_KEY = 'hs.studentLab'
 /** The console's home: My Workspaces (a read-only snapshot keeps no workspaces, so About TraceHarness there). */
 const HOME_SPEC = IS_STATIC ? 'start' : 'workspaces'
+import { clampSide, keepSideW, readSideW } from './sideWidth'
 const DOCKW_KEY = 'rig.dockW'
 const DOCK_MIN = 320, DOCK_DEFAULT = 420
 const clampDock = (w) => Math.round(Math.max(DOCK_MIN, Math.min(w, (typeof window !== 'undefined' ? window.innerWidth : 1600) * 0.6)))
@@ -218,11 +219,14 @@ export default function RigApp() {
   const [navPref, setNavPref] = useState(readNav)
   const navFolded = navPref ? navPref === 'folded' : !navWide
   const navRef = useRef({ folded: navFolded, shown: false })
-  const toggleNav = useCallback(() => {
-    const next = navRef.current.folded ? 'open' : 'folded'
+  const foldNav = useCallback((folded) => {
+    const next = folded ? 'folded' : 'open'
     setNavPref(next)
     try { localStorage.setItem(NAV_KEY, next) } catch { /* this visit only */ }
   }, [])
+  const toggleNav = useCallback(() => foldNav(!navRef.current.folded), [foldNav])
+  const [sideW, setSideWState] = useState(readSideW)
+  const setSideW = useCallback((w) => { const v = clampSide(w); setSideWState(v); keepSideW(v) }, [])
   // 768–1099px: a side panel is a drawer over the document, with a scrim
   const dockOverlay = useMedia(`${up('tablet')} and ${below('tablet-wide')}`)
   const prefersLight = useMedia('(prefers-color-scheme: light)')
@@ -833,7 +837,7 @@ export default function RigApp() {
 
   return (
     <RigContext.Provider value={rig}>
-      <div className={cx('rig', sideDock && 'has-side')} data-rig-theme={theme} data-rig-cvd={cvd ? '1' : undefined} data-rig-mobile={isMobile ? '1' : undefined} data-rig-max={route.max && !isMobile ? '1' : undefined} style={{ '--rig-dock-w': `${dockW}px`, '--rig-nav-w': navW }}>
+      <div className={cx('rig', sideDock && 'has-side')} data-rig-theme={theme} data-rig-cvd={cvd ? '1' : undefined} data-rig-mobile={isMobile ? '1' : undefined} data-rig-max={route.max && !isMobile ? '1' : undefined} style={{ '--rig-dock-w': `${dockW}px`, '--rig-side-w': `${sideW}px`, '--rig-nav-w': navW }}>
         <a className="rg-skip" href="#rig-doc-main" data-el="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('rig-doc-main')?.focus() }}>Skip to document</a>
         <TopBar model={top} onGo={go} onHome={() => openTab(HOME_SPEC, { replace: true })} homeHere={isHere(HOME_SPEC)} onMenu={() => setSheet(route.sheet ? null : 'tabs')} end={controls} />
 
@@ -846,7 +850,7 @@ export default function RigApp() {
           </>}
           <div className="rg-work-row">
             {navShown && <WorkspaceSidebar sections={sections} strip={top.strip} loose={loose} dir={focusCtx.dir || conditionDir} onSaved={keepAsWorkspace}
-              onGo={go} folded={navClosed} onFold={toggleNav} />}
+              onGo={go} folded={navClosed} onFold={toggleNav} width={sideW} onWidth={setSideW} onFoldTo={foldNav} />}
             <div className="rg-panes">
               {panes.map((p, pi) => {
                 const o = panes.length > 1 ? panes[pi ? 0 : 1] : null
