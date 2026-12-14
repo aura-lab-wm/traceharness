@@ -73,9 +73,59 @@ const TOOL_SETTINGS = [
 
 const without = (block, key) => Object.fromEntries(Object.entries(block).filter(([k]) => k !== key))
 
+// settings the runtime already had, set here only when chosen (left out, the runtime's default applies)
+const RETRIES = { key: 'no_action_retries', label: 'Re-prompts when no tool is called', min: 0, max: 10, noun: 're-prompts' }
+const WAIT = { key: 'timeout_minutes', label: 'Minutes to wait for an answer', min: 1, max: 1440, noun: 'minutes' }
+// the same words as the panel where a person answers (PausePanel.jsx)
+const ON_TIMEOUT = [['abort', 'Abort the run'], ['deny', 'Deny the action'], ['approve', 'Approve the action']]
+
+// a pause with nothing to stop at never pauses, so it is left out of the block
+const pausing = (p) => !!p.on_first_edit || !!p.before_tools?.length || !!p.at_step?.length || p.risk_at_least != null
+const tidy = (p) => Object.fromEntries(Object.entries(p).filter(([k, v]) => !(k === 'before_tools' && !v.length) && !(k === 'on_first_edit' && !v)))
+
+/** Where the harness stops for a person (core/pause.py). Step numbers and a Sentinel risk level are kept as they
+ *  are; they are set in the harness JSON. */
+function AskAPerson({ pause, offered, onChange }) {
+  const update = (patch) => {
+    const next = tidy({ ...pause, ...patch })
+    onChange(pausing(next) ? next : null)
+  }
+  const before = pause.before_tools || []
+  const toggle = (name, checked) => update({ before_tools: [...offered.filter((n) => (n === name ? checked : before.includes(n))), ...before.filter((n) => !offered.includes(n))] })
+  const minutes = pause.timeout_s === '' ? '' : (pause.timeout_s ?? 900) / 60
+  return (
+    <div className="rg-build-ask" role="group" aria-labelledby="hb-ask-h">
+      <h3 id="hb-ask-h" className="rg-build-sub">Ask a person</h3>
+      <div className="rg-build-asks">
+        <label className="rg-build-check">
+          <input type="checkbox" checked={!!pause.on_first_edit} onChange={(e) => update({ on_first_edit: e.target.checked })} />
+          <span>Before the first edit</span>
+        </label>
+        {offered.map((name) => (
+          <label key={name} className="rg-build-check">
+            <input type="checkbox" checked={before.includes(name)} onChange={(e) => toggle(name, e.target.checked)} />
+            <span>Before <span className="rg-mono">{name}</span></span>
+          </label>))}
+      </div>
+      {pausing(pause) && <>
+        <div className="rg-build-grid">
+          <NumericField field={WAIT} value={minutes} onChange={(value) => update({ timeout_s: value === '' ? '' : value * 60 })} />
+          <label className="rg-fld">If nobody answers
+            <select className="rg-selc" value={pause.on_timeout || 'abort'} onChange={(e) => update({ on_timeout: e.target.value })}>
+              {ON_TIMEOUT.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+        </div>
+        <p className="rg-small rg-dim">A run that stops waits under Run on this page, and at the top of the console. Answer it there: Approve, Deny, Edit args, Inject message or Abort run.</p>
+      </>}
+    </div>
+  )
+}
+
 /** `blocks` is the full stack (fullStack); `onChange(type, block)` replaces that type's block. One run edits the
- *  prompt in its own editor and its configurations carry no tool settings, so it turns both off. */
-export function HarnessSections({ blocks, toolDefs, toolVariants = {}, model, onChange, withPrompt = true, toolSettings = true }) {
+ *  prompt in its own editor, and its saved configurations carry only the seven blocks' original fields, so it
+ *  turns off the prompt box and the settings only Build a harness can carry (`buildOnly`). */
+export function HarnessSections({ blocks, toolDefs, toolVariants = {}, model, onChange, withPrompt = true, buildOnly = true }) {
   const get = (type) => blocks.find((b) => b.type === type) || freshBlock(type)
   const set = (type, patch) => onChange(type, { ...get(type), ...patch })
   const tools = get('tools')
@@ -114,7 +164,7 @@ export function HarnessSections({ blocks, toolDefs, toolVariants = {}, model, on
       <Section id="tools" heading="Tools" what="What the agent can do. A real model receives each tool it is offered as a definition: its name, what it does, and its inputs."
         note="Only these seven exist here: a new tool cannot be added yet. The mock model follows a script and calls only the tools it is offered.">
         <ToolTable defs={sent} names={tools.names || []} onChange={(names) => set('tools', { names })} />
-        {toolSettings && <div className="rg-build-opts">{TOOL_SETTINGS.map((s) => (
+        {buildOnly && <div className="rg-build-opts">{TOOL_SETTINGS.map((s) => (
           <div key={s.key} className="rg-build-opt">
             <label className="rg-build-check">
               <input type="checkbox" checked={tools[s.key] === s.on} aria-describedby={`hb-opt-${s.key}`} onChange={(e) => setTool(s, e.target.checked)} />
@@ -134,6 +184,8 @@ export function HarnessSections({ blocks, toolDefs, toolVariants = {}, model, on
               <span><b>{label}</b><span className="rg-small rg-dim">{said}</span></span>
             </label>))}
         </div>
+        {buildOnly && <AskAPerson pause={get('policy').pause || {}} offered={tools.names || []}
+          onChange={(pause) => onChange('policy', pause ? { ...get('policy'), pause } : without(get('policy'), 'pause'))} />}
       </Section>
       <Section id="context" heading="Context and tool output" what="How much of the run the model reads again on each step, and how long each tool result may be."
         note="bash and run_tests already return at most their last 6,000 characters, so a larger cut only changes read_file and list_files.">
@@ -143,10 +195,11 @@ export function HarnessSections({ blocks, toolDefs, toolVariants = {}, model, on
         </div>
       </Section>
       <Section id="loop" heading="Loop and stop" what="When the run ends: at submit, at a limit, or at a reply that calls no tool."
-        note="The token limit is checked after each step, so the last step can pass it.">
+        note={`The token limit is checked after each step, so the last step can pass it.${buildOnly ? ' Each re-prompt uses one step.' : ''}`}>
         <div className="rg-build-grid">
           {num('stop', 'max_steps', { label: 'Step limit' })}
           {num('stop', 'max_total_tokens', { label: 'Token limit' })}
+          {buildOnly && <NumericField field={RETRIES} value={get('stop').no_action_retries ?? 0} onChange={(value) => set('stop', { no_action_retries: value })} />}
         </div>
       </Section>
     </div>

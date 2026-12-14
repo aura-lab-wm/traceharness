@@ -25,7 +25,8 @@
 .rig .rg-build-head p{margin:0;color:var(--rig-dim);font-size:var(--rig-fs-xs);line-height:var(--rig-lead-sm)}
 .rig .rg-build-body{grid-area:body;display:grid;gap:var(--rig-s3);min-width:0}
 .rig .rg-build-note{grid-area:note;margin:0;padding-left:var(--rig-s2);border-left:2px solid var(--rig-line2);color:var(--rig-dim);font-size:var(--rig-fs-xs);line-height:var(--rig-lead-sm)}
-.rig .rg-build-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:var(--rig-s3) var(--rig-s5);align-items:start}
+/* fields line up by their boxes even when one label wraps */
+.rig .rg-build-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:var(--rig-s3) var(--rig-s5);align-items:end}
 .rig .rg-build-check{display:flex;align-items:center;gap:var(--rig-s2);min-height:var(--rig-hit);cursor:pointer}
 .rig .rg-build-check input{flex:none;margin:0}
 /* tool settings under the table: each explanation starts under its label's text */
@@ -44,6 +45,16 @@
 .rig .rg-build-tools tr:not(.on) th,.rig .rg-build-tools tr:not(.on) td:not(:first-child){color:var(--rig-dim)}
 .rig .rg-build-input{display:inline-block;margin:0 var(--rig-s2) var(--rig-s1) 0;padding:0 var(--rig-s1);border-radius:var(--rig-r-xs);background:var(--rig-panel2);font-size:var(--rig-fs-xs);white-space:nowrap}
 
+/* a run of this page waiting for an answer: said in the run bar, answered just under it */
+.rig .rg-build-run .rg-build-wait{grid-column:1/-1;display:flex;align-items:center;gap:var(--rig-s2);margin:0;color:var(--rig-text);font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans)}
+.rig .rg-build-waiting{scroll-margin-top:calc(3 * var(--rig-h-ctl) + var(--rig-s6))}
+/* asking a person: its own small heading under the permission modes */
+.rig .rg-build-ask{margin-top:var(--rig-s4);padding-top:var(--rig-s3);border-top:1px solid var(--rig-line)}
+.rig .rg-build-sub{margin:0 0 var(--rig-s2);font:var(--rig-fw-semi) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);color:var(--rig-text)}
+.rig .rg-build-asks{display:flex;flex-wrap:wrap;column-gap:var(--rig-s4)}
+/* a dropdown has no range line under it, so this row lines up by the top (its labels are short) */
+.rig .rg-build-ask>.rg-build-grid{margin-top:var(--rig-s2);align-items:start}
+.rig .rg-build-ask>p{margin:var(--rig-s2) 0 0}
 /* permissions: two modes, each with what it does */
 .rig .rg-build-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:var(--rig-s3)}
 .rig .rg-build-mode{display:flex;align-items:flex-start;gap:var(--rig-s2);padding:var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);cursor:pointer}

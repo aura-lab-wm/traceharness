@@ -156,6 +156,9 @@ describe('Customize opens One run with Advanced settings open', () => {
     expect(titles).toEqual(['Model call', 'Instructions', 'Tools', 'Permissions', 'Context and tool output', 'Loop and stop'])
     expect(within(advanced()).queryByRole('textbox', { name: 'System prompt' })).toBeNull()
     expect(within(advanced()).queryByRole('checkbox', { name: 'Refuse an edit whose text appears more than once' })).toBeNull()
+    // its saved configurations cannot carry these yet
+    expect(within(advanced()).queryByRole('group', { name: 'Ask a person' })).toBeNull()
+    expect(within(advanced()).queryByRole('spinbutton', { name: 'Re-prompts when no tool is called' })).toBeNull()
   })
 })
 

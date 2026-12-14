@@ -950,7 +950,7 @@ export function HarnessComposer({ args = [], spec }) {
           {HAS_LIBRARY && restored && <p className="rg-small" data-el="restored-draft">Restored the editor draft from this tab. Use Save harness to keep it on {LIBRARY.label}, or Reset to Wizard Answers to discard these edits.</p>}
           <fieldset className="rg-blk-fs" disabled={editLocked}>
             <HarnessSections blocks={fullStack(state.blocks)} toolDefs={toolDefs?.length ? toolDefs : tools.map((name) => ({ name, description: '', inputs: null }))}
-              model={state.model_id || 'mock'} onChange={setBlock} withPrompt={false} toolSettings={false} />
+              model={state.model_id || 'mock'} onChange={setBlock} withPrompt={false} buildOnly={false} />
           </fieldset>
           {HAS_LIBRARY && <SavedMinimal library={library} query={libraryQuery} onQuery={(value) => { setLibraryQuery(value); setLibrarySelected('') }} selected={librarySelected} onSelect={setLibrarySelected} onOpen={() => reopenSaved()} busy={editLocked || reopening} />}</section>}
         {native && <div className="rg-note"><p>Native runtime settings are controlled by its verified adapter. TraceHarness block settings are not applied to this agent.</p>{runtime?.reason && <p className="rg-small">{runtime.reason}</p>}</div>}

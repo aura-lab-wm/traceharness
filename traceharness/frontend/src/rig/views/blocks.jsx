@@ -4,11 +4,12 @@
    Build keeps its own editor and its own launcher. Customize (blocks:customize, the Minimal harness's
    way on) opens One run › Advanced settings, which shows the same settings (harnessSections.jsx). */
 import { useEffect, useState } from 'react'
-import { useOverview } from '../data'
+import { useJobs, useOverview } from '../data'
 import { DatasetChoice, LAB, keptChoice } from '../machine/TaskSource'
 import { HarnessSections, fullStack } from '../harnessSections'
 import { api } from '../../api'
 import { HarnessJson } from '../HarnessJson'
+import { PausedRuns, usePausedCount } from '../PausePanel'
 import { Btn, ErrorState, Go, Loading, Modal, Note, PageHeader } from '../ui'
 import { EvidenceOrigin, evidenceOrigin, withEvidenceOrigin } from '../shallowEvidence'
 import { HarnessNav } from '../harnessWorkspace'
@@ -37,6 +38,11 @@ function Blocks({ args } = {}) {
   const [loadError, setLoadError] = useState(null)
   const [revision, setRevision] = useState(0)
   const [showJson, setShowJson] = useState(false)
+  // a run started here that stopped to ask: said in the run bar, which stays in view as the page scrolls
+  const waiting = usePausedCount(!!job)
+  // the launch answer says "queued"; the jobs list says what the job is doing now
+  const jobs = useJobs()
+  const jobNow = job && (jobs.data.jobs.find((j) => j.id === job.job.id) || job.job)
   const ov = useOverview()
 
   useEffect(() => {
@@ -114,6 +120,7 @@ function Blocks({ args } = {}) {
       if (key.trim()) body.api_key = key.trim()
       const res = await api('/blocks/run', { method: 'POST', body })
       setJob(res)
+      jobs.reload()
       setKey('')
     } catch (e) {
       setError(String(e.message || e))
@@ -166,14 +173,20 @@ function Blocks({ args } = {}) {
           <Btn className="pri" disabled={busy || !current || missingKey || stackBroken} why={why} onClick={run} data-el="harness-run">{busy ? 'Running…' : 'Run'}</Btn>
           <span className="rg-small rg-dim" role="status" data-el="harness-check">{!compiled ? 'Checking the settings…'
             : compiled.ok ? `Harness ${compiled.harness.id}${model === 'mock' ? ' · mock model, no key' : ''}` : ''}</span>
+          {waiting > 0 && <p className="rg-build-wait" role="status" data-el="harness-waits">
+            <span>{waiting === 1 ? 'A run waits for your answer.' : `${waiting} runs wait for your answer.`}</span>
+            <button type="button" className="rg-tlink" onClick={() => document.querySelector('[data-el="harness-waiting"]')?.scrollIntoView?.({ block: 'start' })}>Show it</button>
+          </p>}
         </div>
       </section>
       {compiled && compiled.ok === false && <Note tone="bad"><span role="alert">{(compiled.errors || []).join(' ')}</span></Note>}
       {compiled && compiled.ok && (compiled.warnings || []).map((w) => <p key={w} className="rg-harness-warning">{w}</p>)}
       {error && <Note tone="bad" el="harness-error"><span role="alert">{error}</span></Note>}
+      {/* a run of this page that stops to ask a person is answered here, where Run was pressed */}
+      {job && <div className="rg-build-waiting" data-el="harness-waiting"><PausedRuns quiet /></div>}
       {job && (
         <div className="rg-pnl" data-el="harness-job">
-          <div className="rg-pnl-h"><span className="rg-lbl">Run</span><span className="meta">{job.job.status}</span></div>
+          <div className="rg-pnl-h"><span className="rg-lbl">Run</span><span className="meta">{jobNow.status}</span></div>
           <div className="rg-pnl-b rg-col">
             <p>Harness <b>{job.harness_id}</b> · model {job.model} · task {job.task}</p>
             <p className="rg-small rg-dim">Results directory {job.job.out}. The key from this run is not in this response.</p>

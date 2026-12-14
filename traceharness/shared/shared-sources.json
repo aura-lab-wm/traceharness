@@ -10,7 +10,7 @@
   "files": {
    "traceharness/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "traceharness/core/__init__.py": "ebc186c146969df2b767a373da3a639e62d3215b49d8746e96390568f26e73ef",
-   "traceharness/core/blocks.py": "701bc4642accf1fd1c60991d2ebc34805e3e4b5da512359804a162e99a61a2a8",
+   "traceharness/core/blocks.py": "88a37c41a3e97d5cbd2c127480e0108e41c8a1970ac67ddd9d03f7b43ae26be7",
    "traceharness/core/grader.py": "583ad79810e21098baec2e2809f8d9cca0080812513b4aba3f97b29c1894cfa2",
    "traceharness/core/harness.py": "7a3646be53eb628b99454f5c2e1ebbf4d9b9cf11e00da35bf380fed39a9930ba",
    "traceharness/core/ledger.py": "de62bb221f83e6e85e24beca26e5e05288f10be880bbe59c4b722891554857ca",
@@ -19,9 +19,9 @@
    "traceharness/shallow/__init__.py": "db1989ade8b8fcbc5916fd724e746d902349c88b8120407c1868096863413fa3",
    "traceharness/shallow/wizard.py": "b4d57bf988eaf7bc722dee55b36b3e31cdc554bc49ce0163ed96c7da3a7ce43c"
   },
-  "sha256": "964e69a0917c70cca3d52df6beec627380c3980e8a3dac3d15916e4621b2f368"
+  "sha256": "f9187d12941d00cd130dbdcb2df4e3eb4ace532caa0d3b51652e349e7ff6bd2a"
  },
- "content_sha256": "b4e5d709884eb90fc94511409821d62503500024c586671b8ae0b051e91cccf4",
+ "content_sha256": "6eb091420a4c1c1edf8ef6ac1c80b2ccc6059b15f1a649d99c39b7076ec78c9f",
  "datasets": {
   "school": [
    "llma4se_live",
