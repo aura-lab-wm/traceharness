@@ -489,6 +489,12 @@ def _using(host: str) -> bool:
 serve.USED_CHECKS.append(_using)
 
 
+def forward_url(fid: str) -> str | None:
+    """The address here of a server in use, while it answers."""
+    f = _FORWARDS.get(fid)
+    return f.url if f is not None and f.state == "ready" else None
+
+
 def forwards() -> list[dict]:
     """Those in use, and any whose connection dropped (with the reason) until used again or dismissed."""
     return [f.as_dict() for f in list(_FORWARDS.values()) if f.state in ("ready", "dropped")]

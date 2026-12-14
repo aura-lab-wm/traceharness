@@ -18,6 +18,7 @@ import { BrowserLive } from './BrowserRun'
 import { HERE, bestGpu, forgetPaused, gpuArg, gpuWords, keepModel, machineStatus, pagesOpened, pausedJobs, pullName, rememberPage, resumePaused, serveHere, startUsing, stopJob, stopUsing } from './machineApi'
 import { PausedList } from './Paused'
 import './machine.css'
+import { ServerLoad } from './ServerLoad'
 
 export const FIELDS = [['coding', 'Coding'], ['browser', 'Browser use'], ['computer', 'Computer use']]
 // the tabs wear the icons the dataset list gives the same kinds of work
@@ -107,6 +108,7 @@ function Serving({ host, served, used, onStop, onStopUse, onServeAgain, onUseAga
             <button type="button" className="rg-btn" onClick={() => onStop(R.stopServed(served.id))}>{ended ? 'Dismiss' : 'Stop serving'}</button>
           </span>
         </div>)}
+      {served && served.state === 'ready' && <ServerLoad id={served.id} />}
       {served && served.error && <p className="rg-new-warn" role="alert">{served.error}</p>}
       {pulls.length > 0 && <ul className="rg-mh-pulls">{pulls.map((p) => <PullRow key={p.name} p={p} onTry={onTry} />)}</ul>}
       {models.length > 0 && <ul className="rg-mh-models" aria-label={`Models on ${where}`}>{models.map((x) => <ModelRow key={x.name} x={x} onTry={onTry} />)}</ul>}
@@ -114,6 +116,7 @@ function Serving({ host, served, used, onStop, onStopUse, onServeAgain, onUseAga
         <div className="rg-mh-servhead"><span className="rg-mh-dot ready" aria-hidden="true" />
           <span><b>Using</b> the model your job serves on port {used.port}: <span className="rg-mono">{used.models.map((x) => `${host}/${x}`).join(', ')}</span></span>
           <span className="rg-mh-servacts"><button type="button" className="rg-btn" onClick={() => onStopUse(stopUsing(used.id))}>Stop using</button></span></div>)}
+      {used && used.state === 'ready' && <ServerLoad id={used.id} />}
       {used && used.state === 'dropped' && (
         <div className="rg-mh-servhead"><span className="rg-mh-dot dropped" aria-hidden="true" />
           <span><b>No longer using</b> the model on port {used.port}</span>
