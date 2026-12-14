@@ -165,10 +165,22 @@ def _queued_prompt(record: dict, n: int) -> list[dict]:
     return [_event("turn", text, n, 0, detail, ts)]
 
 
+def _claude_setup(record: dict) -> dict:
+    """The harness facts Claude Code stamps on each line: its version, the git branch, how it was started."""
+    out = {}
+    for src, key in (("version", "harness_version"), ("gitBranch", "git_branch"), ("entrypoint", "entrypoint"), ("sessionKind", "session_kind")):
+        if isinstance(record.get(src), str) and record[src]:
+            out[key] = record[src]
+    return out
+
+
 def _claude(record: dict, n: int) -> list[dict]:
     kind = record.get("type")
     if kind == "attachment":
         return _queued_prompt(record, n)
+    if kind == "permission-mode" and isinstance(record.get("permissionMode"), str) and record["permissionMode"]:
+        mode = record["permissionMode"]
+        return [_event("status", f"permission mode: {mode}", n, 0, {"permission_mode": mode}, None)]
     if kind in _CLAUDE_SKIP or kind not in ("user", "assistant"):
         return []
     message = record.get("message")
@@ -187,7 +199,7 @@ def _claude(record: dict, n: int) -> list[dict]:
     if pics and not (toolish and role == "user"):
         text = (text.rstrip() + "\n" if text.strip() else "") + _image_line(pics, "attached")
     if text.strip() and not (toolish and role == "user"):
-        detail = {"role": role, "cwd": cwd, "model": message.get("model")}
+        detail = {"role": role, "cwd": cwd, "model": message.get("model"), **_claude_setup(record)}
         if pics:
             detail.update(images=pics["images"], image_bytes=pics["image_bytes"])
         out.append(_event("turn", text, n, i, detail, ts))
@@ -240,13 +252,25 @@ def _codex(record: dict, n: int) -> list[dict]:
     out = []
     if rtype == "session_meta":
         cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else None
-        return [_event("status", "session opened", n, 0, {"cwd": cwd}, ts)]
+        detail = {"cwd": cwd}
+        if isinstance(payload.get("cli_version"), str) and payload["cli_version"]:
+            detail["harness_version"] = payload["cli_version"]
+        return [_event("status", "session opened", n, 0, detail, ts)]
     if rtype == "turn_context":
         detail = {}
         if isinstance(payload.get("model"), str):
             detail["model"] = payload["model"]
         if isinstance(payload.get("cwd"), str):
             detail["cwd"] = payload["cwd"]
+        if isinstance(payload.get("approval_policy"), str) and payload["approval_policy"]:
+            detail["approval_policy"] = payload["approval_policy"]
+        sandbox = payload.get("sandbox_policy")
+        sandbox = sandbox.get("mode") or sandbox.get("type") if isinstance(sandbox, dict) else sandbox
+        if isinstance(sandbox, str) and sandbox:
+            detail["sandbox"] = sandbox
+        effort = payload.get("effort") or payload.get("reasoning_effort")
+        if isinstance(effort, str) and effort:
+            detail["reasoning_effort"] = effort
         return [_event("status", "turn", n, 0, detail, ts)] if detail else []
     if rtype == "event_msg":
         ptype = payload.get("type")

@@ -116,6 +116,12 @@ def _detail(raw) -> dict:
     return out
 
 
+# the harness a session ran under, as its events say it: the app's version, branch and entry point, and its permission,
+# approval, sandbox and reasoning settings; the latest value of each is kept, since they can change mid-session
+HARNESS_KEYS = ("harness_version", "git_branch", "entrypoint", "session_kind", "permission_mode", "approval_policy",
+                "sandbox", "reasoning_effort")
+
+
 def public_meta(meta: dict) -> dict:
     """The session as the API and the Live view see it. No cursor bookkeeping."""
     return {
@@ -127,6 +133,7 @@ def public_meta(meta: dict) -> dict:
         "model": meta.get("model") or "",
         "cwd": meta.get("cwd") or "",
         "agent": meta.get("agent") or "",
+        "harness": {k: meta[k] for k in HARNESS_KEYS if isinstance(meta.get(k), str) and meta[k]},
         "started_at": meta.get("started_at"),
         "started": _iso(meta.get("started_at")),
         "updated_at": meta.get("updated_at"),
@@ -365,6 +372,9 @@ class Store:
 
     def _apply_identity(self, meta: dict, ev: dict) -> None:
         detail = ev.get("detail") or {}
+        for key in HARNESS_KEYS:
+            if isinstance(detail.get(key), str) and detail[key]:
+                meta[key] = _clip(detail[key], 64)
         if not meta.get("model") and isinstance(detail.get("model"), str) and detail["model"]:
             meta["model"] = _clip(detail["model"], 120)
         if (not meta.get("cwd") or meta.get("cwd") == "") and isinstance(detail.get("cwd"), str) and detail["cwd"]:

@@ -134,6 +134,17 @@ class _Api(unittest.TestCase):
             {"kind": "turn", "summary": "make the sidebar wider", "detail": {"role": "user"}, "agent_seq": 1000}]})
         self.assertEqual(self.client.get(f"/api/live-sessions/{sid}").json()["title"], "make the sidebar wider")
 
+    def test_a_session_keeps_the_latest_harness_facts_its_events_carry(self):
+        sid = self._open(key="conv-h")["id"]
+        self.client.post(f"/api/live-sessions/{sid}/events", json={"events": [
+            {"kind": "turn", "summary": "go", "detail": {"role": "user", "harness_version": "2.1.332", "git_branch": "main", "entrypoint": "cli"}, "agent_seq": 1000},
+            {"kind": "status", "summary": "permission mode: auto", "detail": {"permission_mode": "auto"}, "agent_seq": 2000},
+            {"kind": "turn", "summary": "more", "detail": {"role": "user", "harness_version": "2.1.337"}, "agent_seq": 3000}]})
+        row = self.client.get(f"/api/live-sessions/{sid}").json()
+        self.assertEqual(row["harness"], {"harness_version": "2.1.337", "git_branch": "main", "entrypoint": "cli", "permission_mode": "auto"})
+        listed = self.client.get("/api/live-sessions").json()["sessions"][0]
+        self.assertEqual(listed["harness"]["permission_mode"], "auto")
+
     def test_a_key_that_is_not_a_short_plain_name_is_refused(self):
         for key in ("", "a b", "../x", "x" * 300, 7):
             r = self.client.post("/api/live-sessions", json={"source": "claude_code", "key": key})

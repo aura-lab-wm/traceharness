@@ -32,6 +32,7 @@ class Tail:
     session_id: str | None = None
     last_growth: float = 0.0
     numbered: bool = True      # line_no counts from the top of the file; a tail that starts at the end counts on first growth
+    facts: dict = field(default_factory=dict)   # the harness facts already sent for this session: each goes once, again on change
 
 
 @dataclass
@@ -155,8 +156,29 @@ def _parse_lines(tail: Tail, raw_lines: list) -> list:
         except (ValueError, UnicodeDecodeError):
             continue
         if isinstance(rec, dict):
-            events.extend(events_from_record(tail.source, rec, tail.line_no))
-    return events
+            events.extend(_once(tail, ev) for ev in events_from_record(tail.source, rec, tail.line_no))
+    # a status that only repeated a fact already sent says nothing new
+    return [ev for ev in events if ev is not None]
+
+
+HARNESS_FACTS = ("harness_version", "git_branch", "entrypoint", "session_kind", "permission_mode", "approval_policy",
+                 "sandbox", "reasoning_effort")
+
+
+def _once(tail: Tail, ev: dict):
+    """Drop harness facts this session was already sent; a status line that carried only those goes too."""
+    detail = ev.get("detail")
+    if not isinstance(detail, dict):
+        return ev
+    facts = [k for k in HARNESS_FACTS if k in detail]
+    if not facts:
+        return ev
+    new = {k: detail[k] for k in facts if tail.facts.get(k) != detail[k]}
+    tail.facts.update(new)
+    kept = {k: v for k, v in detail.items() if k not in facts or k in new}
+    if ev.get("kind") == "status" and not new and all(k in HARNESS_FACTS for k in detail):
+        return None
+    return {**ev, "detail": kept}
 
 
 def _identity(tail: Tail, events: list, host: str) -> dict:

@@ -26,8 +26,14 @@ export function metadata(raw) {
     if (raw?.[key] !== undefined) row[key] = amount(raw[key])
   }
   if (raw?.status !== undefined) row.status = typeof raw.status === 'string' && Object.hasOwn(statuses, raw.status) ? raw.status : 'unknown'
+  // the harness the session ran under: short strings only, by the names the server keeps
+  if (raw?.harness && typeof raw.harness === 'object' && !Array.isArray(raw.harness)) {
+    row.harness = {}
+    for (const key of HARNESS_KEYS) if (typeof raw.harness[key] === 'string' && raw.harness[key]) row.harness[key] = cleanText(raw.harness[key]).slice(0, 64)
+  }
   return row
 }
+const HARNESS_KEYS = ['harness_version', 'git_branch', 'entrypoint', 'session_kind', 'permission_mode', 'approval_policy', 'sandbox', 'reasoning_effort']
 
 function detailOf(raw) {
   const detail = Object.create(null)

@@ -54,6 +54,17 @@ describe('Live', () => {
     expect(localStorage.getItem('rig.live.project')).toBe('/work/other-app')
   })
 
+  it('the session header says what harness it ran under: app and version, permission mode, branch, how it started', async () => {
+    const d = data()
+    const row = { ...d['/live-sessions'].sessions[0], harness: { harness_version: '2.1.337', permission_mode: 'auto', git_branch: 'main', entrypoint: 'cli' } }
+    d['/live-sessions'] = { sessions: [row, d['/live-sessions'].sessions[1]] }
+    d[`/live-sessions/${ID}`] = { ...d[`/live-sessions/${ID}`], ...row }
+    renderRig(`#/rig/live:${ID}`, { data: d })
+    const head = await waitFor(() => { const h = document.querySelector('[data-el="live-session-meta"]'); expect(h).toBeTruthy(); return h })
+    const chips = [...head.querySelectorAll('[data-el="live-harness"] > span')].map((c) => c.textContent)
+    expect(chips).toEqual(['claude code 2.1.337', 'permission: auto', 'branch: main', 'started from: cli'])
+  })
+
   it('the session list has an edge you drag to make it wider, kept for next time', () => {
     renderRig('#/rig/live', { data: data() })
     const edge = page().querySelector('[data-el="live-resize"]')

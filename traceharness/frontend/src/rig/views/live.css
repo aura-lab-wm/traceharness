@@ -187,3 +187,5 @@
   .rg-live .rg-live-activity,.rg-live .rg-live-feed{flex:1 0 auto}
   .rg-live .rg-live-scroll{height:50dvh;flex:auto;max-height:70dvh}
 }
+/* the harness chips sit in the same row as the model, folder and machine */
+.rg-live-tags>.rg-live-tags{display:contents}

@@ -119,6 +119,26 @@ class TestImages(unittest.TestCase):
         self.assertIn("1 image attached", ev[0]["summary"])
 
 
+class TestHarnessFacts(unittest.TestCase):
+    """What harness a session ran under: the app's version, branch, entry point and permission or approval mode."""
+    def test_claude_code_lines_carry_version_branch_and_entry_point(self):
+        rec = {"type": "user", "uuid": "u1", "version": "2.1.337", "gitBranch": "main", "entrypoint": "cli", "sessionKind": "bg",
+               "message": {"role": "user", "content": "rename the tab"}}
+        d = events_from_record("claude_code", rec, 1)[0]["detail"]
+        self.assertEqual((d["harness_version"], d["git_branch"], d["entrypoint"], d["session_kind"]), ("2.1.337", "main", "cli", "bg"))
+
+    def test_a_permission_mode_line_is_a_status_with_the_mode(self):
+        ev = events_from_record("claude_code", {"type": "permission-mode", "permissionMode": "plan"}, 2)
+        self.assertEqual([(e["kind"], e["summary"], e["detail"]["permission_mode"]) for e in ev], [("status", "permission mode: plan", "plan")])
+
+    def test_codex_says_its_version_approval_sandbox_and_effort(self):
+        meta = events_from_record("codex", {"type": "session_meta", "payload": {"cwd": "/w", "cli_version": "0.48.0"}}, 1)[0]["detail"]
+        self.assertEqual(meta["harness_version"], "0.48.0")
+        ctx = events_from_record("codex", {"type": "turn_context", "payload": {"model": "gpt-5-codex", "approval_policy": "on-request",
+                                                                               "sandbox_policy": {"mode": "workspace-write"}, "effort": "high"}}, 2)[0]["detail"]
+        self.assertEqual((ctx["approval_policy"], ctx["sandbox"], ctx["reasoning_effort"]), ("on-request", "workspace-write", "high"))
+
+
 class TestWatch(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix="th-sentinel-")
@@ -261,6 +281,22 @@ class TestWatch(unittest.TestCase):
         pass_once(self.state, [self.sessions], self.forwarder, now=1001.0, from_start=False, quiet_s=30)
         rows = self.http.get("/api/live-sessions").json()["sessions"]
         self.assertEqual([r["title"] for r in rows], ["rename the tab"])
+
+    def test_harness_facts_are_sent_once_and_again_only_when_they_change(self):
+        def line(text, version):
+            return json.dumps({"type": "user", "uuid": text, "parentUuid": None, "sessionId": "s1", "cwd": "/work/demo",
+                               "timestamp": "2026-09-10T10:00:00Z", "version": version, "gitBranch": "main", "entrypoint": "cli",
+                               "message": {"role": "user", "content": text}})
+        mode = json.dumps({"type": "permission-mode", "permissionMode": "auto", "sessionId": "s1"})
+        self._write("conv.jsonl", [line("one", "2.1.0"), mode, line("two", "2.1.0"), mode, line("three", "2.1.1")])
+        pass_once(self.state, [self.sessions], self.forwarder, now=1000.0, from_start=True, quiet_s=30)
+        row = self.http.get("/api/live-sessions").json()["sessions"][0]
+        events = self.http.get(f"/api/live-sessions/{row['id']}").json()["events"]
+        turns = [e for e in events if e["kind"] == "turn"]
+        self.assertEqual([sorted(k for k in e["detail"] if k in ("harness_version", "git_branch", "entrypoint")) for e in turns],
+                         [["entrypoint", "git_branch", "harness_version"], [], ["harness_version"]])
+        self.assertEqual([e["summary"] for e in events if e["kind"] == "status"], ["permission mode: auto"])
+        self.assertEqual(row["harness"], {"harness_version": "2.1.1", "git_branch": "main", "entrypoint": "cli", "permission_mode": "auto"})
 
     def test_subagent_files_are_not_a_second_session(self):
         self._write("parent.jsonl", [self._claude("parent")])

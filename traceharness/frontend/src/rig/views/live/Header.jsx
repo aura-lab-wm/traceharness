@@ -31,11 +31,30 @@ const Spark = memo(function Spark({ items, metric }) {
   )
 })
 
+/** The harness the session ran under, as its events say it: the app and its version, then its permission, approval,
+ *  sandbox and reasoning settings, the git branch, and how it was started. */
+function HarnessChips({ row }) {
+  const h = row.harness || {}
+  const name = [agent(row), h.harness_version].filter(Boolean).join(' ')
+  const chips = [
+    name && ['agent', name, 'The harness and its version'],
+    h.permission_mode && ['sliders', `permission: ${h.permission_mode}`, 'The permission mode the agent ran in'],
+    h.approval_policy && ['sliders', `approval: ${h.approval_policy}`, 'When the agent asks before acting'],
+    h.sandbox && ['sliders', `sandbox: ${h.sandbox}`, 'What the agent may touch'],
+    h.reasoning_effort && ['agent', `effort: ${h.reasoning_effort}`, 'The reasoning effort asked of the model'],
+    h.git_branch && ['fork', `branch: ${h.git_branch}`, 'The git branch of the folder it ran in'],
+    h.entrypoint && ['play', `started from: ${h.entrypoint}`, 'How the agent was started'],
+  ].filter(Boolean)
+  if (!chips.length) return null
+  return <span className="rg-live-tags" data-el="live-harness">
+    {chips.map(([icon, text, hint]) => <span key={text} data-hint={hint}><Icon name={icon} size={14} />{text}</span>)}</span>
+}
+
 export function Identity({ row, small = false }) {
   const cwd = small ? row.cwd?.split(/[\\/]/).filter(Boolean).at(-1) || row.cwd : row.cwd
   return (
     <span className="rg-live-tags">
-      {!small && agent(row) && <span data-hint="Harness"><Icon name="agent" size={14} />{agent(row)}</span>}
+      {!small && <HarnessChips row={row} />}
       {row.model && <span data-hint={row.model}><Icon name="pkg" size={14} />{row.model}</span>}
       {cwd && <span data-hint={row.cwd}><Icon name="case" size={14} />{cwd}</span>}
       {!small && row.host && <span data-hint="Host"><Icon name="monitor" size={14} />{row.host}</span>}
