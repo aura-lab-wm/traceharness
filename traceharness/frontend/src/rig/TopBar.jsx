@@ -44,7 +44,7 @@ export function Place({ s, onGo, className, head = false, icon = null, text = s.
   return (
     <button type="button" className={cx('rg-nav-it', className, cur && 'on', head && 'rg-strip-head')} aria-label={s.label} data-el={s.el} data-tour={s.tour || lastEl(s.el)}
       aria-current={cur ? (here && !kidHere ? 'page' : 'location') : undefined} aria-disabled={here || undefined} data-here={here ? '' : undefined}
-      data-hint={here ? `${s.label} · you are here` : iconOnly ? s.label : undefined} disabled={s.wait || undefined}
+      data-hint={here ? `${s.label} · you are here` : iconOnly ? s.label : s.hint} disabled={s.wait || undefined}
       onClick={(e) => { const side = e.metaKey || e.ctrlKey; if (here && !side) return; onGo(s.spec, { side }) }}>
       {iconOnly ? <Icon name={icon || 'list'} size={18} /> : icon ? <><Icon name={icon} size={16} /><span className="rg-top-lbl">{text}</span></> : s.label}
     </button>

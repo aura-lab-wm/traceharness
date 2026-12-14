@@ -163,3 +163,10 @@ describe('the left sidebar, dragged narrow', () => {
     expect(row).toMatch(/min-height:var\(--rig-h-ctl\)/)
   })
 })
+
+describe('the top bar from 1440 px', () => {
+  it('lets the places\' spacing and the search box give a little back as the bar narrows, so the places never reach the machine badge', () => {
+    expect(body('topbar.css', '.rig .rg-top-it')).toMatch(/padding:0 clamp\(var\(--rig-s2\),[^;]*100vw[^;]*,var\(--rig-s3\)\)/)
+    expect(body('topbar.css', '.rig .rg-top .rg-cmd')).toMatch(/width:clamp\(8rem,[^;]*100vw[^;]*,11rem\)/)
+  })
+})

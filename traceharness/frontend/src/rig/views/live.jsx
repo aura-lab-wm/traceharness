@@ -91,7 +91,7 @@ function Browser({ requested }) {
   return (
     <div className="rg-live" data-el="live" data-empty={!!empty} data-browse={showRail}>
       <aside className="rg-live-rail" aria-label="Live sessions">
-        <PageHeader el="live-head" badge={false} title={<><Icon name="pulse" size={22} />Live</>}
+        <PageHeader el="live-head" badge={false} title={<><Icon name="pulse" size={22} />My sessions</>}
           subtitle={sessions.length ? sessions.length + (sessions.length === 1 ? ' session' : ' sessions') : 'Coding sessions'}
           actions={id && <button ref={browse} className="rg-btn sm rg-live-browse" type="button" aria-expanded={showRail} onClick={() => setShowRail(!showRail)}>
             <Icon name="list" />{showRail ? 'Close' : 'Sessions'}
@@ -112,9 +112,9 @@ function Browser({ requested }) {
 export const views = {
   live: {
     tag: 'live',
-    title: (args = []) => (args[0] ? 'Live session' : 'Live'),
+    title: (args = []) => (args[0] ? 'Session' : 'My sessions'),
     render: Live,
-    crumbs: (args = []) => (args[0] ? [['Live', 'live'], ['Session']] : [['Live']]),
-    palette: () => [{ title: 'Live', detail: 'coding sessions as they are written', spec: 'live', keywords: 'live view sentinel watch stream' }],
+    crumbs: (args = []) => (args[0] ? [['My sessions', 'live'], ['Session']] : [['My sessions']]),
+    palette: () => [{ title: 'My sessions', detail: 'your coding-agent sessions, recorded as you work', spec: 'live', keywords: 'live sessions recorded view sentinel watch stream claude codex' }],
   },
 }

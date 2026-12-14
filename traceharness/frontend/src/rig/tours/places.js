@@ -31,7 +31,7 @@ export const PLACE_TOURS = {
     { id: 'next', title: 'Tasks, worst first', spots: [['[data-el="where-to-look-next"]']], body: 'Every task as Data › Tasks lists it; a task opens its runs.' },
   ],
   live: [
-    { id: 'head', title: 'Live', spots: [['[data-el="live-head"]']], body: 'Coding sessions as they are written. Active ones are still being forwarded to this server.' },
+    { id: 'head', title: 'My sessions', spots: [['[data-el="live-head"]']], body: 'Coding sessions as they are written. Active ones are still being forwarded to this server.' },
     { id: 'list', title: 'Sessions', spots: [['[data-el="live-sessions"]']], body: 'Each row is one session: its agent, its status and when it last wrote. After the tour, open a row to read its events.' },
     { id: 'how', title: 'The sentinel', spots: [['[data-el="live-how"]']], body: 'The command runs on the machine where you code and forwards each new turn, tool call and shell command here.' },
   ],

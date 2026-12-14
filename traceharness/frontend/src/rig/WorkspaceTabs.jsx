@@ -2,7 +2,7 @@
    (openWorkspaces.js), several at once. Switching saves the one in focus and puts the other back as it was left
    (workspaces.js openWorkspace); closing a tab shows the next one, or My Workspaces after the last. "+" opens New
    workspace as one more tab, the only one marked while its pages are in view; closing it goes back to the workspace
-   that was left. A page that is no workspace's (a machine, Harnesses, Live, Learn) marks no tab. On a phone it is
+   that was left. A page that is no workspace's (a machine, Harnesses, My sessions, Learn) marks no tab. On a phone it is
    one menu.
    It also keeps the board of the workspace in focus in step with its pins and notes (canvas/board.js), so a
    card pinned on any page has its place on the board and in My Workspaces' map. */

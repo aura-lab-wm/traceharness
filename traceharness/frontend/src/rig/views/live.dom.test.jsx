@@ -43,7 +43,7 @@ describe('Live', () => {
   it('lists active and completed sessions and shows the sentinel command', () => {
     renderRig('#/rig/live', { data: data() })
     const live = page()
-    expect(live.querySelector('h1').textContent).toBe('Live')
+    expect(live.querySelector('h1').textContent).toBe('My sessions')
     const rows = [...live.querySelectorAll('[data-el="live-session"]')]
     expect(rows.map((r) => r.querySelector('.rg-live-title').textContent)).toEqual(['Fix the slugify bug', 'Rename a flag'])
     expect(rows[0].textContent).toContain('Active')

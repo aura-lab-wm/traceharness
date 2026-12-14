@@ -1,6 +1,6 @@
 /* Rig · navTree.js — the console's places: the top bar, a workspace's sections, the Harnesses pages. PURE.
 
-   Shared (the top bar): My Workspaces (the app opens on it), New workspace, Harnesses, Live, Learn, Settings.
+   Shared (the top bar): My Workspaces (the app opens on it), New workspace, Harnesses, Machines, My sessions, Learn, Settings.
    Inside the workspace in focus (the hash's w=; without one, the dataset in focus), the sidebar on the left holds
    four sections, one job each:
      Overview  the dataset at a glance: its figures, findings, where the runs came from (opening a dataset lands here),
@@ -51,7 +51,7 @@ export const NAV = [
       // Run setup (planning many runs of a dataset) is part of Experiments
       { id: 'experiments', group: 'Run', label: 'Experiments', icon: 'layout', view: 'experiments', el: 'nav-experiments nav-run-setup' },
       { id: 'runs', group: 'Run', label: 'Runner jobs', icon: 'list', view: 'runs', el: 'nav-runner-jobs nav-recent-runs' },
-      // the early-warning model that scores a partial run and can block its submit; not Live, which only watches sessions
+      // the early-warning model that scores a partial run and can block its submit; not My sessions, which only shows them
       { id: 'sentinel', group: 'Run', label: 'Early warning (Sentinel)', icon: 'sent', spec: 'sentinel', kinds: ['sentinel'], el: 'nav-sentinel' },
       // one way in to make a harness: Build a harness starts from six questions (Minimal harness), an app's copy (Fixed
       // harnesses, with its one-prompt-six-shells preview), a preset or a blank stack; those pages mark this row. The
@@ -60,8 +60,9 @@ export const NAV = [
       { id: 'versions', group: 'Make a harness', label: 'Saved versions', icon: 'copy', view: 'versions', el: 'nav-saved-versions' },
     ] },
   // a machine's page (its GPUs, the models that fit, runs on it): this computer's first, the others from the page itself
-  { id: 'machines', label: 'Machines', short: 'Machines', icon: 'monitor', el: 'nav-machines', spec: makeSpec('machine', 'here'), kinds: ['machine'], children: [] },
-  { id: 'live', label: 'Live', short: 'Live', icon: 'pulse', el: 'nav-live', kinds: ['live'], children: [] },
+  // `hint`: the hover line, where the short name does not say what the place is for
+  { id: 'machines', label: 'Machines', short: 'Machines', icon: 'monitor', el: 'nav-machines', hint: 'Run open models on this computer, or on a machine you reach by SSH', spec: makeSpec('machine', 'here'), kinds: ['machine'], children: [] },
+  { id: 'live', label: 'My sessions', short: 'Sessions', icon: 'pulse', el: 'nav-live', hint: 'Your coding-agent sessions (Claude Code, Codex and others), recorded as you work', kinds: ['live'], children: [] },
   { id: 'learn', label: 'Learn', icon: 'guide', el: 'nav-learn', kinds: ['guide', 'package'], children: [] },
   { id: 'settings', label: 'Settings', icon: 'gear', el: 'nav-settings', kinds: ['settings'], children: [] },
 ]
@@ -201,7 +202,7 @@ export const NEW_MENU = [
 export const NEW_HOME = 'new'
 
 /** What the top bar and the strip under it draw for the page in view (navModel's rows):
- *  `places` My Workspaces, New workspace, Harnesses, Machines, Live, Learn; `settings`;
+ *  `places` My Workspaces, New workspace, Harnesses, Machines, My sessions, Learn; `settings`;
  *  `sections` Overview, Data, Analysis and My work of the workspace in focus, else Overview, Data and Analysis of the
  *  dataset in focus (a page opened with no workspace, or a read-only snapshot, which keeps none), [] with neither;
  *  `strip` the Harnesses section while one of its pages is in view, else null. */
