@@ -17,7 +17,8 @@ import re
 from dataclasses import asdict, fields as dc_fields
 
 from .harness import DEFAULT_SYSTEM, HarnessConfig, content_hash
-from .tools import ALL_TOOLS
+from . import pause as _pause
+from .tools import ALL_TOOLS, EDIT_FILE_UNIQUE, READ_FILE_LINES
 
 TOOL_NAMES = tuple(ALL_TOOLS)
 FILE_TOOLS = ["list_files", "read_file", "write_file", "edit_file", "run_tests", "submit"]
@@ -188,10 +189,24 @@ def catalog_public() -> list[dict]:
     return out
 
 
+def _tool_def(name: str, spec: dict | None = None) -> dict:
+    """A tool as a real model receives it: its name, what it does, and each input with its type."""
+    spec = spec or ALL_TOOLS[name]
+    props = (spec.get("parameters") or {}).get("properties") or {}
+    required = set((spec.get("parameters") or {}).get("required") or [])
+    return {"name": name, "description": spec.get("description", ""),
+            "inputs": [{"name": k, "type": v.get("type", ""), "required": k in required, "description": v.get("description", "")}
+                       for k, v in props.items()]}
+
+
 def palette() -> dict:
     return {
         "types": list(BLOCK_TYPES),
         "tools": list(TOOL_NAMES),
+        "tool_defs": [_tool_def(n) for n in TOOL_NAMES],
+        # what each tool setting sends in place of the plain definition
+        "tool_variants": {"read_lines": {"read_file": _tool_def("read_file", READ_FILE_LINES)},
+                          "edit_unique": {"edit_file": _tool_def("edit_file", EDIT_FILE_UNIQUE)}},
         "policies": ["strict", "permissive"],
         "blank": [
             _prompt(DEFAULT_SYSTEM),
@@ -252,6 +267,9 @@ def compile_blocks(blocks: list, preset_id: str | None = None) -> dict:
         errors.append("add a tools block")
     elif "submit" not in (cfg.tools or []):
         warnings.append("no submit tool: the run can only stop by going quiet or hitting the step cap")
+    for name in (cfg.pause or {}).get("before_tools", []):
+        if name not in (cfg.tools or []):
+            warnings.append(f"asking before {name}: {name} is not offered, so the run never stops there")
     if "stop" not in seen:
         warnings.append("no stop block: the default step cap is 20")
     if errors:
@@ -286,12 +304,21 @@ def _apply(cfg: HarnessConfig, kind: str, block: dict) -> None:
             raise ValueError("unknown tool " + ", ".join(unknown))
         if len(set(names)) != len(names):
             raise ValueError("tool list has a duplicate")
+        edit_match = block.get("edit_match", "first")
+        if edit_match not in ("first", "unique"):
+            raise ValueError("edit_match must be first or unique")
+        read_lines = block.get("read_lines", False)
+        if not isinstance(read_lines, bool):
+            raise ValueError("read_lines must be true or false")
         cfg.tools = list(names)
+        cfg.edit_match, cfg.read_lines = edit_match, read_lines
     elif kind == "policy":
         mode = block.get("mode")
         if mode not in ("strict", "permissive"):
             raise ValueError("policy must be strict or permissive")
         cfg.policy = mode
+        if "pause" in block:
+            cfg.pause = _pause_setting(block["pause"])
     elif kind == "context":
         window = _int(block.get("window"), "window", 0, 100)
         chars = _int(block.get("observation_chars", 6000), "observation_chars", 200, 50_000)
@@ -299,6 +326,8 @@ def _apply(cfg: HarnessConfig, kind: str, block: dict) -> None:
         cfg.observation_chars = chars
     elif kind == "stop":
         cfg.max_steps = _int(block.get("max_steps"), "max_steps", 1, 200)
+        if "no_action_retries" in block:
+            cfg.no_action_retries = _int(block["no_action_retries"], "no_action_retries", 0, 10)
         cfg.max_total_tokens = _int(block.get("max_total_tokens", 400_000), "max_total_tokens", 1_000, 2_000_000)
     elif kind == "sampling":
         temp = block.get("temperature", 0.0)
@@ -311,6 +340,19 @@ def _apply(cfg: HarnessConfig, kind: str, block: dict) -> None:
         if not isinstance(include, bool):
             raise ValueError("listing include must be true or false")
         cfg.include_file_listing = include
+
+
+_PAUSE_DEFAULTS = {"before_tools": [], "at_step": [], "on_first_edit": False, "risk_at_least": None,
+                   "timeout_s": _pause.DEFAULT_TIMEOUT_S, "on_timeout": _pause.DEFAULT_ON_TIMEOUT}
+
+
+def _pause_setting(raw) -> dict:
+    """The policy block's pause, checked as a run checks it. Only what differs from the defaults is kept, and a
+    pause that can never match is none, so the same behaviour always gets the same hash."""
+    norm = _pause.normalize(raw)
+    if norm is None:
+        return {}
+    return {k: v for k, v in norm.items() if v != _PAUSE_DEFAULTS[k]}
 
 
 def _int(value, name: str, lo: int, hi: int) -> int:

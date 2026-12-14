@@ -5,7 +5,7 @@
        or the Harnesses groups, as tabs over the pages of one (wider windows have the sidebar, WorkspaceSidebar.jsx);
      * a page of a workspace opened without one says so in one quiet line, with Save as a workspace.
    A place that would open the page in view is inert and says "you are here". */
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useRig } from './context'
 import './topbar.css'
 import { Icon, Kbd, MOD, Menu } from './ui'
@@ -44,7 +44,7 @@ export function Place({ s, onGo, className, head = false, icon = null, text = s.
   return (
     <button type="button" className={cx('rg-nav-it', className, cur && 'on', head && 'rg-strip-head')} aria-label={s.label} data-el={s.el} data-tour={s.tour || lastEl(s.el)}
       aria-current={cur ? (here && !kidHere ? 'page' : 'location') : undefined} aria-disabled={here || undefined} data-here={here ? '' : undefined}
-      data-hint={here ? `${s.label} · you are here` : iconOnly ? s.label : undefined} disabled={s.wait || undefined}
+      data-hint={here ? `${s.label} · you are here` : iconOnly ? s.label : s.hint} disabled={s.wait || undefined}
       onClick={(e) => { const side = e.metaKey || e.ctrlKey; if (here && !side) return; onGo(s.spec, { side }) }}>
       {iconOnly ? <Icon name={icon || 'list'} size={18} /> : icon ? <><Icon name={icon} size={16} /><span className="rg-top-lbl">{text}</span></> : s.label}
     </button>
@@ -52,32 +52,56 @@ export function Place({ s, onGo, className, head = false, icon = null, text = s.
 }
 
 /** The bar across the top. `end` is the console's own controls (status, search, Tour, Help, More). */
+/** How much the bar gives up to fit: 0 as drawn, 1 the compact bar a small laptop gets, 2 also the places as icons
+ *  (their names on hover). It measures itself, so large text (Settings › Text size) or a narrow window both fit. */
+function useBarFit(isMobile, textSize) {
+  const bar = useRef(null)
+  const [fit, setFit] = useState(0)
+  const full = () => {
+    const el = bar.current
+    const nav = el && el.querySelector('[data-el="main-nav"]')
+    return !!el && ((nav && nav.scrollWidth > nav.clientWidth + 1) || el.scrollWidth > el.clientWidth + 1)
+  }
+  // after every drawing: one step more while the bar is full
+  useLayoutEffect(() => { if (!isMobile && fit < 2 && full()) setFit(fit + 1) })
+  // a new text size or window width starts again from the bar as drawn
+  useEffect(() => { setFit(0) }, [textSize])
+  useEffect(() => {
+    const again = () => setFit(0)
+    window.addEventListener('resize', again)
+    return () => window.removeEventListener('resize', again)
+  }, [])
+  return [bar, fit]
+}
+
 export function TopBar({ model, onGo, onHome, onMenu, end, homeHere }) {
   const rig = useRig()
+  const [bar, fit] = useBarFit(rig.isMobile, rig.textSize)
+  const iconOnly = fit === 2
   const { places, settings } = model
   const [mine, add, harnesses, machines, live, learn] = places
   // Machines opens the machine looked at last, else this computer's page
   const last = pagesOpened()[0]
   const machinesAt = last && !machines.on ? { ...machines, spec: makeSpec('machine', last) } : machines
   return (
-    <header className="rg-top" data-el="topbar" data-tour="topbar">
+    <header ref={bar} className={cx('rg-top', fit > 0 && `fit-${fit}`)} data-el="topbar" data-tour="topbar">
       <button type="button" className="rg-top-brand" data-el="brand" aria-label="TraceHarness: My Workspaces" aria-disabled={homeHere || undefined}
         data-here={homeHere ? '' : undefined} data-hint={homeHere ? 'My Workspaces · you are here' : 'My Workspaces'} onClick={() => { if (!homeHere) onHome() }}>
         <BrandMark />
       </button>
       {!rig.isMobile && (
         <nav className="rg-top-nav" aria-label="Main" data-el="main-nav">
-          <Place s={mine} onGo={onGo} className="rg-top-it" />
+          <Place s={mine} onGo={onGo} className="rg-top-it" icon={iconOnly ? mine.icon : null} iconOnly={iconOnly} />
           <span className={cx('rg-top-new', (add.on || add.has) && 'on')}>
-            <Place s={add} onGo={onGo} className="rg-top-it" />
+            <Place s={add} onGo={onGo} className="rg-top-it" icon={iconOnly ? add.icon : null} iconOnly={iconOnly} />
             <Menu el="nav-new-menu" align="start" caret={false} buttonClassName="rg-top-caret" buttonLabel="Ways to start a workspace"
               label={<Icon name="chevd" size={12} />}
               items={NEW_MENU.map((m) => ({ label: m.label, el: m.el, onClick: () => onGo(m.spec, {}) }))} />
           </span>
-          <Place s={harnesses} onGo={onGo} className="rg-top-it" />
-          <Place s={machinesAt} onGo={onGo} className="rg-top-it" />
-          <Place s={live} onGo={onGo} className="rg-top-it" />
-          <Place s={learn} onGo={onGo} className="rg-top-it" />
+          <Place s={harnesses} onGo={onGo} className="rg-top-it" icon={iconOnly ? harnesses.icon : null} iconOnly={iconOnly} />
+          <Place s={machinesAt} onGo={onGo} className="rg-top-it" icon={iconOnly ? machinesAt.icon : null} iconOnly={iconOnly} />
+          <Place s={live} onGo={onGo} className="rg-top-it" icon={iconOnly ? live.icon : null} iconOnly={iconOnly} />
+          <Place s={learn} onGo={onGo} className="rg-top-it" icon={iconOnly ? learn.icon : null} iconOnly={iconOnly} />
         </nav>
       )}
       <div className="rg-top-end">

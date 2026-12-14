@@ -258,11 +258,11 @@
 @container rgnative (max-width:900px){.rg-native-toolbar[data-open=false]>[data-filter=sort]{display:none}}
 /* T2 and T3: list and inspector side by side; the bulk bar on one row above them */
 @container rgnative (min-width:641px){
-  .rg-native-workspace{grid-template-columns:minmax(15rem,17.5rem) minmax(0,1fr);gap:0 var(--rig-s4)}
+  .rg-native-workspace{grid-template-columns:var(--rig-np-list-w,minmax(15rem,17.5rem)) 0 minmax(0,1fr);gap:0 calc(var(--rig-s4) / 2)}
   .rg-native-list{border-right:1px solid var(--rig-line);padding-right:var(--rig-s2)}
 }
 @container rgnative (min-width:901px){
-  .rg-native-workspace{grid-template-columns:17.5rem minmax(0,1fr);gap:0 var(--rig-s5)}
+  .rg-native-workspace{grid-template-columns:var(--rig-np-list-w,17.5rem) 0 minmax(0,1fr);gap:0 calc(var(--rig-s5) / 2)}
 }
 /* T1: one pane. A row opens the inspector in place of the list; the bulk bar follows the list. */
 @container rgnative (max-width:640px){
@@ -270,6 +270,7 @@
   .rg-native-tabrow>.rg-scrollx{display:none}
   .rg-native-view-pick{display:block}
   .rg-native-workspace:not(.is-inspecting) .rg-native-inspector{display:none}
+  .rg-native-workspace>.rg-resize{display:none}
   .rg-native-workspace.is-inspecting .rg-native-list{display:none}
   .rg-native-prompts .rg-native-inspector-nav .rg-native-back{display:inline-flex}
   .rg-native-inventory .rg-native-bulk{order:3}

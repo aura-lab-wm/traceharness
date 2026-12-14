@@ -528,6 +528,8 @@ def harness_from_fingerprint(harness_id: str, fp: dict, notes: str = "") -> dict
         "notes": notes,
         "sentinel": {},
         "pause": {},                               # an imported run was not paused by this lab
+        "edit_match": "first",                     # an external harness's tools are its own, not this lab's
+        "read_lines": False,
         "fingerprint": fp,
     }
     h["hash"] = sha12(fp)

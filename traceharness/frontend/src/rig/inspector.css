@@ -1,6 +1,6 @@
 /* Rig · inspector.css — AnalysisLayout, the inspector (column, slide-over, sheet) and the "i" help mark. */
 .rg-al{min-width:0}
-.rg-al.rg-al-col{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:var(--rig-s6);align-items:start}
+.rg-al.rg-al-col{display:grid;grid-template-columns:minmax(0,1fr) 0 var(--rig-al-side-w,300px);gap:calc(var(--rig-s6) / 2);align-items:start}
 .rg-al-doc{min-width:0}
 /* an open slide-over covers the right of the document: scrolling into view keeps clear of it */
 .rg-doc:has(.rg-al[data-insp="slide-over"]){scroll-padding-right:360px}

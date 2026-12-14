@@ -177,11 +177,9 @@ describe('Rig shell', () => {
     const w = srv.add('mini', 'Mini study')
     const { container } = renderRig(`#/rig/ds:mini:beta-2:terse?w=${w.id}`, { fetchImpl: async (url, o) => (String(url).includes('/workspaces') ? srv.fetch(url, o) : { ok: false, status: 404, statusText: 'nf', headers: { get: () => 'application/json' }, json: async () => ({}) }) })
     const rail = within(await screen.findByRole('navigation', { name: 'Workspace sections' }))
-    fireEvent.click(rail.getByRole('button', { name: 'Analysis' }))
+    fireEvent.click(rail.getByRole('button', { name: 'Model × harness' }))
     expect(container.querySelector('.rg-doc').dataset.spec).toBe('an:mini:family:beta-2:terse')
     expect(location.hash).not.toContain('+') // a page-list row replaces the page in place
-    fireEvent.click(rail.getByRole('button', { name: 'Data' }))
-    expect(container.querySelector('.rg-doc').dataset.spec).toBe('tasks:mini:beta-2:terse')
     fireEvent.click(rail.getByRole('button', { name: 'Tasks' }))
     expect(container.querySelector('.rg-doc').dataset.spec).toBe('tasks:mini:beta-2:terse')
     fireEvent.click(rail.getByRole('button', { name: 'Runs' }))
@@ -304,7 +302,7 @@ describe('Rig shell', () => {
   })
   it('the top bar is the same places on every page; inside a workspace the sidebar holds Overview, Data, Analysis and My work', async () => {
     const top = () => [...document.querySelectorAll('[data-el="topbar"] .rg-nav-it')].map((b) => b.getAttribute('aria-label'))
-    const want = ['My Workspaces', 'New workspace', 'Harnesses', 'Machines', 'Live', 'Learn', 'Settings']
+    const want = ['My Workspaces', 'New workspace', 'Harnesses', 'Machines', 'My sessions', 'Learn', 'Settings']
     for (const hash of ['#/rig/home', '#/rig/an:mini:outcomes', '#/rig/task:mini:alpha-1:baseline:t2:1', '#/rig/harnesses:view:versions']) {
       resetRig()
       renderRig(hash)
@@ -318,12 +316,14 @@ describe('Rig shell', () => {
     const { container } = renderRig(`#/rig/an:mini:outcomes?w=${w.id}`, { fetchImpl: async (url, o) => (String(url).includes('/workspaces') ? srv.fetch(url, o) : { ok: false, status: 404, statusText: 'nf', headers: { get: () => 'application/json' }, json: async () => ({}) }) })
     const nav = await screen.findByRole('navigation', { name: 'Workspace sections' })
     const kidsOf = (id) => [...nav.querySelectorAll(`[data-kids="${id}"] .rg-wsnav-it`)].map((b) => b.getAttribute('aria-label'))
-    expect([...nav.querySelectorAll('.rg-wsnav-head')].map((b) => b.getAttribute('aria-label'))).toEqual(['Overview', 'Data', 'Analysis', 'My work'])
+    // Data and Analysis name their pages: a section with pages is a heading, not a second way to its first page
+    expect([...nav.querySelectorAll('.rg-wsnav-head, .rg-wsnav-sec')].map((b) => b.getAttribute('aria-label'))).toEqual(['Overview', 'Data', 'Analysis', 'My work'])
+    expect(within(nav).queryByRole('button', { name: 'Analysis' })).toBeNull()
     expect(kidsOf('results')).toEqual(['Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity', 'Trajectory features', 'Report'])
     // every section's pages are listed, not only the one in view
     expect(kidsOf('data')).toEqual(['Tasks', 'Runs'])
     expect(within(nav).getByRole('button', { name: 'Outcomes' }).getAttribute('aria-current')).toBe('page')
-    expect(within(nav).getByRole('button', { name: 'Analysis' }).getAttribute('aria-current')).toBe('location')
+    expect(within(nav).getByRole('heading', { name: 'Analysis' }).getAttribute('aria-current')).toBe('location')
     act(() => { fireEvent.click(within(nav).getByRole('button', { name: 'Report' })) })
     expect(container.querySelector('.rg-doc').dataset.spec).toMatch(/^an:mini:report/)
     expect(location.hash).not.toContain('+')                  // still one tab, replaced in place

@@ -40,10 +40,46 @@ function data() {
 const page = () => document.querySelector('[data-el="live"]')
 
 describe('Live', () => {
+  it('a Project picker shows one project\'s sessions, by its folder, and is kept for next time', () => {
+    const d = data()
+    const rows0 = d['/live-sessions'].sessions
+    d['/live-sessions'] = { sessions: [rows0[0], { ...rows0[1], cwd: '/work/other-app' }, { ...rows0[1], id: 'ls00000000000000aa', title: 'No folder kept', cwd: '' }] }
+    renderRig('#/rig/live', { data: d })
+    const pick = page().querySelector('[data-el="live-project"]')
+    expect([...pick.options].map((o) => o.textContent)).toEqual(['All projects', 'demo (1)', 'other-app (1)', 'No folder (1)'])
+    const titles = () => [...page().querySelectorAll('[data-el="live-session"] .rg-live-title')].map((t) => t.textContent)
+    expect(titles()).toHaveLength(3)
+    act(() => { fireEvent.change(pick, { target: { value: '/work/other-app' } }) })
+    expect(titles()).toEqual(['Rename a flag'])
+    expect(localStorage.getItem('rig.live.project')).toBe('/work/other-app')
+  })
+
+  it('the session header says what harness it ran under: app and version, permission mode, branch, how it started', async () => {
+    const d = data()
+    const row = { ...d['/live-sessions'].sessions[0], harness: { harness_version: '2.1.337', permission_mode: 'auto', git_branch: 'main', entrypoint: 'cli' } }
+    d['/live-sessions'] = { sessions: [row, d['/live-sessions'].sessions[1]] }
+    d[`/live-sessions/${ID}`] = { ...d[`/live-sessions/${ID}`], ...row }
+    renderRig(`#/rig/live:${ID}`, { data: d })
+    const head = await waitFor(() => { const h = document.querySelector('[data-el="live-session-meta"]'); expect(h).toBeTruthy(); return h })
+    const chips = [...head.querySelectorAll('[data-el="live-harness"] > span')].map((c) => c.textContent)
+    expect(chips).toEqual(['claude code 2.1.337', 'permission: auto', 'branch: main', 'started from: cli'])
+  })
+
+  it('the session list has an edge you drag to make it wider, kept for next time', () => {
+    renderRig('#/rig/live', { data: data() })
+    const edge = page().querySelector('[data-el="live-resize"]')
+    expect(edge.getAttribute('aria-label')).toBe('Resize the session list')
+    resetRig()
+    renderRig('#/rig/live', { data: data(), storage: { 'rig.split.live': '300' } })
+    act(() => { fireEvent.keyDown(page().querySelector('[data-el="live-resize"]'), { key: 'ArrowRight' }) })
+    expect(page().style.getPropertyValue('--rig-live-rail-w')).toBe('316px')
+    expect(localStorage.getItem('rig.split.live')).toBe('316')
+  })
+
   it('lists active and completed sessions and shows the sentinel command', () => {
     renderRig('#/rig/live', { data: data() })
     const live = page()
-    expect(live.querySelector('h1').textContent).toBe('Live')
+    expect(live.querySelector('h1').textContent).toBe('My sessions')
     const rows = [...live.querySelectorAll('[data-el="live-session"]')]
     expect(rows.map((r) => r.querySelector('.rg-live-title').textContent)).toEqual(['Fix the slugify bug', 'Rename a flag'])
     expect(rows[0].textContent).toContain('Active')

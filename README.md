@@ -303,3 +303,5 @@ If you use the 500 runs in `data/runs/real_swe_agent_500`, also cite Nebius, [SW
 MIT for the software (see [`LICENSE`](LICENSE)); the Nebius trajectories in `data/runs/real_swe_agent_500/` stay CC-BY-4.0 and fall outside the MIT grant.
 
 A machine's page asks [llmfit](https://github.com/AlexsJones/llmfit) (MIT, by Alex Jones) which models fit; TraceHarness downloads one fixed release on the machine and checks it against the SHA-256 it keeps.
+
+The live load beside a served model on a machine's page (requests answering and waiting, speed, cache) is an idea from [awtop](https://github.com/aishwaryawambule/awtop) by Aishwarya Wambule. TraceHarness reads each engine's own public endpoints itself and shares no code with awtop.

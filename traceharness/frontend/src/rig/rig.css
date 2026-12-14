@@ -1361,7 +1361,7 @@ body.rg-resizing{cursor:col-resize;user-select:none}
 .rg-pill-t{color:var(--rig-text);font:var(--rig-fw-medium) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
 .rig .rg-pill-a{display:inline-flex;align-items:center;height:var(--rig-h-xs);padding:0 var(--rig-s2);border:1px solid var(--rig-line);border-radius:var(--rig-r-full);background:var(--rig-panel2);color:var(--rig-text);font:var(--rig-fw-medium) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
 .rig .rg-pill-a:hover{background:var(--rig-panel3);border-color:var(--rig-line2)}
-@container rgpane (max-width:900px){.rg-pill-t,.rig .rg-pill-a{display:none}}
+@container rgpane (max-width:900px){.rg-pill-t,.rig .rg-pill-a:not([data-el="waiting-for-you"]){display:none}}
 .rig .rg-pop.below{top:var(--rig-pop-top)}
 
 /* the Help menu and the panels menu open under their buttons */

@@ -10,8 +10,12 @@ export function configurationFromRecordedHarness({ harness, modelId = '', taskId
   assertConfigurationJSON(harness)
   const required = ['tools', 'policy', 'context_window', 'observation_chars', 'max_steps', 'max_total_tokens', 'temperature', 'max_tokens_per_call', 'include_file_listing']
   const metadata = ['id', 'hash', 'lane', 'name', 'notes', 'cap_bytes', 'savedHere', 'saveUnconfirmed', 'sentinel', 'system_prompt', 'prompt']
+  // fields added to the harness later: the server records every one, so a recording carries them at their defaults
+  const later = { no_action_retries: 0, pause: {}, edit_match: 'first', read_lines: false }
   if (!required.every(key => Object.hasOwn(harness, key))) fail('This recording is missing engine settings. Missing fields cannot be recovered from the current preset.')
-  if (Object.keys(harness).some(key => !required.includes(key) && !metadata.includes(key))) fail('This recording contains settings that the current editor cannot represent. Export the original JSON to inspect them.')
+  const changed = Object.keys(later).filter(key => Object.hasOwn(harness, key) && JSON.stringify(harness[key]) !== JSON.stringify(later[key]))
+  if (changed.length) fail(`This recording sets ${changed.join(', ')}, which this editor cannot carry yet; they were not silently removed. Export the original JSON to inspect them.`)
+  if (Object.keys(harness).some(key => !required.includes(key) && !metadata.includes(key) && !Object.hasOwn(later, key))) fail('This recording contains settings that the current editor cannot represent. Export the original JSON to inspect them.')
   if (harness.sentinel != null && (!object(harness.sentinel) || Object.keys(harness.sentinel).length)) fail('The recorded sentinel settings are not supported by this editor; they were not silently removed.')
   const prompt = harness.system_prompt ?? harness.prompt
   if (typeof prompt !== 'string' || harness.system_prompt !== undefined && harness.prompt !== undefined && harness.system_prompt !== harness.prompt) fail('The recorded standing prompt is missing or contradictory.')

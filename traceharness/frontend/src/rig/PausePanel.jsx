@@ -220,5 +220,6 @@ export function PausedRuns({ quiet = false }) {
  *  console makes no request); 0 when nothing is requested (static, member, or no token yet). */
 export function usePausedCount(enabled = true) {
   const p = usePausedRuns(enabled, 5000)
-  return useMemo(() => p.runs.length, [p.runs])
+  // asked only while enabled: once it stops asking, its last answer is old, so it counts none
+  return useMemo(() => (enabled ? p.runs.length : 0), [enabled, p.runs])
 }

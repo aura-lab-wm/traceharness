@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderRig, resetRig, rigFixture } from '../../../test/rig-testing'
 
@@ -119,7 +119,7 @@ describe('shallow doors', () => {
     expect(back.getAttribute('data-spec')).toBe('shallowWizard')
     const root = container.querySelector('[data-el="minimal-customize-nav"]')
     expect(root).toBeTruthy()
-    const tool = (name) => [...container.querySelectorAll('label')].find((node) => node.textContent.trim() === name).querySelector('input')
+    const tool = (name) => screen.getByRole('checkbox', { name: `Offer ${name}` })
     expect(tool('edit_file').checked).toBe(false)
     fireEvent.click(tool('edit_file'))
     expect(tool('edit_file').checked).toBe(true)
@@ -152,17 +152,19 @@ describe('Build a harness and the six-shell preview say what they just did', () 
   })
 
   it('Blank stack really clears a preset back to the blank palette, and says so beside the button', async () => {
-    const { container } = renderRig('#/rig/blocks', { data: { '/overview': { results: [] } }, fetchImpl })
+    renderRig('#/rig/blocks', { data: { '/overview': { results: [] } }, fetchImpl })
     const presets = await screen.findByRole('group', { name: 'Start from a preset:' })
-    const cards = () => container.querySelectorAll('[data-el="harness-block"]')
-    expect(cards()).toHaveLength(7)
+    const offered = () => [...document.querySelectorAll('[data-el="hb-tool-table"] input:checked')].map((c) => c.getAttribute('aria-label'))
+    const prompt = () => screen.getByRole('textbox', { name: 'System prompt' }).value
+    await waitFor(() => expect(prompt()).toBe('Blank stack prompt.'))
+    expect(offered()).toEqual(['Offer read_file', 'Offer submit'])
     fireEvent.click(within(presets).getByRole('button', { name: 'Fixture agent — TraceHarness copy' }))
-    expect(cards()).toHaveLength(2)
+    expect(prompt()).toBe('Preset prompt.')
     expect(within(presets).getByRole('button', { name: 'Fixture agent — TraceHarness copy' }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(within(presets).getByRole('button', { name: 'Blank stack' }))
-    expect(cards()).toHaveLength(7)
-    expect([...cards()].map((card) => card.getAttribute('data-block-type'))).toEqual(blank.map((b) => b.type))
-    expect(within(presets).getByRole('status').textContent).toBe('Back to the blank stack: the 7 default blocks, no preset, model mock.')
+    expect(prompt()).toBe('Blank stack prompt.')
+    expect(offered()).toEqual(['Offer read_file', 'Offer submit'])
+    expect(within(presets).getByRole('status').textContent).toBe('Back to the blank stack: the default settings, no preset, model mock.')
     expect(within(presets).getByRole('button', { name: 'Fixture agent — TraceHarness copy' }).getAttribute('aria-pressed')).toBe('false')
     // the note describes that stack only: the next edit clears it
     fireEvent.click(within(presets).getByRole('button', { name: 'Fixture agent — TraceHarness copy' }))

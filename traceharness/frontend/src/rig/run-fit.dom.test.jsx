@@ -2,6 +2,7 @@
 /* The run page fits the window: a two-row header (the title with its actions and Learn, then the meta and the
    figures), and while the run is loading or has no ledger nothing hangs below the page. */
 import { afterEach, describe, expect, it } from 'vitest'
+import { act, fireEvent } from '@testing-library/react'
 import { renderRig, resetRig } from '../../test/rig-testing'
 import { tok3Data, rid, TOK } from '../../test/token-fixture'
 
@@ -23,6 +24,17 @@ describe('the run page header', () => {
     expect(acts.contains(el('page-learn', head))).toBe(true)
     const sub = el('run-sub', head)
     for (const k of ['run-meta', 'run-numbers', 'run-facts-open']) expect(sub.contains(el(k, head)), k).toBe(true)
+  })
+  it('Run facts opens as a panel whose edge drags it wider, like every list beside a page', () => {
+    renderRig(`#/rig/run:${F}`, { data: withRun({ summary: {}, spans: fspans, patch: '', messages: [], issue: '', replay: [] }), storage: { 'rig.split.run-facts': '300' } })
+    expect(document.querySelector('[data-el="run-facts-resize"]')).toBeNull()
+    act(() => { fireEvent.click(el('run-facts-open')) })
+    const edge = document.querySelector('[data-el="run-facts-resize"]')
+    expect(edge.getAttribute('aria-label')).toBe('Resize the facts panel')
+    act(() => { fireEvent.keyDown(edge, { key: 'ArrowLeft' }) })
+    expect(document.querySelector('.rg-cx-cols').style.getPropertyValue('--rig-cx-facts-w')).toBe('316px')
+    // the step panel beside the steps has its own edge
+    expect(document.querySelector('[data-el="run-step-resize"]').getAttribute('aria-label')).toBe('Resize the step panel')
   })
   it('opens Run facts from a small button, so the figures row stays a line of text high', () => {
     renderRig(`#/rig/run:${F}`, { data: withRun({ summary: {}, spans: fspans, patch: '', messages: [], issue: '', replay: [] }) })

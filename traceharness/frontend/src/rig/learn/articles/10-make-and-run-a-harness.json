@@ -30,7 +30,7 @@
       "One run: choose a harness, a model and a task, review them and run. Its Configuration file link opens the harness as JSON, for a field no form shows.",
       "Experiments: run harness snapshots across models and tasks as one experiment, on the local runner. Its Run setup plans many runs of a dataset, with their cost and power.",
       "Runner jobs: the runs started on this computer in this server session.",
-      "Early warning (Sentinel): it scores a run at every step and can stop a submit it expects to fail. Its numbers come from the dataset it was trained on, which its page names. It is not Live, which only shows sessions as they are written."
+      "Early warning (Sentinel): it scores a run at every step and can stop a submit it expects to fail. Its numbers come from the dataset it was trained on, which its page names. It is not My sessions, which only shows your coding-agent sessions as they are written."
      ]
     },
     "The Make a harness group makes or changes a harness:",

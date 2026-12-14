@@ -33,6 +33,8 @@ STATUSES = ("active", "completed", "errored")
 KINDS = ("turn", "tool_call", "tool_result", "file_change", "shell", "usage", "timing", "status", "note")
 ID_RE = re.compile(r"^ls[0-9a-f]{16}$")
 SOURCE_RE = re.compile(r"^[a-z0-9_]{1,32}$")
+# one conversation's name (its transcript file, say): opened again, it reopens that session instead of starting one
+KEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$")
 
 #: No event and no heartbeat for this long -> errored, "no heartbeat". A later event
 #: from the same sentinel revives it; a completed session stays completed.
@@ -114,6 +116,12 @@ def _detail(raw) -> dict:
     return out
 
 
+# the harness a session ran under, as its events say it: the app's version, branch and entry point, and its permission,
+# approval, sandbox and reasoning settings; the latest value of each is kept, since they can change mid-session
+HARNESS_KEYS = ("harness_version", "git_branch", "entrypoint", "session_kind", "permission_mode", "approval_policy",
+                "sandbox", "reasoning_effort")
+
+
 def public_meta(meta: dict) -> dict:
     """The session as the API and the Live view see it. No cursor bookkeeping."""
     return {
@@ -125,6 +133,7 @@ def public_meta(meta: dict) -> dict:
         "model": meta.get("model") or "",
         "cwd": meta.get("cwd") or "",
         "agent": meta.get("agent") or "",
+        "harness": {k: meta[k] for k in HARNESS_KEYS if isinstance(meta.get(k), str) and meta[k]},
         "started_at": meta.get("started_at"),
         "started": _iso(meta.get("started_at")),
         "updated_at": meta.get("updated_at"),
@@ -296,14 +305,25 @@ class Store:
         source = str(body.get("source") or "unknown")
         if not SOURCE_RE.fullmatch(source):
             raise ValueError("source must be a short lowercase name")
+        key = body.get("key")
+        if key is not None and (not isinstance(key, str) or not KEY_RE.fullmatch(key)):
+            raise ValueError("key must be a short name: letters, digits, '.', '_', ':' or '-'")
+        host = _clip(str(body.get("host") or ""), 128)
         now = _now()
+        with self._lock:
+            old = self._keyed(source, host, key) if key else None
+            if old is not None:
+                old.update(status="active", error=None, ended_at=None, updated_at=now)
+                self._write_meta(old)
+                return public_meta(old)
         sid = new_id()
         meta = {
             "id": sid,
+            "key": key,
             "source": source,
             "title": _clip(str(body.get("title") or ""), TITLE_MAX) or source,
             "status": "active",
-            "host": _clip(str(body.get("host") or ""), 128),
+            "host": host,
             "model": _clip(str(body.get("model") or ""), 120),
             "cwd": _clip(str(body.get("cwd") or ""), 300),
             "agent": _clip(str(body.get("agent") or source), 64),
@@ -323,6 +343,12 @@ class Store:
             self._mem[sid] = (meta, [])
             self._subs[sid] = []
         return public_meta(meta)
+
+    def _keyed(self, source: str, host: str, key: str) -> dict | None:
+        """The newest session of this conversation on this machine, if one was opened before."""
+        found = [m for m, _events in self._mem.values()
+                 if m.get("key") == key and m.get("source") == source and (m.get("host") or "") == host]
+        return max(found, key=lambda m: m.get("started_at") or 0) if found else None
 
     def _touch_usage(self, meta: dict, ev: dict) -> None:
         detail = ev.get("detail") or {}
@@ -346,11 +372,16 @@ class Store:
 
     def _apply_identity(self, meta: dict, ev: dict) -> None:
         detail = ev.get("detail") or {}
+        for key in HARNESS_KEYS:
+            if isinstance(detail.get(key), str) and detail[key]:
+                meta[key] = _clip(detail[key], 64)
         if not meta.get("model") and isinstance(detail.get("model"), str) and detail["model"]:
             meta["model"] = _clip(detail["model"], 120)
         if (not meta.get("cwd") or meta.get("cwd") == "") and isinstance(detail.get("cwd"), str) and detail["cwd"]:
             meta["cwd"] = _clip(detail["cwd"], 300)
-        if meta.get("title") in ("", meta.get("source")) and ev.get("kind") == "turn" and detail.get("role") == "user":
+        key, title = meta.get("key") or "", meta.get("title") or ""
+        named_for_file = bool(key) and (title == key or title.startswith(key + "."))
+        if (title in ("", meta.get("source")) or named_for_file) and ev.get("kind") == "turn" and detail.get("role") == "user":
             title = _clip(ev.get("summary") or "", TITLE_MAX)
             if title:
                 meta["title"] = title

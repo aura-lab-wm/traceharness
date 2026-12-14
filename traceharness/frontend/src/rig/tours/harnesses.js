@@ -50,7 +50,7 @@ export const HARNESS_TOURS = {
   ],
   customize: [
     VIEWS, PICK, PROMPT,
-    { id: 'advanced', title: 'Advanced settings', spots: [['[data-tour="advanced-settings"]']], body: 'The blocks of this harness: tools, permission, context, stop, sampling and file list.' },
+    { id: 'advanced', title: 'Advanced settings', spots: [['[data-tour="advanced-settings"]']], body: 'The settings of this harness, as on Build a harness: the model call, the file list, tools, permissions, context, and when it stops.' },
     { id: 'library', title: 'Your saved harnesses', loaded: '[data-tour="advanced-settings"]', spots: [['[data-el="member-harness-library"]']], body: 'Harnesses saved on this computer; each opens here.' },
     REVIEW,
   ],
@@ -68,8 +68,8 @@ export const HARNESS_TOURS = {
   build: [
     { id: 'head', title: 'Build a harness', spots: [[HEAD]], body: 'Start from a common harness, or stack the blocks yourself. A live model uses a key you paste here; it is not saved.' },
     { id: 'presets', title: 'Presets', spots: [['[data-el="harness-catalog"], [data-el="harness-catalog"] + [data-el="copy-not-app"]']], body: 'TraceHarness copies of each app’s loop; one sets every block below.' },
-    { id: 'preview', title: 'Configuration preview', spots: [['[data-tour="harness-summary"]']], body: 'The harness the blocks make: its tools, Run, and its full JSON.' },
-    { id: 'blocks', title: 'Seven blocks', spots: [['[data-tour="harness-blocks"]']], body: 'Prompt, tools, permission, context, stop, sampling and the file list, one panel each.' },
+    { id: 'run', title: 'Run it', spots: [['[data-el="harness-runbar"]']], body: 'The model, the dataset and task to run on, your key for a live model, and Run. It stays at the top while you scroll.' },
+    { id: 'blocks', title: 'The settings', spots: [['[data-tour="harness-blocks"]']], body: 'In the order a harness is programmed: the model call, instructions, tools, permissions, context, and when it stops. Each says what it decides.' },
   ],
   six: [
     { id: 'head', title: 'One prompt, six shells', spots: [[HEAD]], body: 'One prompt in all six fixed harnesses; each keeps its own tools, permission rule, stop and byte cap. A preview: nothing is saved.' },

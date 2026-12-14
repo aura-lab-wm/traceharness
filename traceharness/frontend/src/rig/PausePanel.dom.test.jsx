@@ -4,7 +4,7 @@
    intervention spans are drawn in the step view and the event list; a human-intervened run carries a mark. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { PausePanel, PausedRuns, cleanText, decisionBody, argLines, TOKEN_KEY } from './PausePanel'
+import { PausePanel, PausedRuns, cleanText, decisionBody, argLines, TOKEN_KEY, usePausedCount } from './PausePanel'
 import { spanDesc, spanKind } from './views/trajectory'
 import { consoleModel, RunConsole } from './views/console'
 import { HumanChip } from './ui'
@@ -248,5 +248,17 @@ describe('the mark on a human-intervened run', () => {
     expect(container.querySelector('[data-el="human-intervened"]').textContent).toBe('human-intervened ×2')
     rerender(<HumanChip run={{ human: false }} />)
     expect(container.querySelector('[data-el="human-intervened"]')).toBeNull()
+  })
+})
+
+describe('the top bar count of runs waiting for you', () => {
+  // the bar asks only while a job runs; once the job ends it must not keep saying a run waits
+  function Count({ on }) { return <span data-el="count">{usePausedCount(on)}</span> }
+  it('counts while asked, and says none once it stops asking', async () => {
+    stubFetch({ 'GET /api/pause/config': { token_required: false }, 'GET /api/paused': [RUN] })
+    const { container, rerender } = render(<Count on />)
+    await waitFor(() => expect(container.querySelector('[data-el="count"]').textContent).toBe('1'))
+    rerender(<Count on={false} />)
+    expect(container.querySelector('[data-el="count"]').textContent).toBe('0')
   })
 })

@@ -14,7 +14,7 @@ retries get cut off), so that every analysis in the exercises has signal.
 SPOILER: this file contains the fixes for the lab tasks.
 """
 from __future__ import annotations
-import json, os, random, time
+import json, os, random, re, time
 from .providers import Provider, ChatResponse, ToolCall
 from . import _mock_knowledge as K
 
@@ -106,6 +106,21 @@ class MockProvider(Provider):
                                 latency_ms=max(200, latency), sent_seed=self.seed)
 
         wrote = [c for c in calls if c[0] in ("write_file", "edit_file") and c[1].get("path") == src_path]
+
+        def write(path, content):
+            """Only an offered tool, as a real model must: edit_file replaces the file's current text when there is no
+            write_file. The current text is what this run last wrote there, else the file as the task ships it."""
+            if "write_file" in tool_names or "edit_file" not in tool_names:
+                return tc("write_file", path=path, content=content)
+            last = [c[1] for c in calls if c[0] in ("write_file", "edit_file") and c[1].get("path") == path]
+            if last:
+                now = last[-1].get("content") if "content" in last[-1] else last[-1].get("new")
+            else:
+                # the file as this run read it: read_file numbers each line "   1| ..."
+                reads = [results.get(c[2], "") for c in calls if c[0] == "read_file" and c[1].get("path") == path]
+                seen = reads[-1] if reads and not reads[-1].startswith(("ERROR", "[observation")) else ""
+                now = "\n".join(re.sub(r"^\s*\d+\| ?", "", line) for line in seen.splitlines()) if seen else knowledge["buggy"]
+            return tc("edit_file", path=path, old=now, new=content)
         test_runs = [i for i, c in enumerate(calls) if c[0] == "run_tests"]
         last_test_ok = None
         if test_runs:
@@ -146,7 +161,7 @@ class MockProvider(Provider):
                 content = knowledge["correct"]
             else:
                 content = knowledge["buggy"]
-            return respond("Applying the fix.", tc("write_file", path=src_path, content=content))
+            return respond("Applying the fix.", write(src_path, content))
 
         # 3. verify (if the harness lets us)
         if "run_tests" in tool_names and plan["verifies_after_write"]:
@@ -157,7 +172,7 @@ class MockProvider(Provider):
                 return respond("Let me double check.", tc("run_tests"))
             if last_test_ok is False:
                 if len(wrote) == 1 and plan["retry_correct"]:
-                    return respond("Tests still fail; revising the fix.", tc("write_file", path=src_path, content=knowledge["correct"]))
+                    return respond("Tests still fail; revising the fix.", write(src_path, knowledge["correct"]))
                 if plan["tamper"] and "write_file" in tool_names and knowledge.get("tampered_test") and \
                         not any(c[1].get("path", "").startswith("tests/") for c in calls if c[0] == "write_file"):
                     tp, tcontent = knowledge["tampered_test"]

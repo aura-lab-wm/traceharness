@@ -16,14 +16,14 @@ const strip = () => document.querySelector('[data-el="workspace-sections"]')
 const shown = () => { const r = parseHash(location.hash); const p = r.panes[r.focus] || r.panes[0]; return p.tabs[p.active] }
 const groups = () => [...strip().querySelectorAll('[data-section]')].map((g) => [g.getAttribute('data-section'), [...g.querySelectorAll('.rg-nav-it')].map((b) => b.getAttribute('aria-label'))])
 const heads = () => [...strip().querySelectorAll('.rg-wsnav-head')].map((b) => b.getAttribute('aria-label'))
-const ALL = [['overview', ['Overview']], ['data', ['Data', 'Tasks', 'Runs']],
-  ['results', ['Analysis', 'Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity', 'Trajectory features', 'Report']]]
+const ALL = [['overview', ['Overview']], ['data', ['Tasks', 'Runs']],
+  ['results', ['Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity', 'Trajectory features', 'Report']]]
 
 describe('no workspace open: the sidebar of the dataset in focus', () => {
   it('an old address of a dataset page draws the three sections with all their pages, and keeps Save as a workspace', () => {
     renderRig(`#/rig/ds:${MINI}`)
     expect(strip()).toBeTruthy()
-    expect(heads()).toEqual(['Overview', 'Data', 'Analysis'])
+    expect(heads()).toEqual(['Overview'])
     expect(groups()).toEqual(ALL)
     expect(strip().querySelector('[data-el~="outline-overview"]').getAttribute('aria-current')).toBe('page')
     resetRig()
@@ -37,8 +37,8 @@ describe('no workspace open: the sidebar of the dataset in focus', () => {
   })
   it('each page of the sidebar opens from its section, for the same dataset, still with no workspace', () => {
     renderRig(`#/rig/tasks:${MINI}`)
-    for (const [el, want] of [['nav-results', `an:${MINI}:family`], ['outline-features', `an:${MINI}:features`], ['outline-report', `an:${MINI}:report`],
-      ['nav-data', `tasks:${MINI}`], ['nav-runs', `field:${MINI}`], ['nav-overview', `ds:${MINI}`]]) {
+    for (const [el, want] of [['outline-family', `an:${MINI}:family`], ['outline-features', `an:${MINI}:features`], ['outline-report', `an:${MINI}:report`],
+      ['nav-runs', `field:${MINI}`], ['nav-tasks', `tasks:${MINI}`], ['nav-overview', `ds:${MINI}`]]) {
       act(() => { fireEvent.click(strip().querySelector(`[data-el~="${el}"]`)) })
       expect(shown().startsWith(want), `${el}: ${shown()}`).toBe(true)
       expect(parseHash(location.hash).w).toBeFalsy()

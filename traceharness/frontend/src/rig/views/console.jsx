@@ -42,6 +42,7 @@ import { stepShape, stepGroups, collapsedByDefault, groupOf, findSteps, parseLay
 import { StepLink, LayerToggles, stepBadges, stepCard, RowCard, LetterKey } from '../StepRows'
 import { afterTheFix, fixWord } from '../run-shape'
 import './console.css'
+import { SplitEdge, useSplit } from '../split'
 
 const { int, plural } = fmt
 const cx = (...a) => a.filter(Boolean).join(' ')
@@ -453,6 +454,10 @@ function GroupHead({ g, closed, found, after, fix, onToggle, finding = false }) 
   )
 }
 
+const STEP_PANEL = { min: 280, max: 900 }   // the step panel's width, dragged at its edge
+const STEP_LIST = { min: 220, max: 720 }    // on a run with screenshots, the step list's
+const FACTS = { min: 240, max: 560 }        // the facts column's
+
 /** `sel` = a ledger seq inside the selected step (null = step 1); `onSel(seq, {focus})` moves the
  *  playhead to the step whose reply is `seq`. `focusSeq` marks one event of the step (an event link).
  *  `side` is drawn in the Facts column under Sentinel. `keys` shows the page's key hints.
@@ -464,6 +469,10 @@ export function RunConsole({ run, spans, replay, sel, onSel, verdictOf, messages
   panel = true, onPanel, layers = DEFAULT_LAYERS, onLayers, shape, fix = null, lookup = null, linkTail }) {
   const sent = useSentinel()
   const plug = useApi('/sentinel/plugins')
+  // the step panel (the step list on a run with screenshots) and the facts, each dragged at its edge
+  const [detailW, setDetailW, resetDetailW] = useSplit('run-step', STEP_PANEL)
+  const [stepsW, setStepsW, resetStepsW] = useSplit('run-steps', STEP_LIST)
+  const [factsW, setFactsW, resetFactsW] = useSplit('run-facts', FACTS)
   // the whole detector catalogue: the built-in patterns plus rule and python plugins, by id
   const pats = useMemo(() => {
     const m = { ...((sent.data && sent.data.patterns && !Array.isArray(sent.data.patterns)) ? sent.data.patterns : {}) }
@@ -706,7 +715,8 @@ export function RunConsole({ run, spans, replay, sel, onSel, verdictOf, messages
 
   return (
     <div className="rg-cx-stage" ref={root}>
-    <div className={cx('rg-cx-cols', replaying && 'playing', !facts && 'rg-cx-nofacts', !panel && 'rg-cx-nopanel', shotRun && 'rg-cx-screens')} data-el="run-console" role="group" aria-label={`Steps of run ${run.id}`}>
+    <div style={{ ...(detailW ? { '--rig-cx-detail-w': `${detailW}px` } : {}), ...(stepsW ? { '--rig-cx-steps-w': `${stepsW}px` } : {}), ...(factsW ? { '--rig-cx-facts-w': `${factsW}px` } : {}) }}
+      className={cx('rg-cx-cols', replaying && 'playing', !facts && 'rg-cx-nofacts', !panel && 'rg-cx-nopanel', shotRun && 'rg-cx-screens')} data-el="run-console" role="group" aria-label={`Steps of run ${run.id}`}>
       <section className="rg-cx-col rg-cx-stepcol" aria-label="Steps" onScroll={saveTop} ref={listRef}>
         <div className="rg-cx-colh">
           <h2 className="rg-cx-colt">Steps <span className="rg-cx-ct">{N}</span></h2>
@@ -752,10 +762,14 @@ export function RunConsole({ run, spans, replay, sel, onSel, verdictOf, messages
           </div>
         )}
       </section>
+      {panel && (shotRun
+        ? <SplitEdge side="left" width={stepsW} onWidth={setStepsW} onReset={resetStepsW} {...STEP_LIST} label="Resize the step list" el="run-steps-resize" />
+        : <SplitEdge side="right" width={detailW} onWidth={setDetailW} onReset={resetDetailW} {...STEP_PANEL} label="Resize the step panel" el="run-step-resize" />)}
       {!panel ? null : st ? <StepDetail run={run} st={st} N={N} rows={rowsBy[cur]} ahead={ahead} conv={conv} hasConv={Array.isArray(messages) && messages.length > 0} raw={raw} setRaw={setRaw} priced={priced} timing={stepTimed} limit={cfg && cfg.max_tokens_per_call} focusSeq={focusSeq}
           onPrev={cur > 0 ? () => pick(cur - 1) : null} onNext={cur < N - 1 ? () => pick(cur + 1) : null} onClose={onPanel ? () => onPanel(false) : null} />
         : <NoSteps run={run} spans={spans} />}
       {/* the run's inspector: a column beside the step detail, closed until the page opens it */}
+      {facts && <SplitEdge side="right" width={factsW} onWidth={setFactsW} onReset={resetFactsW} {...FACTS} label="Resize the facts panel" el="run-facts-resize" />}
       <aside className="rg-cx-col rg-cx-facts" aria-label="Facts and Sentinel" data-el={facts ? 'run-side inspector' : 'run-side'} data-mode={facts ? 'column' : undefined} hidden={!facts}>
         <div className="rg-cx-colh">
           <h2 className="rg-cx-colt">Facts</h2><span className="rg-grow" />

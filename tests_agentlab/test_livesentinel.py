@@ -66,6 +66,85 @@ class TestNormalize(unittest.TestCase):
         self.assertTrue(all(e["kind"] != "usage" for e in evs))
 
 
+class TestQueuedPrompts(unittest.TestCase):
+    """A prompt typed while the agent works is kept by Claude Code as a queued_command attachment, not a user line."""
+    def _queued(self, prompt, human=True):
+        return {"type": "attachment", "uuid": "q1", "timestamp": "2026-09-10T10:05:00Z", "cwd": "/work/demo",
+                "attachment": {"type": "queued_command", "prompt": prompt, "commandMode": "prompt",
+                               "origin": {"kind": "human" if human else "task"}, "humanTurn": human}}
+
+    def test_a_prompt_typed_mid_turn_is_a_user_turn(self):
+        events = events_from_record("claude_code", self._queued([{"type": "text", "text": "also make the list wider"}]), 7)
+        self.assertEqual([(e["kind"], e["summary"], e["detail"]["role"]) for e in events], [("turn", "also make the list wider", "user")])
+        self.assertEqual(events_from_record("claude_code", self._queued("plain text prompt"), 8)[0]["summary"], "plain text prompt")
+
+    def test_a_queued_command_no_person_typed_and_other_attachments_stay_out(self):
+        self.assertEqual(events_from_record("claude_code", self._queued([{"type": "text", "text": "task done"}], human=False), 9), [])
+        self.assertEqual(events_from_record("claude_code", {"type": "attachment", "attachment": {"type": "hook_success"}}, 10), [])
+
+
+PNG_1x1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
+
+class TestImages(unittest.TestCase):
+    """A screenshot in a prompt or a tool result is named, never stored: its kind, pixel size and file size."""
+    def _img(self):
+        return {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": PNG_1x1}}
+
+    def test_a_prompt_with_a_screenshot_says_so(self):
+        rec = {"type": "user", "uuid": "u1", "timestamp": "2026-09-10T10:00:00Z", "cwd": "/w",
+               "message": {"role": "user", "content": [{"type": "text", "text": "this page is broken"}, self._img()]}}
+        ev = events_from_record("claude_code", rec, 3)
+        self.assertEqual(ev[0]["kind"], "turn")
+        self.assertIn("this page is broken", ev[0]["summary"])
+        self.assertIn("1 image attached (PNG 1×1, under 1 KB)", ev[0]["summary"])
+        self.assertEqual(ev[0]["detail"]["images"], 1)
+        self.assertNotIn(PNG_1x1, json.dumps(ev))
+
+    def test_a_prompt_that_is_only_a_screenshot_is_still_a_turn(self):
+        rec = {"type": "user", "uuid": "u2", "message": {"role": "user", "content": [self._img(), self._img()]}}
+        ev = events_from_record("claude_code", rec, 4)
+        self.assertEqual([(e["kind"], e["summary"]) for e in ev], [("turn", "2 images attached (PNG 1×1, under 1 KB in all)")])
+
+    def test_a_tool_that_returns_an_image_says_what_it_returned(self):
+        rec = {"type": "user", "uuid": "u3", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "t1", "content": [self._img()]}]}}
+        ev = events_from_record("claude_code", rec, 5)
+        self.assertEqual((ev[0]["kind"], ev[0]["summary"], ev[0]["detail"]["images"]), ("tool_result", "1 image returned (PNG 1×1, under 1 KB)", 1))
+
+    def test_the_note_claude_code_adds_about_a_shrunk_image_is_a_note_not_a_prompt(self):
+        rec = {"type": "user", "uuid": "m1", "isMeta": True,
+               "message": {"role": "user", "content": "[Image: original 2880x1800, displayed at 2420x1512. Multiply coordinates by 1.19]"}}
+        ev = events_from_record("claude_code", rec, 7)
+        self.assertEqual([(e["kind"], e["summary"][:40]) for e in ev], [("note", "[Image: original 2880x1800, displayed at")])
+
+    def test_a_screenshot_in_a_prompt_typed_mid_turn_says_so(self):
+        rec = {"type": "attachment", "uuid": "q2", "attachment": {"type": "queued_command", "humanTurn": True,
+               "prompt": [{"type": "text", "text": "[Image #5] see this"}, self._img()]}}
+        ev = events_from_record("claude_code", rec, 6)
+        self.assertIn("1 image attached", ev[0]["summary"])
+
+
+class TestHarnessFacts(unittest.TestCase):
+    """What harness a session ran under: the app's version, branch, entry point and permission or approval mode."""
+    def test_claude_code_lines_carry_version_branch_and_entry_point(self):
+        rec = {"type": "user", "uuid": "u1", "version": "2.1.337", "gitBranch": "main", "entrypoint": "cli", "sessionKind": "bg",
+               "message": {"role": "user", "content": "rename the tab"}}
+        d = events_from_record("claude_code", rec, 1)[0]["detail"]
+        self.assertEqual((d["harness_version"], d["git_branch"], d["entrypoint"], d["session_kind"]), ("2.1.337", "main", "cli", "bg"))
+
+    def test_a_permission_mode_line_is_a_status_with_the_mode(self):
+        ev = events_from_record("claude_code", {"type": "permission-mode", "permissionMode": "plan"}, 2)
+        self.assertEqual([(e["kind"], e["summary"], e["detail"]["permission_mode"]) for e in ev], [("status", "permission mode: plan", "plan")])
+
+    def test_codex_says_its_version_approval_sandbox_and_effort(self):
+        meta = events_from_record("codex", {"type": "session_meta", "payload": {"cwd": "/w", "cli_version": "0.48.0"}}, 1)[0]["detail"]
+        self.assertEqual(meta["harness_version"], "0.48.0")
+        ctx = events_from_record("codex", {"type": "turn_context", "payload": {"model": "gpt-5-codex", "approval_policy": "on-request",
+                                                                               "sandbox_policy": {"mode": "workspace-write"}, "effort": "high"}}, 2)[0]["detail"]
+        self.assertEqual((ctx["approval_policy"], ctx["sandbox"], ctx["reasoning_effort"]), ("on-request", "workspace-write", "high"))
+
+
 class TestWatch(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix="th-sentinel-")
@@ -169,6 +248,61 @@ class TestWatch(unittest.TestCase):
         self.assertEqual(closed["closed"], 1)
         row = self.http.get("/api/live-sessions").json()["sessions"][0]
         self.assertEqual(row["status"], "completed")
+
+    def test_one_conversation_stays_one_session_when_it_goes_quiet_and_resumes(self):
+        path = self._write("conv.jsonl", [self._claude("first prompt")])
+        pass_once(self.state, [self.sessions], self.forwarder, now=1000.0, from_start=True, quiet_s=30)
+        pass_once(self.state, [self.sessions], self.forwarder, now=1040.0, from_start=False, quiet_s=30)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(self._claude("second prompt") + "\n")
+        pass_once(self.state, [self.sessions], self.forwarder, now=1050.0, from_start=False, quiet_s=30)
+        rows = self.http.get("/api/live-sessions").json()["sessions"]
+        self.assertEqual(len(rows), 1, [r["title"] for r in rows])
+        self.assertEqual(rows[0]["status"], "active")
+        self.assertEqual(rows[0]["title"], "first prompt")
+        events = self.http.get(f"/api/live-sessions/{rows[0]['id']}").json()["events"]
+        self.assertEqual([e["summary"] for e in events if e["kind"] == "turn"], ["first prompt", "second prompt"])
+
+    def test_a_restarted_watcher_adds_to_the_same_session_by_line_place_in_the_file(self):
+        path = self._write("conv.jsonl", [self._claude("first prompt"), self._claude("second prompt")])
+        pass_once(self.state, [self.sessions], self.forwarder, now=1000.0, from_start=True, quiet_s=30)
+        pass_once(self.state, [self.sessions], self.forwarder, now=1040.0, from_start=False, quiet_s=30)
+        restarted = WatchState()                       # a new watcher starts at the end of the file
+        pass_once(restarted, [self.sessions], self.forwarder, now=2000.0, from_start=False, quiet_s=30)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(self._claude("third prompt") + "\n")
+        pass_once(restarted, [self.sessions], self.forwarder, now=2001.0, from_start=False, quiet_s=30)
+        rows = self.http.get("/api/live-sessions").json()["sessions"]
+        self.assertEqual(len(rows), 1, [r["title"] for r in rows])
+        events = self.http.get(f"/api/live-sessions/{rows[0]['id']}").json()["events"]
+        self.assertEqual([e["summary"] for e in events if e["kind"] == "turn"], ["first prompt", "second prompt", "third prompt"])
+
+    def test_a_session_whose_first_lines_hold_no_prompt_takes_its_title_from_the_first_prompt(self):
+        reply = json.dumps({"type": "assistant", "uuid": "a1", "sessionId": "s1", "cwd": "/work/demo", "timestamp": "2026-09-10T10:00:00Z",
+                            "message": {"role": "assistant", "model": "m", "content": [{"type": "text", "text": "working on it"}]}})
+        path = self._write("conv.jsonl", [reply])
+        pass_once(self.state, [self.sessions], self.forwarder, now=1000.0, from_start=True, quiet_s=30)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(self._claude("rename the tab") + "\n")
+        pass_once(self.state, [self.sessions], self.forwarder, now=1001.0, from_start=False, quiet_s=30)
+        rows = self.http.get("/api/live-sessions").json()["sessions"]
+        self.assertEqual([r["title"] for r in rows], ["rename the tab"])
+
+    def test_harness_facts_are_sent_once_and_again_only_when_they_change(self):
+        def line(text, version):
+            return json.dumps({"type": "user", "uuid": text, "parentUuid": None, "sessionId": "s1", "cwd": "/work/demo",
+                               "timestamp": "2026-09-10T10:00:00Z", "version": version, "gitBranch": "main", "entrypoint": "cli",
+                               "message": {"role": "user", "content": text}})
+        mode = json.dumps({"type": "permission-mode", "permissionMode": "auto", "sessionId": "s1"})
+        self._write("conv.jsonl", [line("one", "2.1.0"), mode, line("two", "2.1.0"), mode, line("three", "2.1.1")])
+        pass_once(self.state, [self.sessions], self.forwarder, now=1000.0, from_start=True, quiet_s=30)
+        row = self.http.get("/api/live-sessions").json()["sessions"][0]
+        events = self.http.get(f"/api/live-sessions/{row['id']}").json()["events"]
+        turns = [e for e in events if e["kind"] == "turn"]
+        self.assertEqual([sorted(k for k in e["detail"] if k in ("harness_version", "git_branch", "entrypoint")) for e in turns],
+                         [["entrypoint", "git_branch", "harness_version"], [], ["harness_version"]])
+        self.assertEqual([e["summary"] for e in events if e["kind"] == "status"], ["permission mode: auto"])
+        self.assertEqual(row["harness"], {"harness_version": "2.1.1", "git_branch": "main", "entrypoint": "cli", "permission_mode": "auto"})
 
     def test_subagent_files_are_not_a_second_session(self):
         self._write("parent.jsonl", [self._claude("parent")])

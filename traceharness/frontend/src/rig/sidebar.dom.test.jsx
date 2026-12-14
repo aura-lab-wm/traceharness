@@ -31,9 +31,11 @@ describe('the workspace sidebar', () => {
     inWorkspace(`an:${MINI}:outcomes`)
     const s = await waitFor(() => { expect(side()).toBeTruthy(); return side() })
     expect(s.getAttribute('data-el')).toBe('workspace-sections')
-    expect(groups(s)).toEqual([['overview', ['Overview']], ['data', ['Data', 'Tasks', 'Runs']],
-      ['results', ['Analysis', 'Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity', 'Trajectory features', 'Report']],
+    // Data and Analysis name their pages; as links they only repeated Tasks and Model × harness
+    expect(groups(s)).toEqual([['overview', ['Overview']], ['data', ['Tasks', 'Runs']],
+      ['results', ['Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity', 'Trajectory features', 'Report']],
       ['work', ['My work']]])
+    expect([...s.querySelectorAll('.rg-wsnav-sec')].map((x) => x.textContent)).toEqual(['Data', 'Analysis'])
     expect(marked(s)).toEqual(['Analysis:location', 'Outcomes:page'])
     expect(document.querySelector('.rg-strip-t')).toBeNull()
   })
@@ -66,11 +68,11 @@ describe('the workspace sidebar', () => {
       resetRig()
     }
   })
-  it('a dataset page opened with no workspace says so at the top of the sidebar', () => {
+  it('a dataset page opened with no workspace says so at the top of the sidebar, under the dataset\'s name', () => {
     renderRig(`#/rig/ds:${MINI}`)
-    const first = side().firstElementChild
-    expect(first.getAttribute('data-el')).toBe('not-in-workspace')
-    expect(first.querySelector('[data-el="nav-save-workspace"]').textContent).toBe('Save as a workspace')
+    const top = side().firstElementChild
+    expect([...top.children].map((c) => c.getAttribute('data-el'))).toEqual(['nav-about', 'not-in-workspace'])
+    expect(top.querySelector('[data-el="nav-save-workspace"]').textContent).toBe('Save as a workspace')
   })
 })
 
@@ -113,7 +115,9 @@ describe('folding', () => {
     await waitFor(() => expect(side()).toBeTruthy())
     const rail = () => [...side().querySelectorAll('.rg-wsnav-rail')]
     const names = rail().map((b) => b.getAttribute('aria-label'))
-    for (const n of ['Overview', 'Data', 'Tasks', 'Runs', 'Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity', 'Trajectory features', 'Report']) expect(names).toContain(n)
+    for (const n of ['Overview', 'Tasks', 'Runs', 'Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity', 'Trajectory features', 'Report']) expect(names).toContain(n)
+    expect(names).not.toContain('Data')
+    expect(names).not.toContain('Analysis')
     for (const b of rail()) {
       expect(b.querySelector('svg')).toBeTruthy()
       expect(b.textContent.trim()).toBe('')
@@ -127,6 +131,29 @@ describe('folding', () => {
     renderRig('#/rig/blocks', { storage: { 'rig.nav': 'folded' } })
     const groups = [...side().querySelectorAll('[data-section]')].map((g) => [...g.querySelectorAll('.rg-wsnav-rail')].map((b) => b.getAttribute('aria-label')))
     expect(groups).toEqual([['One run', 'Experiments', 'Runner jobs', 'Early warning (Sentinel)'], ['Build a harness', 'Saved versions']])
+  })
+})
+
+describe('what the pages are about', () => {
+  it('the top of the sidebar names the dataset every page below shows', async () => {
+    inWorkspace(`an:${MINI}:outcomes`)
+    const about = await waitFor(() => { const a = document.querySelector('[data-el="nav-about"]'); expect(a).toBeTruthy(); return a })
+    expect(about.textContent).toContain('Dataset')
+    expect(about.textContent).toContain(MINI)
+    expect(about.getAttribute('data-hint')).toContain('Every page in this list')
+  })
+  it('opened with no workspace, it names the dataset above the line that offers to save one', () => {
+    renderRig(`#/rig/ds:${MINI}`)
+    const about = document.querySelector('[data-el="nav-about"]')
+    expect(about.textContent).toContain(MINI)
+    expect(about.compareDocumentPosition(side().querySelector('[data-el="not-in-workspace"]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+  it('folded, the dataset is an icon named on hover; a Harnesses page has none', () => {
+    renderRig(`#/rig/ds:${MINI}`, { storage: { 'rig.nav': 'folded' } })
+    expect(document.querySelector('[data-el="nav-about"]').getAttribute('data-hint')).toContain(MINI)
+    resetRig()
+    renderRig('#/rig/blocks')
+    expect(document.querySelector('[data-el="nav-about"]')).toBeNull()
   })
 })
 

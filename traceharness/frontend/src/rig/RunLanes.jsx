@@ -19,6 +19,7 @@
    returns to the task. Under 1280 px the lanes are
    cards that swipe sideways inside their own box; the panel still docks beside them down to 1024 (runlanes.css). */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { SplitEdge, useSplit } from './split'
 import { makeSpec, parseSpec } from './route'
 import { useDataset, useRuns, useTaskTokens, useCacheVersion, peek, load, paths, resolveCondition, verdict, fmt, short } from './data'
 import { useRig, useTabState, usePane } from './context'
@@ -126,7 +127,10 @@ function scrollLanes(box, dir) {
   else box.scrollLeft = left
 }
 
+const STEP_PANEL = { min: 300, max: 760 }   // the step panel's width, dragged at its edge
+
 export function LanesDoc({ args }) {
+  const [panelW, setPanelW, resetPanelW] = useSplit('lanes-step', STEP_PANEL)
   const [dir, m, h, task, fa, show] = args
   const { oracle, replaceTab, leaveTo, openTab } = useRig()
   const { focused } = usePane()
@@ -331,7 +335,7 @@ export function LanesDoc({ args }) {
         {/* above the lanes' sideways box, so the whole sentence shows at any width */}
         {leftOut && <Note el="lanes-not-in-export"><div><b>This task's runs are not in this export.</b> {taskNotInExportText()}</div></Note>}
       </div>
-      <div className={cx('rg-ln-body', docked && 'with-panel')}>
+      <div className={cx('rg-ln-body', docked && 'with-panel')} style={docked && panelW ? { '--rig-ln-panel-w': `${panelW}px` } : undefined}>
         <div className="rg-ln-lanes" data-start={view && view.overflow && view.leftN ? '' : undefined} data-end={view && view.overflow && view.rightN ? '' : undefined}>
         <div className="rg-ln-scroll" ref={scrollRef} data-el="run-lanes" role="group" aria-label={`Every run of ${task}, step by step`}
           style={{ '--rig-ln-n': lanes.length, '--rig-ln-cols': docked ? lanes.map((l) => (fold(l) ? 'var(--rig-ln-compact)' : 'minmax(280px, 1fr)')).join(' ') : undefined }}>
@@ -343,6 +347,7 @@ export function LanesDoc({ args }) {
           <RowCard rootRef={scrollRef} render={cardOf} />
         </div>
         </div>
+        {docked && <SplitEdge side="right" width={panelW} onWidth={setPanelW} onReset={resetPanelW} {...STEP_PANEL} label="Resize the step panel" el="lanes-panel-resize" />}
         {docked && (
           <StepDetail run={fl.run} st={fst} N={fl.lane.steps.length} rows={fl.lane.rowsBy[fst.n - 1] || []} conv={fl.lane.conv} hasConv={fl.lane.hasConv} raw={raw} setRaw={setRaw}
             priced={fl.lane.priced} timing={fl.lane.timed} limit={fl.lane.cfg && fl.lane.cfg.max_tokens_per_call} focusSeq={null} prefix={`Run ${focus.lane} · `}

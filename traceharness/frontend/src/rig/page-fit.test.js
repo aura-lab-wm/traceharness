@@ -163,3 +163,37 @@ describe('the left sidebar, dragged narrow', () => {
     expect(row).toMatch(/min-height:var\(--rig-h-ctl\)/)
   })
 })
+
+describe('the top bar from 1440 px', () => {
+  it('lets the places\' spacing and the search box give a little back as the bar narrows, so the places never reach the machine badge', () => {
+    expect(body('topbar.css', '.rig .rg-top-it')).toMatch(/padding:0 clamp\(var\(--rig-s2\),[^;]*100vw[^;]*,var\(--rig-s3\)\)/)
+    expect(body('topbar.css', '.rig .rg-top .rg-cmd')).toMatch(/width:clamp\(8rem,[^;]*100vw[^;]*,11rem\)/)
+  })
+})
+
+describe('every list or panel beside a page', () => {
+  it('keeps a zero-width column for its drag edge and takes the dragged width when there is one', () => {
+    for (const [file, sel, want] of [
+      ['views/live.css', '.rig .rg-live', /grid-template-columns:var\(--rig-live-rail-w,[^;]*\) 0 minmax\(0,1fr\)/],
+      ['RunPage.css', '.rig .rg-run-gate', /grid-template-columns:minmax\(0,1fr\) 0 var\(--rig-run-side-w,300px\)/],
+      ['runlanes.css', '.rig .rg-ln-body.with-panel', /grid-template-columns:minmax\(0,1fr\) 0 var\(--rig-ln-panel-w,/],
+      ['inspector.css', '.rg-al.rg-al-col', /grid-template-columns:minmax\(0,1fr\) 0 var\(--rig-al-side-w,300px\)/],
+      ['machine/machine.css', '.rg-mh-watch', /grid-template-columns:var\(--rig-mh-steps-w,[^;]*\) 0 minmax\(0,2fr\)/],
+    ]) expect(body(file, sel), `${file} ${sel}`).toMatch(want)
+    expect(sheet('NativePrompts.css')).toMatch(/grid-template-columns:var\(--rig-np-list-w,17\.5rem\) 0 minmax\(0,1fr\)/)
+  })
+})
+
+describe('a model row on a machine\'s page', () => {
+  it('lets its fit label wrap inside its own column, so a long one never runs under Forget and Serve', () => {
+    const tag = body('machine/machine.css', '.rg-mh-frow .rg-mh-tag')
+    expect(tag).toContain('white-space:normal')
+    expect(tag).toMatch(/max-width:100%/)
+  })
+})
+
+describe('a workspace card', () => {
+  it('does not clip what opens from it, so its More menu shows every item', () => {
+    expect(body('canvas/canvas.css', '.rig .rg-wsl-card')).not.toMatch(/overflow:hidden/)
+  })
+})

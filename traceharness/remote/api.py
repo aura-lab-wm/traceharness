@@ -39,7 +39,7 @@ import os
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, field_validator
 
-from . import connect, fit, hub, machine, mode, models, pause as P, serve, ssh as S
+from . import connect, fit, hub, load, machine, mode, models, pause as P, serve, ssh as S
 
 DEFAULT_FOLDER = "~/traceharness-lab"
 router = APIRouter(prefix="/api/remote")
@@ -355,6 +355,21 @@ def start_serving(body: ServeIn):
         return serve.serve(host, body.gpu, folder, ssh=_ssh()).as_dict()
     except ValueError as e:
         raise HTTPException(409, str(e))
+
+
+@router.get("/load")
+def server_load(id: str):
+    """The load a served model's server, or a server in use, reports now. Takes an id: the address is the one this
+    server started or forwarded, never one from the request."""
+    _here_only()
+    s = serve.get(id)
+    url = s.url if s is not None and s.state == "ready" else machine.forward_url(id)
+    if not url:
+        raise HTTPException(404, "Nothing is being served under that id.")
+    try:
+        return load.read(url)
+    except ValueError:
+        raise HTTPException(404, "Nothing is being served under that id.") from None
 
 
 @router.get("/served")

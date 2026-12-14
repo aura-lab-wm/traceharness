@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/* The top bar on every page: My Workspaces · New workspace · Harnesses · Machines · Live · Learn, Settings at the right, the place in view
+/* The top bar on every page: My Workspaces · New workspace · Harnesses · Machines · My sessions · Learn, Settings at the right, the place in view
    marked. Inside a workspace the sidebar holds Overview, Data, Analysis and My work with their pages; on a Harnesses page it
    holds the Harnesses pages. Without a workspace a dataset's page keeps the same sidebar, for the dataset in focus, and says
    in one quiet line that it is in no workspace. Under 768 px the places fold into Menu and the sections stay tabs. */
@@ -35,14 +35,14 @@ describe('the top bar replaces the left list', () => {
       renderRig(`#/rig/${spec}`)
       expect(bar(), spec).toBeTruthy()
       expect(document.querySelector('.rg-rail'), spec).toBeNull()
-      expect(places(), spec).toEqual(['My Workspaces', 'New workspace', 'Harnesses', 'Machines', 'Live', 'Learn'])
+      expect(places(), spec).toEqual(['My Workspaces', 'New workspace', 'Harnesses', 'Machines', 'My sessions', 'Learn'])
       const end = bar().querySelector('.rg-top-end')
       expect(end.querySelector('[data-el="nav-settings"]'), spec).toBeTruthy()
       resetRig()
     }
   })
   it('marks the place in view', () => {
-    const cases = [['workspaces', 'My Workspaces:page'], ['new:hf', 'New workspace:location'], ['new:files', 'New workspace:location'], ['harnesses:view:experiments', 'Harnesses:location'], ['live', 'Live:page'],
+    const cases = [['workspaces', 'My Workspaces:page'], ['new:hf', 'New workspace:location'], ['new:files', 'New workspace:location'], ['harnesses:view:experiments', 'Harnesses:location'], ['live', 'My sessions:page'],
       ['blocks', 'Harnesses:location'], ['guide:learn', 'Learn:page'], ['settings', 'Settings:page']]
     for (const [spec, want] of cases) {
       renderRig(`#/rig/${spec}`)
@@ -64,12 +64,12 @@ describe('the top bar replaces the left list', () => {
     fireEvent.click(bar().querySelector('[data-el="nav-new"]'))
     expect(shown()).toBe('new')
     fireEvent.click(bar().querySelector('[data-el="nav-new-menu"] button'))
-    const items = [...bar().querySelectorAll('[data-el="nav-new-menu"] [role="menuitem"]')].map((b) => b.textContent)
+    const items = [...document.querySelectorAll('[data-menu-of="nav-new-menu"] [role="menuitem"]')].map((b) => b.textContent)
     expect(items).toEqual(['Load existing data', 'Import files', 'Hugging Face', 'Which benchmark?', 'Record a new session', 'Run a model', 'Run on a machine', 'Datasets on the Map'])
-    fireEvent.click(bar().querySelector('[data-el="nav-new-file"]'))
+    fireEvent.click(document.querySelector('[data-el="nav-new-file"]'))
     expect(shown()).toBe('new:files')
     fireEvent.click(bar().querySelector('[data-el="nav-new-menu"] button'))
-    fireEvent.click(bar().querySelector('[data-el="nav-new-machine"]'))
+    fireEvent.click(document.querySelector('[data-el="nav-new-machine"]'))
     expect(shown()).toBe('machine:here')
   })
   it('the logo opens My Workspaces, and says so where it is', () => {
@@ -86,23 +86,22 @@ describe('inside a workspace: Overview, Data, Analysis and My work in the sideba
   it('draws the four sections with every page under its own, the page in view marked', async () => {
     inWorkspace(`an:${MINI}:outcomes`)
     const s = await waitFor(() => { expect(strip()).toBeTruthy(); return strip() })
-    expect(heads(s)).toEqual(['Overview', 'Data', 'Analysis', 'My work'])
+    expect(heads(s)).toEqual(['Overview', 'My work'])
+    expect([...s.querySelectorAll('.rg-wsnav-sec')].map((x) => x.textContent)).toEqual(['Data', 'Analysis'])
     expect(groups(s)).toEqual([['overview', []], ['data', ['Tasks', 'Runs']],
       ['results', ['Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity', 'Trajectory features', 'Report']], ['work', []]])
     expect(marked(s)).toEqual(['Analysis:location', 'Outcomes:page'])
-    for (const el of ['nav-overview', 'outline-overview', 'nav-data', 'nav-tasks', 'nav-runs', 'nav-results', 'outline-family', 'outline-tokens', 'nav-work'])
+    for (const el of ['nav-overview', 'outline-overview', 'nav-tasks', 'nav-runs', 'outline-family', 'outline-tokens', 'nav-work'])
       expect(s.querySelector(`[data-el~="${el}"]`), el).toBeTruthy()
   })
-  it('a section\'s name opens its page and the mark moves with it', async () => {
+  it('a section with pages is their name, not a second way to its first page; the mark moves with the page', async () => {
     inWorkspace(`ds:${MINI}`)
     await waitFor(() => expect(strip()).toBeTruthy())
     expect(marked(strip())).toEqual(['Overview:page'])
-    act(() => { fireEvent.click(strip().querySelector('[data-el~="nav-data"]')) })
+    expect(strip().querySelector('[data-el~="nav-data"]')).toBeNull()
+    act(() => { fireEvent.click(strip().querySelector('[data-el~="nav-tasks"]')) })
     expect(shown()).toMatch(/^tasks:mini/)
-    // Data opens its first page, Tasks: Tasks is the page in view, Data the section it is in (one mark bar), and
-    // Data still says "you are here" rather than opening the same page again
     expect(marked(strip())).toEqual(['Data:location', 'Tasks:page'])
-    expect(strip().querySelector('[data-el~="nav-data"]').hasAttribute('data-here')).toBe(true)
     act(() => { fireEvent.click(strip().querySelector('[data-el~="nav-work"]')) })
     expect(shown()).toMatch(/^ws:w-/)
     expect(marked(strip())).toEqual(['My work:page'])

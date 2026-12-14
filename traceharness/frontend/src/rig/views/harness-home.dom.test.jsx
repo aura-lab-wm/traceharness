@@ -102,7 +102,7 @@ describe('Customize opens One run with Advanced settings open', () => {
     await act(async () => { fireEvent.click(panel.getByRole('button', { name: 'Open selected harness' })) })
     expect(requests.some((r) => r.url === `/api/shallow/harnesses/${B.id}` && r.method === 'GET')).toBe(true)
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Prompt' }).value).toBe(B.prompt))
-    expect(within(advanced()).getByRole('checkbox', { name: 'bash' }).checked).toBe(true)
+    expect(within(advanced()).getByRole('checkbox', { name: 'Offer bash' }).checked).toBe(true)
   })
   it('nothing can be edited while a reopen waits for the server', async () => {
     let answer
@@ -149,24 +149,28 @@ describe('Customize opens One run with Advanced settings open', () => {
     fireEvent.click(within(document.querySelector('[data-el="minimal-customize-nav"]')).getByRole('button', { name: 'Reset to Wizard Answers' }))
     expect(note()).toBeNull()
   })
-  it('numbers nothing twice: the settings are named, not numbered after the three pickers', async () => {
+  it('shows the settings as Build a harness does, named in the order a harness is programmed, with the prompt left to its own editor', async () => {
     const { fetchImpl } = local()
     renderRig('#/rig/blocks:customize', { fetchImpl })
-    const titles = [...advanced().querySelectorAll('[data-el="harness-block"] .rg-blk-t')].map((t) => t.textContent)
-    expect(titles).toEqual(['Tools', 'Permission', 'Context', 'Stop', 'Sampling', 'File list'])
+    const titles = [...advanced().querySelectorAll('.rg-build-sec h2')].map((t) => t.textContent)
+    expect(titles).toEqual(['Model call', 'Instructions', 'Tools', 'Permissions', 'Context and tool output', 'Loop and stop'])
+    expect(within(advanced()).queryByRole('textbox', { name: 'System prompt' })).toBeNull()
+    expect(within(advanced()).queryByRole('checkbox', { name: 'Refuse an edit whose text appears more than once' })).toBeNull()
+    // its saved configurations cannot carry these yet
+    expect(within(advanced()).queryByRole('group', { name: 'Ask a person' })).toBeNull()
+    expect(within(advanced()).queryByRole('spinbutton', { name: 'Re-prompts when no tool is called' })).toBeNull()
   })
 })
 
 describe('Build a harness stays its own editor', () => {
-  it('keeps its presets, Add a block and its own launcher, with no Customize controls', async () => {
+  it('keeps its presets, its settings in order and its own launcher, with no Customize controls', async () => {
     const { fetchImpl } = local()
     const { container } = renderRig('#/rig/blocks', { fetchImpl })
     await screen.findByRole('heading', { name: 'Build a harness' })
     expect(screen.getByRole('button', { name: 'Claude Code — TraceHarness copy' })).toBeTruthy()
-    expect(screen.getByLabelText('Add a block')).toBeTruthy()
     expect(container.querySelector('[data-el="harness-run"]')).toBeTruthy()
     expect(container.querySelector('[data-el="minimal-customize-nav"], [data-el="member-harness-library"]')).toBeNull()
-    expect([...container.querySelectorAll('[data-el="harness-block"] .rg-blk-t')][0].textContent).toBe('1 · Prompt')
+    expect([...container.querySelectorAll('.rg-build-sec h2')].map((h) => h.textContent)).toEqual(['Model call', 'Instructions', 'Tools', 'Permissions', 'Context and tool output', 'Loop and stop'])
     expect(container.querySelector('[data-el="copy-not-app"]').textContent).toContain('your installed app')
   })
 })

@@ -225,8 +225,14 @@ def _post_json(url: str, headers: dict, payload: dict, timeout: int = 120, retri
     raise RuntimeError(f"request failed after {retries} attempts: {last}")
 
 
+# models whose API rejects a sampling temperature: OpenAI's reasoning models, and the Claude models whose migration
+# guides say to omit it (Opus 5.5, Sonnet 5.5, Haiku 5.5)
+NO_TEMPERATURE = ("o1", "o3", "o4", "gpt-5", "claude-haiku-5-5", "claude-haiku-5.5", "claude-opus-5-5", "claude-opus-5.5",
+                  "claude-sonnet-5-5", "claude-sonnet-5.5")
+
+
 def accepts_temperature(model):
-    return not model.lower().split("/")[-1].startswith(("o1", "o3", "o4", "gpt-5", "claude-haiku-5-5", "claude-haiku-5.5"))
+    return not model.lower().split("/")[-1].startswith(NO_TEMPERATURE)
 
 
 class Provider:

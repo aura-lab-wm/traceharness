@@ -1,5 +1,5 @@
 /* Live fills one Rig document. The rail and the timeline scroll independently. */
-.rig .rg-live{display:grid;grid-template-columns:clamp(270px,23%,340px) minmax(0,1fr);height:100%;min-height:620px;isolation:isolate;font-variant-numeric:tabular-nums}
+.rig .rg-live{display:grid;grid-template-columns:var(--rig-live-rail-w,clamp(270px,23%,340px)) 0 minmax(0,1fr);height:100%;min-height:620px;isolation:isolate;font-variant-numeric:tabular-nums}
 .rg-live :is(.rg-live-rail,.rg-live-list,.rg-live-log,.rg-live-activity,.rg-live-drawer){display:flex;flex-direction:column;min-height:0;min-width:0}
 .rg-live :is(.rg-live-list,.rg-live-activity,.rg-live-feed,.rg-live-rows,.rg-live-details){flex:1;min-height:0;min-width:0}
 .rg-live :is(.rg-live-rows,.rg-live-scroll,.rg-live-details){overflow:auto;overscroll-behavior:contain}
@@ -28,6 +28,9 @@
 .rg-live .rg-ph-tl{align-items:center}
 .rg-live .rg-live-browse{display:none}
 .rg-live-filters{padding:0 var(--rig-s4) var(--rig-s3)}
+/* the project picker: one project's sessions, by the folder its agent ran in */
+.rg-live-project{padding:0 var(--rig-s4) var(--rig-s2)}
+.rg-live .rg-live-project select{width:100%;font-size:var(--rig-fs-xs)}
 .rg-live-filters .rg-search{flex:1;min-width:0}
 .rg-live .rg-live-filters input{padding-right:var(--rig-s1)}
 .rg-live .rg-live-filters select{max-width:43%;padding-inline:6px;font-size:var(--rig-fs-xs);field-sizing:content}
@@ -173,6 +176,7 @@
 }
 @container rgdoc (max-width:950px){
   .rig .rg-live{display:flex;flex-direction:column;min-height:100%;height:auto}
+  .rg-live>.rg-resize{display:none}
   .rg-live-rail{border:0;border-bottom:1px solid var(--rig-line)}
   .rg-live .rg-live-browse{display:inline-flex}
   .rg-live .rg-ph{padding-block:var(--rig-s2)}
@@ -183,3 +187,5 @@
   .rg-live .rg-live-activity,.rg-live .rg-live-feed{flex:1 0 auto}
   .rg-live .rg-live-scroll{height:50dvh;flex:auto;max-height:70dvh}
 }
+/* the harness chips sit in the same row as the model, folder and machine */
+.rg-live-tags>.rg-live-tags{display:contents}

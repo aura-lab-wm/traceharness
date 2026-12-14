@@ -10,18 +10,18 @@
   "files": {
    "traceharness/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "traceharness/core/__init__.py": "ebc186c146969df2b767a373da3a639e62d3215b49d8746e96390568f26e73ef",
-   "traceharness/core/blocks.py": "e5668bca249af42ffe8e78e204d1115fa0294d80b11c58e390927534bdf3da96",
+   "traceharness/core/blocks.py": "88a37c41a3e97d5cbd2c127480e0108e41c8a1970ac67ddd9d03f7b43ae26be7",
    "traceharness/core/grader.py": "583ad79810e21098baec2e2809f8d9cca0080812513b4aba3f97b29c1894cfa2",
-   "traceharness/core/harness.py": "a48c90b711f429d9cd65bf47885a9c7d9e72ab58f5c31bfe5447bdf80378737c",
+   "traceharness/core/harness.py": "7a3646be53eb628b99454f5c2e1ebbf4d9b9cf11e00da35bf380fed39a9930ba",
    "traceharness/core/ledger.py": "de62bb221f83e6e85e24beca26e5e05288f10be880bbe59c4b722891554857ca",
-   "traceharness/core/providers.py": "1e457b541ad7fdd70dc7ebb13993f93dcf6bff93a0ed26f5c070b5b3e69e4cba",
-   "traceharness/core/tools.py": "237d713b2c42d9561b892d10ea3e39a1ac50d0cf9dc9e53b9de88fa672f939c9",
+   "traceharness/core/providers.py": "179d28ca52a0a8f3c9ffc56ba9381a0eb28e2dc7c45b61ae4d04b0972d854e0e",
+   "traceharness/core/tools.py": "abf355227652ce72f4de4c51f6a219fd4f3a44240a869a8bc5b17fdc55cba5d0",
    "traceharness/shallow/__init__.py": "db1989ade8b8fcbc5916fd724e746d902349c88b8120407c1868096863413fa3",
    "traceharness/shallow/wizard.py": "b4d57bf988eaf7bc722dee55b36b3e31cdc554bc49ce0163ed96c7da3a7ce43c"
   },
-  "sha256": "58e1d44c0602bc4ebe80eaf28416fbaeece811c1cef2265446a2d84610beded5"
+  "sha256": "f9187d12941d00cd130dbdcb2df4e3eb4ace532caa0d3b51652e349e7ff6bd2a"
  },
- "content_sha256": "6d22fbb034b7d651a45e0260dcb639f045a0266ba8b386bb8a7b13bb4fefd4bd",
+ "content_sha256": "6eb091420a4c1c1edf8ef6ac1c80b2ccc6059b15f1a649d99c39b7076ec78c9f",
  "datasets": {
   "school": [
    "llma4se_live",

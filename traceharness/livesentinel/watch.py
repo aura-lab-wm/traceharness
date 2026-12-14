@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 from dataclasses import dataclass, field
 
@@ -30,6 +31,8 @@ class Tail:
     line_no: int = 0
     session_id: str | None = None
     last_growth: float = 0.0
+    numbered: bool = True      # line_no counts from the top of the file; a tail that starts at the end counts on first growth
+    facts: dict = field(default_factory=dict)   # the harness facts already sent for this session: each goes once, again on change
 
 
 @dataclass
@@ -118,6 +121,30 @@ def read_new(path: str, offset: int):
     return consumed.splitlines(), offset + len(consumed), truncated
 
 
+def _lines_before(path: str, offset: int) -> int:
+    """How many lines the file holds before ``offset``: a line's number is its place in the file, so a watcher that
+    starts again sends the next line under a number the server has not seen yet."""
+    n = 0
+    try:
+        with open(path, "rb") as f:
+            left = offset
+            while left > 0:
+                chunk = f.read(min(left, READ_CAP))
+                if not chunk:
+                    break
+                n += chunk.count(b"\n")
+                left -= len(chunk)
+    except OSError:
+        return 0
+    return n
+
+
+def _key(path: str) -> str | None:
+    """One conversation's name for the server: its transcript file without the extension."""
+    stem = re.sub(r"[^A-Za-z0-9._:-]", "-", os.path.splitext(os.path.basename(path))[0]).lstrip("._:-")[:160]
+    return stem or None
+
+
 def _parse_lines(tail: Tail, raw_lines: list) -> list:
     events = []
     for raw in raw_lines:
@@ -129,8 +156,29 @@ def _parse_lines(tail: Tail, raw_lines: list) -> list:
         except (ValueError, UnicodeDecodeError):
             continue
         if isinstance(rec, dict):
-            events.extend(events_from_record(tail.source, rec, tail.line_no))
-    return events
+            events.extend(_once(tail, ev) for ev in events_from_record(tail.source, rec, tail.line_no))
+    # a status that only repeated a fact already sent says nothing new
+    return [ev for ev in events if ev is not None]
+
+
+HARNESS_FACTS = ("harness_version", "git_branch", "entrypoint", "session_kind", "permission_mode", "approval_policy",
+                 "sandbox", "reasoning_effort")
+
+
+def _once(tail: Tail, ev: dict):
+    """Drop harness facts this session was already sent; a status line that carried only those goes too."""
+    detail = ev.get("detail")
+    if not isinstance(detail, dict):
+        return ev
+    facts = [k for k in HARNESS_FACTS if k in detail]
+    if not facts:
+        return ev
+    new = {k: detail[k] for k in facts if tail.facts.get(k) != detail[k]}
+    tail.facts.update(new)
+    kept = {k: v for k, v in detail.items() if k not in facts or k in new}
+    if ev.get("kind") == "status" and not new and all(k in HARNESS_FACTS for k in detail):
+        return None
+    return {**ev, "detail": kept}
 
 
 def _identity(tail: Tail, events: list, host: str) -> dict:
@@ -145,9 +193,8 @@ def _identity(tail: Tail, events: list, host: str) -> dict:
             cwd = detail["cwd"]
         if not title and ev.get("kind") == "turn" and (detail.get("role") in ("user", None)):
             title = ev.get("summary") or ""
-    if not title:
-        title = os.path.basename(tail.path)
-    return {
+    # no prompt among these lines: no title, and the server names the session after the first prompt it gets
+    out = {
         "source": tail.source,
         "title": title,
         "host": host,
@@ -155,6 +202,10 @@ def _identity(tail: Tail, events: list, host: str) -> dict:
         "cwd": cwd,
         "agent": tail.source,
     }
+    key = _key(tail.path)
+    if key:
+        out["key"] = key
+    return out
 
 
 def pass_once(state: WatchState, roots: list, forwarder, *, now: float, from_start: bool, quiet_s: float) -> dict:
@@ -182,7 +233,7 @@ def pass_once(state: WatchState, roots: list, forwarder, *, now: float, from_sta
             # lines; a changed database is a single status event, and capture
             # still imports the conversation in full.
             offset = size if source == "agy" or not from_start else 0
-            tail = Tail(path=path, source=source, offset=offset, last_growth=now)
+            tail = Tail(path=path, source=source, offset=offset, last_growth=now, numbered=offset == 0)
             state.tails[path] = tail
             if source == "agy":
                 if from_start:
@@ -201,7 +252,7 @@ def pass_once(state: WatchState, roots: list, forwarder, *, now: float, from_sta
         raw_lines, new_offset, truncated = read_new(path, tail.offset)
         if truncated and tail.session_id:
             _close(tail, forwarder, "completed", None, report)
-            tail.line_no = 0
+            tail.line_no, tail.numbered = 0, True
         if not raw_lines:
             tail.offset = new_offset
             if tail.session_id and now - tail.last_growth >= quiet_s:
@@ -209,6 +260,8 @@ def pass_once(state: WatchState, roots: list, forwarder, *, now: float, from_sta
             elif tail.session_id:
                 _heartbeat(tail, forwarder, report)
             continue
+        if not tail.numbered:
+            tail.line_no, tail.numbered = _lines_before(path, tail.offset), True
         tail.offset = new_offset
         tail.last_growth = now
         events = _parse_lines(tail, raw_lines)

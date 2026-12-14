@@ -63,6 +63,7 @@ import { sourceDataset } from '../answers'
 import { DatasetId } from '../DatasetBadge'
 import { PagePath } from '../PagePath'
 import { BrandMark, BrandName } from '../brand/BrandMark'
+import { TEXT_SIZES } from '../textSize'
 
 const { pct, int, fx, usd, pp } = fmt
 /** "3,240 runs", "1 run": a count with thousands separators and the right plural. */
@@ -1378,11 +1379,12 @@ function Settings() {
       <Sec title="Appearance" meta="this browser" el="appearance">
         <div className="rg-ws-prefs">
           <div className="rg-ws-prow"><span className="rg-ws-pl">Theme</span><Seg label="Theme" el="theme-options" value={rig.themePref} onChange={rig.setTheme} options={THEMES} /></div>
+          <div className="rg-ws-prow"><span className="rg-ws-pl">Text size</span><Seg label="Text size" el="text-size" value={String(rig.textSize ?? 100)} onChange={(v) => rig.setTextSize?.(Number(v))} options={TEXT_SIZES.map((n) => [String(n), `${n}%`])} /></div>
           <div className="rg-ws-prow"><span className="rg-ws-pl">Status colours</span><Switch el="cvd-switch" checked={!!rig?.cvd} onChange={(on) => rig?.setCvd?.(on)} label="Colour-blind safe status colours" /></div>
           <div className="rg-ws-prow"><span className="rg-ws-pl">Density</span><Seg label="Density" value={density} onChange={(v) => setP(DENSITY_KEY, v, setDensity)} options={[['compact', 'compact'], ['comfortable', 'comfortable']]} /></div>
           <div className="rg-ws-prow"><span className="rg-ws-pl">Motion</span><Seg label="Motion" value={motion} onChange={(v) => setP(MOTION_KEY, v, setMotion)} options={[['on', 'on'], ['off', 'reduced']]} /></div>
         </div>
-        <p className="rg-small rg-mute">Remembered in this browser. Your system&apos;s reduced-motion setting is always honoured. Colour-blind safe status colours draw Pass in blue and Fail in orange.</p>
+        <p className="rg-small rg-mute">Remembered in this browser. Your system&apos;s reduced-motion setting is always honoured. Text size scales the words and controls of every page; ⌘ + and ⌘ − still zoom the whole window. Colour-blind safe status colours draw Pass in blue and Fail in orange.</p>
         {(prefFail || !probe) && <p className="rg-small rg-red">This browser blocks storage — the preference holds for this visit only.</p>}
       </Sec>
       <Sec title="Paths in use" meta={IS_STATIC ? 'export' : 'GET /api/settings'} el="paths-in-use">

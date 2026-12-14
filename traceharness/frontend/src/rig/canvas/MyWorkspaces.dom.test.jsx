@@ -26,9 +26,11 @@ function data() {
 const cards = () => [...document.querySelectorAll('[data-el="workspace-card"]')]
 const cardOf = (id) => document.querySelector(`[data-el="workspace-card"][data-id="${id}"]`)
 /** Pick an item of a card's or row's More menu. */
+// a menu's list opens above the page, so it is found through its button
 const more = (box, item) => {
-  fireEvent.click(within(box).getByRole('button', { name: /^More for / }))
-  fireEvent.click(within(box).getByRole('menuitem', { name: item }))
+  const b = within(box).getByRole('button', { name: /^More for / })
+  fireEvent.click(b)
+  fireEvent.click(within(document.getElementById(b.getAttribute('aria-controls'))).getByRole('menuitem', { name: item }))
 }
 async function show(server, opts = {}) {
   const r = renderRig('#/rig/workspaces', { data: data(), fetchImpl: server.fetch, ...opts })

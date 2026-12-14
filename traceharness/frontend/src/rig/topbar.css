@@ -10,7 +10,7 @@
 .rig .rg-top-brand[data-here]:hover{background:none}
 .rig .rg-top-brand .rg-mark{font-size:var(--rig-fs-lg)}
 .rig .rg-top-nav{display:flex;align-items:center;gap:2px;flex:0 1 auto;min-width:0}
-.rig .rg-top-it{display:inline-flex;align-items:center;flex:none;height:var(--rig-h-ctl);padding:0 var(--rig-s3);border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-dim);font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
+.rig .rg-top-it{display:inline-flex;align-items:center;flex:none;height:var(--rig-h-ctl);padding:0 clamp(var(--rig-s2),calc((100vw - 1440px) / 16 + var(--rig-s2)),var(--rig-s3));border:0;border-radius:var(--rig-r-sm);background:none;color:var(--rig-dim);font:var(--rig-fw-medium) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans);white-space:nowrap}
 .rig .rg-top-it:hover{background:var(--rig-panel2);color:var(--rig-text)}
 .rig .rg-top-it.on{color:var(--rig-text);font-weight:var(--rig-fw-semi);box-shadow:inset 0 -3px 0 var(--rig-mark-line);border-radius:var(--rig-r-sm) var(--rig-r-sm) 0 0}
 .rig .rg-top-it[data-here]{cursor:default}
@@ -28,15 +28,17 @@
 .rig .rg-top-set{margin-left:var(--rig-s1)}
 /* search: the field with its key on a wide bar, the magnifier alone below 1440 px, where the places and the machine
    picker need the room */
-.rig .rg-top .rg-cmd{width:11rem;margin:0}
+/* from 1440 px the places' spacing and the search box grow to full size only as the bar has room (by about 1500 px) */
+.rig .rg-top .rg-cmd{width:clamp(8rem,calc(100vw - 1340px),11rem);margin:0}
 .rig .rg-top .rg-cmd-ph{color:var(--rig-mute)}
 @media (max-width:1439px){
   .rig .rg-top .rg-cmd{width:var(--rig-h-ctl);padding:0;justify-content:center;border-color:transparent;background:none;color:var(--rig-dim)}
   .rig .rg-top .rg-cmd:hover{background:var(--rig-panel3);color:var(--rig-text)}
   .rig .rg-top .rg-cmd-ph,.rig .rg-top .rg-cmd-k{display:none}
 }
-/* the status dot's words and actions need the room of a wide bar; the dot opens them */
-@media (max-width:1279px){.rig .rg-top .rg-pill-t,.rig .rg-top .rg-pill-a{display:none}}
+/* the status dot's words and actions need the room of a wide bar; the dot opens them. A run waiting for a person's
+   answer always shows: it is the one thing here that cannot wait */
+@media (max-width:1279px){.rig .rg-top .rg-pill-t,.rig .rg-top .rg-pill-a:not([data-el="waiting-for-you"]){display:none}}
 /* six places need the room: on a small laptop the places sit closer and Tour is its icon; under 1280 px the
    logo is its pins alone and Settings the gear, with the word as its name */
 @media (max-width:1439px){
@@ -52,6 +54,20 @@
   .rig .rg-top-set .rg-ico{display:block}
   .rig .rg-top-set .rg-top-lbl{display:none}
 }
+/* the bar measures itself (TopBar useBarFit): when its places and tools do not fit, as with large text or a narrow
+   window, it takes the compact form a small laptop gets (fit-1), then shows the places as icons (fit-2) */
+.rig .rg-top:is(.fit-1,.fit-2) .rg-top-it{padding:0 var(--rig-s2)}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-tourbtn{width:var(--rig-h-ctl);padding:0;justify-content:center}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-tourbtn-l{display:none}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-cmd{width:var(--rig-h-ctl);padding:0;justify-content:center;border-color:transparent;background:none;color:var(--rig-dim)}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-cmd-ph,.rig .rg-top:is(.fit-1,.fit-2) .rg-cmd-k{display:none}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-pill-t,.rig .rg-top:is(.fit-1,.fit-2) .rg-pill-a:not([data-el="waiting-for-you"]){display:none}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-top-brand .rg-mark-w{display:none}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-top-set{width:var(--rig-h-ctl);justify-content:center;padding:0;margin-left:0}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-top-set .rg-ico{display:block}
+.rig .rg-top:is(.fit-1,.fit-2) .rg-top-set .rg-top-lbl{display:none}
+.rig .rg-top.fit-2 .rg-top-nav .rg-top-it{justify-content:center;min-width:var(--rig-h-ctl)}
+
 /* phone: the places fold into Menu */
 .rig .rg-top-menu{display:inline-flex;align-items:center;gap:var(--rig-s2);flex:none;height:var(--rig-h-ctl);padding:0 var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-sm);background:var(--rig-panel);color:var(--rig-text);font:var(--rig-fw-semi) var(--rig-fs-sm)/1 var(--rig-sans)}
 .rig .rg-top-menu:hover{border-color:var(--rig-line3)}

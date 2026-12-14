@@ -6,6 +6,7 @@
 // member sends to a run is `draft.profile` and only while `draft.enabled`; the audit, the budget
 // and the digest shown here predict runner review and never replace it.
 import { useRef, useState } from 'react'
+import { SplitEdge, useSplit } from './split'
 import { Modal, PanelState, Skeleton, Tabs } from './primitives'
 import { AuditPanel, auditSummary } from './native/ui/AuditPanel'
 import { BudgetStrip, TextBudgetLine } from './native/ui/BudgetMeters'
@@ -147,8 +148,11 @@ function PromptSets({ wb }) {
   </details>
 }
 
+const PROMPT_LIST = { min: 200, max: 560 }   // the prompt list's width, dragged at its edge
+
 function InventoryView({ wb }) {
   const { ui, search, currentBlock, locked } = wb
+  const [listW, setListW, resetListW] = useSplit('prompt-list', PROMPT_LIST)
   const unapplied = wb.unappliedIds.length
   return <div className="rg-native-inventory">
     {unapplied > 0 && <div className="rg-native-unapplied" role="group" aria-label="Unapplied edits">
@@ -158,12 +162,13 @@ function InventoryView({ wb }) {
     </div>}
     <ListToolbar wb={wb} />
     <BulkBar wb={wb} />
-    <div className={'rg-native-workspace' + (ui.inspecting ? ' is-inspecting' : '')}>
+    <div className={'rg-native-workspace' + (ui.inspecting ? ' is-inspecting' : '')} style={listW ? { '--rig-np-list-w': `${listW}px` } : undefined}>
       <PromptList rows={search.rows} total={search.total} patchableCount={search.patchable_ids.length} shown={ui.shown} onShow={(shown) => wb.patch({ shown })}
         activeId={ui.activeId} onActive={(activeId) => wb.patch({ activeId })} inspectedId={currentBlock?.id || ''} selected={wb.selectedSet}
         onToggle={wb.toggleSelected} onOpen={wb.open} onSelectFiltered={() => wb.patch({ selected: [...search.patchable_ids] })} onClearSelection={() => wb.patch({ selected: [] })}
         onClearFilters={wb.clearFilters} filtered={wb.filtered} locked={locked} findingIds={wb.findingIds} unappliedIds={wb.unappliedSet}
         listRef={wb.listRef} scrollRef={wb.scrollRef} searching={ui.query !== wb.deferredQuery} />
+      <SplitEdge side="left" width={listW} onWidth={setListW} onReset={resetListW} {...PROMPT_LIST} label="Resize the prompt list" el="prompt-list-resize" />
       {currentBlock ? <PromptInspector wb={wb} block={currentBlock} />
         : <div className="rg-native-inspector rg-native-inspector-empty" aria-label="Prompt inspector" role="region"><p className="rg-native-empty">Choose a fragment to inspect it.</p></div>}
     </div>

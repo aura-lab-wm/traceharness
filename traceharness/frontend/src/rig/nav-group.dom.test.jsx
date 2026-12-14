@@ -11,7 +11,7 @@ import { workspaceServer, workspaceFetch } from '../../test/workspace-server'
 import { resetWorkspaces } from './workspaces'
 
 afterEach(() => { resetWorkspaces(); resetRig() })
-const sectionsIn = (el) => [...el.querySelectorAll('.rg-wsnav-head')].map((s) => s.getAttribute('aria-label'))
+const sectionsIn = (el) => [...el.querySelectorAll('.rg-wsnav-head, .rg-wsnav-sec')].map((s) => s.getAttribute('aria-label'))
 
 describe('a workspace\'s own pages sit in the sidebar, under its tab', () => {
   it('draws Overview, Data, Analysis and My work in the sidebar inside the workspace\'s sheet, beside its pages', async () => {

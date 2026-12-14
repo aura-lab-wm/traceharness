@@ -15,6 +15,8 @@
 .rig .rg-wsnav .rg-nav-it .rg-ico{flex:none;width:16px;height:16px}
 .rig .rg-wsnav .rg-top-lbl{min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* a section's own name: ink, its icon beside it; the pages under it indented to the name */
+.rig .rg-wsnav-sec{display:flex;align-items:center;gap:var(--rig-s2);min-height:var(--rig-h-ctl);padding:0 var(--rig-s2);color:var(--rig-text);font:var(--rig-fw-semi) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans)}
+.rig .rg-wsnav-sec .rg-ico{flex:none;width:16px;height:16px}
 .rig .rg-wsnav .rg-wsnav-head{color:var(--rig-text);font-weight:var(--rig-fw-semi)}
 .rig .rg-wsnav .rg-wsnav-it{padding-left:calc(var(--rig-s2) + 16px + var(--rig-s2))}
 /* dragged narrow, a long name takes a second line rather than being cut at the edge */
@@ -38,6 +40,14 @@
 .rig .rg-wsnav-fold:hover{background:var(--rig-panel2);color:var(--rig-text)}
 .rig .rg-wsnav.folded .rg-wsnav-fold{justify-content:center;margin:var(--rig-s1)}
 
+/* the top: the dataset every page below shows, then the line that offers to save a workspace */
+.rig .rg-wsnav-top{flex:none;border-bottom:1px solid var(--rig-line-soft)}
+.rig .rg-wsnav-top .rg-nows{border-bottom:0}
+.rig .rg-wsnav-about{display:flex;flex-direction:column;gap:2px;padding:var(--rig-s2) var(--rig-s3) 0}
+.rig .rg-wsnav-about-k{color:var(--rig-mute);font:var(--rig-fw-medium) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans)}
+.rig .rg-wsnav-about-n{color:var(--rig-text);font:var(--rig-fw-semi) var(--rig-fs-sm)/var(--rig-lead-xs) var(--rig-sans)}
+.rig .rg-wsnav-about-c{color:var(--rig-dim);font:var(--rig-fw-medium) var(--rig-fs-xs)/var(--rig-lead-xs) var(--rig-sans)}
+.rig .rg-wsnav-about.compact{align-items:center;margin:0;padding:var(--rig-s2) var(--rig-s1) 0;color:var(--rig-dim)}
 /* a workspace's page opened with none: the quiet line at the top of the sidebar */
 .rig .rg-wsnav .rg-nows{border-bottom:1px solid var(--rig-line-soft);padding:var(--rig-s2) var(--rig-s3)}
 .rig .rg-wsnav .rg-nows.compact{justify-content:center;padding:var(--rig-s2) var(--rig-s1)}

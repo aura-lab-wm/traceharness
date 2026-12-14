@@ -10,7 +10,7 @@ const ws = { id: 'w-0123456789ab', name: 'Mini study', dir: 'mini' }
 
 describe('the left list: shared places, then the workspace in focus', () => {
   it('lists My Workspaces and New workspace, the four sections of the workspace, then Harnesses, Learn and Settings', () => {
-    expect(NAV.map((s) => s.label)).toEqual(['My Workspaces', 'New workspace', 'Overview', 'Data', 'Analysis', 'My work', 'Harnesses', 'Machines', 'Live', 'Learn', 'Settings'])
+    expect(NAV.map((s) => s.label)).toEqual(['My Workspaces', 'New workspace', 'Overview', 'Data', 'Analysis', 'My work', 'Harnesses', 'Machines', 'My sessions', 'Learn', 'Settings'])
     expect(NAV.filter((s) => s.dataset).map((s) => s.id)).toEqual(['overview', 'data', 'results', 'work'])
   })
   it('Overview comes first, a page of its own; Data and Results hold one job each; My work is the canvas alone', () => {

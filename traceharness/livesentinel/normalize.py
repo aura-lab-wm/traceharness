@@ -7,6 +7,8 @@ token count, a timestamp or a tool result the file did not carry.
 """
 from __future__ import annotations
 
+import base64
+
 import json
 
 SUMMARY = 240
@@ -102,10 +104,92 @@ def events_from_record(source: str, record: dict, agent_seq: int) -> list[dict]:
     return []
 
 
+def _png_size(b64: str):
+    """(width, height) from a base64 PNG's header, or None: only the first bytes are decoded."""
+    try:
+        head = base64.b64decode(b64[:44] + "=" * (-len(b64[:44]) % 4))
+    except (ValueError, TypeError):
+        return None
+    if len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+        return None
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+
+def _images(content) -> dict:
+    """What the image blocks in a message or tool result are (count, kind, pixel size, file size), never their data."""
+    n, size, kinds, dims = 0, 0, [], []
+    for block in content if isinstance(content, list) else []:
+        if not isinstance(block, dict) or block.get("type") != "image":
+            continue
+        src = block.get("source") if isinstance(block.get("source"), dict) else {}
+        data = src.get("data") if isinstance(src.get("data"), str) else ""
+        n += 1
+        size += len(data) * 3 // 4
+        kind = str(src.get("media_type") or "").split("/")[-1].upper() or "image"
+        if kind not in kinds:
+            kinds.append(kind)
+        wh = _png_size(data) if data else None
+        if wh and f"{wh[0]}×{wh[1]}" not in dims:
+            dims.append(f"{wh[0]}×{wh[1]}")
+    if not n:
+        return {}
+    kb = "under 1 KB" if size < 1024 else f"{size / 1024:.0f} KB" if size < 1024 * 1024 else f"{size / 1024 / 1024:.1f} MB"
+    what = " ".join([", ".join(kinds), ", ".join(dims[:3])]).strip()
+    return {"images": n, "image_bytes": size, "image_note": f"({what}, {kb}{' in all' if n > 1 else ''})"}
+
+
+def _image_line(info: dict, verb: str) -> str:
+    n = info["images"]
+    return f"{n} image{'s' if n != 1 else ''} {verb} {info['image_note']}"
+
+
+def _queued_prompt(record: dict, n: int) -> list[dict]:
+    """A prompt the person typed while the agent was working: Claude Code keeps it as a queued_command attachment."""
+    att = record.get("attachment")
+    if not isinstance(att, dict) or att.get("type") != "queued_command":
+        return []
+    origin = att.get("origin") if isinstance(att.get("origin"), dict) else {}
+    if not (att.get("humanTurn") is True or origin.get("kind") == "human"):
+        return []
+    text = _text_of(att.get("prompt"))
+    pics = _images(att.get("prompt"))
+    if pics:
+        text = (text.rstrip() + "\n" if text.strip() else "") + _image_line(pics, "attached")
+    if not text.strip():
+        return []
+    ts = record.get("timestamp") if isinstance(record.get("timestamp"), str) else None
+    cwd = record.get("cwd") if isinstance(record.get("cwd"), str) else None
+    detail = {"role": "user", "cwd": cwd, "queued": True}
+    if pics:
+        detail.update(images=pics["images"], image_bytes=pics["image_bytes"])
+    return [_event("turn", text, n, 0, detail, ts)]
+
+
+def _claude_setup(record: dict) -> dict:
+    """The harness facts Claude Code stamps on each line: its version, the git branch, how it was started."""
+    out = {}
+    for src, key in (("version", "harness_version"), ("gitBranch", "git_branch"), ("entrypoint", "entrypoint"), ("sessionKind", "session_kind")):
+        if isinstance(record.get(src), str) and record[src]:
+            out[key] = record[src]
+    return out
+
+
 def _claude(record: dict, n: int) -> list[dict]:
     kind = record.get("type")
+    if kind == "attachment":
+        return _queued_prompt(record, n)
+    if kind == "permission-mode" and isinstance(record.get("permissionMode"), str) and record["permissionMode"]:
+        mode = record["permissionMode"]
+        return [_event("status", f"permission mode: {mode}", n, 0, {"permission_mode": mode}, None)]
     if kind in _CLAUDE_SKIP or kind not in ("user", "assistant"):
         return []
+    # a line Claude Code writes itself into the user's turn (isMeta: how a pasted image was shrunk, a command's
+    # output) is a note in the activity, not a prompt the person typed, and never the session's title
+    if kind == "user" and record.get("isMeta") is True:
+        msg = record.get("message") if isinstance(record.get("message"), dict) else {}
+        note = _text_of(msg.get("content"))
+        ts = record.get("timestamp") if isinstance(record.get("timestamp"), str) else None
+        return [_event("note", note, n, 0, {"meta": True}, ts)] if note.strip() else []
     message = record.get("message")
     if not isinstance(message, dict):
         return []
@@ -118,8 +202,14 @@ def _claude(record: dict, n: int) -> list[dict]:
     text = _text_of(content)
     role = message.get("role") or kind
     toolish = isinstance(content, list) and any(isinstance(b, dict) and b.get("type") in ("tool_use", "tool_result") for b in content)
+    pics = _images(content)
+    if pics and not (toolish and role == "user"):
+        text = (text.rstrip() + "\n" if text.strip() else "") + _image_line(pics, "attached")
     if text.strip() and not (toolish and role == "user"):
-        out.append(_event("turn", text, n, i, {"role": role, "cwd": cwd, "model": message.get("model")}, ts))
+        detail = {"role": role, "cwd": cwd, "model": message.get("model"), **_claude_setup(record)}
+        if pics:
+            detail.update(images=pics["images"], image_bytes=pics["image_bytes"])
+        out.append(_event("turn", text, n, i, detail, ts))
         i += 1
     if isinstance(content, list):
         for block in content:
@@ -139,6 +229,10 @@ def _claude(record: dict, n: int) -> list[dict]:
             elif block.get("type") == "tool_result":
                 body = _text_of(block.get("content"))
                 detail = {"tool_use_id": block.get("tool_use_id")}
+                pics = _images(block.get("content"))
+                if pics:
+                    body = (body.rstrip() + "\n" if body.strip() else "") + _image_line(pics, "returned")
+                    detail.update(images=pics["images"], image_bytes=pics["image_bytes"])
                 if block.get("is_error") is True:
                     detail["is_error"] = True
                 out.append(_event("tool_result", body or ("error" if block.get("is_error") else "result"), n, i, detail, ts))
@@ -165,13 +259,25 @@ def _codex(record: dict, n: int) -> list[dict]:
     out = []
     if rtype == "session_meta":
         cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else None
-        return [_event("status", "session opened", n, 0, {"cwd": cwd}, ts)]
+        detail = {"cwd": cwd}
+        if isinstance(payload.get("cli_version"), str) and payload["cli_version"]:
+            detail["harness_version"] = payload["cli_version"]
+        return [_event("status", "session opened", n, 0, detail, ts)]
     if rtype == "turn_context":
         detail = {}
         if isinstance(payload.get("model"), str):
             detail["model"] = payload["model"]
         if isinstance(payload.get("cwd"), str):
             detail["cwd"] = payload["cwd"]
+        if isinstance(payload.get("approval_policy"), str) and payload["approval_policy"]:
+            detail["approval_policy"] = payload["approval_policy"]
+        sandbox = payload.get("sandbox_policy")
+        sandbox = sandbox.get("mode") or sandbox.get("type") if isinstance(sandbox, dict) else sandbox
+        if isinstance(sandbox, str) and sandbox:
+            detail["sandbox"] = sandbox
+        effort = payload.get("effort") or payload.get("reasoning_effort")
+        if isinstance(effort, str) and effort:
+            detail["reasoning_effort"] = effort
         return [_event("status", "turn", n, 0, detail, ts)] if detail else []
     if rtype == "event_msg":
         ptype = payload.get("type")

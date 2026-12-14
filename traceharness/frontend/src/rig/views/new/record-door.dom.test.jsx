@@ -95,12 +95,12 @@ describe('the Record door says each thing once', () => {
     return waitFor(() => { const n = document.querySelector('[data-el="record-now"]'); expect(n).toBeTruthy(); return n })
   }
 
-  it('says how it differs from Live, and Open Live goes there', async () => {
+  it('says how it differs from My sessions, and Open My sessions goes there', async () => {
     renderRig('#/rig/new:record', { data: data(), fetchImpl: server().fetch })
     const note = await waitFor(() => { const n = document.querySelector('[data-el="record-vs-live"]'); expect(n).toBeTruthy(); return n })
     expect(note.textContent).toContain('a private dataset you open and analyse')
     expect(note.textContent).toContain('step by step')
-    fireEvent.click(within(note).getByRole('button', { name: 'Open Live' }))
+    fireEvent.click(within(note).getByRole('button', { name: 'Open My sessions' }))
     await waitFor(() => expect(parseHash(location.hash).panes.flatMap((p) => p.tabs)).toContain('live'))
   })
 

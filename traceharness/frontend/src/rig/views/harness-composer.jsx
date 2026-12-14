@@ -17,7 +17,7 @@ import { HARNESS_VIEWS, harnessSpec, harnessView, withoutDirective } from '../ha
 import { subscribePairing } from '../native/ui/pairing-bus'
 import { invalidate } from '../data'
 import { makeSpec, parseSpec } from '../route'
-import { BlockCard } from './blocks'
+import { HarnessSections, fullStack } from '../harnessSections'
 import { CARDS, QUESTIONS, blocksFromAnswers } from './shallow-data'
 import { blocksFromHarness, readDraft, writeDraft } from './shallow-drafts'
 import { applyConfiguration, configurationFor, configurationText, customizeRestored, expiryTime, fixedComposerDrafts, forkAsCustom, guidanceFor, initialComposer, NATIVE_DRAFTS, parseConfiguration, safeBlocks } from './harness-composer-state'
@@ -232,6 +232,13 @@ export function HarnessComposer({ args = [], spec }) {
   const prompt = configuration.prompt
   const guidance = guidanceFor(state.blocks, state.answers)
   const tools = [...new Set(cards.flatMap((c) => c.tools || []))]
+  // what each tool does, for Advanced settings; without the palette the table shows the names only
+  const [toolDefs, setToolDefs] = useState(null)
+  const advancedOpen = state.edit_mode === 'advanced'
+  useEffect(() => {
+    if (!advancedOpen || toolDefs) return
+    api('/blocks/palette').then((pal) => setToolDefs(pal.tool_defs || [])).catch(() => setToolDefs([]))
+  }, [advancedOpen, toolDefs])
   const model = catalog.models.find((m) => m.id === state.model_id)
   const task = catalog.tasks.find((t) => t.id === state.task_id)
   const compatibility = taskCompatibility(task, runtime, state.model_id)
@@ -567,17 +574,8 @@ export function HarnessComposer({ args = [], spec }) {
     setUndoConfiguration(snapshot); setConfigNotice({ text: 'Reloading the saved prompt. Undo restores the previous editor draft.', where: 'prompt' })
     setFixedDrafts(next); setError(''); setAccountRevision((n) => n + 1)
   }
-  function editBlock(index, next) { setState((s) => ({ ...s, blocks: s.blocks.map((b, i) => i === index ? next : b) })) }
-  // Advanced settings lists every block but the prompt (it has its own field), so a move goes past the next
-  // block the reader sees; with none there, nothing moves (the button is off: "First block" / "Last block")
-  function moveBlock(index, delta) {
-    setState((s) => {
-      const shown = s.blocks.map((b, k) => (b.type === 'prompt' ? -1 : k)).filter((k) => k >= 0)
-      const to = shown[shown.indexOf(index) + delta]
-      if (to == null || shown.indexOf(index) < 0) return s
-      const next = [...s.blocks]; const [b] = next.splice(index, 1); next.splice(to, 0, b)
-      return { ...s, blocks: next }
-    })
+  function setBlock(type, next) {
+    setState((s) => ({ ...s, blocks: s.blocks.some((b) => b.type === type) ? s.blocks.map((b) => (b.type === type ? next : b)) : [...s.blocks, next] }))
   }
   function changeAnswer(id, value) {
     setState((s) => {
@@ -950,7 +948,10 @@ export function HarnessComposer({ args = [], spec }) {
         {!native && !fixed && state.edit_mode === 'guided' && <section className="rg-composer-guide" id={instanceId + '-guided'} tabIndex={-1} aria-label="Guided harness setup"><div className="rg-composer-section-head"><h2>Guided setup</h2><span>Six choices, one configuration</span></div><p className="rg-small rg-mute" data-el="guide-me-difference">These answers change 4 settings of this harness (tools, dangerous commands, history, when to stop). Minimal harness builds a new harness from them.</p>{QUESTIONS.map((q) => <fieldset key={q.id} className="rg-harness-question" disabled={editLocked}><legend>{q.id === 'verify' ? 'Prompt verification template' : q.prompt}</legend><div className="rg-harness-options">{q.options.map(([value, label]) => <label key={value} className={`rg-harness-option${guidance.selections[q.id] === value ? ' selected' : ''}`}><input type="radio" name={instanceId + '-' + q.id} value={value} checked={guidance.selections[q.id] === value} onChange={() => changeAnswer(q.id, value)} /><span>{label}</span></label>)}</div>{guidance.custom.includes(q.id) && <p className="rg-small rg-mute">Custom setting. Choose an answer to replace only this setting.</p>}{guidance.resetDifferences.includes(q.id) && <p className="rg-small rg-mute">Reset value: {q.options.find(([value]) => value === state.answers[q.id])?.[1]}</p>}{q.id === 'verify' && <><div className="rg-row rg-wrap"><p className="rg-small rg-mute">This choice sets the prompt template. Apply it explicitly to replace your current instructions.</p><button type="button" className="rg-btn" disabled={editLocked} onClick={() => resetToAnswers(true)}>Apply prompt template</button></div>{notice('template')}</>}</fieldset>)}<p className="rg-small rg-mute">Guidance reflects your current configuration. Reset replaces the prompt and all seven blocks with the remembered wizard answers; Undo is available.</p><button className="rg-btn" disabled={editLocked} onClick={() => resetToAnswers()}>Reset to Wizard Answers</button>{notice('reset')}</section>}
         {!native && !fixed && state.edit_mode === 'advanced' && <section className="rg-harness-blocks" data-tour="advanced-settings" id={instanceId + '-advanced'} tabIndex={-1} aria-label="Advanced harness settings"><div className="rg-composer-section-head"><h2>Advanced settings</h2><div className="rg-row rg-wrap" data-el="minimal-customize-nav"><Go spec={withEvidenceOrigin('shallowWizard', evidenceOrigin(args))} className="rg-btn ghost" el="back-to-wizard">Back to Minimal Wizard</Go><button className="rg-btn" disabled={editLocked} data-el="reset-wizard-answers" onClick={() => resetToAnswers()}>Reset to Wizard Answers</button></div></div>{notice('reset')}
           {HAS_LIBRARY && restored && <p className="rg-small" data-el="restored-draft">Restored the editor draft from this tab. Use Save harness to keep it on {LIBRARY.label}, or Reset to Wizard Answers to discard these edits.</p>}
-          <fieldset className="rg-composer-fields" disabled={editLocked}>{(() => { const shown = state.blocks.map((b, k) => (b.type === 'prompt' ? -1 : k)).filter((k) => k >= 0); return state.blocks.map((block, i) => block.type === 'prompt' ? null : <BlockCard key={block.type} block={block} index={i} number={null} count={state.blocks.length} first={i === shown[0]} last={i === shown[shown.length - 1]} tools={tools} onChange={editBlock} onMove={moveBlock} allowRemove={false} />) })()}</fieldset>
+          <fieldset className="rg-blk-fs" disabled={editLocked}>
+            <HarnessSections blocks={fullStack(state.blocks)} toolDefs={toolDefs?.length ? toolDefs : tools.map((name) => ({ name, description: '', inputs: null }))}
+              model={state.model_id || 'mock'} onChange={setBlock} withPrompt={false} buildOnly={false} />
+          </fieldset>
           {HAS_LIBRARY && <SavedMinimal library={library} query={libraryQuery} onQuery={(value) => { setLibraryQuery(value); setLibrarySelected('') }} selected={librarySelected} onSelect={setLibrarySelected} onOpen={() => reopenSaved()} busy={editLocked || reopening} />}</section>}
         {native && <div className="rg-note"><p>Native runtime settings are controlled by its verified adapter. TraceHarness block settings are not applied to this agent.</p>{runtime?.reason && <p className="rg-small">{runtime.reason}</p>}</div>}
         {[...(preview?.warnings || []), ...blocksIssues].map((warning) => <p className="rg-harness-warning" role="status" key={warning}>{warning}</p>)}
