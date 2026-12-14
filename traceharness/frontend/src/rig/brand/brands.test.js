@@ -23,6 +23,14 @@ describe('brandOf: models', () => {
   ]
   for (const [name, want] of cases) it(`${name} → ${want}`, () => expect(brandOf('model', name)).toBe(want))
 
+  it('a name that names two families is the one it names first: a fine-tune is its base model\'s', () => {
+    expect(brandOf('model', 'DavidAU/Qwen3.5-Gemini3-Pro-High-Reasoning-Compact-Thinking')).toBe('qwen')
+    expect(brandOf('model', 'DavidAU/Qwen3-VL-Gemini-Heretic-Uncensored-Thinking')).toBe('qwen')
+    expect(brandOf('model', 'unsloth/DeepSeek-R1-Distill-Qwen-14B-GGUF')).toBe('deepseek')
+    expect(brandOf('model', 'acme/Llama-3-Gemma-Merge')).toBe('meta')
+    expect(brandOf('model', 'anthropic/claude-gemini-bridge')).toBe('claude')      // the org says it at the start
+  })
+
   it('mock models, "unknown" and empty names get no logo', () => {
     for (const n of ['mock', 'mock-b', 'mock-weak', 'acme/mock-gpt-9', 'unknown', 'Unknown', '', '  ', null, undefined]) expect(brandOf('model', n)).toBeNull()
   })

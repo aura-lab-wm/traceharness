@@ -76,14 +76,15 @@
    Narrow: name, fit and Serve, then the sizes, then the need and speed */
 .rg-mh-frows{container-type:inline-size;margin:0;padding:0;list-style:none;border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel);overflow:hidden}
 /* the tag and Serve columns have fixed widths, so every row's columns line up with the rows above and below it */
-.rg-mh-frow{display:grid;grid-template-columns:minmax(8rem,.75fr) minmax(0,2fr) minmax(9rem,.85fr) 10.5rem 5rem;grid-template-areas:"name sizes need tag serve" "name sizes speed tag serve";gap:var(--rig-s0) var(--rig-s4);align-items:center;padding:var(--rig-s2) var(--rig-s3);border-top:1px solid var(--rig-line-soft);min-width:0}
+.rg-mh-frow{display:grid;grid-template-columns:minmax(12rem,1.25fr) minmax(0,1.6fr) minmax(9rem,.85fr) 10.5rem 5rem;grid-template-areas:"name sizes need tag serve" "name sizes speed tag serve";gap:var(--rig-s0) var(--rig-s4);align-items:center;padding:var(--rig-s2) var(--rig-s3);border-top:1px solid var(--rig-line-soft);min-width:0}
 .rg-mh-frow:first-child{border-top:0}
 .rg-mh-frow:hover{background:var(--rig-row-hover)}
 .rg-mh-fname{grid-area:name;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--rig-s2);align-items:center;min-width:0}
-.rg-mh-fname>b{min-width:0;overflow-wrap:anywhere;line-height:var(--rig-lead-sm)}
+/* a long name keeps to two lines, broken at its hyphens; the whole name is its hover */
+.rg-mh-fname>b{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:break-word;line-height:var(--rig-lead-sm)}
 .rg-mh-fname>.rg-small{grid-column:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rg-mh-flogo{grid-row:span 2;display:inline-flex;align-items:center;justify-content:center;width:18px;min-height:18px}
-.rg-mh-frow.kept{grid-template-columns:minmax(8rem,.75fr) minmax(0,2fr) minmax(9rem,.85fr) 10.5rem auto}
+.rg-mh-frow.kept{grid-template-columns:minmax(12rem,1.25fr) minmax(0,1.6fr) minmax(9rem,.85fr) 10.5rem auto}
 .rg-mh-sizes{grid-area:sizes;display:flex;flex-direction:column;gap:var(--rig-s1);min-width:0}
 .rg-mh-chips{display:flex;flex-wrap:wrap;gap:var(--rig-s1);min-width:0}
 /* versions are tabs (the chosen one underlined), sizes are tags: the two rows of choices read apart */

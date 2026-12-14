@@ -53,7 +53,8 @@ const ANY = '' // the word may run on (qwen3, deepseek-v3, mistral-large)
 /** Names that never get a logo, whatever else they say ("unknown" has none because no rule claims it). */
 const NONE = [W('mock')]
 
-/** First rule that matches wins. */
+/** The rule whose match starts first in the name wins (a fine-tune named "Qwen…-Gemini…" is Qwen's); on a tie, the
+ *  first rule listed. */
 const RULES = {
   model: [
     ['claude', [W('claude'), /^anthropic\//, W('opus|sonnet|haiku', '-?\\d')]],
@@ -105,8 +106,15 @@ export function brandKey(name) {
 }
 
 function match(kind, key) {
-  for (const [id, tests] of RULES[kind] || []) if (tests.some((re) => re.test(key))) return id
-  return null
+  let best = null
+  let at = Infinity
+  for (const [id, tests] of RULES[kind] || []) {
+    for (const re of tests) {
+      const m = re.exec(key)
+      if (m && m.index < at) { best = id; at = m.index }
+    }
+  }
+  return best
 }
 
 /** The brand id of a name of this kind, or null (no rule claims it, a mock model, "unknown", an empty name). */

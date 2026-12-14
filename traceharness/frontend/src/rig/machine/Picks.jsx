@@ -41,7 +41,7 @@ function LineRow({ l, host, engines, onServe, busy, blocked, free, scale, group 
   const engineMissing = host === HERE ? !engines.llama_server : !engines.ollama
   return (
     <li className={p.now ? 'rg-mh-frow' : 'rg-mh-frow wait'} data-el="mh-pick" data-name={p.name} data-family={l.key}>
-      <span className={group ? 'rg-mh-fname nomark' : 'rg-mh-fname'}>{!group && <span className="rg-mh-flogo"><BrandMark kind="model" name={p.name} /></span>}<b>{l.label}</b>
+      <span className={group ? 'rg-mh-fname nomark' : 'rg-mh-fname'}>{!group && <span className="rg-mh-flogo"><BrandMark kind="model" name={p.name} /></span>}<b data-hint={l.label}>{l.label}</b>
         <span className="rg-small rg-dim">{[byline(f.maker, group), p.installed ? 'downloaded' : ''].filter(Boolean).join(' · ')}</span><span className="sr-only"> {p.name}</span></span>
       <span className="rg-mh-sizes">
         {l.versions.length > 1 && <span className="rg-mh-chips" role="group" aria-label={`Versions of ${l.label}`}>{l.versions.map((x) => (
@@ -94,7 +94,7 @@ function KeptRow({ p, host, engines, onServe, busy, blocked, free, scale, field,
   const tag = p.need_gb == null ? ['kept', 'ok'] : p.now ? ['file fits the free memory', 'ok'] : ['file is larger than the free memory', 'wait']
   return (
     <li className={p.now ? 'rg-mh-frow kept' : 'rg-mh-frow kept wait'} data-el="mh-pick" data-name={p.name}>
-      <span className="rg-mh-fname"><span className="rg-mh-flogo"><BrandMark kind="model" name={p.name} /></span><b>{rest.join('/') || maker}</b>
+      <span className="rg-mh-fname"><span className="rg-mh-flogo"><BrandMark kind="model" name={p.name} /></span><b data-hint={rest.join('/') || maker}>{rest.join('/') || maker}</b>
         <span className="rg-small rg-dim">{rest.length ? maker : ''}</span><span className="sr-only"> {p.name}</span></span>
       <span className="rg-mh-sizes">{sizeIn(p.name) && <span className="rg-mh-size one">{sizeIn(p.name)}</span>}</span>
       <span className="rg-mh-fneed"><FitBar need={p.need_gb} free={free} scale={scale} />
