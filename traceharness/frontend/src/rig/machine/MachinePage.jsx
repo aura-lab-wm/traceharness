@@ -6,7 +6,7 @@ import { useRig } from '../context'
 import { refresh, useApi } from '../data'
 import { BrandMark } from '../brand/BrandMark'
 import { makeSpec } from '../route'
-import { ErrorState, Icon, Loading, PageHeader, Tabs } from '../ui'
+import { ErrorState, Go, Icon, Loading, PageHeader, Tabs } from '../ui'
 import { TASK_TYPES } from '../datasetInfo'
 import { MachineFields, useMachine } from '../remote/Machine'
 import * as R from '../remote/remoteApi'
@@ -246,6 +246,7 @@ export function MachinePage({ host }) {
     <div className="rg-dpad rg-mh" data-el="mh-page">
       <PageHeader title={name}
         subtitle={host === HERE ? 'This computer: its own chip and memory serve the model.' : `${host} over SSH: its GPUs serve the model; the agent and the recordings stay on this computer.`}
+        lede={<span data-el="mh-where">Runs a model on your own GPU, free. A cloud model with your API key runs from <Go spec="harnesses" className="rg-tlink">Harnesses › One run</Go>.</span>}
         primary={{ label: 'Refresh', onClick: () => { load(); refreshServed() }, el: 'mh-refresh' }} />
       <Switcher host={host} />
       {err ? <ErrorState error={err} onRetry={load} what={`what ${name} has now`} />

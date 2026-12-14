@@ -49,12 +49,12 @@ export const NAV = [
       // Run setup (planning many runs of a dataset) is part of Experiments
       { id: 'experiments', group: 'Run', label: 'Experiments', view: 'experiments', el: 'nav-experiments nav-run-setup' },
       { id: 'runs', group: 'Run', label: 'Runner jobs', view: 'runs', el: 'nav-runner-jobs nav-recent-runs' },
-      { id: 'sentinel', group: 'Run', label: 'Sentinel', spec: 'sentinel', kinds: ['sentinel'], el: 'nav-sentinel' },
-      { id: 'minimal', group: 'Make a harness', label: 'Minimal harness', spec: 'shallowWizard', kinds: ['shallowWizard'], el: 'nav-minimal' },
-      // "One prompt, six shells" is a button of Fixed harnesses (its page marks this row), and the configuration file a
-      // link of One run: each was a second way to the same thing, so neither has a row of its own
-      { id: 'fixed', group: 'Make a harness', label: 'Fixed harnesses', spec: 'shallowCards', kinds: ['shallowCards', 'shallowApply'], el: 'nav-fixed' },
-      { id: 'build', group: 'Make a harness', label: 'Build a harness', spec: 'blocks', el: 'nav-build' },
+      // the early-warning model that scores a partial run and can block its submit; not Live, which only watches sessions
+      { id: 'sentinel', group: 'Run', label: 'Early warning (Sentinel)', spec: 'sentinel', kinds: ['sentinel'], el: 'nav-sentinel' },
+      // one way in to make a harness: Build a harness starts from six questions (Minimal harness), an app's copy (Fixed
+      // harnesses, with its one-prompt-six-shells preview), a preset or a blank stack; those pages mark this row. The
+      // configuration file is a link of One run.
+      { id: 'build', group: 'Make a harness', label: 'Build a harness', spec: 'blocks', kinds: ['blocks', 'shallowWizard', 'shallowCards', 'shallowApply'], el: 'nav-build' },
       { id: 'versions', group: 'Make a harness', label: 'Saved versions', view: 'versions', el: 'nav-saved-versions' },
     ] },
   // a machine's page (its GPUs, the models that fit, runs on it): this computer's first, the others from the page itself
@@ -93,9 +93,7 @@ export function childOf(kind, args = []) {
   // the configuration file is One run's harness as JSON: it marks One run
   if (kind === 'harnesses') { const v = harnessView(args); return v === 'setup' || v === 'file' ? 'one' : v }
   if (kind === 'blocks') return args[0] === 'customize' ? 'one' : 'build'
-  if (kind === 'shallowWizard') return 'minimal'
-  if (kind === 'shallowCards') return 'fixed'
-  if (kind === 'shallowApply') return 'fixed'
+  if (kind === 'shallowWizard' || kind === 'shallowCards' || kind === 'shallowApply') return 'build'
   if (kind === 'paused') return 'runs'
   for (const s of NAV) {
     const c = s.children.find((x) => (x.kinds || []).includes(kind))

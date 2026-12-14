@@ -7,7 +7,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api } from '../../api'
 import { HarnessJson } from '../HarnessJson'
-import { Btn, Empty, ErrorState, Icon, Loading, Note, PageHeader, Tag } from '../ui'
+import { Btn, Empty, ErrorState, Go, Icon, Loading, Note, PageHeader, Tag } from '../ui'
 import { EvidenceOrigin, evidenceOrigin, withEvidenceOrigin } from '../shallowEvidence'
 import { blocksFromHarness } from './shallow-drafts'
 import { HarnessNav, HarnessSummary, NumericField, focusWorkspaceSection } from '../harnessWorkspace'
@@ -238,6 +238,8 @@ function Blocks({ args } = {}) {
         subtitle="Start from a common harness, or stack the blocks yourself."
         lede="This lab runs the stack. A live model uses a key you paste here. The key is not saved." />
       <EvidenceOrigin args={args} />
+      <p className="rg-small rg-dim" data-el="harness-starts">Or start another way: <Go spec="shallowWizard" className="rg-tlink">Answer six questions</Go>{' · '}
+        <Go spec="shallowCards" className="rg-tlink">Change only an app's prompt</Go></p>
       <div className="rg-row rg-wrap" data-el="harness-catalog" role="group" aria-labelledby="rg-blk-presets">
         <span className="rg-small rg-dim" id="rg-blk-presets">Start from a preset:</span>
         {(catalog || []).map((row) => (

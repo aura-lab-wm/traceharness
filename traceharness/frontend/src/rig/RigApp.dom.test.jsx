@@ -336,9 +336,9 @@ describe('Rig shell', () => {
     for (const [spec, want] of [
       ['workspaces', ['My Workspaces']], ['new', ['New workspace']], ['home', ['New workspace']], ['canvas', ['New workspace']],
       ['ds:mini', ['Overview']], ['q:mini', ['Overview']], ['tasks:mini', ['Data', 'Tasks']], ['run:a00003', ['Data', 'Runs']],
-      ['an:mini:outcomes', ['Analysis', 'Outcomes']], ['an:mini:report', ['Analysis', 'Report']], ['sentinel', ['Harnesses', 'Sentinel']],
+      ['an:mini:outcomes', ['Analysis', 'Outcomes']], ['an:mini:report', ['Analysis', 'Report']], ['sentinel', ['Harnesses', 'Early warning (Sentinel)']],
       ['paused', ['Harnesses', 'Runner jobs']], ['an:mini:setup', ['Harnesses', 'Experiments']],
-      ['harnesses', ['Harnesses', 'One run']], ['harnesses:view:experiments', ['Harnesses', 'Experiments']], ['harnesses:view:runs', ['Harnesses', 'Runner jobs']], ['shallowCards', ['Harnesses', 'Fixed harnesses']], ['blocks', ['Harnesses', 'Build a harness']], ['blocks:customize', ['Harnesses', 'One run']],
+      ['harnesses', ['Harnesses', 'One run']], ['harnesses:view:experiments', ['Harnesses', 'Experiments']], ['harnesses:view:runs', ['Harnesses', 'Runner jobs']], ['shallowCards', ['Harnesses', 'Build a harness']], ['blocks', ['Harnesses', 'Build a harness']], ['blocks:customize', ['Harnesses', 'One run']],
       ['recommend', ['New workspace']], ['sources', ['New workspace']], ['sources:disk', ['New workspace']], ['capture', ['New workspace']],
       ['guide', ['Learn']], ['package', ['Learn']], ['settings', ['Settings']], ['start', ['Help']],
     ]) {
