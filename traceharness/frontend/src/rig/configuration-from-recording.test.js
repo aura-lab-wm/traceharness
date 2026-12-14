@@ -46,3 +46,13 @@ it('forks a recorded local manifest carrying verified, isolation_runtime and the
   expect(() => configurationFromManifest({ ...recorded, verified: 'yes' })).toThrow(/true or false/)
   expect(() => configurationFromManifest({ ...recorded, isolation_runtime: 'kvm' })).toThrow(/isolation runtime/)
 })
+
+it('forks a harness as the server records it: the later fields at their defaults are accepted, any other value refused', () => {
+  // the server widens a recorded harness to every field, so these four are always there
+  const served = { ...harness(), no_action_retries: 0, pause: {}, edit_match: 'first', read_lines: false }
+  const result = configurationFromRecordedHarness({ harness: served, modelId: 'provider/model', taskId: 'task' })
+  expect(result.harness.blocks.find((block) => block.type === 'tools')).toEqual({ type: 'tools', names: served.tools })
+  for (const changed of [{ no_action_retries: 2 }, { pause: { before_tools: ['bash'] } }, { edit_match: 'unique' }, { read_lines: true }, { edit_match: 'last' }]) {
+    expect(() => configurationFromRecordedHarness({ harness: { ...served, ...changed }, modelId: 'provider/model', taskId: 'task' }), JSON.stringify(changed)).toThrow(/cannot carry/)
+  }
+})
