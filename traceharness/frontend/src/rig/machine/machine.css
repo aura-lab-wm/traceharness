@@ -100,7 +100,7 @@
 .rg-mh-fneed .rg-mh-fit{grid-column:auto;flex:1 1 4rem;max-width:7rem;height:6px}
 .rg-mh-fneed .rg-mh-fit u{top:-3px;bottom:-3px}
 .rg-mh-fspeed{grid-area:speed;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.rg-mh-frow .rg-mh-tag{grid-area:tag;justify-self:start}
+.rg-mh-frow .rg-mh-tag{grid-area:tag;justify-self:start;max-width:100%;white-space:normal;border-radius:var(--rig-r-md);line-height:var(--rig-lead-xs)}
 .rg-mh-frow .rg-mh-serve{grid-area:serve;justify-self:end;margin:0}
 .rg-mh-frow .rg-mh-pick-acts{grid-column:auto;margin:0;flex-wrap:nowrap}
 .rg-mh-frow .rg-mh-nopic{grid-column:1/-1}

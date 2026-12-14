@@ -183,3 +183,17 @@ describe('every list or panel beside a page', () => {
     expect(sheet('NativePrompts.css')).toMatch(/grid-template-columns:var\(--rig-np-list-w,17\.5rem\) 0 minmax\(0,1fr\)/)
   })
 })
+
+describe('a model row on a machine\'s page', () => {
+  it('lets its fit label wrap inside its own column, so a long one never runs under Forget and Serve', () => {
+    const tag = body('machine/machine.css', '.rg-mh-frow .rg-mh-tag')
+    expect(tag).toContain('white-space:normal')
+    expect(tag).toMatch(/max-width:100%/)
+  })
+})
+
+describe('a workspace card', () => {
+  it('does not clip what opens from it, so its More menu shows every item', () => {
+    expect(body('canvas/canvas.css', '.rig .rg-wsl-card')).not.toMatch(/overflow:hidden/)
+  })
+})

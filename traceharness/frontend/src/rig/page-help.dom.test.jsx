@@ -65,7 +65,8 @@ describe('Tour this page', SLOW, () => {
 })
 
 describe('the Learn menu in the header\'s corner', SLOW, () => {
-  const items = () => [...learnLine().querySelectorAll('[role="menuitem"]')]
+  // the menu's list opens above the page: it is the one the Learn button controls
+  const items = () => { const b = learnLine().querySelector('button'); const l = b && document.getElementById(b.getAttribute('aria-controls') || ''); return l ? [...l.querySelectorAll('[role="menuitem"]')] : [] }
   const titles = () => {
     const b = learnLine().querySelector('button')
     if (b.getAttribute('aria-expanded') !== 'true') act(() => { fireEvent.click(b) })

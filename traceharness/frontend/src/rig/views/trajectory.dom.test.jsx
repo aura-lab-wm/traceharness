@@ -536,8 +536,9 @@ describe('run page: header, steps in the link, keys', () => {
   it('the More menu holds the secondary run actions: replay, design, pin, event log, Sentinel, fork, task', () => {
     const open = () => {
       const more = q(document.body, 'run-more')
-      act(() => { fireEvent.click(within(more).getByRole('button', { name: /More/ })) })
-      return within(more)
+      const b = within(more).getByRole('button', { name: /More/ })
+      act(() => { fireEvent.click(b) })
+      return within(document.getElementById(b.getAttribute('aria-controls')))
     }
     // the menu has to render open before an item can be picked, so it opens outside the click's act()
     const choose = (name) => { const m = open(); act(() => { fireEvent.click(m.getByRole('menuitem', { name })) }) }

@@ -26,7 +26,7 @@
 .rig .rg-wsl-tools .rg-selc{width:auto;min-height:var(--rig-h-ctl)}
 .rig .rg-wsl-h2{margin:0;font-size:var(--rig-fs-lg);line-height:var(--rig-lead-lg);font-weight:var(--rig-fw-bold)}
 .rig .rg-wsl-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr));gap:var(--rig-s4)}
-.rig .rg-wsl-card{display:flex;flex-direction:column;min-width:0;background:var(--rig-panel);border:1px solid var(--rig-line);border-radius:var(--rig-r-lg);box-shadow:var(--rig-card-shadow);overflow:hidden}
+.rig .rg-wsl-card{display:flex;flex-direction:column;min-width:0;background:var(--rig-panel);border:1px solid var(--rig-line);border-radius:var(--rig-r-lg);box-shadow:var(--rig-card-shadow)}
 .rig .rg-wsl-card:hover{border-color:var(--rig-line3)}
 /* the board's map: a strip over the card, only once the board holds more than its dataset */
 .rig .rg-wsl-map{display:grid;place-items:center;padding:var(--rig-s3) var(--rig-s4);border-bottom:1px solid var(--rig-line-soft)}

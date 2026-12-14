@@ -16,33 +16,33 @@ const rule = (text, sel) => (text.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\
 afterEach(() => { vi.restoreAllMocks(); resetRig() })
 
 describe('a menu stays on the screen', () => {
-  function openAt(left, width, vw = 390) {
+  // the list opens above the page at its button: below it, its right edge on the button's (or its left, for a start-
+  // aligned menu), moved in to keep 8 px from each side of the window
+  function openAt(buttonRight, width, vw = 390) {
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(vw)
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800)
     const real = Element.prototype.getBoundingClientRect
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
-      if (this.classList && this.classList.contains('rg-menu-list')) {
-        // the shift the menu applies moves it as a browser would
-        const m = /translateX\((-?\d+(?:\.\d+)?)px\)/.exec(this.style.transform || '')
-        const l = left + (m ? Number(m[1]) : 0)
-        return { left: l, right: l + width, top: 40, bottom: 200, width, height: 160, x: l, y: 40 }
-      }
+      if (this.tagName === 'BUTTON' && this.getAttribute('aria-haspopup') === 'menu') return { left: buttonRight - 60, right: buttonRight, top: 10, bottom: 40, width: 60, height: 30, x: buttonRight - 60, y: 10 }
       return real.call(this)
     })
-    const out = render(<Menu label="More" items={[{ label: 'Every model under every harness: Results › Model × harness', onClick: () => {} }, { label: 'All nine questions as a page', onClick: () => {} }]} />)
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function w() { return this.classList && this.classList.contains('rg-menu-list') ? width : 0 })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function h() { return this.classList && this.classList.contains('rg-menu-list') ? 160 : 0 })
+    const out = render(<div className="rig"><Menu label="More" items={[{ label: 'Every model under every harness: Results › Model × harness', onClick: () => {} }, { label: 'All nine questions as a page', onClick: () => {} }]} /></div>)
     act(() => { fireEvent.click(within(out.container).getByRole('button', { name: /More/ })) })
-    return out.container.querySelector('.rg-menu-list')
+    return document.querySelector('.rg-menu-list')
   }
   it('a list that would open past the left edge moves right, inside the margin', () => {
-    const l = openAt(-233, 320)
-    expect(l.style.transform).toBe('translateX(241px)')
+    const l = openAt(87, 320)
+    expect([l.style.left, l.style.top]).toEqual(['8px', '44px'])
   })
   it('one past the right edge moves left', () => {
-    const l = openAt(200, 320)
-    expect(l.style.transform).toBe('translateX(-138px)')
+    const l = openAt(520, 320)
+    expect(l.style.left).toBe('62px')
   })
-  it('one that fits stays where it opened', () => {
-    const l = openAt(40, 300)
-    expect(l.style.transform || 'none').toBe('none')
+  it('one that fits stays where it opened, its right edge on the button\'s', () => {
+    const l = openAt(340, 300)
+    expect(l.style.left).toBe('40px')
   })
   it('a long item wraps instead of being cut', () => {
     expect(rule(css('primitives.css'), '.rig .rg-menu-it')).toMatch(/white-space:normal/)

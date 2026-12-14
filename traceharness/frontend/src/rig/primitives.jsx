@@ -5,6 +5,7 @@
    the viewport. Every class is `rg-*`; every value is a --rig-* token.
    ==================================================================================== */
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useRig, usePane } from './context'
 import './primitives.css'
 import { StatusIcon } from './StatusIcon'
@@ -261,25 +262,40 @@ export function menuShift(rect, vw, margin = MENU_MARGIN) {
   return 0
 }
 const MENU_MARGIN = 8
+const MENU_GAP = 4
 
 export function Menu({ label = 'More', items, align = 'end', className, el, buttonLabel, buttonClassName = 'rg-btn', caret = true, current, onOpen }) {
   const [open, setOpen] = useState(false)
-  const [shift, setShift] = useState(0)
+  const [pos, setPos] = useState(null)
   const root = useRef(null)
   const listRef = useRef(null)
   const id = useId()
   const list = (items || []).filter(Boolean)
-  // a list anchored to a button near the edge (a header's actions wrapped under the title on a phone) moves in
+  // the list opens above the page, fixed at its button (below it, or above when there is no room), so no card,
+  // table or scrolling box around the button can cut it off; it stays in the console's root for its colours
   useLayoutEffect(() => {
-    if (!open) { setShift(0); return }
-    const l = listRef.current
-    if (l && l.getBoundingClientRect) setShift(menuShift(l.getBoundingClientRect(), window.innerWidth))
-  }, [open])
+    if (!open) { setPos(null); return }
+    const place = () => {
+      const btn = root.current && root.current.querySelector('button')
+      const l = listRef.current
+      if (!btn || !l) return
+      const b = btn.getBoundingClientRect(), w = l.offsetWidth, h = l.offsetHeight
+      const left = Math.max(MENU_MARGIN, Math.min(align === 'start' ? b.left : b.right - w, window.innerWidth - w - MENU_MARGIN))
+      const below = b.bottom + MENU_GAP
+      const top = below + h > window.innerHeight - MENU_MARGIN && b.top - MENU_GAP - h > MENU_MARGIN ? b.top - MENU_GAP - h : below
+      setPos({ top: Math.round(top), left: Math.round(left) })
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true) }
+  }, [open, align])
+  const inside = (t) => (root.current && root.current.contains(t)) || (listRef.current && listRef.current.contains(t))
   useEffect(() => {
     if (!open) return
-    const first = root.current && root.current.querySelector('[role="menuitem"]:not(:disabled)')
+    const first = listRef.current && listRef.current.querySelector('[role="menuitem"]:not(:disabled)')
     if (first) first.focus()
-    const off = (e) => { if (root.current && !root.current.contains(e.target)) setOpen(false) }
+    const off = (e) => { if (!inside(e.target)) setOpen(false) }
     document.addEventListener('mousedown', off)
     return () => document.removeEventListener('mousedown', off)
   }, [open])
@@ -289,7 +305,7 @@ export function Menu({ label = 'More', items, align = 'end', className, el, butt
     if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); setOpen(false); const b = root.current && root.current.querySelector('button'); if (b) b.focus(); return }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     e.preventDefault()
-    const its = [...root.current.querySelectorAll('[role="menuitem"]:not(:disabled)')]
+    const its = listRef.current ? [...listRef.current.querySelectorAll('[role="menuitem"]:not(:disabled)')] : []
     const i = its.indexOf(document.activeElement)
     const next = its[(i + (e.key === 'ArrowDown' ? 1 : -1) + its.length) % its.length]
     if (next) next.focus()
@@ -297,7 +313,8 @@ export function Menu({ label = 'More', items, align = 'end', className, el, butt
   return (
     <span className={cx('rg-menu', align === 'start' && 'rg-menu-start', className)} ref={root} onKeyDown={onKeyDown} data-el={el}>
       <button type="button" className={buttonClassName} aria-label={buttonLabel} data-hint={buttonLabel} aria-current={current} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => { if (!open && onOpen) onOpen(); setOpen(!open) }}>{label}{caret && <span className="rg-menu-caret" aria-hidden="true">▾</span>}</button>
-      {open && <div className="rg-menu-list" role="menu" id={id} ref={listRef} style={shift ? { transform: `translateX(${Math.round(shift)}px)` } : undefined} aria-label={buttonLabel || (typeof label === 'string' ? label : undefined)}>{list.map((a, i) => a.heading ? <div key={i} className="rg-menu-h" role="presentation">{a.heading}</div> : <Action key={i} a={a} menu onDone={(left) => { setOpen(false); if (!left) { const b = root.current && root.current.querySelector('button'); if (b) b.focus() } }} />)}</div>}
+      {open && createPortal(<div className="rg-menu-list" role="menu" id={id} ref={listRef} data-menu-of={el}
+        style={{ position: 'fixed', top: pos ? pos.top : 0, left: pos ? pos.left : 0, right: 'auto', visibility: pos ? 'visible' : 'hidden' }} aria-label={buttonLabel || (typeof label === 'string' ? label : undefined)}>{list.map((a, i) => a.heading ? <div key={i} className="rg-menu-h" role="presentation">{a.heading}</div> : <Action key={i} a={a} menu onDone={(left) => { setOpen(false); if (!left) { const b = root.current && root.current.querySelector('button'); if (b) b.focus() } }} />)}</div>, (root.current && root.current.closest('.rig')) || document.body)}
     </span>
   )
 }
