@@ -102,8 +102,26 @@ def events_from_record(source: str, record: dict, agent_seq: int) -> list[dict]:
     return []
 
 
+def _queued_prompt(record: dict, n: int) -> list[dict]:
+    """A prompt the person typed while the agent was working: Claude Code keeps it as a queued_command attachment."""
+    att = record.get("attachment")
+    if not isinstance(att, dict) or att.get("type") != "queued_command":
+        return []
+    origin = att.get("origin") if isinstance(att.get("origin"), dict) else {}
+    if not (att.get("humanTurn") is True or origin.get("kind") == "human"):
+        return []
+    text = _text_of(att.get("prompt"))
+    if not text.strip():
+        return []
+    ts = record.get("timestamp") if isinstance(record.get("timestamp"), str) else None
+    cwd = record.get("cwd") if isinstance(record.get("cwd"), str) else None
+    return [_event("turn", text, n, 0, {"role": "user", "cwd": cwd, "queued": True}, ts)]
+
+
 def _claude(record: dict, n: int) -> list[dict]:
     kind = record.get("type")
+    if kind == "attachment":
+        return _queued_prompt(record, n)
     if kind in _CLAUDE_SKIP or kind not in ("user", "assistant"):
         return []
     message = record.get("message")

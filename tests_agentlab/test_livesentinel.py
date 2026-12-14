@@ -66,6 +66,23 @@ class TestNormalize(unittest.TestCase):
         self.assertTrue(all(e["kind"] != "usage" for e in evs))
 
 
+class TestQueuedPrompts(unittest.TestCase):
+    """A prompt typed while the agent works is kept by Claude Code as a queued_command attachment, not a user line."""
+    def _queued(self, prompt, human=True):
+        return {"type": "attachment", "uuid": "q1", "timestamp": "2026-09-10T10:05:00Z", "cwd": "/work/demo",
+                "attachment": {"type": "queued_command", "prompt": prompt, "commandMode": "prompt",
+                               "origin": {"kind": "human" if human else "task"}, "humanTurn": human}}
+
+    def test_a_prompt_typed_mid_turn_is_a_user_turn(self):
+        events = events_from_record("claude_code", self._queued([{"type": "text", "text": "also make the list wider"}]), 7)
+        self.assertEqual([(e["kind"], e["summary"], e["detail"]["role"]) for e in events], [("turn", "also make the list wider", "user")])
+        self.assertEqual(events_from_record("claude_code", self._queued("plain text prompt"), 8)[0]["summary"], "plain text prompt")
+
+    def test_a_queued_command_no_person_typed_and_other_attachments_stay_out(self):
+        self.assertEqual(events_from_record("claude_code", self._queued([{"type": "text", "text": "task done"}], human=False), 9), [])
+        self.assertEqual(events_from_record("claude_code", {"type": "attachment", "attachment": {"type": "hook_success"}}, 10), [])
+
+
 class TestWatch(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix="th-sentinel-")
@@ -169,6 +186,45 @@ class TestWatch(unittest.TestCase):
         self.assertEqual(closed["closed"], 1)
         row = self.http.get("/api/live-sessions").json()["sessions"][0]
         self.assertEqual(row["status"], "completed")
+
+    def test_one_conversation_stays_one_session_when_it_goes_quiet_and_resumes(self):
+        path = self._write("conv.jsonl", [self._claude("first prompt")])
+        pass_once(self.state, [self.sessions], self.forwarder, now=1000.0, from_start=True, quiet_s=30)
+        pass_once(self.state, [self.sessions], self.forwarder, now=1040.0, from_start=False, quiet_s=30)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(self._claude("second prompt") + "\n")
+        pass_once(self.state, [self.sessions], self.forwarder, now=1050.0, from_start=False, quiet_s=30)
+        rows = self.http.get("/api/live-sessions").json()["sessions"]
+        self.assertEqual(len(rows), 1, [r["title"] for r in rows])
+        self.assertEqual(rows[0]["status"], "active")
+        self.assertEqual(rows[0]["title"], "first prompt")
+        events = self.http.get(f"/api/live-sessions/{rows[0]['id']}").json()["events"]
+        self.assertEqual([e["summary"] for e in events if e["kind"] == "turn"], ["first prompt", "second prompt"])
+
+    def test_a_restarted_watcher_adds_to_the_same_session_by_line_place_in_the_file(self):
+        path = self._write("conv.jsonl", [self._claude("first prompt"), self._claude("second prompt")])
+        pass_once(self.state, [self.sessions], self.forwarder, now=1000.0, from_start=True, quiet_s=30)
+        pass_once(self.state, [self.sessions], self.forwarder, now=1040.0, from_start=False, quiet_s=30)
+        restarted = WatchState()                       # a new watcher starts at the end of the file
+        pass_once(restarted, [self.sessions], self.forwarder, now=2000.0, from_start=False, quiet_s=30)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(self._claude("third prompt") + "\n")
+        pass_once(restarted, [self.sessions], self.forwarder, now=2001.0, from_start=False, quiet_s=30)
+        rows = self.http.get("/api/live-sessions").json()["sessions"]
+        self.assertEqual(len(rows), 1, [r["title"] for r in rows])
+        events = self.http.get(f"/api/live-sessions/{rows[0]['id']}").json()["events"]
+        self.assertEqual([e["summary"] for e in events if e["kind"] == "turn"], ["first prompt", "second prompt", "third prompt"])
+
+    def test_a_session_whose_first_lines_hold_no_prompt_takes_its_title_from_the_first_prompt(self):
+        reply = json.dumps({"type": "assistant", "uuid": "a1", "sessionId": "s1", "cwd": "/work/demo", "timestamp": "2026-09-10T10:00:00Z",
+                            "message": {"role": "assistant", "model": "m", "content": [{"type": "text", "text": "working on it"}]}})
+        path = self._write("conv.jsonl", [reply])
+        pass_once(self.state, [self.sessions], self.forwarder, now=1000.0, from_start=True, quiet_s=30)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(self._claude("rename the tab") + "\n")
+        pass_once(self.state, [self.sessions], self.forwarder, now=1001.0, from_start=False, quiet_s=30)
+        rows = self.http.get("/api/live-sessions").json()["sessions"]
+        self.assertEqual([r["title"] for r in rows], ["rename the tab"])
 
     def test_subagent_files_are_not_a_second_session(self):
         self._write("parent.jsonl", [self._claude("parent")])

@@ -110,6 +110,35 @@ class _Api(unittest.TestCase):
         rows = self.client.get("/api/live-sessions").json()["sessions"]
         self.assertEqual(rows[0]["status"], "errored")   # active first, then errored, then completed — both are closed; errored sorts before completed
 
+    def test_open_with_a_known_key_reopens_that_session_after_it_went_quiet(self):
+        first = self._open(key="conv-1")
+        self.client.post(f"/api/live-sessions/{first['id']}/events", json={"events": [{"kind": "turn", "summary": "one", "agent_seq": 1000}]})
+        self.client.post(f"/api/live-sessions/{first['id']}/close", json={"status": "completed"})
+        again = self._open(key="conv-1", title="a later prompt")
+        self.assertEqual(again["id"], first["id"])
+        self.assertEqual(again["status"], "active")
+        self.assertEqual(again["title"], "Fix the slug")          # the conversation keeps its first title
+        r = self.client.post(f"/api/live-sessions/{first['id']}/events", json={"events": [{"kind": "turn", "summary": "two", "agent_seq": 2000}]})
+        self.assertEqual(r.status_code, 200, r.text)
+        rows = self.client.get("/api/live-sessions").json()["sessions"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["event_count"], 2)
+        # another conversation, or the same name on another machine, is a session of its own
+        self.assertNotEqual(self._open(key="conv-2")["id"], first["id"])
+        self.assertNotEqual(self._open(key="conv-1", host="other-laptop")["id"], first["id"])
+        self.assertNotEqual(self._open()["id"], first["id"])       # no key: always a new session
+
+    def test_a_session_named_after_its_file_takes_the_first_prompt_as_its_title(self):
+        sid = self._open(key="conv-9", title="conv-9.jsonl")["id"]
+        self.client.post(f"/api/live-sessions/{sid}/events", json={"events": [
+            {"kind": "turn", "summary": "make the sidebar wider", "detail": {"role": "user"}, "agent_seq": 1000}]})
+        self.assertEqual(self.client.get(f"/api/live-sessions/{sid}").json()["title"], "make the sidebar wider")
+
+    def test_a_key_that_is_not_a_short_plain_name_is_refused(self):
+        for key in ("", "a b", "../x", "x" * 300, 7):
+            r = self.client.post("/api/live-sessions", json={"source": "claude_code", "key": key})
+            self.assertEqual(r.status_code, 400, (key, r.text))
+
     def test_heartbeat_unknown_id_and_bad_source(self):
         sid = self._open()["id"]
         beat = self.client.post(f"/api/live-sessions/{sid}/heartbeat", json={})
