@@ -29,6 +29,7 @@ import urllib.parse
 import zipfile
 
 from ..core.grader import load_task
+from .confine import resolve_under
 
 TEST_CMD = "python -m unittest discover -s tests -q"
 NAME = re.compile(r"[a-z0-9][a-z0-9_]{0,59}")
@@ -215,7 +216,10 @@ class Store:
         if not isinstance(tid, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}", tid) or ".." in tid:
             return None
         for root in [self.tasks_root, *(os.path.join(self.sets_root, n) for n in self._set_names())]:
-            p = os.path.join(root, tid)
+            try:
+                p = resolve_under(root, tid)
+            except ValueError:
+                return None
             if os.path.isfile(os.path.join(p, "task.json")):
                 return p
         return None
@@ -224,7 +228,9 @@ class Store:
     def _keep(self, set_id: str, folders: list, info: dict) -> dict:
         """Check every folder, then move them in as the set `set_id`; nothing is kept unless all of it is."""
         _name(set_id, "a set's name")
-        if set_id == LAB or os.path.exists(os.path.join(self.sets_root, set_id)):
+        os.makedirs(self.sets_root, exist_ok=True)
+        target = resolve_under(self.sets_root, set_id)
+        if set_id == LAB or os.path.exists(target):
             raise Refused(f"there is already a task set called {set_id}: pick another name")
         if not folders:
             raise Refused("no task folder was found: a task folder holds task.json, issue.md, repo/ and hidden_tests/")
@@ -236,14 +242,13 @@ class Store:
             if self.find(tid):
                 raise Refused(f"a task called {tid} is already here: a task keeps one name across the lab and every set")
             os.makedirs(os.path.join(f, "hidden_tests_strong"), exist_ok=True)   # the strong tier reads it; empty means hidden
-        os.makedirs(self.sets_root, exist_ok=True)
         stage = tempfile.mkdtemp(prefix=".incoming-", dir=self.sets_root)
         try:
             for f in folders:
                 shutil.move(f, os.path.join(stage, os.path.basename(f)))
             with open(os.path.join(stage, "set.json"), "w") as out:
                 json.dump({**info, "imported": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, out, indent=1)
-            os.rename(stage, os.path.join(self.sets_root, set_id))
+            os.rename(stage, target)
         except OSError:
             shutil.rmtree(stage, ignore_errors=True)
             raise
@@ -299,7 +304,7 @@ class Store:
                     raise Refused(f"row {i} is not a function task (it needs prompt, test with check(candidate), and entry_point)")
                 tid = f"{set_id}_{i:03d}"
                 for rel, text in _function_task(tid, row, origin).items():
-                    p = os.path.join(tmp, tid, rel)
+                    p = resolve_under(tmp, tid, *rel.split("/"))
                     os.makedirs(os.path.dirname(p), exist_ok=True)
                     with open(p, "w") as f:
                         f.write(text)

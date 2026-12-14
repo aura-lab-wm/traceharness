@@ -38,7 +38,7 @@ export function sizeOf(p) {
   const m = SIZE.exec(String(p.name || '').split('/').slice(1).join('/') || p.name || '')
   if (m) {
     const token = m[2]
-    const label = /m$/i.test(token) ? `${Number(token.slice(0, -1)) / 1000}B`.replace(/^0\./, '0.') : token.toUpperCase()
+    const label = /m$/i.test(token) ? `${Number(token.slice(0, -1)) / 1000}B` : token.toUpperCase()
     return { label, billions: b ?? billions(token) }
   }
   return { label: b == null ? '?' : `${b}B`, billions: b }

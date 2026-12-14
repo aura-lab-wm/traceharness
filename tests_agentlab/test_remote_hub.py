@@ -69,10 +69,14 @@ class SearchTest(unittest.TestCase):
         self.assertEqual(hub.search(" q ", fetch=fetch), {"models": []})
         self.assertEqual(fetch.seen, [])
 
-    def test_a_hub_that_refuses_is_a_sentence(self):
-        got = hub.search("qwen", fetch=fetching({"/api/models?": hf_fetch.RateLimited("the Hub is rate-limiting")}))
+    def test_a_hub_that_refuses_is_a_sentence_of_ours_never_the_exception_text(self):
+        got = hub.search("qwen", fetch=fetching({"/api/models?": hf_fetch.RateLimited("the Hub is rate-limiting /internal/path")}))
         self.assertEqual(got["models"], [])
-        self.assertIn("rate-limiting", got["error"])
+        self.assertIn("wait a moment", got["error"])
+        self.assertNotIn("/internal/path", got["error"])
+        got = hub.search("qwen", fetch=fetching({"/api/models?": hf_fetch.HubError("socket detail 10.0.0.1")}))
+        self.assertIn("could not be reached", got["error"])
+        self.assertNotIn("10.0.0.1", got["error"])
 
 
 class FilesTest(unittest.TestCase):

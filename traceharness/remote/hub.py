@@ -40,6 +40,13 @@ def _reads_pictures(model: dict) -> bool:
     return model.get("pipeline_tag") == PICTURES or PICTURES in tags
 
 
+def _hub_trouble(e: Exception) -> str:
+    """What the page says when the Hub could not answer: a sentence of ours, never the exception's own text."""
+    if isinstance(e, hf_fetch.RateLimited):
+        return "Hugging Face asks to wait a moment: too many requests just now."
+    return "Hugging Face could not be reached or refused the request. Try again in a moment."
+
+
 def search(text: str, fetch=None) -> dict:
     """{models: [{repo, downloads, pictures}]}, and `error` when the Hub could not be asked."""
     text = " ".join(str(text or "").split())
@@ -50,7 +57,7 @@ def search(text: str, fetch=None) -> dict:
     try:
         data, _next = (fetch or hf_fetch.http_page)(f"{HUB}/api/models?{query}")
     except hf_fetch.HFError as e:
-        return {"models": [], "error": f"Hugging Face could not be searched: {e}"}
+        return {"models": [], "error": _hub_trouble(e)}
     out = []
     for m in data if isinstance(data, list) else []:
         if not isinstance(m, dict) or not isinstance(m.get("id"), str) or not hf_fetch.ID_RE.fullmatch(m["id"]):
@@ -71,7 +78,7 @@ def files(repo: str, fetch=None) -> dict:
     try:
         info, _next = (fetch or hf_fetch.http_page)(f"{HUB}/api/models/{repo}?blobs=true")
     except hf_fetch.HFError as e:
-        return {"repo": repo, "quants": [], "pictures": False, "error": f"Hugging Face could not list {repo}: {e}"}
+        return {"repo": repo, "quants": [], "pictures": False, "error": f"{repo} could not be listed. {_hub_trouble(e)}"}
     info = info if isinstance(info, dict) else {}
     builds: dict[tuple[str, str], int] = {}       # (quantization, the file's name without its split marker) -> bytes
     projector = False
