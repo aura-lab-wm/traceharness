@@ -2,7 +2,8 @@ Third-party logos in this folder
 ================================
 
 Each logo is a trademark of its owner. It is shown only beside that owner's product name, to say which model,
-agent or source a name refers to. No endorsement is implied. Copied from the packages below on 2026-11-25,
+agent or source a name refers to. No endorsement is implied. Copied from the packages below on 2026-11-25
+(cline.svg, nvidia.svg and nvidia-color.svg on 2026-12-14, from the same version),
 read-only; nothing was sent anywhere. The app loads them from this folder (no network).
 
 1. LobeHub Icons, @lobehub/icons-static-svg 1.102.0 (npm), source https://github.com/lobehub/lobe-icons
@@ -14,6 +15,7 @@ read-only; nothing was sent anywhere. The app loads them from this folder (no ne
      claude.svg
      claudecode-color.svg
      claudecode.svg
+     cline.svg
      codex.svg
      cursor.svg
      deepseek.svg
@@ -32,6 +34,8 @@ read-only; nothing was sent anywhere. The app loads them from this folder (no ne
      minimax.svg
      mistral-color.svg
      mistral.svg
+     nvidia-color.svg
+     nvidia.svg
      openai.svg
      openhands-color.svg
      openhands.svg

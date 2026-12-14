@@ -95,7 +95,7 @@ describe('makerOf', () => {
     expect(of('google/medgemma-4b-it')).toEqual(['Google', 'google'])
     // a DeepSeek model distilled into Qwen3 is DeepSeek's, whatever its name says
     expect(of('deepseek-ai/DeepSeek-R1-0528-Qwen3-8B')).toEqual(['DeepSeek', 'deepseek'])
-    expect(of('nvidia/Llama-3.1-Nemotron-70B-Instruct-HF')).toEqual(['NVIDIA', null])
+    expect(of('nvidia/Llama-3.1-Nemotron-70B-Instruct-HF')).toEqual(['NVIDIA', 'nvidia'])
     expect(of('someone/Qwen3.8-27B-heretic')).toEqual(['Qwen', 'qwen'])        // a remix goes with what it remixes
     expect(of('someone/mystery-7b')).toEqual(['someone', null])
     expect(of('HuggingFaceTB/SmolLM3-3B')).toEqual(['Hugging Face', 'huggingface'])

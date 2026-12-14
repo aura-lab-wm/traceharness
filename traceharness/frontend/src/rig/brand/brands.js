@@ -30,6 +30,8 @@ export const BRANDS = {
   mistral: { label: 'Mistral AI', ink: 'color' },
   kimi: { label: 'Kimi', ink: 'mono' },
   grok: { label: 'Grok', ink: 'mono' },
+  nvidia: { label: 'NVIDIA', ink: 'color' },
+  cline: { label: 'Cline', ink: 'mono' },
   huggingface: { label: 'Hugging Face', ink: 'color' },
   openhands: { label: 'OpenHands', ink: 'dark-mono' },
   sweagent: { label: 'SWE-agent', ink: 'art' },
@@ -68,6 +70,7 @@ const RULES = {
     ['mistral', [W('mistral|mixtral|codestral|devstral|magistral|ministral', ANY)]],
     ['kimi', [W('kimi'), /^moonshot(?:ai)?\//]],
     ['grok', [W('grok')]],
+    ['nvidia', [/^nvidia\//, W('nemotron|minitron', ANY)]],
   ],
   harness: [
     ['claudecode', [W('claude-?code')]],
@@ -82,6 +85,7 @@ const RULES = {
     ['kimi', [W('kimi')]],
     ['qwen', [W('qwen')]],
     ['grok', [W('grok')]],
+    ['cline', [W('cline')]],
   ],
   // the app a group of tasks runs in, as the task ids name it (OSWorld: chrome, libreoffice-calc, os)
   app: [

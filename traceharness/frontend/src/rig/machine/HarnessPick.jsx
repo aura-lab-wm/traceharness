@@ -7,6 +7,8 @@ import { api } from '../../api'
 import { useApi } from '../data'
 import { Modal } from '../ui'
 import { loadCopies, loops, saveCopy } from './harness'
+import { BrandMark } from '../brand/BrandMark'
+
 
 const errText = (e) => String((e && (e.detail || e.message)) || e || 'unknown error')
 
@@ -110,7 +112,7 @@ export function HarnessPick({ value, onChange }) {
       <div role="radiogroup" aria-label="Harness" className="rg-mh-list">{entries.map((x) => (
         <label key={x.key} className={value && value.key === x.key ? 'rg-mh-opt on' : 'rg-mh-opt'} data-el="mh-harness" data-key={x.key}>
           <input type="radio" name="mh-harness" checked={!!value && value.key === x.key} disabled={busy} onChange={() => choose(x)} aria-label={x.label} />
-          <span><b>{x.label}</b><span className="rg-small rg-dim">{x.summary}</span>
+          <span><b>{(x.names || [x.label]).map((n, i) => <span key={n} className="rg-mh-hn">{i > 0 && ' · '}<BrandMark kind="harness" name={n} />{n}</span>)}</b><span className="rg-small rg-dim">{x.summary}</span>
             {facts(x.blocks).length > 0 && <span className="rg-mh-hfacts">{facts(x.blocks).map(([k, v]) => <span key={k}><span className="rg-dim">{k}</span> <b>{v}</b></span>)}</span>}</span>
         </label>))}</div>
       <div className="rg-row rg-wrap rg-mh-acts">

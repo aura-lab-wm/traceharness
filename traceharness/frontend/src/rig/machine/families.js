@@ -72,10 +72,11 @@ export function groupPicks(picks) {
 const ORG_BRAND = {
   qwen: 'qwen', 'meta-llama': 'meta', codellama: 'meta', facebook: 'meta', 'deepseek-ai': 'deepseek', mistralai: 'mistral',
   google: 'google', huggingfacetb: 'huggingface', moonshotai: 'kimi', minimaxai: 'minimax', openai: 'openai', 'xai-org': 'grok',
+  nvidia: 'nvidia',
 }
 // makers with no logo here, by the name they go by
 const ORG_NAME = {
-  nvidia: 'NVIDIA', microsoft: 'Microsoft', 'ibm-granite': 'IBM Granite', allenai: 'Ai2',
+  microsoft: 'Microsoft', 'ibm-granite': 'IBM Granite', allenai: 'Ai2',
   'zai-org': 'Z.ai', bigcode: 'BigCode', tiiuae: 'TII', '01-ai': '01.AI', baidu: 'Baidu', tencent: 'Tencent',
   internlm: 'InternLM', openbmb: 'OpenBMB', 'stepfun-ai': 'StepFun', xiaomimimo: 'Xiaomi MiMo', ai21labs: 'AI21',
   cohereforai: 'Cohere',

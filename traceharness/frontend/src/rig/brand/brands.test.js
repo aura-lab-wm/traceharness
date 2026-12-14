@@ -20,6 +20,7 @@ describe('brandOf: models', () => {
     ['meta-llama/Llama-9-8B-Instruct', 'meta'], ['swe-agent-llama-9b', 'meta'], ['codellama-9b', 'meta'],
     ['mistralai/devstral-small-9', 'mistral'], ['mixtral-9x7b', 'mistral'],
     ['moonshotai/kimi-k9', 'kimi'], ['x-ai/grok-9', 'grok'],
+    ['nvidia/Llama-3.1-Nemotron-70B-Instruct', 'nvidia'], ['nvidia/Mistral-NeMo-Minitron-8B-Instruct', 'nvidia'], ['Nemotron-Mini-4B', 'nvidia'],
   ]
   for (const [name, want] of cases) it(`${name} → ${want}`, () => expect(brandOf('model', name)).toBe(want))
 
@@ -55,6 +56,7 @@ describe('brandOf: harnesses, agents and importers', () => {
     ['cursor', 'cursor'], ['copilot_cli', 'copilot'], ['github-copilot', 'copilot'],
     ['agy', 'antigravity'], ['Antigravity', 'antigravity'], ['kimi_code', 'kimi'], ['Kimi', 'kimi'],
     ['qwen_code', 'qwen'], ['Qwen Code', 'qwen'], ['grok', 'grok'],
+    ['cline', 'cline'], ['Cline', 'cline'],
   ]
   for (const [name, want] of cases) it(`${name} → ${want}`, () => expect(brandOf('harness', name)).toBe(want))
 
