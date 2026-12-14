@@ -187,6 +187,10 @@ EXCLUDED_FROM_EXPORT = {
     "/api/live":
         "a live poll of the runs in progress on this machine; a frozen export has none, and the "
         "run page never asks for it when IS_STATIC (RunPage.jsx reads run_detail alone there)",
+    "/api/task-sets/hub/search":
+        "a search of the Hub for task datasets to run: a snapshot runs nothing and asks the Hub nothing",
+    "/api/task-sets/hub/check":
+        "whether a Hub dataset can be run as tasks: a snapshot runs nothing and asks the Hub nothing",
     "/api/task-sets":
         "the task sets a user imported to run: a snapshot runs nothing, so it lists no tasks to pick from",
     "/api/live-sessions":

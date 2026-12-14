@@ -215,15 +215,29 @@
 .rg-mh-job.in-use{border-left:3px solid var(--rig-accent);padding-left:var(--rig-s3)}
 .rg-mh-serving-now{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2);grid-column:1/-1}
 .rg-mh-now{margin-bottom:var(--rig-s3);border-color:var(--rig-accent)}
-/* Tasks from: the sets as buttons, and the box that brings more in */
-.rg-mh-from{display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0;margin-bottom:var(--rig-s3)}
-.rg-mh-addtasks{display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0;padding:var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel2)}
+/* Which dataset?: the ways in and the ones here until one is chosen, then one line; its tasks a count until Choose tasks */
+.rg-mh-dataset{display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0;margin-bottom:var(--rig-s3)}
+.rg-mh-dataset>p{margin:0}
+.rg-mh-dataset.on{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--rig-s2);padding:var(--rig-s2) var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel2)}
+.rg-mh-bring{display:flex;flex-direction:column;gap:var(--rig-s3);min-width:0}
+.rg-mh-way{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0;padding:var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel2)}
+.rg-mh-way p{margin:0}
 .rg-mh-trust{display:flex;align-items:flex-start;gap:var(--rig-s2);font-size:var(--rig-fs-sm);line-height:var(--rig-lead-sm);color:var(--rig-text)}
 .rg-mh-trust input{flex:none;margin-top:.2em}
-.rg-mh-addway{display:flex;flex-direction:column;gap:var(--rig-s2);min-width:0;padding-top:var(--rig-s3);border-top:1px solid var(--rig-line-soft)}
 .rig .rg-mh-addh{margin:0;font:var(--rig-fw-semi) var(--rig-fs-sm)/var(--rig-lead-sm) var(--rig-sans);color:var(--rig-text)}
 .rg-mh-addrow{display:flex;flex-wrap:wrap;align-items:end;gap:var(--rig-s2) var(--rig-s3);min-width:0}
-.rg-mh-addrow>span{flex:1 1 12rem;min-width:0;overflow-wrap:anywhere}
+.rg-mh-addrow .rg-grow{flex:1 1 12rem;min-width:0}
 .rg-mh-addrow input[type="file"]{max-width:100%;font-size:var(--rig-fs-xs)}
-.rg-mh-addway p{margin:0}
-
+.rg-mh-hubs,.rg-mh-here,.rg-mh-tasklist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--rig-s1);min-width:0}
+.rg-mh-hubs{max-height:18rem;overflow:auto}
+.rg-mh-hubs>li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s1) var(--rig-s3);padding:var(--rig-s1) 0;border-bottom:1px solid var(--rig-line-soft);min-width:0}
+.rg-mh-hubs>li>.rg-mono{flex:1 1 12rem;min-width:0}
+.rg-mh-hubok{display:flex;flex-wrap:wrap;align-items:end;gap:var(--rig-s2)}
+.rig .rg-mh-hereb{all:unset;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--rig-s2);width:100%;padding:var(--rig-s2) var(--rig-s3);border:1px solid var(--rig-line);border-radius:var(--rig-r-md);background:var(--rig-panel);cursor:pointer}
+.rig .rg-mh-hereb:hover{border-color:var(--rig-line3)}
+.rig .rg-mh-hereb:focus-visible{outline:2px solid var(--rig-sel);outline-offset:1px}
+.rg-mh-runsof{display:flex;flex-wrap:wrap;align-items:center;gap:var(--rig-s2) var(--rig-s3);min-width:0;margin-bottom:var(--rig-s3)}
+.rg-mh-runsof>.rg-mh-suites,.rg-mh-runsof>.rg-mh-tasklist{flex:1 0 100%}
+.rg-mh-tasklist{max-height:16rem;overflow:auto;padding:var(--rig-s2);border:1px solid var(--rig-line);border-radius:var(--rig-r-md)}
+.rg-mh-task{display:flex;align-items:baseline;gap:var(--rig-s2);min-width:0;font-size:var(--rig-fs-sm);cursor:pointer}
+.rg-mh-task>.rg-small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

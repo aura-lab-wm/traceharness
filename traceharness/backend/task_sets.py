@@ -4,8 +4,10 @@ The lab ships its tasks in LAB_ROOT/tasks. A set is one more folder of task fold
 (tasks/AUTHORING.md), under LAB_ROOT/data/task_sets/<set>/. Two ways in:
 
 - a zip of task folders (import_zip): every folder is checked before anything is kept;
-- a function benchmark of the Hub (import_from_hub): each row (a signature with its docstring, and a check) is
-  written out as a task. Only the benchmarks named in HUB are read, since their checks are code that runs here.
+- a folder of task folders on this computer (import_folder), or on a machine over SSH (pack_command makes the zip
+  there; the zip comes in as above);
+- a function benchmark of the Hub (import_from_hub): any dataset whose rows are a signature with its docstring, a
+  check(candidate) and an entry point, each row written out as a task (hub_check says whether a dataset is one).
 
 A task keeps one name across the lab and every set, so a run's task is found by its name alone (Store.find).
 
@@ -37,7 +39,7 @@ MAX_FILES = 3000
 MAX_TASKS = 200
 LAB = "lab"
 
-#: The function benchmarks of the Hub this reads: {dataset: (config, split, the row's keys)}.
+#: Function benchmarks of the Hub offered by name; any other dataset of the same shape is read too.
 HUB = {"openai/openai_humaneval": {"config": "openai_humaneval", "split": "test", "label": "HumanEval", "set": "humaneval"}}
 SERVER = "https://datasets-server.huggingface.co"
 
@@ -256,6 +258,27 @@ class Store:
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def import_folder(self, set_id: str, path: str) -> dict:
+        """A folder of task folders on this computer, copied in (links copied as links, so the check refuses them)."""
+        _name(set_id, "a set's name")
+        root = os.path.realpath(os.path.expanduser(str(path or "")))
+        if not os.path.isdir(root):
+            raise Refused(f"there is no folder {path}")
+        n, total = 0, 0
+        for d, dirs, files in os.walk(root, followlinks=False):
+            dirs[:] = [x for x in dirs if not x.startswith(".") and x not in ("__pycache__", "node_modules", ".git")]
+            n += len(files)
+            total += sum(os.path.getsize(os.path.join(d, f)) for f in files if not os.path.islink(os.path.join(d, f)))
+            if n > MAX_FILES or total > MAX_UNPACKED:
+                raise Refused("the folder holds more than 3000 files or 20 MB")
+        tmp = tempfile.mkdtemp(prefix="taskdir_")
+        try:
+            inner = os.path.join(tmp, "in")
+            shutil.copytree(root, inner, symlinks=True, ignore=shutil.ignore_patterns(".*", "__pycache__", "node_modules"))
+            return self._keep(set_id, _task_folders(inner), {"label": set_id, "source": {"kind": "folder", "path": root}})
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
     def import_zip_b64(self, set_id: str, text: str, filename: str = "") -> dict:
         try:
             data = base64.b64decode(text, validate=True)
@@ -286,16 +309,96 @@ class Store:
             shutil.rmtree(tmp, ignore_errors=True)
 
 
-def import_from_hub(store: Store, dataset: str, limit: int = 20, fetch=None, set_id: str | None = None) -> dict:
-    """The first `limit` rows of one of the HUB benchmarks, as a task set."""
+FUNCTION_KEYS = ("prompt", "test", "entry_point")
+
+
+def _is_function_row(row) -> bool:
+    return (isinstance(row, dict) and all(isinstance(row.get(k), str) and row.get(k) for k in FUNCTION_KEYS)
+            and row["entry_point"].isidentifier() and "def check" in row["test"])
+
+
+def set_name_for(dataset: str) -> str:
+    """A set's name from a Hub id: its last part, lower case, the rest as underscores."""
+    name = re.sub(r"[^a-z0-9]+", "_", dataset.split("/")[-1].lower()).strip("_")[:60]
+    return name if NAME.fullmatch(name or "") else "hub_tasks"
+
+
+def _where(dataset: str, fetch) -> tuple[str, str, int | None]:
+    from ..catalog import hf_fetch as H
     known = HUB.get(dataset)
-    if not known:
-        raise Refused("only these benchmarks are read as tasks: " + ", ".join(sorted(HUB)))
+    if known:
+        return known["config"], known["split"], None
+    sz = H.sizes(dataset, fetch)
+    config, split = H.pick_split(sz["splits"])
+    rows = next((s["rows"] for s in sz["splits"] if s["config"] == config and s["split"] == split), None)
+    return config, split, rows
+
+
+def hub_check(dataset: str, fetch=None) -> dict:
+    """Whether a Hub dataset is function tasks this can run: {dataset, config, split, rows, runnable, why, columns}."""
+    from ..catalog import hf_fetch as H
+    H.check_id(dataset)
+    fetch = fetch or H.http_fetch
+    config, split, rows = _where(dataset, fetch)
+    first = H.first_rows(dataset, config, split, fetch=fetch)
+    sample = [r.get("row") for r in first if isinstance(r, dict)][:3]
+    columns = sorted({k for r in sample if isinstance(r, dict) for k in r})
+    runnable = bool(sample) and all(_is_function_row(r) for r in sample)
+    why = "" if runnable else ("Its rows are not tasks to run: it holds " + (", ".join(columns[:8]) or "nothing readable")
+                               + ". A dataset of recorded runs opens as a workspace instead (New workspace › Hugging Face).")
+    return {"dataset": dataset, "config": config, "split": split, "rows": rows, "runnable": runnable, "why": why, "columns": columns}
+
+
+def import_from_hub(store: Store, dataset: str, limit: int = 20, fetch=None, set_id: str | None = None) -> dict:
+    """The first `limit` rows of a Hub dataset of function tasks, as a task set."""
+    from ..catalog import hf_fetch as H
+    H.check_id(dataset)
     if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
         raise Refused("between 1 and 100 tasks at a time")
-    if fetch is None:
-        from ..catalog.hf_fetch import http_fetch as fetch
-    url = f"{SERVER}/rows?" + urllib.parse.urlencode({"dataset": dataset, "config": known["config"], "split": known["split"], "offset": 0, "length": limit})
+    fetch = fetch or H.http_fetch
+    config, split, _rows = _where(dataset, fetch)
+    url = f"{SERVER}/rows?" + urllib.parse.urlencode({"dataset": dataset, "config": config, "split": split, "offset": 0, "length": limit})
     got = fetch(url)
     rows = [r.get("row") for r in (got.get("rows") or []) if isinstance(r, dict)][:limit]
-    return store.import_functions(set_id or known["set"], rows, origin={"dataset": dataset, "config": known["config"], "split": known["split"]}, label=known["label"])
+    if not rows or not all(_is_function_row(r) for r in rows):
+        raise Refused(f"{dataset} is not a dataset of function tasks (each row needs prompt, a test with check(candidate), and entry_point)")
+    known = HUB.get(dataset)
+    return store.import_functions(set_id or (known["set"] if known else set_name_for(dataset)), rows,
+                                  origin={"dataset": dataset, "config": config, "split": split}, label=(known or {}).get("label") or dataset)
+
+
+#: Exit code of the pack command when the folder is not there.
+PACK_NO_FOLDER = 4
+PACK_TOO_BIG = 3
+#: Runs on the machine: zips the task folders under a folder (no links, no hidden files or caches) to stdout, base64.
+PACK = r"""
+import base64, io, os, sys, zipfile
+root = os.path.abspath(os.path.expanduser(sys.argv[1]))
+cap, most, files_most = int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+if not os.path.isdir(root):
+    sys.exit(4)
+SKIP = {"__pycache__", "node_modules", ".git"}
+buf, n, total = io.BytesIO(), 0, 0
+with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+    for d, dirs, files in os.walk(root, followlinks=False):
+        dirs[:] = sorted(x for x in dirs if not x.startswith(".") and x not in SKIP and not os.path.islink(os.path.join(d, x)))
+        for f in sorted(files):
+            p = os.path.join(d, f)
+            if f.startswith(".") or os.path.islink(p) or f.endswith(".pyc"):
+                continue
+            n += 1
+            total += os.path.getsize(p)
+            if n > files_most or total > most:
+                sys.exit(3)
+            z.write(p, os.path.relpath(p, root))
+data = buf.getvalue()
+if len(data) > cap:
+    sys.exit(3)
+sys.stdout.write(base64.b64encode(data).decode())
+"""
+
+
+def pack_command(folder: str) -> str:
+    """The shell command that packs `folder` on a machine (run it through ssh)."""
+    import shlex
+    return " ".join(shlex.quote(w) for w in ("python3", "-c", PACK, folder, str(MAX_ZIP), str(MAX_UNPACKED), str(MAX_FILES)))

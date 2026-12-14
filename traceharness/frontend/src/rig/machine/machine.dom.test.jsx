@@ -686,7 +686,8 @@ class FakeES {
 }
 FakeES.instances = []
 
-function running({ calls = [] } = {}) {
+function running({ calls = [], dataset = 'lab' } = {}) {
+  if (dataset) localStorage.setItem('rig.machine.dataset', dataset)
   const base = machine({ calls })
   const served = { id: 's1', host: 'rocco', gpu: { index: 1 }, state: 'ready', steps: [], pulls: {}, models: [{ name: 'acme-coder-7b', tools: 'ok' }] }
   const data = { ...base.data, '/remote/served': { served: [served] } }
@@ -724,83 +725,117 @@ describe('runs on a machine', () => {
     vi.useRealTimers()
   })
 
-  /** `running()` with two tasks of an imported set beside the lab's, and the routes Add tasks uses. */
+  /** `running()` with no dataset chosen yet, two tasks of a set beside the lab's, and the routes the ways in use. */
   function withSets({ imported = true } = {}) {
-    const env = running()
+    const env = running({ dataset: null })
     const ov = env.data['/overview']
     const extra = [{ id: 'humaneval_000', title: 'double: twice x', suite: 'imported', set: 'humaneval' }, { id: 'humaneval_001', title: 'last', suite: 'imported', set: 'humaneval' }]
     let have = imported
     const headers = []
     const tasks = () => [...ov.tasks, ...(have ? extra : [])]
-    const data = { ...env.data, '/overview': { ...ov, tasks: tasks() } }
+    const data = { ...env.data, '/overview': { ...ov, tasks: tasks() }, '/remote/hosts': { aliases: ['rocco', 'gpu1'], patterns: [] } }
     const fetchImpl = vi.fn(async (url, opts = {}) => {
       const u = String(url).replace(/^\/api/, '')
       const body = opts.body ? JSON.parse(opts.body) : null
       if (u === '/task-sets') return json({ sets: [], max_zip: 1400000, hub: [{ dataset: 'openai/openai_humaneval', label: 'HumanEval', set: 'humaneval', have }] })
+      if (u.startsWith('/task-sets/hub/search')) return json({ datasets: [{ id: 'acme/func-bench', downloads: 1200 }, { id: 'acme/agent-traces', downloads: 90 }] })
+      if (u.startsWith('/task-sets/hub/check')) {
+        return json(u.includes('agent-traces') ? { dataset: 'acme/agent-traces', runnable: false, columns: ['messages'], why: 'Its rows are not tasks to run: it holds messages.' }
+          : { dataset: 'acme/func-bench', runnable: true, config: 'default', split: 'test', rows: 164, columns: ['prompt', 'test', 'entry_point'] })
+      }
       if (u === '/task-sets/hub' && opts.method === 'POST') { env.calls.push(['POST', u, body]); have = true; return json({ id: 'humaneval', tasks: 2 }) }
       if (u === '/task-sets/import' && opts.method === 'POST') { env.calls.push(['POST', u, body]); headers.push(opts.headers || {}); return json({ detail: 'adder: issue.md is missing' }, 400) }
+      if (u === '/task-sets/remote' && opts.method === 'POST') { env.calls.push(['POST', u, body]); have = true; return json({ id: 'humaneval', tasks: 2 }) }
       if (u === '/overview') return json({ ...ov, tasks: tasks() })
       return env.fetchImpl(url, opts)
     })
     return { ...env, data, fetchImpl, headers }
   }
   const from = () => within(el('mh-tasks-from'))
+  const way = (name) => { act(() => { fireEvent.click(from().getByRole('button', { name })) }); act(() => { fireEvent.click(from().getByRole('checkbox', { name: /I trust the one/ })) }) }
 
-  it('tasks come from the lab unless another set is chosen; a set lists its own tasks and Start sends them', async () => {
+  it('lists no task until a dataset is chosen; a chosen one is one line with its count, and Choose tasks lists them', async () => {
     const env = withSets()
     await open(env)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(false))
-    expect(from().getByRole('button', { name: 'Lab tasks · 2' }).getAttribute('aria-pressed')).toBe('true')
-    const chips = () => [...el('mh-run').querySelectorAll('.rg-an-tchip')].map((c) => c.textContent)
-    expect(chips()).toEqual(['t1', 't2'])
-    act(() => { fireEvent.click(from().getByRole('button', { name: 'humaneval · 2' })) })
-    expect(chips()).toEqual(['humaneval_000', 'humaneval_001'])
-    expect(el('mh-run').querySelector('.rg-mh-suites').textContent).toBe('all · 2')
+    await waitFor(() => expect(from().getByRole('button', { name: 'Use humaneval' })).toBeTruthy())
+    expect(el('mh-run').querySelector('[data-el="mh-tasks"]')).toBeNull()
+    expect(el('mh-run').textContent).not.toContain('humaneval_000')
+    expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(true)
+    expect(el('mh-run-why').textContent).toBe('Choose a dataset for the runs.')
+    expect(from().getByRole('button', { name: 'Use TraceHarness sample tasks' })).toBeTruthy()
+    act(() => { fireEvent.click(from().getByRole('button', { name: 'Use humaneval' })) })
+    expect(el('mh-tasks-from').textContent).toContain('humaneval · 2 tasks')
+    expect(el('mh-tasks-count').textContent).toBe('All 2 tasks will run')
+    expect(el('mh-run').querySelectorAll('.rg-mh-task')).toHaveLength(0)
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Choose tasks' })) })
+    expect([...el('mh-run').querySelectorAll('.rg-mh-task')].map((x) => x.textContent)).toEqual(['humaneval_000double: twice x', 'humaneval_001last'])
+    act(() => { fireEvent.click(within(el('mh-run')).getByRole('checkbox', { name: /humaneval_001/ })) })
+    expect(el('mh-tasks-count').textContent).toBe('1 of 2 tasks will run')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start' })) })
-    await waitFor(() => expect(env.calls.find(([m, u]) => m === 'POST' && u === '/jobs')).toBeTruthy())
-    expect(env.calls.find(([m, u]) => m === 'POST' && u === '/jobs')[2].tasks).toEqual(['humaneval_000', 'humaneval_001'])
+    await waitFor(() => expect(env.calls.find(([m, u]) => m === 'POST' && u === '/jobs')[2].tasks).toEqual(['humaneval_000']))
+    expect(localStorage.getItem('rig.machine.dataset')).toBe('humaneval')
   })
 
-  it('Add tasks brings a benchmark in from Hugging Face and switches to it', async () => {
+  it('Hugging Face: a search, a check that says a dataset of runs is not tasks, and Import brings a task dataset in and chooses it', async () => {
     const env = withSets({ imported: false })
     await open(env)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(false))
-    expect(from().queryByRole('button', { name: /humaneval/ })).toBeNull()
-    act(() => { fireEvent.click(from().getByRole('button', { name: 'Add tasks…' })) })
-    const add = await waitFor(() => { const a = el('mh-tasks-add'); expect(a.textContent).toContain('HumanEval'); return a })
-    expect(add.textContent).toContain('openai/openai_humaneval')
-    // nothing is brought in until its code is said to be trusted
-    expect(within(add).getByRole('button', { name: 'Import HumanEval' }).disabled).toBe(true)
-    act(() => { fireEvent.click(within(add).getByRole('checkbox', { name: /I trust the tasks/ })) })
-    await act(async () => { fireEvent.click(within(add).getByRole('button', { name: 'Import HumanEval' })) })
-    await waitFor(() => expect(env.calls.find(([, u]) => u === '/task-sets/hub')[2]).toEqual({ dataset: 'openai/openai_humaneval', limit: 20, trusted: true }))
-    await waitFor(() => expect(from().getByRole('button', { name: 'humaneval · 2' }).getAttribute('aria-pressed')).toBe('true'))
-    expect(el('mh-tasks-add')).toBeNull()
+    await waitFor(() => expect(from().getByRole('button', { name: 'Hugging Face' })).toBeTruthy())
+    way('Hugging Face')
+    fireEvent.change(from().getByRole('textbox', { name: 'Search Hugging Face' }), { target: { value: 'bench' } })
+    await act(async () => { fireEvent.click(from().getByRole('button', { name: 'Search' })) })
+    await waitFor(() => expect(el('mh-way-hub').querySelectorAll('[data-el="mh-hub-row"]')).toHaveLength(2))
+    await act(async () => { fireEvent.click(from().getByRole('button', { name: 'Check acme/agent-traces' })) })
+    await waitFor(() => expect(el('mh-way-hub').textContent).toContain('not tasks to run'))
+    await act(async () => { fireEvent.click(from().getByRole('button', { name: 'Check acme/func-bench' })) })
+    const imp = await waitFor(() => from().getByRole('button', { name: 'Import acme/func-bench' }))
+    await act(async () => { fireEvent.click(imp) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/task-sets/hub')[2]).toEqual({ dataset: 'acme/func-bench', limit: 20, trusted: true }))
+    await waitFor(() => expect(el('mh-tasks-from').textContent).toContain('humaneval · 2 tasks'))
   })
 
-  it('a zip that is refused says why, and nothing changes', async () => {
+  it('nothing is brought in until its code is said to be trusted', async () => {
     const env = withSets({ imported: false })
     await open(env)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Start' }).disabled).toBe(false))
-    act(() => { fireEvent.click(from().getByRole('button', { name: 'Add tasks…' })) })
-    const add = await waitFor(() => { const a = el('mh-tasks-add'); expect(a).toBeTruthy(); return a })
+    await waitFor(() => expect(from().getByRole('button', { name: 'This computer' })).toBeTruthy())
+    act(() => { fireEvent.click(from().getByRole('button', { name: 'This computer' })) })
+    fireEvent.change(from().getByRole('textbox', { name: 'Folder on this computer' }), { target: { value: '~/my-tasks' } })
+    expect(from().getByRole('button', { name: 'Import the folder' }).disabled).toBe(true)
+    act(() => { fireEvent.click(from().getByRole('checkbox', { name: /I trust the one/ })) })
+    expect(from().getByRole('button', { name: 'Import the folder' }).disabled).toBe(false)
+  })
+
+  it('a zip that is refused says why, and nothing is chosen', async () => {
+    const env = withSets({ imported: false })
+    await open(env)
+    await waitFor(() => expect(from().getByRole('button', { name: 'This computer' })).toBeTruthy())
+    way('This computer')
     const file = new File([new Uint8Array([80, 75, 3, 4])], 'my tasks.zip', { type: 'application/zip' })
-    await act(async () => { fireEvent.change(within(add).getByLabelText('Zip of task folders'), { target: { files: [file] } }) })
-    expect(within(add).getByRole('textbox', { name: 'Name for these tasks' }).value).toBe('my_tasks')
-    act(() => { fireEvent.click(within(add).getByRole('checkbox', { name: /I trust the tasks/ })) })
-    await act(async () => { fireEvent.click(within(add).getByRole('button', { name: 'Import the zip' })) })
-    await waitFor(() => expect(within(add).getByRole('alert').textContent).toContain('issue.md is missing'))
+    await act(async () => { fireEvent.change(from().getByLabelText('Zip of task folders'), { target: { files: [file] } }) })
+    expect(from().getByRole('textbox', { name: 'Name for these tasks' }).value).toBe('my_tasks')
+    await act(async () => { fireEvent.click(from().getByRole('button', { name: 'Import the zip' })) })
+    await waitFor(() => expect(from().getByRole('alert').textContent).toContain('issue.md is missing'))
     const sent = env.calls.find(([, u]) => u === '/task-sets/import')[2]
-    expect(sent.name).toBe('my_tasks')
-    expect(sent.filename).toBe('my tasks.zip')
-    expect(sent.zip_b64).toBe('UEsDBA==')
-    expect(sent.trusted).toBe(true)
+    expect(sent).toMatchObject({ name: 'my_tasks', filename: 'my tasks.zip', zip_b64: 'UEsDBA==', trusted: true })
     // a console reachable beyond this computer wants the pause token this tab was given, as every other write does
     sessionStorage.setItem('traceharness.pauseToken', 'tok-9')
-    await act(async () => { fireEvent.click(within(add).getByRole('button', { name: 'Import the zip' })) })
+    await act(async () => { fireEvent.click(from().getByRole('button', { name: 'Import the zip' })) })
     await waitFor(() => expect(env.headers.at(-1)).toMatchObject({ 'X-Pause-Token': 'tok-9' }))
     sessionStorage.removeItem('traceharness.pauseToken')
-    expect(from().getByRole('button', { name: 'Lab tasks · 2' }).getAttribute('aria-pressed')).toBe('true')
+    expect(el('mh-run').querySelector('[data-el="mh-tasks"]')).toBeNull()
+  })
+
+  it('a machine over SSH: its folder of task folders is brought in by the machine of the SSH config picked', async () => {
+    const env = withSets({ imported: false })
+    await open(env)
+    await waitFor(() => expect(from().getByRole('button', { name: 'A machine (SSH)' })).toBeTruthy())
+    way('A machine (SSH)')
+    const ssh = await waitFor(() => { const w = el('mh-way-ssh'); expect(within(w).getByRole('combobox', { name: 'Machine' }).value).toBe('rocco'); return w })
+    fireEvent.change(within(ssh).getByRole('combobox', { name: 'Machine' }), { target: { value: 'gpu1' } })
+    fireEvent.change(within(ssh).getByRole('textbox', { name: 'Folder on that machine' }), { target: { value: '/scratch/me/my-tasks' } })
+    expect(within(ssh).getByRole('textbox', { name: 'Name for these tasks' }).value).toBe('my_tasks')
+    await act(async () => { fireEvent.click(within(ssh).getByRole('button', { name: 'Import from the machine' })) })
+    await waitFor(() => expect(env.calls.find(([, u]) => u === '/task-sets/remote')[2]).toEqual({ name: 'my_tasks', host: 'gpu1', folder: '/scratch/me/my-tasks', trusted: true }))
+    await waitFor(() => expect(el('mh-tasks-from').textContent).toContain('humaneval · 2 tasks'))
   })
 
   it('each task gets a row: queued, then running with its steps as they are written, then done', async () => {

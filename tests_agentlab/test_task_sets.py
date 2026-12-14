@@ -161,8 +161,83 @@ class FunctionBenchmarkTest(Base):
         self.assertEqual(made["tasks"], 2)
         self.assertIn("dataset=openai%2Fopenai_humaneval", asked[0])
         self.assertIn("length=2", asked[0])
+        # a benchmark offered by name is read where it is known to be, without asking the Hub for its splits
+        self.assertFalse([u for u in asked if "/size?" in u])
+
+
+class HubAnyTest(Base):
+    """Any Hub dataset whose rows are function tasks (prompt, test with check(candidate), entry_point) can be brought in;
+    one that holds something else (recorded runs) is said not to be runnable, with the columns it has."""
+
+    def fake(self, rows, splits=(("default", "test", 2),)):
+        asked = []
+
+        def fetch(url):
+            asked.append(url)
+            if "/size?" in url:
+                return {"size": {"dataset": {"num_rows": 2}, "splits": [{"config": c, "split": s, "num_rows": n} for c, s, n in splits]}}
+            if "/first-rows?" in url or "/rows?" in url:
+                return {"rows": [{"row": r, "truncated_cells": []} for r in rows], "num_rows_total": len(rows)}
+            raise AssertionError(url)
+        return fetch, asked
+
+    def test_a_dataset_of_function_tasks_is_runnable_and_comes_in_under_its_own_name(self):
+        fetch, asked = self.fake(ROWS)
+        c = T.hub_check("someone/My-Bench", fetch=fetch)
+        self.assertEqual((c["runnable"], c["config"], c["split"], c["rows"]), (True, "default", "test", 2))
+        made = T.import_from_hub(self.store, "someone/My-Bench", limit=2, fetch=fetch)
+        self.assertEqual(made, {"id": "my_bench", "tasks": 2})
+        self.assertEqual([t["id"] for t in self.store.tasks("my_bench")], ["my_bench_000", "my_bench_001"])
+
+    def test_a_dataset_of_recorded_runs_is_not_runnable_and_says_what_it_holds(self):
+        fetch, _ = self.fake([{"messages": [], "reward": 1.0, "instance_id": "x"}])
+        c = T.hub_check("someone/agent-traces", fetch=fetch)
+        self.assertFalse(c["runnable"])
+        self.assertIn("instance_id", c["columns"])
+        self.assertIn("recorded runs", c["why"])
         with self.assertRaises(T.Refused):
-            T.import_from_hub(self.store, "someone/anything", limit=2, fetch=fetch)
+            T.import_from_hub(self.store, "someone/agent-traces", limit=2, fetch=fetch)
+
+
+class FolderTest(Base):
+    def write(self, root, files):
+        for rel, text in files.items():
+            p = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w") as f:
+                f.write(text)
+
+    def test_a_folder_of_task_folders_on_this_computer_comes_in_checked(self):
+        src = tempfile.mkdtemp()
+        self.write(src, {**a_task("adder"), **a_task("adder_two")})
+        self.assertEqual(self.store.import_folder("mine", src), {"id": "mine", "tasks": 2})
+        self.assertTrue(os.path.isdir(os.path.join(src, "adder")))          # the folder itself is left as it was
+
+    def test_a_folder_with_a_link_or_nothing_in_it_is_refused(self):
+        src = tempfile.mkdtemp()
+        self.write(src, a_task("adder"))
+        os.symlink("/etc/passwd", os.path.join(src, "adder", "repo", "link"))
+        with self.assertRaises(T.Refused):
+            self.store.import_folder("mine", src)
+        with self.assertRaises(T.Refused):
+            self.store.import_folder("other", tempfile.mkdtemp())
+        with self.assertRaises(T.Refused):
+            self.store.import_folder("other", os.path.join(src, "no-such-folder"))
+
+    def test_the_machine_side_packs_a_folder_into_a_zip_this_side_reads(self):
+        import subprocess
+        src = tempfile.mkdtemp()
+        self.write(src, {**a_task("adder"), ".hidden/x.py": "x = 1\n", "adder/__pycache__/y.pyc": "z"})
+        os.symlink("/etc/passwd", os.path.join(src, "adder", "repo", "link"))
+        cmd = T.pack_command(src)
+        out = subprocess.run(["sh", "-c", cmd], capture_output=True, text=True, check=True).stdout
+        data = base64.b64decode(out)
+        names = zipfile.ZipFile(io.BytesIO(data)).namelist()
+        self.assertIn("adder/task.json", names)
+        self.assertFalse([n for n in names if ".hidden" in n or "__pycache__" in n or n.endswith("/link")])
+        self.assertEqual(self.store.import_zip("mine", data)["tasks"], 1)
+        missing = subprocess.run(["sh", "-c", T.pack_command(os.path.join(src, "nope"))], capture_output=True, text=True)
+        self.assertEqual(missing.returncode, T.PACK_NO_FOLDER)
 
 
 class PayloadTest(Base):
@@ -225,11 +300,19 @@ class ApiTest(Base):
             self.assertEqual(self.c.post("/api/task-sets/import", json=body).status_code, 401)
             self.assertEqual(self.c.post("/api/task-sets/import", json=body, headers={"authorization": "Bearer live-tok"}).status_code, 200)
 
+    def test_a_folder_on_this_computer_comes_in_through_the_gate(self):
+        src = tempfile.mkdtemp()
+        FolderTest.write(self, src, a_task("adder"))
+        r = self.c.post("/api/task-sets/folder", json={"name": "mine", "path": src})
+        self.assertEqual(r.status_code, 400)                                  # not said to be trusted
+        r = self.c.post("/api/task-sets/folder", json={"name": "mine", "path": src, "trusted": True})
+        self.assertEqual((r.status_code, r.json()), (200, {"id": "mine", "tasks": 1}))
+
     def test_a_refusal_is_a_400_with_its_reason(self):
         r = self.c.post("/api/task-sets/import", json={"name": "mine", "zip_b64": base64.b64encode(b"nope").decode(), "trusted": True})
         self.assertEqual(r.status_code, 400)
         self.assertIn("not a zip", r.json()["detail"])
-        r = self.c.post("/api/task-sets/hub", json={"dataset": "someone/anything", "trusted": True})
+        r = self.c.post("/api/task-sets/hub", json={"dataset": "not a dataset id!", "trusted": True})
         self.assertEqual(r.status_code, 400)
         self.assertEqual(self.changed, [])
 
