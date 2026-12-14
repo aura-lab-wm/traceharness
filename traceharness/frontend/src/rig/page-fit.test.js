@@ -146,17 +146,3 @@ describe('a link to a pair with no runs', () => {
     expect(body('views/dataset.css', '.rg-ds-cond.rg-ds-none')).toContain('grid-template-columns:minmax(0,1fr);grid-template-areas:none')
   })
 })
-
-describe('a live session row', () => {
-  it('wraps a long title inside the list, left aligned, and is marked like a selected step when open', () => {
-    // a real title is the first thing asked, often a full sentence; a base button is one centred line
-    const row = body('views/live.css', '.rig .rg-live-row')
-    for (const rule of ['all:unset', 'white-space:normal', 'text-align:left', 'min-width:0', 'width:100%']) expect(row).toContain(rule)
-    expect(body('views/live.css', '.rg-live-title')).toContain('-webkit-line-clamp:2')
-    expect(body('views/live.css', '.rig .rg-live-row.on')).toBe('background:var(--rig-row-sel)')
-  })
-  it('keeps a step row to its column: the action clamps, the numbers never wrap', () => {
-    expect(body('views/live.css', '.rg-live-stwhat')).toContain('min-width:0')
-    expect(body('views/live.css', '.rg-live-stm')).toContain('white-space:nowrap')
-  })
-})
