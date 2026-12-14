@@ -108,36 +108,36 @@ describe('folding', () => {
     expect(side().classList.contains('folded')).toBe(false)
     input.remove()
   })
-  it('folded, a section with pages opens a menu of them: every page two clicks away', async () => {
+  it('folded, every page is its own icon on the rail, named on hover: one click away', async () => {
     inWorkspace(`ds:${MINI}`, { 'rig.nav': 'folded' })
     await waitFor(() => expect(side()).toBeTruthy())
-    expect(side().querySelector('[data-el~="outline-tokens"]')).toBeNull()
-    act(() => { fireEvent.click(side().querySelector('[data-el~="nav-results"] button')) })
-    const items = [...side().querySelectorAll('[role="menuitem"]')]
-    expect(items.map((b) => b.textContent)).toEqual(['Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity', 'Trajectory features', 'Report'])
-    act(() => { fireEvent.click(items[2]) })
+    const rail = () => [...side().querySelectorAll('.rg-wsnav-rail')]
+    const names = rail().map((b) => b.getAttribute('aria-label'))
+    for (const n of ['Overview', 'Data', 'Tasks', 'Runs', 'Model × harness', 'Outcomes', 'Tokens', 'Judge & integrity', 'Trajectory features', 'Report']) expect(names).toContain(n)
+    for (const b of rail()) {
+      expect(b.querySelector('svg')).toBeTruthy()
+      expect(b.textContent.trim()).toBe('')
+      expect(b.getAttribute('data-hint')).toMatch(new RegExp(`^${b.getAttribute('aria-label').replace(/[()×&]/g, '.')}`))
+    }
+    expect(side().querySelectorAll('[role="menuitem"], .rg-menu')).toHaveLength(0)
+    act(() => { fireEvent.click(rail().find((b) => b.getAttribute('aria-label') === 'Tokens')) })
     expect(shown()).toMatch(/^an:mini:tokens/)
-    // a section with no pages is a plain place
-    act(() => { fireEvent.click(side().querySelector('[data-el~="nav-overview"]')) })
-    expect(shown()).toMatch(/^ds:mini/)
   })
-  it('folded on a Harnesses page, each group opens a menu of its pages', () => {
+  it('folded on a Harnesses page, its six pages are six icons, in their two groups', () => {
     renderRig('#/rig/blocks', { storage: { 'rig.nav': 'folded' } })
-    const buttons = [...side().querySelectorAll('.rg-menu > button')]
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Run', 'Make a harness'])
-    act(() => { fireEvent.click(buttons[0]) })
-    expect([...side().querySelectorAll('[role="menuitem"]')].map((b) => b.textContent)).toEqual(['One run', 'Experiments', 'Runner jobs', 'Early warning (Sentinel)'])
+    const groups = [...side().querySelectorAll('[data-section]')].map((g) => [...g.querySelectorAll('.rg-wsnav-rail')].map((b) => b.getAttribute('aria-label')))
+    expect(groups).toEqual([['One run', 'Experiments', 'Runner jobs', 'Early warning (Sentinel)'], ['Build a harness', 'Saved versions']])
   })
 })
 
-describe('a folded section\'s menu', () => {
+describe('the folded rail', () => {
   it('marks the page in view, and Cmd-click opens a page beside it like any other place', async () => {
     inWorkspace(`tasks:${MINI}`, { 'rig.nav': 'folded' })
     await waitFor(() => expect(side()).toBeTruthy())
-    act(() => { fireEvent.click(side().querySelector('[data-el~="nav-data"] button')) })
-    const items = [...side().querySelectorAll('[role="menuitem"]')]
-    expect(items.map((b) => `${b.textContent}:${b.getAttribute('aria-current')}`)).toEqual(['Tasks:page', 'Runs:null'])
-    act(() => { fireEvent.click(items[1], { metaKey: true }) })
+    const by = (n) => [...side().querySelectorAll('.rg-wsnav-rail')].find((b) => b.getAttribute('aria-label') === n)
+    expect(by('Tasks').getAttribute('aria-current')).toBe('page')
+    expect(by('Runs').getAttribute('aria-current')).toBeNull()
+    act(() => { fireEvent.click(by('Runs'), { metaKey: true }) })
     expect(document.querySelectorAll('.rg-pane')).toHaveLength(2)
   })
 })
